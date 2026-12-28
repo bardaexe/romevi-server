@@ -38,12 +38,16 @@ The game's own switch, in the bottom right corner of the screen: two portraits s
 highlighted one with a light frame, and its name and line beside them. With more than two characters
 the portraits move along as the player does, and the name says which one it is (`Maya 3/5`).
 
-The player holds the key, moves with the menu's left and right, and lets go to choose; or presses it
-once, and chooses with the menu's accept button. It works the same on a pad. The back button, or the
-key again, closes it.
+The player holds the key and lets go to choose: held, it goes on to the next character who is not
+locked, and the menu's left and right move it further. Or the player presses it once, moves with the
+menu's left and right, and chooses with the menu's accept button. On a pad the key is right on the
+D-pad, so pressed again it moves on. The back button closes it, as the key does on the keyboard.
 
-It closes by itself when the player dies, when another of the game's screens comes up, and when
-the last character is taken away.
+As in the story, the key has to be down for a moment (about a quarter of a second) before the switch
+comes up: a quick tap does nothing.
+
+It closes by itself when the player dies, when another of the game's screens or the phone comes up, and
+when the last character is taken away.
 
 ## A character
 

@@ -26,10 +26,12 @@ use crate::game::{Game, native};
 
 /// The control group the player's own actions are read in.
 const PLAYER_CONTROLS: u32 = 0;
-/// `INPUT_GAME_MENU_LEFT`, `_RIGHT`, `_ACCEPT` and `_CANCEL`: the game's menus' own buttons, on
-/// the keyboard and on a pad.
-const PREVIOUS: u32 = 0xAD7F_CC5B;
-const NEXT: u32 = 0x65F9_EC5B;
+/// `INPUT_GAME_MENU_LEFT` and `_RIGHT`, and `INPUT_FRONTEND_LEFT` and `_RIGHT`: outside a menu a
+/// pad's left and right raise only the second pair.
+const PREVIOUS: [u32; 2] = [0xAD7F_CC5B, 0xA65E_BAB4];
+const NEXT: [u32; 2] = [0x65F9_EC5B, 0xDEB3_4313];
+/// `INPUT_GAME_MENU_ACCEPT` and `_CANCEL`: the game's menus' own buttons, on the keyboard and on a
+/// pad.
 const ACCEPT: u32 = 0x43DB_F61F;
 const BACK: u32 = 0x3085_88E6;
 /// A screen's shape when the game does not say.
@@ -136,7 +138,10 @@ impl Switcher {
         let dead = game
             .ped()
             .is_some_and(|ped| game.bool(native!("IS_ENTITY_DEAD"), &[ped]));
-        let covered = crate::platform::join::hides_ui() || open_screens::now(game.image()).menu;
+        // With the phone in the hand the key is the phone's.
+        let covered = crate::platform::join::hides_ui()
+            || crate::platform::phone_screen::out()
+            || open_screens::now(game.image()).menu;
         let may = reading.is_some() && !dead && !covered;
         let buttons = self.buttons(game);
         match self.wheel.step(now, buttons, may) {
@@ -239,8 +244,8 @@ impl Switcher {
         };
         Buttons {
             key,
-            previous: pressed(PREVIOUS),
-            next: pressed(NEXT),
+            previous: PREVIOUS.into_iter().any(pressed),
+            next: NEXT.into_iter().any(pressed),
             accept: pressed(ACCEPT),
             back: pressed(BACK),
         }

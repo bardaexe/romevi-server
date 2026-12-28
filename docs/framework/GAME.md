@@ -273,7 +273,7 @@ places' step):
   resources, `gameui/switcher/`, reads its key before it is disabled), run
   `DISABLE_CONTROL_ACTION(0, action, true)` every frame for
   `INPUT_PHONE` (`0x4CF871D0`), `INPUT_PHONE_CAMERA_TAP` (`0x360F061B`), `INPUT_OPEN_WHEEL_MENU`
-  (`0xAC4BD4F1`), `INPUT_CHARACTER_WHEEL` (`0x972F8D1E`) and `INPUT_OPEN_EMOTE_WHEEL`
+  (`0xAC4BD4F1`), `INPUT_SHOW_SWITCH_CHARACTER` (`0xF72F6DE8`) and `INPUT_OPEN_EMOTE_WHEEL`
   (`0xE2B557A3`): each the joaat hash of the action's name. The game UI for resources disables
   `INPUT_PHONE` the same way while a menu is open. A phone already out stays out.
 - **Law and stunts** (`law.rs`): `police_incidents` off runs `_SET_FORCE_SUPPRESS_INCIDENTS(true)`,
@@ -583,7 +583,7 @@ count and no name in either. (The game has the same tile as a component of its o
 `character_switch_single`, bound to nobody. No page uses it.)
 
 So a server's characters are on the game's own tiles (`romevi-game/src/ui/switch_tiles/`, used by
-`gameui/switcher/tiles.rs`), on the story's key (`INPUT_CHARACTER_WHEEL`), and more than two take
+`gameui/switcher/tiles.rs`), on the story's key (`INPUT_SHOW_SWITCH_CHARACTER`, right on the D-pad), and more than two take
 turns on them:
 
 - The object is found by its name in the UI's table of sources, and followed with the game's own

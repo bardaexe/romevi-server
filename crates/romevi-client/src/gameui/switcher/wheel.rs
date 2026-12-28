@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The switcher without its game: the entries, which one is highlighted, and what the player's
-//! buttons do. Held, the key shows it for as long as it is down, and letting go chooses, as the
-//! story's does; pressed shortly, or opened by a script, it stays until a choice or a way out.
+//! buttons do. Held, the key shows it for as long as it is down, goes on to the next character and
+//! letting go chooses, as the story's does; pressed shortly, or opened by a script, it stays until a
+//! choice or a way out. On a pad the key is also the menu's right: pressed again it moves on.
 
 use std::time::{Duration, Instant};
 
@@ -36,6 +37,8 @@ struct Up {
     since: Instant,
     /// The key that opened it is still down.
     held: bool,
+    /// The highlight was moved, by the player or by the key held long enough.
+    moved: bool,
 }
 
 /// The switcher's entries and whether it is up.
@@ -97,7 +100,8 @@ impl Wheel {
             }
             self.up = Some(Up { held: false, ..up });
         }
-        if buttons.back || (pressed && !up.held) {
+        // On a pad the key is the menu's right as well: then it is a move.
+        if buttons.back || (pressed && !up.held && !buttons.next) {
             return self.close(Left::Player);
         }
         if buttons.accept {
@@ -109,7 +113,26 @@ impl Wheel {
         } else if buttons.previous {
             self.highlight = (self.highlight + count - 1) % count;
         }
+        let moved = up.moved || buttons.next || buttons.previous;
+        let long = up.held && buttons.key && now.saturating_duration_since(up.since) >= HELD_FOR;
+        if long && !moved {
+            self.go_on();
+        }
+        if let Some(up) = &mut self.up {
+            up.moved = moved || long;
+        }
         None
+    }
+
+    /// The highlight goes on to the next character who can be chosen, if there is one.
+    fn go_on(&mut self) {
+        let count = self.entries.len();
+        let next = (1..count)
+            .map(|by| (self.highlight + by) % count)
+            .find(|place| self.entries[*place].open());
+        if let Some(next) = next {
+            self.highlight = next;
+        }
     }
 
     /// It comes up when its key went down or a script asked, and there is something to show.
@@ -126,6 +149,7 @@ impl Wheel {
         self.up = Some(Up {
             since: now,
             held: pressed,
+            moved: false,
         });
         Some(Told::Opened)
     }
@@ -234,6 +258,34 @@ mod tests {
         wheel.step(now, NONE, true);
         let closed = Told::Closed(Left::Player, None);
         assert_eq!(wheel.step(now, KEY, true), Some(closed));
+    }
+
+    #[test]
+    fn held_long_enough_it_goes_on_to_the_next_open_character_once() {
+        let now = Instant::now();
+        let mut wheel = with(&[1, 2, 3]);
+        let mut entries = wheel.entries().to_vec();
+        entries[0].current = true;
+        entries[1].locked = Some("In prison".to_owned());
+        wheel.set(entries);
+        wheel.step(now, KEY, true);
+        assert_eq!(wheel.step(now + HELD_FOR, KEY, true), None);
+        assert_eq!(wheel.highlighted(), Some(2), "past the locked one");
+        wheel.step(now + HELD_FOR * 3, KEY, true);
+        assert_eq!(wheel.highlighted(), Some(2), "only once");
+        let chosen = Told::Closed(Left::Chosen, Some(3));
+        assert_eq!(wheel.step(now + HELD_FOR * 4, NONE, true), Some(chosen));
+    }
+
+    #[test]
+    fn a_key_that_is_the_menus_right_too_moves_on_instead_of_closing() {
+        let now = Instant::now();
+        let mut wheel = with(&[1, 2]);
+        wheel.step(now, KEY, true);
+        wheel.step(now, NONE, true);
+        let right = Buttons { next: true, ..KEY };
+        assert_eq!(wheel.step(now, right, true), None);
+        assert_eq!(wheel.highlighted(), Some(1));
     }
 
     #[test]

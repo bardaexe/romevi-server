@@ -67,7 +67,7 @@ fn the_defaults_disable_only_the_character_wheel() {
     let defaults = features(&[]);
     assert_eq!(
         controls::disabled(&defaults).collect::<Vec<_>>(),
-        [controls::CHARACTER_WHEEL]
+        [controls::CHARACTER_SWITCH]
     );
 }
 
@@ -76,7 +76,7 @@ fn the_character_wheel_stays_disabled_whatever_the_server_names() {
     let named = features(&[("character_wheel", true)]);
     assert_eq!(
         controls::disabled(&named).collect::<Vec<_>>(),
-        [controls::CHARACTER_WHEEL]
+        [controls::CHARACTER_SWITCH]
     );
     assert_eq!(controls::off(&named), ["character_wheel"]);
 }
@@ -91,9 +91,10 @@ fn the_frame_runs_one_disable_per_key_that_is_off() {
         .collect();
     // In the table's order; the character wheel is always off.
     let disable = |action: u32| {
+        let related = action != controls::CHARACTER_SWITCH;
         (
             "DISABLE_CONTROL_ACTION",
-            vec![json!(0), json!(action), json!(true)],
+            vec![json!(0), json!(action), json!(related)],
         )
     };
     assert_eq!(
@@ -101,7 +102,7 @@ fn the_frame_runs_one_disable_per_key_that_is_off() {
         [
             disable(PHONE),
             disable(WEAPON_WHEEL),
-            disable(controls::CHARACTER_WHEEL)
+            disable(controls::CHARACTER_SWITCH)
         ]
     );
     assert_eq!(
