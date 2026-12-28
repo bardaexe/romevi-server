@@ -17,9 +17,9 @@ use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_FORMAT_R32_FLOAT}
 use windows::core::{Interface, s};
 
 use super::Present;
+use super::blit::picture_view;
 use super::depth::WorldDepth;
 use super::device::{Pipelines, Texture, compile, root_signature, transition};
-use super::draw::picture_view;
 use super::upload::{Fill, Uploads, upload};
 use crate::pages::dui::Drawn;
 

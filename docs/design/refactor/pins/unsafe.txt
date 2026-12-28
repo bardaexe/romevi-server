@@ -1,10 +1,11 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 754, unsafe fn 251, unsafe impl 19
+romevi-client: blocks 763, unsafe fn 255, unsafe impl 19
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
+romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data.
 romevi-client: SAFETY: D3D12 resources are free-threaded; a grabbed frame is used by one thread at a time.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the copies are only touched under their lock.
 romevi-client: SAFETY: D3D12 resources are free-threaded; the kept view is only touched under its lock.
@@ -67,6 +68,7 @@ romevi-client: SAFETY: a `Game` exists only inside the framework's script scope 
 romevi-client: SAFETY: a borrowed pointer the description never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
+romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
@@ -172,6 +174,7 @@ romevi-client: SAFETY: an open list of this test's own; the picture is as the li
 romevi-client: SAFETY: an open list on `device` and the back buffer in the render-target state.
 romevi-client: SAFETY: an open list on `device`; what it reads is kept until it has run.
 romevi-client: SAFETY: an open list on the device, the frame a render target.
+romevi-client: SAFETY: an open list on the device; every texture is in the state it is used in, and lives until the list has run.
 romevi-client: SAFETY: an open list on the lent device and the back buffer in the render-target state.
 romevi-client: SAFETY: an open list that has just taken this barrier.
 romevi-client: SAFETY: an open list, and the picture is a render target there.
@@ -383,8 +386,6 @@ romevi-client: SAFETY: our own buffer.
 romevi-client: SAFETY: our own fence.
 romevi-client: SAFETY: our own fence.
 romevi-client: SAFETY: our own reference, taken in `keep_candidate`; the list that may read the texture keeps one of its own until it has run.
-romevi-client: SAFETY: our own reference, taken in `keep_view`; the list that may read the texture keeps one of its own until it has run.
-romevi-client: SAFETY: our texture, never let go, and a view of it, at the same handle.
 romevi-client: SAFETY: ours and live.
 romevi-client: SAFETY: ours and live.
 romevi-client: SAFETY: ours and live; nothing advances it from here on.
@@ -422,13 +423,13 @@ romevi-client: SAFETY: plain creation of objects of this test's own.
 romevi-client: SAFETY: plain creation of objects of this test's own.
 romevi-client: SAFETY: plain creation of objects of this test's own.
 romevi-client: SAFETY: plain creation of objects of this test's own.
+romevi-client: SAFETY: plain creation on this test's own device.
 romevi-client: SAFETY: plain creation, before any device of this test.
 romevi-client: SAFETY: plain creation, out pointer to one of ours.
 romevi-client: SAFETY: plain creation, out pointer to one of ours.
 romevi-client: SAFETY: plain creation.
 romevi-client: SAFETY: plain creation.
 romevi-client: SAFETY: plain creation; both are kept until the test ends.
-romevi-client: SAFETY: plain numbers and descriptions; the addresses are of free-threaded D3D12 objects.
 romevi-client: SAFETY: plain numbers and descriptions; the addresses are of free-threaded D3D12 objects.
 romevi-client: SAFETY: plain object creation.
 romevi-client: SAFETY: plain object creation.
@@ -523,26 +524,33 @@ romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract: an open list, nothing drawn yet.
+romevi-client: SAFETY: the caller's contract: our texture is taken to the state it is drawn on in and back.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
 romevi-client: SAFETY: the caller's contract; nothing is drawn into the back buffer yet.
 romevi-client: SAFETY: the caller's contract; one upload a frame through this DUI's buffers.
 romevi-client: SAFETY: the caller's contract; our texture has the picture's size, so it stays ours.
 romevi-client: SAFETY: the caller's contract; our texture has the picture's size, so it stays ours.
+romevi-client: SAFETY: the caller's contract; our textures rest in the pixel-shader-resource state.
 romevi-client: SAFETY: the caller's contract; the keys live through the call.
 romevi-client: SAFETY: the caller's contract; the overlay is uploaded at most once a frame.
 romevi-client: SAFETY: the caller's contract; the picture is in the layout the barrier left it in.
+romevi-client: SAFETY: the caller's contract; the target is in the layout the barrier left it in, and ours rest in the pixel-shader-resource state. All three have one size and family of formats.
 romevi-client: SAFETY: the caller's contract; the texture rests readable by pixel shaders.
 romevi-client: SAFETY: the caller's contract; the words are uploaded at most once a frame.
 romevi-client: SAFETY: the caller's contract; the words' texture rests readable by pixel shaders.
 romevi-client: SAFETY: the caller's description, if any.
-romevi-client: SAFETY: the caller's description, if any.
+romevi-client: SAFETY: the caller's description, if any. Ours has the game's size and family of formats.
+romevi-client: SAFETY: the caller's device, the one the game's lists are of.
 romevi-client: SAFETY: the caller's device.
 romevi-client: SAFETY: the caller's device.
 romevi-client: SAFETY: the caller's expected bytes.
 romevi-client: SAFETY: the caller's handle, and a buffer of the size said.
 romevi-client: SAFETY: the caller's handle, and locals of a time's size.
 romevi-client: SAFETY: the caller's handle, and locals of the sizes said; the token is ours and closed.
+romevi-client: SAFETY: the caller's list.
 romevi-client: SAFETY: the caller's list.
 romevi-client: SAFETY: the caller's live queue.
 romevi-client: SAFETY: the caller's object.
@@ -646,7 +654,6 @@ romevi-client: SAFETY: the frame's first step, inside the framework's script sco
 romevi-client: SAFETY: the frame's own list of kept objects, alive until it has run; an open list.
 romevi-client: SAFETY: the function that stood in this place, with the caller's argument.
 romevi-client: SAFETY: the game's resource, description and handle for the call, read only. A panic reads as no say: the view is made as the game asked.
-romevi-client: SAFETY: the game's texture (our reference holds it) and its own view, at the handle the game made it at and has made no other view at since.
 romevi-client: SAFETY: the game's texture (our reference holds it) and its own view, at the handle the game made it at and has made no other view at since.
 romevi-client: SAFETY: the group's type says what it points at.
 romevi-client: SAFETY: the handle is checked, and ours from here on.
@@ -754,6 +761,7 @@ romevi-client: SAFETY: this process's own handle.
 romevi-client: SAFETY: this process's own handle.
 romevi-client: SAFETY: this process's own job, and a list of the size said.
 romevi-client: SAFETY: this process's own token, opened and closed here; the answer goes into `elevation`, whose size is given.
+romevi-client: SAFETY: this test's own device.
 romevi-client: SAFETY: this thread's own pseudo-handle, valid for the call.
 romevi-client: SAFETY: this thread's own queue, the message ours.
 romevi-client: SAFETY: this thread's queue; nothing is removed.

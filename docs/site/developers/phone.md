@@ -222,6 +222,9 @@ it, so what should last belongs on the server.
 
 The package's example resources include both kinds as `phone-apps`.
 
+The phone's home screen has room for 16 tiles, the game's own included. A tile that finds no room is
+left out, and the player's log says so.
+
 ### One of the game's screens
 
 An app with neither a page nor a list opens one of the game's own screens with the resource's words:

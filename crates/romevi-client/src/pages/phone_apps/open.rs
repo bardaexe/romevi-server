@@ -42,6 +42,8 @@ pub(super) struct Open {
     pub(super) since: Instant,
     /// Since when its picture is there and the phone's screen does not show it.
     pub(super) unseen: Option<Instant>,
+    /// The phone's screen showed its page.
+    pub(super) drawn: bool,
     /// The keyboard and the mouse, as the server or the page asked for them.
     pub(super) hands: (bool, bool),
     /// A text field of the page has the focus.
@@ -117,6 +119,13 @@ impl Open {
         }
         if screen::seen() {
             self.unseen = None;
+            if !std::mem::replace(&mut self.drawn, true) {
+                tracing::info!(
+                    "phone: app {} is on the phone's screen after {} ms",
+                    self.app,
+                    now.saturating_duration_since(self.since).as_millis()
+                );
+            }
             return None;
         }
         let unseen = *self.unseen.get_or_insert(now);
@@ -136,6 +145,7 @@ mod tests {
             content: Content::List,
             since: Instant::now(),
             unseen: None,
+            drawn: false,
             hands: (false, false),
             typing: false,
             back: Back::default(),

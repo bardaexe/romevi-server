@@ -8,13 +8,10 @@ use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use windows::Win32::Foundation::RECT;
-use windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 use windows::Win32::Graphics::Direct3D12::*;
-use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
-use super::device::{BROKEN, COMPOSE, Compose, Texture, VIEWS};
+use super::device::{BROKEN, COMPOSE, Compose, Texture};
 use super::tally::{self, Seen, What};
 use super::upload::{Fill, copy_rows, take, upload};
 use super::world::{self, World, world};
@@ -28,9 +25,6 @@ static FRAMES: AtomicU64 = AtomicU64::new(0);
 
 /// The frames that count as lately for [`drawn_lately`].
 const LATELY: u64 = 4;
-
-/// The pages are drawn as one triangle that covers the frame.
-const TRIANGLE_VERTICES: u32 = 3;
 
 /// How many frames were presented.
 pub(super) fn frames() -> u64 {
@@ -469,86 +463,6 @@ impl Compose {
         // SAFETY: the caller's contract.
         unsafe { self.blit(device, list, target, present, &resource, panel, keep) }
     }
-
-    /// Blend `resource` (a picture in the pixel-shader-resource state) over `rect` of `target`.
-    ///
-    /// # Safety
-    /// As [`Compose::draw`]; `rect` lies within the frame.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) unsafe fn blit(
-        &mut self,
-        device: &ID3D12Device,
-        list: &ID3D12GraphicsCommandList,
-        target: &ID3D12Resource,
-        present: &Present,
-        resource: &ID3D12Resource,
-        rect: crate::pages::notice::Panel,
-        keep: &dyn Fn(*mut c_void),
-    ) -> windows::core::Result<bool> {
-        let through = (viewport(rect), scissor(rect));
-        // SAFETY: the caller's contract.
-        unsafe { self.blit_through(device, list, target, present, resource, through, keep) }
-    }
-
-    /// Blend `resource` (a picture in the pixel-shader-resource state) over a viewport of
-    /// `target`, as much of it as the scissor lets through.
-    ///
-    /// # Safety
-    /// As [`Compose::draw`]; the scissor lies within the frame.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) unsafe fn blit_through(
-        &mut self,
-        device: &ID3D12Device,
-        list: &ID3D12GraphicsCommandList,
-        target: &ID3D12Resource,
-        present: &Present,
-        resource: &ID3D12Resource,
-        (viewport, scissor): (D3D12_VIEWPORT, RECT),
-        keep: &dyn Fn(*mut c_void),
-    ) -> windows::core::Result<bool> {
-        let format = DXGI_FORMAT(present.format as i32);
-        let Some(pipeline) = self.pipelines.get(device, format) else {
-            return Ok(false);
-        };
-        let slot = self.next % VIEWS;
-        self.next = self.next.wrapping_add(1);
-        // SAFETY: slots of our own heaps; live objects; an open list; the back buffer is a
-        // render target in that state, as the contract says.
-        unsafe {
-            let view_cpu = D3D12_CPU_DESCRIPTOR_HANDLE {
-                ptr: self.views.GetCPUDescriptorHandleForHeapStart().ptr
-                    + (slot * self.view_step) as usize,
-            };
-            let view_gpu = D3D12_GPU_DESCRIPTOR_HANDLE {
-                ptr: self.views.GetGPUDescriptorHandleForHeapStart().ptr
-                    + u64::from(slot * self.view_step),
-            };
-            let target_cpu = D3D12_CPU_DESCRIPTOR_HANDLE {
-                ptr: self.targets.GetCPUDescriptorHandleForHeapStart().ptr
-                    + (slot * self.target_step) as usize,
-            };
-            device.CreateShaderResourceView(resource, Some(&picture_view()), view_cpu);
-            device.CreateRenderTargetView(target, None, target_cpu);
-            list.SetDescriptorHeaps(&[Some(self.views.clone())]);
-            list.SetGraphicsRootSignature(&self.pipelines.root);
-            list.SetPipelineState(&pipeline);
-            list.SetGraphicsRootDescriptorTable(0, view_gpu);
-            let constants = [present.paper_white.to_bits(), u32::from(present.color == 1)];
-            list.SetGraphicsRoot32BitConstants(
-                1,
-                constants.len() as u32,
-                constants.as_ptr().cast(),
-                0,
-            );
-            list.OMSetRenderTargets(1, Some(&target_cpu), false, None);
-            list.RSSetViewports(&[viewport]);
-            list.RSSetScissorRects(&[scissor]);
-            list.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            list.DrawInstanced(TRIANGLE_VERTICES, 1, 0, 0);
-        }
-        keep(resource.as_raw());
-        Ok(true)
-    }
 }
 
 pub(super) fn unusable(present: &Present) -> bool {
@@ -585,42 +499,4 @@ pub(super) fn made_for<'a>(
         },
     };
     all.get_mut(at)
-}
-
-/// A view of a picture: one level, BGRA.
-pub(super) fn picture_view() -> D3D12_SHADER_RESOURCE_VIEW_DESC {
-    D3D12_SHADER_RESOURCE_VIEW_DESC {
-        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-        ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
-        Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-        Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
-            Texture2D: D3D12_TEX2D_SRV {
-                MostDetailedMip: 0,
-                MipLevels: 1,
-                ..Default::default()
-            },
-        },
-    }
-}
-
-/// The viewport over `rect`.
-pub(super) fn viewport(rect: crate::pages::notice::Panel) -> D3D12_VIEWPORT {
-    D3D12_VIEWPORT {
-        TopLeftX: rect.x as f32,
-        TopLeftY: rect.y as f32,
-        Width: rect.width as f32,
-        Height: rect.height as f32,
-        MinDepth: 0.0,
-        MaxDepth: 1.0,
-    }
-}
-
-/// The scissor rectangle of `rect`.
-pub(super) fn scissor(rect: crate::pages::notice::Panel) -> RECT {
-    RECT {
-        left: rect.x as i32,
-        top: rect.y as i32,
-        right: (rect.x + rect.width) as i32,
-        bottom: (rect.y + rect.height) as i32,
-    }
 }

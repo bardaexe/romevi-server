@@ -64,7 +64,7 @@ run	free roam begins once; the next session is told at once	romevi-client: stati
 server	resources	romevi-client: static FUNCTIONS: Mutex<Functions> = Mutex::new(Functions::new())
 run	the session holder: a switch swaps what it holds	romevi-client: static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0)
 server	spawn	romevi-client: static GIVING: Mutex<Option<(Creation, u32, Value)>> = Mutex::new(None)
-run	the drawing device and the page host	romevi-client: static KEPT: Mutex<Views> = Mutex::new(Views { kept: Vec::new(), was_out: false, })
+run	the drawing device and the page host	romevi-client: static TARGETS: Mutex<Targets> = Mutex::new(Targets { kept: Vec::new(), was_out: false, ours: None, page: false, copied: false, })
 run	said anew every frame	romevi-client: static KEY: AtomicBool = AtomicBool::new(false)
 server	combat	romevi-client: static MARKERS: Mutex<Book> = Mutex::new(Book { targets: BTreeMap::new(), spared: BTreeSet::new(), })
 run	the drawing device and the page host	romevi-client: static BARRIER: AtomicUsize = AtomicUsize::new(0)

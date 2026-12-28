@@ -5,7 +5,8 @@
 //! ([`tables`]) once a page is in the world. `ID3D12GraphicsCommandList7::Barrier`, by which every
 //! runtime says that a texture goes from drawing to being read, gets the copy right behind it in the
 //! same list; `ID3D12CommandQueue::ExecuteCommandLists` says when that list is on its way. The same two
-//! say when the game's own picture is done, and the pages are drawn into it ([`scene`]).
+//! say when the game's own picture is done, and the pages are drawn into it ([`scene`]). The phone's
+//! screen is taken at its barrier too ([`phone_copy`]).
 
 use std::ffi::c_void;
 use std::mem::offset_of;
@@ -18,7 +19,7 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::core::{IUnknown, Interface};
 
-use super::super::{device::transition, scene};
+use super::super::{device::transition, phone_copy, scene};
 use super::follow::{Follow, Place, Slot};
 use super::shape::Shape;
 use super::{WANTED, follow, tables};
@@ -175,10 +176,11 @@ unsafe extern "system" fn on_barrier(
     let original: Barrier = unsafe { std::mem::transmute(BARRIER.load(Ordering::Acquire)) };
     // SAFETY: as the caller called it.
     unsafe { original(list, count, groups) };
-    if !WANTED.load(Ordering::Acquire) || groups.is_null() {
+    let (world, phone) = (WANTED.load(Ordering::Acquire), phone_copy::follows());
+    if !(world || phone) || groups.is_null() {
         return;
     }
-    heard().calls += 1;
+    heard().calls += u64::from(world);
     // SAFETY: the caller's `count` groups, which the call before took.
     let groups = unsafe { std::slice::from_raw_parts(groups, count as usize) };
     for group in groups {
@@ -190,6 +192,13 @@ unsafe extern "system" fn on_barrier(
             std::slice::from_raw_parts(group.Anonymous.pTextureBarriers, group.NumBarriers as usize)
         };
         for barrier in barriers {
+            // As below: a panic stays here. SAFETY: an open list that has just taken this barrier.
+            let phones = phone
+                && std::panic::catch_unwind(|| unsafe { phone_copy::ended(list, barrier) })
+                    .unwrap_or_default();
+            if phones || !world {
+                continue;
+            }
             if scene::concerns(barrier) {
                 // As below: a panic stays here.
                 let _ = std::panic::catch_unwind(|| {
@@ -328,7 +337,11 @@ unsafe fn copy(
 ///
 /// # Safety
 /// As [`used`].
-unsafe fn turn(list: &ID3D12GraphicsCommandList7, barrier: &D3D12_TEXTURE_BARRIER, to_copy: bool) {
+pub(in crate::pages::compose) unsafe fn turn(
+    list: &ID3D12GraphicsCommandList7,
+    barrier: &D3D12_TEXTURE_BARRIER,
+    to_copy: bool,
+) {
     let after = (barrier.SyncAfter, barrier.AccessAfter, barrier.LayoutAfter);
     let copied = (
         D3D12_BARRIER_SYNC_COPY,

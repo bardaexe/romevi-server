@@ -61,6 +61,7 @@ pub(super) const VERSION: u32 = 1;
 const _: () = assert!(std::mem::size_of::<Present>() == 72);
 
 mod badge;
+mod blit;
 mod cover;
 mod depth;
 mod device;
@@ -69,6 +70,7 @@ mod grab;
 mod model_screen;
 mod opening;
 mod overlay;
+mod phone_copy;
 mod phone_screen;
 mod photo;
 mod quads;

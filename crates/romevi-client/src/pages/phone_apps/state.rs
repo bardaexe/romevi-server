@@ -64,6 +64,10 @@ impl State {
                     .map(|shown| (shown.app, shown.content))
                     .collect();
                 shared::set_apps(self.apps.keys().copied().collect());
+                tracing::info!(
+                    "phone: apps with a page of the server's: {:?}",
+                    self.apps.keys().collect::<Vec<_>>()
+                );
                 let stays = |open: &Open| self.apps.get(&open.app) == Some(&open.content);
                 if self.open.as_ref().is_some_and(|open| !stays(open)) {
                     self.close();
@@ -114,8 +118,10 @@ impl State {
     pub(super) fn open(&mut self, app: u32, now: Instant) {
         self.close();
         let Some(content) = self.apps.get(&app).cloned() else {
+            tracing::warn!("phone: app {app} was opened and the server has none of that number");
             return;
         };
+        tracing::info!("phone: app {app} opens");
         let hands = match &content {
             Content::List => {
                 host::reshow_builtin(&list::PAGE);
@@ -139,6 +145,7 @@ impl State {
             content,
             since: now,
             unseen: None,
+            drawn: false,
             hands,
             typing: false,
             back: Back::default(),
@@ -152,6 +159,12 @@ impl State {
     /// The open app closes, if one is: the phone shows its home screen again.
     pub(super) fn close(&mut self) {
         if let Some(open) = self.open.take() {
+            tracing::info!(
+                "phone: app {} closes after {} ms ({})",
+                open.app,
+                open.since.elapsed().as_millis(),
+                if open.drawn { "seen" } else { "not seen" }
+            );
             dui::close_app();
             shared::set_open(None);
             say_event(Kind::Closed, open.app);

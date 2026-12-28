@@ -36,7 +36,7 @@ mod tables;
 mod tests;
 
 use follow::Follow;
-pub(super) use hook::{install, plain_barrier};
+pub(super) use hook::{install, plain_barrier, turn};
 
 /// Whether a page is in the world: only then is anything followed.
 static WANTED: AtomicBool = AtomicBool::new(false);

@@ -96,8 +96,12 @@ pub(crate) fn tick(game: &Game, online: bool) {
         state.receive(packet);
     }
     let in_hand = online && screen::out();
-    if let Some(app) = shared::take_launched().filter(|_| in_hand) {
-        state.open(app, now);
+    if let Some(app) = shared::take_launched() {
+        if in_hand {
+            state.open(app, now);
+        } else {
+            tracing::warn!("phone: app {app} was opened, but the phone is not in the hand");
+        }
     }
     if in_hand && let Some(app) = state.wanted.take() {
         state.close();

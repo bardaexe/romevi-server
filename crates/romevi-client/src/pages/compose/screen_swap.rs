@@ -90,7 +90,6 @@ unsafe extern "system" fn on_view(
     // SAFETY: set before the slot was changed; the method that was there.
     let original: CreateView =
         unsafe { std::mem::transmute(ORIGINAL_VIEW.load(Ordering::Acquire)) };
-    super::phone_screen::seen(resource, handle);
     super::model_screen::seen(resource, handle);
     for matcher in MATCHERS {
         // SAFETY: the game's resource, description and handle for the call, read only. A panic
@@ -177,6 +176,36 @@ pub(super) fn texture(
     device: &ID3D12Device,
     (width, height): (u32, u32),
 ) -> windows::core::Result<Texture> {
+    Ok(Texture {
+        resource: resource(
+            device,
+            (width, height),
+            DXGI_FORMAT_B8G8R8A8_TYPELESS,
+            D3D12_RESOURCE_FLAG_NONE,
+        )?,
+        width,
+        height,
+        sequence: 0,
+        begun: 0,
+    })
+}
+
+/// One that is drawn on too, in the order of colours the game's own screens have: copies between
+/// the two are of whole textures.
+pub(super) fn screen_texture(
+    device: &ID3D12Device,
+    size: (u32, u32),
+) -> windows::core::Result<ID3D12Resource> {
+    let drawn_on = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
+    resource(device, size, DXGI_FORMAT_R8G8B8A8_TYPELESS, drawn_on)
+}
+
+fn resource(
+    device: &ID3D12Device,
+    (width, height): (u32, u32),
+    format: DXGI_FORMAT,
+    flags: D3D12_RESOURCE_FLAGS,
+) -> windows::core::Result<ID3D12Resource> {
     let mut made: Option<ID3D12Resource> = None;
     // SAFETY: plain creation of a texture.
     unsafe {
@@ -192,11 +221,12 @@ pub(super) fn texture(
                 Height: height,
                 DepthOrArraySize: 1,
                 MipLevels: 1,
-                Format: DXGI_FORMAT_B8G8R8A8_TYPELESS,
+                Format: format,
                 SampleDesc: DXGI_SAMPLE_DESC {
                     Count: 1,
                     Quality: 0,
                 },
+                Flags: flags,
                 ..Default::default()
             },
             D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
@@ -204,11 +234,5 @@ pub(super) fn texture(
             &mut made,
         )?
     };
-    Ok(Texture {
-        resource: made.ok_or_else(windows::core::Error::empty)?,
-        width,
-        height,
-        sequence: 0,
-        begun: 0,
-    })
+    made.ok_or_else(windows::core::Error::empty)
 }

@@ -13,8 +13,8 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT;
 use windows::core::Interface;
 
 use super::Present;
+use super::blit::{picture_view, scissor, viewport};
 use super::device::{Compose, VIEWS};
-use super::draw::{picture_view, scissor, viewport};
 use crate::pages::notice::Panel;
 use crate::pages::opening::Shape;
 
