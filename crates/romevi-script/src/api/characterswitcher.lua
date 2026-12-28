@@ -1,21 +1,25 @@
 -- Copyright (c) 2026 ROME VI and the ROME VI contributors.
 -- SPDX-License-Identifier: MIT
 
--- CharacterSwitcher (3.50): the characters a player may switch to, shown on the key the story
--- uses for its own. The entries alone decide: a player with none has no switcher. The server
--- keeps them (`P.ui`, the server's `switcher.rs`), each under its resource and the id the script
--- gave it, and the game reports a choice by a number of the server's.
+-- `player.CharacterSwitcher` (3.50, PlayerCharacterSwitcher): the characters a player may switch
+-- to, shown on the key the story uses for its own, and the hooks of `CharacterSwitcher`. The
+-- entries alone decide: a player with none has no switcher. The server keeps them (`P.ui`, the
+-- server's `switcher.rs`), each under its resource and the id the script gave it, and the game
+-- reports a choice by a number of the server's.
 --
 -- An id is a string or an integer: it goes to the server as a string with a mark of which it was.
 local api, P = ...
 local type, mathtype, pairs, ipairs, tostring = type, math.type, pairs, ipairs, tostring
 
 local CharacterSwitcher = api.Group('CharacterSwitcher')
+local PlayerCharacterSwitcher = api.Class('PlayerCharacterSwitcher', { var = 'switcher' })
 
 local MAX_ID, MAX_NAME, MAX_LINE = 64, 40, 60
 local FIELDS = { 'id', 'name', 'line', 'skin', 'picture', 'locked', 'current' }
 local CHANGES = { 'name', 'line', 'skin', 'picture', 'locked', 'current' }
 local INTEGER, STRING = 'i', 's'
+
+local switchers = setmetatable({}, { __mode = 'k' })    -- Player -> PlayerCharacterSwitcher
 
 local function ui(where)
     local found = P.ui
@@ -23,9 +27,7 @@ local function ui(where)
     return found
 end
 
-local function playerId(where, player)
-    return api.Arg(where, 1, player, 'Player', 'player').Id
-end
+local function playerId(self) return api.Data(self).player.Id end
 
 local function wireId(where, id)
     if mathtype(id) == 'integer' then return INTEGER .. id end
@@ -59,10 +61,10 @@ local function known(where, what, value, names)
     end
 end
 
--- What `given` says of a character, checked, over what it was (`before`). False takes the line,
--- the skin, the picture or the lock off. The picture comes back beside it: its bytes, '' for none
--- any more, or nil for no change.
-local function character(where, given, before)
+-- What `given` (the call's argument of that number) says of a character, checked, over what it was
+-- (`before`). False takes the line, the skin, the picture or the lock off. The picture comes back
+-- beside it: its bytes, '' for none any more, or nil for no change.
+local function character(where, argument, given, before)
     local out = { name = before.name, line = before.line, skin = before.skin, locked = before.locked }
     if given.name ~= nil or not before.name then
         out.name = text(where, 'name', given.name, 1, MAX_NAME)
@@ -71,7 +73,7 @@ local function character(where, given, before)
         out.line = given.line and text(where, 'line', given.line, 0, MAX_LINE) or nil
     end
     if given.skin ~= nil then
-        out.skin = given.skin and { api.Skin(where, 2, given.skin) } or nil
+        out.skin = given.skin and { api.Skin(where, argument, given.skin) } or nil
     end
     if given.locked == true then
         out.locked = ''
@@ -84,7 +86,7 @@ local function character(where, given, before)
     elseif picture ~= nil and (type(picture) ~= 'string' or picture == '') then
         api.Fail('%s: picture must be the bytes of a PNG file', where)
     end
-    api.Arg(where, 2, given.current, 'boolean?', 'current')
+    api.Arg(where, argument, given.current, 'boolean?', 'current')
     return out, picture
 end
 
@@ -93,14 +95,25 @@ local function done(ok, why)
     return false, why
 end
 
-CharacterSwitcher:Function('Add', function(player, options)
-    local where = 'CharacterSwitcher.Add'
-    local owner = playerId(where, player)
-    known(where, 'argument 2 (character)', options, FIELDS)
+api.Extend('Player'):Property('CharacterSwitcher', function(player)
+    local found = switchers[player]
+    if not found then
+        found = PlayerCharacterSwitcher:New({ player = player })
+        switchers[player] = found
+    end
+    return found
+end)
+
+PlayerCharacterSwitcher:Property('Player', function(self) return api.Data(self).player end)
+
+PlayerCharacterSwitcher:Method('Add', function(self, options)
+    local where = 'switcher:Add'
+    local owner = playerId(self)
+    known(where, 'argument 1 (character)', options, FIELDS)
     local id = wireId(where, options.id)
-    local entry, picture = character(where, options, {})
+    local entry, picture = character(where, 1, options, {})
     if picture == '' then picture = nil end
-    if not player:IsConnected() then return false, 'gone' end
+    if not api.Data(self).player:IsConnected() then return false, 'gone' end
     local ok, why = ui(where).switcherAdd(owner, id, entry, picture)
     if not ok then return false, why end
     if options.current then ui(where).switcherCurrent(owner, id) end
@@ -114,14 +127,14 @@ local function entryOf(where, owner, id)
     end
 end
 
-CharacterSwitcher:Function('Change', function(player, id, changes)
-    local where = 'CharacterSwitcher.Change'
-    local owner = playerId(where, player)
+PlayerCharacterSwitcher:Method('Change', function(self, id, changes)
+    local where = 'switcher:Change'
+    local owner = playerId(self)
     id = wireId(where, id)
-    known(where, 'argument 3 (changes)', changes, CHANGES)
+    known(where, 'argument 2 (changes)', changes, CHANGES)
     local before = entryOf(where, owner, id)
     if not before then return false, 'gone' end
-    local entry, picture = character(where, changes, before)
+    local entry, picture = character(where, 2, changes, before)
     local ok, why = ui(where).switcherChange(owner, id, entry, picture)
     if not ok then return false, why end
     if changes.current then
@@ -132,19 +145,19 @@ CharacterSwitcher:Function('Change', function(player, id, changes)
     return true
 end)
 
-CharacterSwitcher:Function('Remove', function(player, id)
-    local where = 'CharacterSwitcher.Remove'
-    return ui(where).switcherRemove(playerId(where, player), wireId(where, id))
+PlayerCharacterSwitcher:Method('Remove', function(self, id)
+    local where = 'switcher:Remove'
+    return ui(where).switcherRemove(playerId(self), wireId(where, id))
 end)
 
-CharacterSwitcher:Function('Clear', function(player)
-    local where = 'CharacterSwitcher.Clear'
-    return ui(where).switcherRemove(playerId(where, player), nil)
+PlayerCharacterSwitcher:Method('Clear', function(self)
+    local where = 'switcher:Clear'
+    return ui(where).switcherRemove(playerId(self), nil)
 end)
 
-CharacterSwitcher:Function('SetCurrent', function(player, id)
-    local where = 'CharacterSwitcher.SetCurrent'
-    local owner = playerId(where, player)
+PlayerCharacterSwitcher:Method('SetCurrent', function(self, id)
+    local where = 'switcher:SetCurrent'
+    local owner = playerId(self)
     if id ~= nil then id = wireId(where, id) end
     return done(ui(where).switcherCurrent(owner, id))
 end)
@@ -161,51 +174,51 @@ local function shown(entry)
     }
 end
 
-CharacterSwitcher:Function('GetCurrent', function(player)
-    local where = 'CharacterSwitcher.GetCurrent'
-    for _, entry in ipairs(ui(where).switcherEntries(playerId(where, player))) do
+PlayerCharacterSwitcher:Method('GetCurrent', function(self)
+    local where = 'switcher:GetCurrent'
+    for _, entry in ipairs(ui(where).switcherEntries(playerId(self))) do
         if entry.current then return scriptId(entry.id) end
     end
     return nil
 end)
 
-CharacterSwitcher:Function('Get', function(player, id)
-    local where = 'CharacterSwitcher.Get'
-    local owner = playerId(where, player)
+PlayerCharacterSwitcher:Method('Get', function(self, id)
+    local where = 'switcher:Get'
+    local owner = playerId(self)
     local entry = entryOf(where, owner, wireId(where, id))
     return entry and shown(entry) or nil
 end)
 
-CharacterSwitcher:Function('All', function(player)
-    local where = 'CharacterSwitcher.All'
+PlayerCharacterSwitcher:Method('All', function(self)
+    local where = 'switcher:All'
     local list = {}
-    for i, entry in ipairs(ui(where).switcherEntries(playerId(where, player))) do
+    for i, entry in ipairs(ui(where).switcherEntries(playerId(self))) do
         list[i] = shown(entry)
     end
     return list
 end)
 
-CharacterSwitcher:Function('Open', function(player)
-    local where = 'CharacterSwitcher.Open'
-    local owner = playerId(where, player)
-    if not player:IsConnected() then return false, 'gone' end
+PlayerCharacterSwitcher:Method('Open', function(self)
+    local where = 'switcher:Open'
+    local owner = playerId(self)
+    if not api.Data(self).player:IsConnected() then return false, 'gone' end
     return done(ui(where).switcherOpen(owner))
 end)
 
-CharacterSwitcher:Function('Close', function(player)
-    local where = 'CharacterSwitcher.Close'
-    return ui(where).switcherClose(playerId(where, player))
+PlayerCharacterSwitcher:Method('Close', function(self)
+    local where = 'switcher:Close'
+    return ui(where).switcherClose(playerId(self))
 end)
 
-CharacterSwitcher:Function('IsOpen', function(player)
-    local where = 'CharacterSwitcher.IsOpen'
-    local open = ui(where).switcherState(playerId(where, player))
+PlayerCharacterSwitcher:Method('IsOpen', function(self)
+    local where = 'switcher:IsOpen'
+    local open = ui(where).switcherState(playerId(self))
     return open
 end)
 
-CharacterSwitcher:Function('IsSupported', function(player)
-    local where = 'CharacterSwitcher.IsSupported'
-    local _, supported = ui(where).switcherState(playerId(where, player))
+PlayerCharacterSwitcher:Method('IsSupported', function(self)
+    local where = 'switcher:IsSupported'
+    local _, supported = ui(where).switcherState(playerId(self))
     return supported
 end)
 

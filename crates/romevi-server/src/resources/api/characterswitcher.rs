@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's half of `CharacterSwitcher` (`romevi-script/src/api/characterswitcher.lua`): the
+//! The server's half of `player.CharacterSwitcher` (`romevi-script/src/api/characterswitcher.lua`): the
 //! characters a player is offered, added, changed and taken away, and their switcher shown.
 
 use super::player::look::{colours, look};

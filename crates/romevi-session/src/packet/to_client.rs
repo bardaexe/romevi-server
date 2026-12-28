@@ -155,7 +155,7 @@ pub enum ToClient {
     UiSwitcher {
         entries: Vec<crate::gameui::switcher::Entry>,
     },
-    /// Show the switcher (`CharacterSwitcher.Open`), or take it down.
+    /// Show the switcher (`switcher:Open`), or take it down.
     #[serde(rename = "ui.switcher.show")]
     UiSwitcherShow { open: bool },
     /// A picture an entry shows instead of a portrait, once a connection, before the entry.

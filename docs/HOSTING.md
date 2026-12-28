@@ -1433,7 +1433,7 @@ resumes, saves, loads or quits stay as the game has them.
 `examples/resources/[examples]/pause-garage` is a small one.
 
 The key that switches characters in the story shows the characters your resources give a player
-(`CharacterSwitcher`), and does nothing for a player with none; there is no setting for it.
+(`player.CharacterSwitcher`), and does nothing for a player with none; there is no setting for it.
 `examples/resources/[examples]/characters` has three.
 
 ## Discord Rich Presence

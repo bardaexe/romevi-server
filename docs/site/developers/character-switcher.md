@@ -13,19 +13,19 @@ In the story, one key switches between its characters. On a server that key show
 
 ```lua
 Player.OnJoining(function(player)
-    CharacterSwitcher.Add(player, { id = 'maya', name = 'Maya', line = 'Police', skin = mayaSkin })
-    CharacterSwitcher.Add(player, { id = 'leo', name = 'Leo', line = 'Mechanic', skin = leoSkin })
+    player.CharacterSwitcher:Add({ id = 'maya', name = 'Maya', line = 'Police', skin = mayaSkin })
+    player.CharacterSwitcher:Add({ id = 'leo', name = 'Leo', line = 'Mechanic', skin = leoSkin })
 end)
 
 CharacterSwitcher.OnChosen(function(player, id)
     player:SetSkin(id == 'maya' and mayaSkin or leoSkin):Await()
-    CharacterSwitcher.SetCurrent(player, id)
+    player.CharacterSwitcher:SetCurrent(id)
 end)
 ```
 
-There is nothing to turn on. A player with no characters has no switcher: the key does nothing and
-says nothing. With the first one you add it is there, and with the last one you take away it
-closes and is gone.
+Each player has a switcher of their own, `player.CharacterSwitcher`. There is nothing to turn on: a
+player with no characters has none, and the key does nothing and says nothing. With the first one
+you add it is there, and with the last one you take away it closes and is gone.
 
 `examples/resources/[examples]/characters` is a complete small resource with three characters.
 
@@ -44,7 +44,7 @@ the last character is taken away.
 
 ## A character
 
-[`CharacterSwitcher.Add(player, character)`](ref:function/CharacterSwitcher.Add) takes:
+[`player.CharacterSwitcher:Add(character)`](ref:method/PlayerCharacterSwitcher:Add) takes:
 
 | Field | What it is |
 | --- | --- |
@@ -57,15 +57,15 @@ the last character is taken away.
 | `current` | The character the player is now |
 
 A player has at most eight, every resource's together, in the order you add them. Change one with
-[`CharacterSwitcher.Change`](ref:function/CharacterSwitcher.Change), also while the switcher is
+[`player.CharacterSwitcher:Change`](ref:method/PlayerCharacterSwitcher:Change), also while the switcher is
 open; what you leave out stays, and `false` takes a field off:
 
 ```lua
-CharacterSwitcher.Change(player, 'leo', { locked = 'In prison until noon' })
-CharacterSwitcher.Change(player, 'leo', { locked = false })
+player.CharacterSwitcher:Change('leo', { locked = 'In prison until noon' })
+player.CharacterSwitcher:Change('leo', { locked = false })
 ```
 
-A character goes with [`CharacterSwitcher.Remove`](ref:function/CharacterSwitcher.Remove), when
+A character goes with [`player.CharacterSwitcher:Remove`](ref:method/PlayerCharacterSwitcher:Remove), when
 your resource stops, and when the player leaves: add them again when a player joins.
 
 ## The portrait
@@ -79,7 +79,7 @@ Give a `picture` when you want your own instead. It is a PNG of at most 160 KB a
 side; a square one is not stretched:
 
 ```lua
-CharacterSwitcher.Add(player, { id = 'rex', name = 'Rex', picture = Files.Read('rex.png') })
+player.CharacterSwitcher:Add({ id = 'rex', name = 'Rex', picture = Files.Read('rex.png') })
 ```
 
 ## Choosing
@@ -87,7 +87,7 @@ CharacterSwitcher.Add(player, { id = 'rex', name = 'Rex', picture = Files.Read('
 [`CharacterSwitcher.OnChosen`](ref:hook/CharacterSwitcher.OnChosen) tells the resource whose
 character it is, and **nothing else happens**: you change the skin, the place, the money and the
 inventory, whatever a character is on your server. Then mark it with
-[`CharacterSwitcher.SetCurrent`](ref:function/CharacterSwitcher.SetCurrent). The server checks
+[`player.CharacterSwitcher:SetCurrent`](ref:method/PlayerCharacterSwitcher:SetCurrent). The server checks
 every choice against what it offered: a locked, current or removed character is never told to you.
 
 [`CharacterSwitcher.OnClosed`](ref:hook/CharacterSwitcher.OnClosed) says each time it closed, and
@@ -102,7 +102,7 @@ Player.OnJoining(function(player)
     player:SetSpawnHold(true)
     addCharacters(player)
     -- The player's game says it has a switcher as it joins.
-    while player:IsConnected() and not CharacterSwitcher.Open(player) do Thread.Wait(500) end
+    while player:IsConnected() and not player.CharacterSwitcher:Open() do Thread.Wait(500) end
 end)
 
 CharacterSwitcher.OnChosen(function(player, id)
@@ -118,6 +118,6 @@ switcher.
 ## Games without it
 
 A game older than the switcher shows none, and its key does nothing.
-[`CharacterSwitcher.IsSupported(player)`](ref:function/CharacterSwitcher.IsSupported) is false for
-it, and `CharacterSwitcher.Open` answers `false, 'unsupported'`. Characters added for such a player
+[`player.CharacterSwitcher:IsSupported()`](ref:method/PlayerCharacterSwitcher:IsSupported) is false for
+it, and `player.CharacterSwitcher:Open` answers `false, 'unsupported'`. Characters added for such a player
 are kept on the server and never sent.

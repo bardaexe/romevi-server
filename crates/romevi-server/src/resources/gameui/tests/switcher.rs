@@ -12,20 +12,21 @@ use serde_json::{Value, json};
 
 const CHARACTERS: &str = "\
     Command.Register('add', function(player) \
-        seen('add', CharacterSwitcher.Add(player, { id = 'maya', name = 'Maya', line = 'Police', \
+        seen('add', player.CharacterSwitcher:Add({ id = 'maya', name = 'Maya', line = 'Police', \
             skin = { model = 0x1234, pieces = { 5, 6 } }, current = true })) \
-        seen('add', CharacterSwitcher.Add(player, { id = 7, name = 'Leo' })) \
-        seen('add', CharacterSwitcher.Add(player, { id = 7, name = 'Leo' })) end) \
+        seen('add', player.CharacterSwitcher:Add({ id = 7, name = 'Leo' })) \
+        seen('add', player.CharacterSwitcher:Add({ id = 7, name = 'Leo' })) end) \
     Command.Register('lock', function(player) \
-        seen('lock', CharacterSwitcher.Change(player, 'maya', { locked = 'In prison', current = false })) end) \
+        seen('lock', player.CharacterSwitcher:Change('maya', { locked = 'In prison', current = false })) end) \
     Command.Register('read', function(player) \
-        local maya = CharacterSwitcher.Get(player, 'maya') \
+        local maya = player.CharacterSwitcher:Get('maya') \
         seen('read', maya.name, maya.line, maya.skin.pieces[2], maya.locked, maya.current, \
-            #CharacterSwitcher.All(player), CharacterSwitcher.GetCurrent(player)) end) \
-    Command.Register('open', function(player) seen('open', CharacterSwitcher.Open(player)) end) \
+            #player.CharacterSwitcher:All(), player.CharacterSwitcher:GetCurrent()) end) \
+    Command.Register('open', function(player) seen('open', player.CharacterSwitcher:Open()) end) \
     Command.Register('wrong', function(player) \
+        local switcher = player.CharacterSwitcher \
         for _, character in ipairs({ { name = 'No id' }, { id = 1 }, { id = 1, name = 'A', look = 1 } }) do \
-            seen('wrong', select(2, pcall(CharacterSwitcher.Add, player, character))) end end) \
+            seen('wrong', select(2, pcall(switcher.Add, switcher, character))) end end) \
     CharacterSwitcher.OnChosen(function(player, id) seen('chosen', player.Id, id) end) \
     CharacterSwitcher.OnClosed(function(player, reason) seen('closed', player.Id, reason) end) ";
 

@@ -25,7 +25,7 @@ end
 -- A player's characters are kept until they leave: offered once, as they join.
 Player.OnJoining(function(player)
     for _, character in ipairs(CHARACTERS) do
-        CharacterSwitcher.Add(player, {
+        player.CharacterSwitcher:Add({
             id = character.id,
             name = character.name,
             line = character.line,
@@ -36,17 +36,17 @@ end)
 
 CharacterSwitcher.OnChosen(function(player, id)
     player:SetSkin(skins[id]):Then(function(result)
-        if result.made then CharacterSwitcher.SetCurrent(player, id) end
+        if result.made then player.CharacterSwitcher:SetCurrent(id) end
     end, function() end)
 end)
 
 Command.Register('characters', function(player)
-    local opened, why = CharacterSwitcher.Open(player)
+    local opened, why = player.CharacterSwitcher:Open()
     if not opened then player:Notify('The switcher did not open: ' .. why) end
 end, { help = 'Switch to another character' })
 
 Command.Register('jail', function(player, args)
-    local character = CharacterSwitcher.Get(player, args[1] or 'leo')
+    local character = player.CharacterSwitcher:Get(args[1] or 'leo')
     if not character then return player:Notify('There is no such character') end
-    CharacterSwitcher.Change(player, character.id, { locked = not character.locked and 'In prison' })
+    player.CharacterSwitcher:Change(character.id, { locked = not character.locked and 'In prison' })
 end, { help = 'Lock a character, or open it again: /jail <id>' })

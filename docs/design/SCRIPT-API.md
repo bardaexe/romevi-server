@@ -2187,19 +2187,20 @@ of the resource's voice recordings through the voice relay, as a speaker no play
 `VoicePlayback.OnEnded(fn(playback, reason))` (`finished`, `stopped`, `missing`). At most 16 on
 the server and 4 a listener.
 
-### 3.50 `CharacterSwitcher`
+### 3.50 `PlayerCharacterSwitcher` and `CharacterSwitcher`
 
-The characters a player may switch to, on the story's own key. **New**, protocol 42 (older games have
-none and are never sent it: `IsSupported` is false). A group, not a class: an entry is only words, a
-skin and an id of the script's. No setting: a player with no entries has no switcher.
+The characters a player may switch to, on the story's own key: `player.CharacterSwitcher`, as
+`player.Phone` is their phone. **New**, protocol 42 (older games have none and are never sent it:
+`IsSupported` is false). An entry is no object: it is only words, a skin and an id of the script's.
+No setting: a player with no entries has no switcher.
 
-- `CharacterSwitcher.Add(player, { id, name, line, skin, picture, locked, current })`: `true`, or
-  `false` and `'exists'`, `'limit'` (eight a player), `'not-png'`, `'too-large'` or `'gone'`.
-  `Change(player, id, changes)` (false takes a field off), `Remove(player, id)`, `Clear(player)`,
-  `Get(player, id)`, `All(player)`, `SetCurrent(player, id)`, `GetCurrent(player)`.
-- `Open(player)`, `Close(player)`, `IsOpen(player)`, `IsSupported(player)`.
-- `CharacterSwitcher.OnChosen(fn(player, id))`, to the entry's resource alone; it changes nothing by
-  itself. `CharacterSwitcher.OnClosed(fn(player, reason))`.
+- `switcher:Add({ id, name, line, skin, picture, locked, current })`: `true`, or `false` and
+  `'exists'`, `'limit'` (eight a player), `'not-png'`, `'too-large'` or `'gone'`.
+  `:Change(id, changes)` (false takes a field off), `:Remove(id)`, `:Clear()`, `:Get(id)`, `:All()`,
+  `:SetCurrent(id)`, `:GetCurrent()`.
+- `:Open()`, `:Close()`, `:IsOpen()`, `:IsSupported()`, `.Player`.
+- For all players, in the group: `CharacterSwitcher.OnChosen(fn(player, id))`, to the entry's resource
+  alone; it changes nothing by itself. `CharacterSwitcher.OnClosed(fn(player, reason))`.
 
 The portrait is made by the player's own game of the entry's skin; no picture leaves their PC.
 
