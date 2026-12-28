@@ -165,7 +165,7 @@ ped-config-flags	162
 ped-config-flags	163			
 ped-config-flags	164	PCF_GiveAmbientDefaultTaskIfMissionPed	proven	
 ped-config-flags	165	PCF_DisableCounterAttacks	proven	
-ped-config-flags	166	AFCowardly	concluded	
+ped-config-flags	166			
 ped-config-flags	167			
 ped-config-flags	168	PCF_DontConfrontCriminal	proven	
 ped-config-flags	169	PCF_DisablePickups	proven	
@@ -593,7 +593,7 @@ ped-config-flags	590
 ped-config-flags	591			
 ped-config-flags	592			
 ped-config-flags	593			
-ped-config-flags	594	HCLate	concluded	
+ped-config-flags	594			
 ped-config-flags	595			
 ped-config-flags	596			
 ped-config-flags	597			
@@ -1036,7 +1036,7 @@ ped-config-flags	1033
 ped-config-flags	1034			
 ped-config-flags	1035			
 ped-config-flags	1036			
-ped-config-flags	1037	BeenTasksPcf	concluded	
+ped-config-flags	1037			
 ped-config-flags	1038			
 ped-config-flags	1039			
 ped-config-flags	1040			
@@ -1295,7 +1295,7 @@ ped-reset-flags	176
 ped-reset-flags	177			
 ped-reset-flags	178			
 ped-reset-flags	179			
-ped-reset-flags	180	BUSHESConnecting	concluded	
+ped-reset-flags	180			
 ped-reset-flags	181	CPED_RESET_FLAG_ClearLockonTarget	proven	
 ped-reset-flags	182	CPED_RESET_FLAG_BlockWeaponFire	proven	
 ped-reset-flags	183			
@@ -1310,7 +1310,7 @@ combat-attributes	0	Invalid	proven
 combat-attributes	1			
 combat-attributes	2			
 combat-attributes	3	EnableShootOneHandedGunOutOfHand	proven	
-combat-attributes	4	CompanionCircle	concluded	
+combat-attributes	4			
 combat-attributes	5			
 combat-attributes	6			
 combat-attributes	7	AlwaysFight	concluded	
@@ -1400,7 +1400,7 @@ combat-attributes	90	QuitWhenTargetFleesInteractionFight	proven
 combat-attributes	91			
 combat-attributes	92			
 combat-attributes	93			
-combat-attributes	94	FORMATIONRobbing	concluded	
+combat-attributes	94			
 combat-attributes	95			
 combat-attributes	96			
 combat-attributes	97			
@@ -1448,7 +1448,7 @@ combat-attributes	138	DisableCombatGestures	concluded
 combat-attributes	139			
 combat-attributes	140	HeliFleeFromRapidGunShots	proven	
 combat-attributes	141	DisableFleeFromMeleeArmedTargetIfNotMeleeArmed	proven	
-combat-attributes	142	WALLACE8	concluded	
+combat-attributes	142			
 combat-attributes	143	DisableMovingThroughDoorwaySpeedAdjustment	proven	
 combat-attributes	144	AllowFleeAsAmbientBoatOwner	proven	
 combat-attributes	145	FleeIfAmbientAndInDifferentInteriorThanTarget	proven	
@@ -1901,7 +1901,7 @@ animal-tuning-numbers	71
 animal-tuning-numbers	72			
 animal-tuning-numbers	73			
 animal-tuning-numbers	74			
-animal-tuning-numbers	75	RegionFinished	concluded	
+animal-tuning-numbers	75			
 animal-tuning-numbers	76			
 animal-tuning-numbers	77			
 animal-tuning-numbers	78			
@@ -2175,6 +2175,23 @@ carrying-flags	57	ExtraLargeCarriable	concluded
 carrying-flags	58			
 carrying-flags	59			
 carrying-flags	60			
+carrying-flag-bits	0	CanBeHogtied	proven	
+carrying-flag-bits	1	CanBeCarriedOnFoot	proven	
+carrying-flag-bits	2	CanBeCarriedOnMount	proven	
+carrying-flag-bits	3	CanBeDropped	proven	
+carrying-flag-bits	4	CanBeCarriedWhenDead	proven	
+carrying-flag-bits	5	CanBeAttackedByAIWhenPerformingACarryAction	proven	
+carrying-flag-bits	6	CanCarryAnything	proven	
+carrying-flag-bits	7	CanBeCarriedByRiderOnMount	proven	
+carrying-flag-bits	8	CanBeCarriedByHumanAI	proven	
+carrying-flag-bits	9	CanBeTargetedWhenCarriableOrTransitioningToCarriable	proven	
+carrying-flag-bits	10	CanBePlacedOnMount	proven	
+carrying-flag-bits	11			
+carrying-flag-bits	12	CanBeCarriedWhenDeadIfAmbient	proven	
+carrying-flag-bits	13			
+carrying-flag-bits	14			
+carrying-flag-bits	15	ForceAllowWarpToSafeGroundLocation	proven	
+carrying-flag-bits	16	CleanUpWhenNotCarried	proven	
 looting-flags	0	CanBeLongLooted	proven	
 looting-flags	1	CanBeQuickLooted	proven	
 looting-flags	2	CanLongLootTargets	proven	
@@ -2578,7 +2595,7 @@ script-tasks	186	SCRIPT_TASK_SWAP_WEAPON	proven
 script-tasks	187	SCRIPT_TASK_TURN_PED_TO_FACE_COORD	proven	
 script-tasks	188	SCRIPT_TASK_TURN_PED_TO_FACE_ENTITY	proven	
 script-tasks	189	SCRIPT_TASK_TURN_TO_FACE_CLOSEST_PED	proven	
-script-tasks	190	COINS27	concluded	
+script-tasks	190			
 script-tasks	191	SCRIPT_TASK_USE_NEAREST_SCENARIO_CHAIN_TO_POS	proven	
 script-tasks	192	SCRIPT_TASK_USE_NEAREST_SCENARIO_TO_POS	proven	
 script-tasks	193	SCRIPT_TASK_USE_NEAREST_TRAIN_SCENARIO_TO_POS	proven	
@@ -2785,6 +2802,27 @@ flee-flags	35
 flee-flags	36	PreferPavements	concluded	
 flee-flags	37			
 flee-flags	38			
+flee-reasons	0	NervousRetreat	proven	
+flee-reasons	1	AnnoyedRetreat	proven	
+flee-reasons	2	StormAway	concluded	
+flee-reasons	3			
+flee-reasons	4	PotentialThreat	proven	
+flee-reasons	5	MajorThreat	proven	
+flee-reasons	6			
+flee-reasons	7			
+flee-reasons	8	ClearTheArea	proven	
+flee-reasons	9	MortallyInjured	proven	
+flee-reasons	10	DownedRetreat	concluded	
+flee-reasons	11	CalmRetreat	proven	
+flee-reasons	12	InjuredRider	proven	
+flee-reasons	13	IntimidatedRetreat	proven	
+flee-reasons	14	HorseTamingQuick	proven	
+flee-reasons	15	HorseTamingSlow	proven	
+flee-reasons	16	StolenVehicleRetreat	proven	
+flee-reasons	17	CautiousRetreat	proven	
+flee-reasons	18	EvadeLaw	concluded	
+flee-reasons	19	HostageEscape	concluded	
+flee-reasons	20	None	proven	
 clear-area-flags	0	AS_CLEAR_FLAG_PROJECTILES	proven	
 clear-area-flags	1	AS_CLEAR_FLAG_PICKUPS	proven	
 clear-area-flags	2	AS_CLEAR_FLAG_PICKUPS_LOW_PRIORITY	proven	
@@ -2860,7 +2898,7 @@ prompt-attributes	36
 prompt-attributes	37	kPromptAttrib_ManualResolved	proven	
 prompt-attributes	38			
 prompt-attributes	39			
-prompt-attributes	40	COVSTATUSDOF	concluded	
+prompt-attributes	40			
 prompt-attributes	41			
 prompt-attributes	42			
 prompt-attributes	43	kPromptAttrib_AssumeCollisionDelay	proven	
@@ -2923,11 +2961,13 @@ controls	34	INPUT_EMOTES_MANAGE	proven
 controls	35	INPUT_EMOTES_SLOT_NAV_NEXT	proven	
 controls	36	INPUT_SELECT_NEXT_WEAPON	proven	
 controls	37	INPUT_SELECT_PREV_WEAPON	proven	
+controls	38	INPUT_SKIP_SEQUENCE	proven	
 controls	39	INPUT_SKIP_CUTSCENE	proven	
 controls	40	INPUT_CHARACTER_WHEEL	proven	
 controls	41	INPUT_SWITCH_CHARACTER	proven	
 controls	42	INPUT_SHOW_SWITCH_CHARACTER	proven	
 controls	43	INPUT_SWITCH_CHARACTER_ALT	proven	
+controls	44	INPUT_VEHICLE_CALLOUT	proven	
 controls	45	INPUT_MULTIPLAYER_INFO	proven	
 controls	46	INPUT_VIEWFINDER_ENTER	proven	
 controls	47	INPUT_VIEWFINDER_TAKE_PHOTO	proven	
@@ -2936,12 +2976,18 @@ controls	49	INPUT_JUMP	proven
 controls	50	INPUT_ENTER	proven	
 controls	51	INPUT_ATTACK	proven	
 controls	52	INPUT_AIM	proven	
+controls	53	INPUT_DRAW_WEAPON	proven	
+controls	54	INPUT_CONCEAL_WEAPON	proven	
 controls	55	INPUT_LOOK_BEHIND	proven	
 controls	56	INPUT_PHONE	proven	
+controls	57	INPUT_PHONE_RESPOND	proven	
 controls	58	INPUT_PHONE_CAMERA_TAP	proven	
 controls	59	INPUT_SPECIAL_ABILITY	proven	
 controls	60	INPUT_SPECIAL_ABILITY_ACTION	proven	
 controls	61	INPUT_AMBIENT_INSPECT	proven	
+controls	62	INPUT_PING	proven	
+controls	63	INPUT_PING_SP	proven	
+controls	64	INPUT_PING_REMOVE_OBJECTIVE	proven	
 controls	65	INPUT_MOVE_LR	proven	
 controls	66	INPUT_MOVE_UD	proven	
 controls	67	INPUT_MOVE_UP_ONLY	proven	
@@ -2953,6 +2999,7 @@ controls	72	INPUT_TOGGLE_HOLSTER	proven
 controls	73	INPUT_VEH_TOGGLE_HOLSTER	proven	
 controls	74	INPUT_OPEN_WHEEL_MENU	proven	
 controls	75	INPUT_OPEN_VEHICLE_TRUNK_MENU	proven	
+controls	76	INPUT_QUICK_SWAP_WEAPON	proven	
 controls	77	INPUT_PICKUP	proven	
 controls	78	INPUT_IGNITE	proven	
 controls	79	INPUT_SNIPER_ZOOM	proven	
@@ -2972,6 +3019,7 @@ controls	92	INPUT_HUD_SPECIAL	proven
 controls	93	INPUT_ARREST	proven	
 controls	95	INPUT_ACCURATE_AIM	proven	
 controls	96	INPUT_SWITCH_SHOULDER	proven	
+controls	97	INPUT_ITEM_HAND_SWAP	proven	
 controls	98	INPUT_IRON_SIGHT	proven	
 controls	99	INPUT_AIM_IN_AIR	proven	
 controls	100	INPUT_SWITCH_FIRING_MODE	proven	
@@ -2992,16 +3040,24 @@ controls	114	INPUT_INSPECT_ZOOM	proven
 controls	115	INPUT_ITEM_INSPECT_ZOOM	proven	
 controls	116	INPUT_INSPECT_LR	proven	
 controls	117	INPUT_INSPECT_UD	proven	
+controls	118	INPUT_THROWABLE_TOGGLE_OVER_UNDER	proven	
+controls	119	INPUT_THROWABLE_INCREASE_THROW_SPEED	proven	
+controls	120	INPUT_THROWABLE_DECREASE_THROW_SPEED	proven	
+controls	121	INPUT_THROWABLE_ACTION	proven	
 controls	122	INPUT_DYNAMIC_SCENARIO	proven	
+controls	123	INPUT_DYNAMIC_REST_SCENARIO	proven	
 controls	124	INPUT_PLAYER_MENU	proven	
+controls	125	INPUT_PLAYER_TASKLOG	proven	
 controls	126	INPUT_OPEN_EMOTE_WHEEL	proven	
 controls	127	INPUT_EMOTE_GROUP_LINK	proven	
 controls	128	INPUT_EMOTE_GROUP_LINK_HORSE	proven	
 controls	129	INPUT_REVEAL_HUD	proven	
 controls	130	INPUT_SELECT_RADAR_MODE	proven	
+controls	131	INPUT_MAINTAIN_RADAR_MODE	proven	
 controls	132	INPUT_SIMPLE_RADAR	proven	
 controls	133	INPUT_EXPAND_RADAR	proven	
 controls	134	INPUT_REGULAR_RADAR	proven	
+controls	135	INPUT_TOGGLE_HAND_HOLD	proven	
 controls	136	INPUT_SURRENDER	proven	
 controls	137	INPUT_STOP_LEADING_ANIMAL	proven	
 controls	138	INPUT_CINEMATIC_CAM	proven	
@@ -3038,6 +3094,7 @@ controls	168	INPUT_VEH_HEADLIGHT	proven
 controls	169	INPUT_VEH_EXIT	proven	
 controls	170	INPUT_VEH_HANDBRAKE	proven	
 controls	171	INPUT_VEH_HANDBRAKE_ALT	proven	
+controls	172	INPUT_VEH_AUTODRIVE_TOGGLE	proven	
 controls	173	INPUT_VEH_NEXT_RADIO	proven	
 controls	174	INPUT_VEH_PREV_RADIO	proven	
 controls	175	INPUT_VEH_NEXT_RADIO_TRACK	proven	
@@ -3062,17 +3119,27 @@ controls	193	INPUT_VEH_GRAPPLING_HOOK	proven
 controls	194	INPUT_VEH_SHUFFLE	proven	
 controls	195	INPUT_VEH_TRAVERSAL	proven	
 controls	196	INPUT_VEH_TRANSITION	proven	
+controls	197	INPUT_VEH_TOGGLE_EXTERIOR	proven	
 controls	198	INPUT_VEH_DROP_PROJECTILE	proven	
 controls	199	INPUT_VEH_MOUSE_CONTROL_OVERRIDE	proven	
+controls	200	INPUT_VEH_QUICK_ABILITY_TAP	proven	
+controls	201	INPUT_VEH_QUICK_ABILITY_HOLD	proven	
+controls	202	INPUT_VEH_QUICK_ABILITY_HOLD_DELAYED	proven	
+controls	203	INPUT_VEH_QUICK_ABILITY_HOLD_TRIGGER	proven	
 controls	204	INPUT_VEHICLE_MENU_RUP	proven	
 controls	205	INPUT_VEHICLE_MENU_RDOWN	proven	
 controls	206	INPUT_VEHICLE_MENU_RLEFT	proven	
 controls	207	INPUT_VEHICLE_MENU_RRIGHT	proven	
 controls	208	INPUT_VEHICLE_MELEE	proven	
 controls	209	INPUT_VEH_DETACH	proven	
+controls	210	INPUT_VEH_TOGGLE_HOOK_ATTACH	proven	
 controls	211	INPUT_VEH_SMASH_WINDOW	proven	
+controls	212	INPUT_VEH_SLIM_JIM_ABORT	proven	
 controls	213	INPUT_VEH_RAPPEL	proven	
 controls	214	INPUT_VEH_ABORT	proven	
+controls	215	INPUT_VEH_TRAIN_DECOUPLE	proven	
+controls	216	INPUT_VEH_PUBLIC_TRANSPORT_EMERGENCY_STOP_ON_DOOR	proven	
+controls	217	INPUT_VEH_PUBLIC_TRANSPORT_PRY_OPEN_ON_DOOR	proven	
 controls	218	INPUT_VEH_FLY_ROLL_LR	proven	
 controls	219	INPUT_VEH_FLY_ROLL_LEFT_ONLY	proven	
 controls	220	INPUT_VEH_FLY_ROLL_RIGHT_ONLY	proven	
@@ -3097,6 +3164,7 @@ controls	238	INPUT_VEH_FLY_ATTACK_CAMERA	proven
 controls	239	INPUT_VEH_FLY_MOUSE_CONTROL_OVERRIDE	proven	
 controls	240	INPUT_VEH_SUB_MOUSE_CONTROL_OVERRIDE	proven	
 controls	241	INPUT_VEH_HELI_AIM	proven	
+controls	242	INPUT_VEH_HELI_STRAFE	proven	
 controls	243	INPUT_VEH_SUB_TURN_LR	proven	
 controls	244	INPUT_VEH_SUB_TURN_LEFT_ONLY	proven	
 controls	245	INPUT_VEH_SUB_TURN_RIGHT_ONLY	proven	
@@ -3115,6 +3183,7 @@ controls	257	INPUT_VEH_PUSHBIKE_SPRINT	proven
 controls	258	INPUT_VEH_PUSHBIKE_SPRINT_ALT	proven	
 controls	259	INPUT_VEH_PUSHBIKE_FRONT_BRAKE	proven	
 controls	260	INPUT_VEH_PUSHBIKE_REAR_BRAKE	proven	
+controls	261	INPUT_VEH_PUSHBIKE_BELL	proven	
 controls	262	INPUT_VEH_PUSHBIKE_JUMP	proven	
 controls	263	INPUT_VEH_DRAFT_MOVE_UD	proven	
 controls	264	INPUT_VEH_DRAFT_TURN_LR	proven	
@@ -3131,9 +3200,18 @@ controls	274	INPUT_VEH_BOAT_TURN_LR	proven
 controls	275	INPUT_VEH_BOAT_TURN_LEFT_ONLY	proven	
 controls	276	INPUT_VEH_BOAT_TURN_RIGHT_ONLY	proven	
 controls	277	INPUT_VEH_BOAT_ACCELERATE	proven	
+controls	278	INPUT_VEH_OAR_DRIVEN_BOAT_ACCELERATE	proven	
+controls	279	INPUT_VEH_OAR_DRIVEN_BOAT_SPRINT	proven	
 controls	280	INPUT_VEH_BOAT_BRAKE	proven	
 controls	281	INPUT_VEH_BOAT_AIM	proven	
 controls	282	INPUT_VEH_BOAT_ATTACK	proven	
+controls	283	INPUT_VEH_DOCK	proven	
+controls	284	INPUT_VEH_UNDOCK	proven	
+controls	285	INPUT_VEH_UNDOCK_FROM_ACCELERATE	proven	
+controls	286	INPUT_VEH_UNDOCK_FROM_REVERSE	proven	
+controls	287	INPUT_VEH_BOAT_STRAFE	proven	
+controls	288	INPUT_VEH_BOAT_STRAFE_LEFT	proven	
+controls	289	INPUT_VEH_BOAT_STRAFE_RIGHT	proven	
 controls	290	INPUT_VEH_CAR_TURN_LR	proven	
 controls	291	INPUT_VEH_CAR_TURN_LEFT_ONLY	proven	
 controls	292	INPUT_VEH_CAR_TURN_RIGHT_ONLY	proven	
@@ -3142,12 +3220,21 @@ controls	294	INPUT_VEH_CAR_BRAKE	proven
 controls	295	INPUT_VEH_CAR_AIM	proven	
 controls	296	INPUT_VEH_CAR_ATTACK	proven	
 controls	297	INPUT_VEH_CAR_BOOST	proven	
+controls	298	INPUT_VEH_DRIVE_ASSIST	proven	
+controls	299	INPUT_VEH_COUNTER_JACKING	proven	
 controls	300	INPUT_VEH_HANDCART_ACCELERATE	proven	
 controls	301	INPUT_VEH_HANDCART_BRAKE	proven	
+controls	302	INPUT_VEH_WHEELCHAIR_ACCELERATE	proven	
+controls	303	INPUT_VEH_WHEELCHAIR_HANDBRAKE	proven	
+controls	304	INPUT_VEH_ARTICULATED_ARM_STICK	proven	
+controls	305	INPUT_VEH_ARTICULATED_ARM_ATTACHMENT	proven	
+controls	306	INPUT_VEH_ARTICULATED_ARM_MOVE_UD	proven	
+controls	307	INPUT_MELEE_STRAFE	proven	
 controls	308	INPUT_MELEE_ATTACK_HOLD_ON	proven	
 controls	309	INPUT_MELEE_ATTACK	proven	
 controls	310	INPUT_MELEE_ATTACK_LIGHT	proven	
 controls	311	INPUT_MELEE_ATTACK_HEAVY	proven	
+controls	312	INPUT_MELEE_ATTACK_COMBO	proven	
 controls	313	INPUT_MELEE_FIRE	proven	
 controls	314	INPUT_MELEE_FIRE_HOLD_ON	proven	
 controls	315	INPUT_MELEE_BLOCK	proven	
@@ -3165,6 +3252,11 @@ controls	326	INPUT_MELEE_GRAPPLE_MOVE_UP	proven
 controls	327	INPUT_MELEE_GRAPPLE_MOVE_DOWN	proven	
 controls	328	INPUT_MELEE_GRAPPLE_MOVE_LEFT	proven	
 controls	329	INPUT_MELEE_GRAPPLE_MOVE_RIGHT	proven	
+controls	330	INPUT_MELEE_STANCE_LEFT	proven	
+controls	331	INPUT_MELEE_STANCE_RIGHT	proven	
+controls	332	INPUT_MELEE_STANCE_UD	proven	
+controls	333	INPUT_MELEE_STANCE_UP	proven	
+controls	334	INPUT_MELEE_STANCE_DOWN	proven	
 controls	335	INPUT_PARACHUTE_DEPLOY	proven	
 controls	336	INPUT_PARACHUTE_DETACH	proven	
 controls	337	INPUT_PARACHUTE_TURN_LR	proven	
@@ -3179,6 +3271,17 @@ controls	345	INPUT_PARACHUTE_SMOKE	proven
 controls	346	INPUT_PARACHUTE_PRECISION_LANDING	proven	
 controls	347	INPUT_PARACHUTE_TOGGLE_HOLSTER	proven	
 controls	348	INPUT_PARACHUTE_ATTACK	proven	
+controls	351	INPUT_LOCKPICK_LEFT_LR	proven	
+controls	352	INPUT_LOCKPICK_LEFT_UD	proven	
+controls	353	INPUT_LOCKPICK_RIGHT_LR	proven	
+controls	354	INPUT_LOCKPICK_RIGHT_UD	proven	
+controls	355	INPUT_LOCKPICK_L3	proven	
+controls	356	INPUT_LOCKPICK_R3	proven	
+controls	357	INPUT_SNAPGUN_LR	proven	
+controls	358	INPUT_SNAPGUN_UD	proven	
+controls	359	INPUT_STUNT_JUMP_RETRY	proven	
+controls	360	INPUT_STUNT_JUMP_AUTO_START	proven	
+controls	361	INPUT_STUNT_JUMP_CANCEL_CINEMATIC_CAMERA	proven	
 controls	362	INPUT_MAP	proven	
 controls	363	INPUT_NEXT_CAMERA_ALT	proven	
 controls	364	INPUT_SELECT_WEAPON_UNARMED	proven	
@@ -3344,6 +3447,7 @@ controls	523	INPUT_MAP_MENU_LS	proven
 controls	524	INPUT_MAP_MENU_RS	proven	
 controls	525	INPUT_MAP_MENU_SELECT	proven	
 controls	526	INPUT_MAP_POI	proven	
+controls	527	INPUT_POI_CARD_CONTEXTUAL	proven	
 controls	528	INPUT_INTERACT_LOCKON	proven	
 controls	529	INPUT_INTERACT_LOCKON_TOGGLE	proven	
 controls	530	INPUT_INTERACT_LOCKON_CONTEXT_TOGGLE	proven	
@@ -3365,6 +3469,7 @@ controls	545	INPUT_INTERACT_LOCKON_TRACK_ANIMAL	proven
 controls	546	INPUT_INTERACT_LOCKON_TARGET_INFO	proven	
 controls	547	INPUT_INTERACT_LOCKON_STUDY_BINOCULARS	proven	
 controls	548	INPUT_INTERACT_WILD_ANIMAL	proven	
+controls	549	INPUT_INTERACT_MIDDLE_FINGER	proven	
 controls	550	INPUT_EMOTE_ACTION	proven	
 controls	551	INPUT_EMOTE_TAUNT	proven	
 controls	552	INPUT_EMOTE_GREET	proven	
@@ -3376,6 +3481,8 @@ controls	557	INPUT_EMOTE_TWIRL_GUN_VAR_B	proven
 controls	558	INPUT_EMOTE_TWIRL_GUN_VAR_C	proven	
 controls	559	INPUT_EMOTE_TWIRL_GUN_VAR_D	proven	
 controls	560	INPUT_QUICK_EQUIP_ITEM	proven	
+controls	561	INPUT_DOWNED_SELF_REVIVE	proven	
+controls	562	INPUT_DOWNED_SELF_SUICIDE	proven	
 controls	563	INPUT_CURSOR_ACCEPT_DOUBLE_CLICK	proven	
 controls	564	INPUT_CURSOR_ACCEPT_HOLD	proven	
 controls	565	INPUT_CURSOR_ACCEPT	proven	
@@ -3427,6 +3534,7 @@ controls	610	INPUT_SHOP_CHANGE_CURRENCY	proven
 controls	611	INPUT_QUICK_USE_ITEM	proven	
 controls	612	INPUT_QUICK_USE_ITEM_ALT	proven	
 controls	613	INPUT_PROMPT_PAGE_NEXT	proven	
+controls	614	INPUT_CONSUMABLE_INFO_CARD	proven	
 controls	615	INPUT_FRONTEND_TOUCH_ZOOM_FACTOR	proven	
 controls	616	INPUT_FRONTEND_TOUCH_ZOOM_X	proven	
 controls	617	INPUT_FRONTEND_TOUCH_ZOOM_Y	proven	
@@ -3452,7 +3560,18 @@ controls	636	INPUT_MULTIPLAYER_DEAD_SWITCH_RESPAWN	proven
 controls	637	INPUT_MULTIPLAYER_RACE_RESPAWN	proven	
 controls	638	INPUT_MULTIPLAYER_RACE_QUIT	proven	
 controls	639	INPUT_MULTIPLAYER_LEADERBOARD_SCROLL_UD	proven	
+controls	640	INPUT_SPORTS_ALTERNATE_ATTACK	proven	
+controls	641	INPUT_SPORTS_DETAIL_SIGHT	proven	
+controls	642	INPUT_SPORTS_LEFT_AXIS_X	proven	
+controls	643	INPUT_SPORTS_LEFT_AXIS_Y	proven	
+controls	644	INPUT_SPORTS_RIGHT_AXIS_X	proven	
+controls	645	INPUT_SPORTS_RIGHT_AXIS_Y	proven	
+controls	646	INPUT_SPORTS_DETAIL_SIGHT_ALT_POS	proven	
+controls	647	INPUT_SPORTS_DETAIL_SIGHT_ALT_NEG	proven	
+controls	648	INPUT_CATCH	proven	
+controls	649	INPUT_CATCH_HOLD	proven	
 controls	650	INPUT_MINIGAME_QUIT	proven	
+controls	651	INPUT_MINIGAME_RETRY	proven	
 controls	652	INPUT_MINIGAME_FISHING_RESET_CAST	proven	
 controls	653	INPUT_MINIGAME_FISHING_RELEASE_FISH	proven	
 controls	654	INPUT_MINIGAME_FISHING_KEEP_FISH	proven	
@@ -3470,6 +3589,7 @@ controls	665	INPUT_MINIGAME_FISHING_REEL_SPEED_DOWN	proven
 controls	666	INPUT_MINIGAME_FISHING_REEL_SPEED_AXIS	proven	
 controls	667	INPUT_MINIGAME_FISHING_MANUAL_REEL_IN	proven	
 controls	668	INPUT_MINIGAME_FISHING_MANUAL_REEL_OUT_MODIFER	proven	
+controls	669	INPUT_MINIGAME_FISHING_CHANGE_LURE	proven	
 controls	670	INPUT_FEED_MESSAGE_ACCEPT	proven	
 controls	671	INPUT_FEED_MESSAGE_BACK	proven	
 controls	672	INPUT_FEED_MESSAGE_X	proven	
@@ -3477,9 +3597,24 @@ controls	673	INPUT_FEED_MESSAGE_Y	proven
 controls	674	INPUT_FEED_MESSAGE_START	proven	
 controls	675	INPUT_PC_FREE_LOOK	proven	
 controls	676	INPUT_FRONTEND_KEYMAPPING_CANCEL	proven	
-controls	677	ACTION_INTERACT	concluded	
-controls	679	ACTION_INTERACT_HOLD	concluded	
-controls	690	ACTION_INTERACT_AIM	concluded	
+controls	677	ACTION_INTERACT	proven	
+controls	678	ACTION_INTERACT_ALTERNATIVE	proven	
+controls	679	ACTION_INTERACT_HOLD	proven	
+controls	680	ACTION_INTERACT_ALTERNATIVE_HOLD	proven	
+controls	681	ACTION_DISCARD	proven	
+controls	682	ACTION_DISCARD_HOLD	proven	
+controls	683	ACTION_DISCARD_ALT	proven	
+controls	684	ACTION_CAMERA_ZOOM	proven	
+controls	687	ACTION_POI_CAM_HINT	proven	
+controls	688	ACTION_POI_WAYPOINT	proven	
+controls	689	ACTION_DISCARD_THROW	proven	
+controls	690	ACTION_INTERACT_AIM	proven	
+controls	691	ACTION_VEH_SECURITY	proven	
+controls	692	ACTION_ITEM_INTERACTION	proven	
+controls	693	ACTION_ITEM_INTERACTION_VEH	proven	
+controls	694	ACTION_VEH_ACCESS_TRUNK	proven	
+controls	695	ACTION_VEH_ACCESS_TRUNK_STORAGE	proven	
+controls	696	ACTION_VEH_CLOSE_TRUNK	proven	
 controls	697	INPUT_SCRIPT_LEFT_AXIS_X	proven	
 controls	698	INPUT_SCRIPT_LEFT_AXIS_Y	proven	
 controls	699	INPUT_SCRIPT_RIGHT_AXIS_X	proven	
@@ -3503,20 +3638,58 @@ controls	716	INPUT_SCRIPTED_FLY_UD	proven
 controls	717	INPUT_SCRIPTED_FLY_LR	proven	
 controls	718	INPUT_SCRIPTED_FLY_ZUP	proven	
 controls	719	INPUT_SCRIPTED_FLY_ZDOWN	proven	
+controls	720	INPUT_OPEN_POCKET_MENU	proven	
+controls	721	ACTION_OPEN_VEHICLE_MENU	proven	
+controls	722	ACTION_OPEN_VEHICLE_QUICK_MENU	proven	
+controls	723	ACTION_VEH_OPEN_WHEEL_MENU	proven	
 controls	724	INPUT_DIVE_ASCEND	proven	
 controls	725	INPUT_DANCE	proven	
+controls	726	INPUT_DANCE_STRAFE	proven	
 controls	727	INPUT_DANCE_LOCK_STATE	proven	
+controls	728	INPUT_DANCE_TOGGLE_INTIMATE	proven	
+controls	729	INPUT_DANCE_FLOURISH	proven	
 controls	730	INPUT_DANCE_MOVE_A	proven	
 controls	731	INPUT_DANCE_MOVE_B	proven	
 controls	732	INPUT_DANCE_MOVE_C	proven	
 controls	733	INPUT_DANCE_MOVE_D	proven	
-controls	742	drequan_enter_security3	concluded	
+controls	734	INPUT_DANCE_MOVE_E	proven	
+controls	735	INPUT_MINIGAME_PUZZLE_LT	proven	
+controls	736	INPUT_MINIGAME_PUZZLE_RT	proven	
+controls	737	INPUT_MINIGAME_PUZZLE_RB	proven	
+controls	738	INPUT_MINIGAME_PUZZLE_LB	proven	
+controls	740	INPUT_MINIGAME_TOUCH_SWIPE_UP	proven	
+controls	741	INPUT_MINIGAME_TOUCH_SWIPE_DOWN	proven	
+controls	742	INPUT_MINIGAME_USE_PLUNGER	proven	
+controls	743	INPUT_MINIGAME_USE_WRENCH	proven	
 controls	744	INPUT_MINIGAME_LEFT_ACTION	proven	
 controls	745	INPUT_MINIGAME_RIGHT_ACTION	proven	
-controls	747	ACTIONAcband	concluded	
+controls	746	INPUT_MINIGAME_ARCADE_BEAT_EM_UP_PICKUP	proven	
+controls	747	INPUT_MINIGAME_ARCADE_BEAT_EM_UP_DROP	proven	
+controls	748	INPUT_MINIGAME_ARCADE_BEAT_EM_UP_DEFEND	proven	
+controls	749	INPUT_MINIGAME_ARCADE_HUNTER_RELOAD	proven	
+controls	750	INPUT_MINIGAME_ARCADE_HUNTER_SHOOT	proven	
+controls	751	INPUT_MINIGAME_ARCADE_HUNTER_CROSSHAIR_X	proven	
+controls	752	INPUT_MINIGAME_ARCADE_HUNTER_CROSSHAIR_Y	proven	
+controls	753	INPUT_MINIGAME_ARCADE_HUNTER_WEAPON_NEXT	proven	
+controls	754	INPUT_MINIGAME_ARCADE_HUNTER_WEAPON_PREV	proven	
+controls	755	INPUT_MINIGAME_ARCADE_TWINSHOOTER_RELOAD	proven	
+controls	756	INPUT_MINIGAME_ARCADE_TWINSHOOTER_POWER	proven	
+controls	757	INPUT_MINIGAME_ARCADE_TWINSHOOTER_WEAPON_NEXT	proven	
 controls	758	INPUT_MINIGAME_MOVE_LR	proven	
 controls	759	INPUT_MINIGAME_MOVE_UD	proven	
+controls	760	INPUT_ACTIVITY_SHOW_SCOREBOARD	proven	
+controls	761	INPUT_MINIGAME_BARBECUE_FLIP	proven	
+controls	762	INPUT_MINIGAME_BARBECUE_PRESS	proven	
+controls	763	INPUT_MINIGAME_BARBECUE_FLOURISH	proven	
+controls	764	INPUT_MINIGAME_BARBECUE_SERVE	proven	
 controls	765	INPUT_VEHICLE_RESET	proven	
+controls	766	INPUT_MINIGAME_POOL_REPOSITION_CUE_BALL_UD	proven	
+controls	767	INPUT_MINIGAME_POOL_REPOSITION_CUE_BALL_LR	proven	
+controls	768	INPUT_MINIGAME_POOL_SHOOT_UD	proven	
+controls	769	INPUT_MINIGAME_POOL_SET_CUE_BALL_POSITION	proven	
+controls	770	INPUT_MINIGAME_POOL_ADJUST_AIM_LR	proven	
+controls	771	INPUT_MINIGAME_POOL_RESET_SPIN	proven	
+controls	772	INPUT_MINIGAME_POOL_SET_POWER	proven	
 controls	773	INPUT_HUD_QUICK_SELECT_RIGHT_AXIS_X	proven	
 controls	774	INPUT_HUD_QUICK_SELECT_RIGHT_AXIS_Y	proven	
 controls	775	INPUT_HUD_QUICK_SELECT_NEXT_WHEEL	proven	
@@ -3542,17 +3715,30 @@ controls	794	INPUT_HUD_QUICK_SELECT_STICK_RIGHT	proven
 controls	795	INPUT_HUD_QUICK_SELECT_STICK_UP	proven	
 controls	796	INPUT_HUD_QUICK_SELECT_STICK_DOWN	proven	
 controls	797	INPUT_MINIGAME_ACTION	proven	
+controls	798	INPUT_HUD_STATS_PAGE_NEXT	proven	
 controls	799	INPUT_HUD_QUICK_SELECT_AUDIO_UP	proven	
 controls	800	INPUT_HUD_QUICK_SELECT_AUDIO_DOWN	proven	
 controls	801	INPUT_HUD_QUICK_SELECT_AUDIO_PLAY_PAUSE	proven	
+controls	802	INPUT_BUDDY_WEAPON_HANDOVER	proven	
 controls	803	INPUT_GAME_MENU_LEFT_ALT	proven	
 controls	804	INPUT_GAME_MENU_RIGHT_ALT	proven	
 controls	805	INPUT_GAME_MENU_UP_ALT	proven	
 controls	806	INPUT_GAME_MENU_DOWN_ALT	proven	
-controls	815	HANDCART_FRONTEND_INPUT_MENU	concluded	
+controls	807	INPUT_MINIGAME_ARCADE_SURVIVOR_SPRINT	proven	
+controls	808	INPUT_MINIGAME_ARCADE_SURVIVOR_PICKUP	proven	
+controls	809	INPUT_MINIGAME_ARCADE_SURVIVOR_MEDKIT	proven	
+controls	810	INPUT_MINIGAME_ARCADE_PAUSE	proven	
+controls	811	INPUT_VEH_RADIO_ON_OFF	proven	
+controls	812	INPUT_MINIGAME_ROTATE_LEFT_STICK_X	proven	
+controls	813	INPUT_MINIGAME_ROTATE_LEFT_STICK_Y	proven	
+controls	814	INPUT_MINIGAME_ROTATE_RIGHT_STICK_X	proven	
+controls	815	INPUT_MINIGAME_ROTATE_RIGHT_STICK_Y	proven	
+controls	816	INPUT_POI_CARD_SWAP	proven	
 controls	817	INPUT_HUD_CARD_NEXT	proven	
 controls	818	INPUT_AMBIENT_INFO_INSPECT	proven	
 controls	819	INPUT_AMBIENT_INFO_INSPECT_ZOOM	proven	
+controls	820	INPUT_MINIGAME_TOPDOWN_AIM_UD	proven	
+controls	821	INPUT_MINIGAME_TOPDOWN_AIM_LR	proven	
 controls	822	INPUT_FRONTEND_MAP_MOVE_UD	proven	
 controls	823	INPUT_FRONTEND_MAP_MOVE_LR	proven	
 controls	824	INPUT_HUD_QUICK_SELECT_TOGGLE_STATS_ALT	proven	
@@ -3564,14 +3750,27 @@ controls	829	INPUT_HUD_QUICK_SELECT_AUDIO_SELECTION_NEXT	proven
 controls	830	INPUT_RACE_RESPAWN	proven	
 controls	831	INPUT_RACE_QUIT	proven	
 controls	832	INPUT_CONTEXT_ACTION_ALT	proven	
+controls	833	INPUT_LADDER_SLIDE	proven	
+controls	834	INPUT_WEAPON_SPECIAL_THREE	proven	
+controls	835	INPUT_WEAPON_HOMING_NEW_TARGET	proven	
 controls	836	INPUT_SHOVE	proven	
 controls	837	INPUT_SCOPED_DETONATE	proven	
+controls	838	INPUT_PHONE_NOTIFICATION_ACCEPT	proven	
+controls	839	INPUT_PHONE_NOTIFICATION_REJECT	proven	
+controls	840	INPUT_LOCKPICK_SINGLE_STICK_LR	proven	
+controls	841	INPUT_LOCKPICK_SINGLE_STICK_UD	proven	
 controls	842	INPUT_INTERACT_LOCKON_STUDY_BINOCULARS_ALT	proven	
+controls	843	ACTION_ITEM_INTERACTION_SCRIPT_ALT	proven	
+controls	844	INPUT_MINIGAME_SHAVE	proven	
+controls	845	INPUT_ROBBERY_INSPECT	proven	
+controls	846	INPUT_ROBBERY_INSPECT_EXIT	proven	
 controls	847	INPUT_HUD_QUICK_SELECT_AUDIO_TRACK_SKIP	proven	
 controls	848	INPUT_HUD_QUICK_SELECT_AUDIO_TRACK_REVERSE	proven	
 controls	849	INPUT_VEH_INDICATOR_LEFT	proven	
 controls	850	INPUT_VEH_INDICATOR_RIGHT	proven	
 controls	851	INPUT_VEH_HEADLIGHT_NEXT	proven	
+controls	852	INPUT_ON_FOOT_NEXT_RADIO	proven	
+controls	853	INPUT_ON_FOOT_RADIO_ON_OFF	proven	
 controls	854	INPUT_POI_CYCLE_NEXT	proven	
 controls	855	INPUT_POI_CYCLE_PREV	proven	
 controls	856	INPUT_DEPRECATED_ABOVE	proven	
@@ -3791,7 +3990,7 @@ scenario-point-flags	212
 scenario-point-flags	213			
 scenario-point-flags	214			
 scenario-point-flags	215			
-scenario-point-flags	216	StreamingHELI_ROTOR_MAIN_SLOW	concluded	
+scenario-point-flags	216			
 scenario-point-flags	217			
 scenario-point-flags	218			
 scenario-point-flags	219			
@@ -3970,7 +4169,7 @@ scenario-flags	135
 scenario-flags	136			
 scenario-flags	137			
 scenario-flags	138			
-scenario-flags	139			
+scenario-flags	139	SeatedScenarioNoBack	proven	
 scenario-flags	140	LyingScenario	concluded	
 scenario-flags	141	LyingScenarioGround	concluded	
 scenario-flags	142	LyingScenarioOnFront	concluded	
@@ -4488,7 +4687,7 @@ shocking-events	435
 shocking-events	436			
 shocking-events	437			
 shocking-events	438			
-shocking-events	439	ClothPoseBreakoutArchetypes	concluded	
+shocking-events	439			
 shocking-events	440	EVENT_SHOCKING_STRANGE_VEHICLE	concluded	
 shocking-events	441			
 shocking-events	442			
@@ -4552,12 +4751,12 @@ shocking-events	499
 shocking-events	500			
 shocking-events	501			
 shocking-events	502			
-shocking-events	503	CRIME_REQUEST_FLAGS	concluded	
+shocking-events	503			
 shocking-events	504			
 shocking-events	505			
 shocking-events	506			
 shocking-events	507	EVENT_VEHICLE_STUCK	concluded	
-shocking-events	508	DirectorBg	concluded	
+shocking-events	508			
 shocking-events	509			
 shocking-events	510			
 shocking-events	511			
@@ -4581,7 +4780,7 @@ shocking-events	528
 shocking-events	529			
 shocking-events	530			
 shocking-events	531			
-shocking-events	532	downOffsetPos	concluded	
+shocking-events	532			
 shocking-events	533			
 shocking-events	534			
 shocking-events	535			
@@ -4593,7 +4792,7 @@ shocking-events	540
 shocking-events	541			
 shocking-events	542			
 shocking-events	543			
-shocking-events	544	ClothingOdriscollboys	concluded	
+shocking-events	544			
 shocking-events	545			
 shocking-events	546			
 shocking-events	547	EVENT_SHOCKING_WEAPON_HOLSTERED	concluded	
@@ -4679,7 +4878,7 @@ shocking-events	626
 shocking-events	627			
 shocking-events	628	EVENT_ANIMAL_INTERACTION	concluded	
 shocking-events	629			
-shocking-events	630	REPORTING_IN_REACTION	concluded	
+shocking-events	630			
 shocking-events	631			
 shocking-events	632			
 shocking-events	633			
@@ -4735,7 +4934,7 @@ shocking-events	682
 shocking-events	683			
 shocking-events	684			
 shocking-events	685			
-shocking-events	686	FallOutside	concluded	
+shocking-events	686			
 shocking-events	687			
 shocking-events	688			
 shocking-events	689			
@@ -5037,10 +5236,10 @@ vehicle-seats	12	Passenger 13	proven
 vehicle-seats	13	Passenger 14	proven	
 vehicle-seats	14	Passenger 15	proven	
 vehicle-seats	15	Passenger 16	proven	
-vehicle-doors	0	Front left	concluded	
-vehicle-doors	1	Rear left	concluded	
-vehicle-doors	2	Front right	concluded	
-vehicle-doors	3	Rear right	concluded	
+vehicle-doors	0	Front left	proven	
+vehicle-doors	1	Rear left	proven	
+vehicle-doors	2	Front right	proven	
+vehicle-doors	3	Rear right	proven	
 vehicle-doors	4	Hood	concluded	
 vehicle-doors	5	Boot	concluded	
 vehicle-doors	6			
@@ -5069,29 +5268,45 @@ vehicle-doors	28
 vehicle-doors	29			
 vehicle-doors	30			
 vehicle-doors	31			
+vehicle-windows	0	Front left	proven	
+vehicle-windows	1	Front right	proven	
+vehicle-windows	2	Rear left	proven	
+vehicle-windows	3	Rear right	proven	
+vehicle-windows	4	Middle left	proven	
+vehicle-windows	5	Middle right	proven	
+vehicle-windows	6	Windscreen	proven	
+vehicle-windows	7	Rear windscreen	proven	
+vehicle-wheels	0	Front left	proven	
+vehicle-wheels	1	Front right	proven	
+vehicle-wheels	2	Middle left	proven	
+vehicle-wheels	3	Middle right	proven	
+vehicle-wheels	4	Rear left	proven	
+vehicle-wheels	5	Rear right	proven	
+vehicle-wheels	6	Bike front	proven	
+vehicle-wheels	7	Bike rear	proven	
 entity-kinds	0	Peds	proven	
 entity-kinds	1	Vehicles	proven	
 entity-kinds	2	Objects	proven	
 entity-kinds	3	The rest	proven	
-shape-test-flags	0			
-shape-test-flags	1			
-shape-test-flags	2			
-shape-test-flags	3			
-shape-test-flags	4			
+shape-test-flags	0	Map	proven	Buildings, the ground and other fixed things, as a ped bumps into them
+shape-test-flags	1	Vehicles	proven	
+shape-test-flags	2	Peds	proven	A ped's simple shape, as others bump into it
+shape-test-flags	3	PedBodies	proven	A ped limb by limb, as a shot hits it
+shape-test-flags	4	Objects	proven	Props that can move
 shape-test-flags	5			
 shape-test-flags	6			
 shape-test-flags	7			
-shape-test-flags	8			
+shape-test-flags	8	Plants	proven	Trees, bushes and hedges
 shape-test-flags	9			
 shape-test-flags	10			
 shape-test-flags	11			
-shape-test-flags	12			
-rotation-orders	0			
-rotation-orders	1			
-rotation-orders	2			
-rotation-orders	3			
-rotation-orders	4			
-rotation-orders	5			
+shape-test-flags	12	MapDetail	concluded	The map as a shot hits it; posters and signs on a wall have only this one
+rotation-orders	0	XYZ	proven	Around X, then Y, then Z
+rotation-orders	1	XZY	proven	Around X, then Z, then Y
+rotation-orders	2	YXZ	proven	Around Y, then X, then Z
+rotation-orders	3	YZX	proven	Around Y, then Z, then X
+rotation-orders	4	ZXY	proven	Around Z, then X, then Y
+rotation-orders	5	ZYX	proven	Around Z, then Y, then X
 vehicle-door-locks	0			
 vehicle-door-locks	1			
 vehicle-door-locks	2			
@@ -5190,7 +5405,7 @@ ped-memories	44	Evaded	proven
 ped-memories	45	FiredWeapon	proven	
 ped-memories	46			
 ped-memories	47	ForgaveCrime	proven	
-ped-memories	48	BSSTRIKE	concluded	
+ped-memories	48			
 ped-memories	49	GotStuck	proven	
 ped-memories	50	GotUp	proven	
 ped-memories	51	HitByBullet	proven	
@@ -5352,14 +5567,14 @@ ped-memories	206
 ped-memories	207			
 ped-memories	208	DisputeEnded	proven	
 ped-memories	209			
-ped-memories	210	EVENTAIMGUNTRIGGER	concluded	
+ped-memories	210			
 ped-memories	211			
 ped-memories	212			
 ped-memories	213			
 ped-memories	214			
 ped-memories	215			
 ped-memories	216			
-ped-memories	217	IOMSequential	concluded	
+ped-memories	217			
 ped-memories	218			
 ped-memories	219	IgnoreSpectate	concluded	
 ped-memories	220			
@@ -5434,3 +5649,71 @@ ped-memories	288
 ped-memories	289	SelectedGun	concluded	
 ped-memories	290			
 ped-memories	291			
+ped-health-states	0	HS_Healthy	proven	
+ped-health-states	1	HS_Injured	concluded	
+ped-health-states	2			
+ped-health-states	3	HS_Downed	concluded	
+ped-health-states	4	HS_KnockedOut	concluded	
+ped-health-states	5	HS_Dying	concluded	
+ped-health-states	6	HS_Dead	concluded	
+gesture-priorities	0	GPR_VERY_LOW	concluded	
+gesture-priorities	1	GPR_LOW	proven	
+gesture-priorities	2	GPR_LOW_MEDIUM	proven	
+gesture-priorities	3	GPR_MEDIUM	proven	
+gesture-priorities	4	GPR_HIGH	proven	
+gesture-priorities	5	GPR_VERY_HIGH	proven	
+gesture-priorities	6	GPR_CRITICAL	proven	
+gesture-priorities	7	GPR_EDITOR	proven	
+damage-cleanliness	0	Ruined	proven	
+damage-cleanliness	1	Poor	proven	
+damage-cleanliness	2	Good	proven	
+damage-cleanliness	3	Perfect	proven	
+ambient-population	0	AmbientPopulation	concluded	
+ambient-population	1	CarGenerator	concluded	
+ambient-population	2	OnDemand	concluded	
+ambient-population	3	WaterPopulation	concluded	
+script-area-types	0	Internal	concluded	
+script-area-types	1	Witnessed	concluded	
+script-area-types	2	Script	proven	
+script-area-types	3	Network	proven	
+script-area-types	4	Incident	concluded	
+script-area-types	5	Cheat	proven	
+script-area-types	6	Interaction	concluded	
+script-area-types	7	Robbery	concluded	
+script-area-types	8	CrimeArea	concluded	
+script-area-types	9	Alarm	concluded	
+armed-kinds	0	Melee	proven	The weapon does melee damage, held or thrown
+armed-kinds	1			
+armed-kinds	2	Gun	proven	The weapon is marked as a gun
+driving-flags	0			
+driving-flags	1	MindPeds	concluded	Look out for peds in the way
+driving-flags	2			
+driving-flags	3			
+driving-flags	4			
+driving-flags	5			
+driving-flags	6			
+driving-flags	7			
+driving-flags	8			
+driving-flags	9			
+driving-flags	10	Reverse	concluded	Drive backwards
+driving-flags	11			
+driving-flags	12			
+driving-flags	13			
+driving-flags	14			
+driving-flags	15			
+driving-flags	16			
+driving-flags	17			
+driving-flags	18			
+driving-flags	19			
+driving-flags	20			
+driving-flags	21			
+driving-flags	22			
+driving-flags	23			
+driving-flags	24			
+driving-flags	25			
+driving-flags	26			
+driving-flags	27			
+driving-flags	28			
+driving-flags	29			
+driving-flags	30			
+driving-flags	31			

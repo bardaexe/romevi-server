@@ -16,8 +16,9 @@ animal-tuning-numbers	Animal behaviour numbers	values	The numbers an animal beha
 transport-config-flags	Transport config flags	values	What a vehicle (or another ride) is like until a script changes it.	Native.Aitransport.SET_TRANSPORT_CONFIG_FLAG(vehicle, {value}, true)	
 damage-types	Damage types	values	What kind of damage it is. Bullets, fire, a fall: the kinds a weapon or an accident does.		
 explosion-types	Explosion types	values	The game's explosions. The game catalog has a page for each, with its radius and damage.	World.CreateExplosion(position, {value})	ref:function/World.CreateExplosion ref:function/World.SetExplosionAllowed ref:function/World.SetExplosionDamage
-entity-proofs	Entity proofs	flags	What cannot hurt an entity.	Native.Entity.SET_ENTITY_PROOFS(entity, {combined}, false)	
+entity-proofs	Entity proofs	flags	What cannot hurt an entity. The names are ROME VI's.	Native.Entity.SET_ENTITY_PROOFS(entity, {combined}, false)	
 carrying-flags	Carrying flags	flags	Whether and how an entity can be carried, or carry.	Native.Entity._SET_ENTITY_CARRYING_FLAG(entity, {combined}, true)	
+carrying-flag-bits	Carrying flags in one call	flags	The first 17 carrying flags, which this native sets together from one mask.		
 looting-flags	Looting flags	flags	Whether an entity can be looted, and by whom.		
 anim-flags	Animation flags	flags	How a clip plays. Seen in the game: TAF_LOOPING starts the clip again at its end, TAF_HOLD_LAST_FRAME holds its last frame, and bit 10 keeps it from playing.	ped:PlayAnimation(dictionary, clip, { flags = {combined} })	ref:method/Player:PlayAnimation ref:method/Ped:PlayAnimation
 anim-ai-flags	Animation AI flags	flags	How a ped's other tasks go with the clip. Seen in the game: TAAF_SECONDARY plays it beside the ped's main task.	ped:PlayAnimation(dictionary, clip, { aiFlags = {combined} })	ref:method/Player:PlayAnimation ref:method/Ped:PlayAnimation
@@ -26,6 +27,7 @@ script-tasks	Script tasks	values	The tasks a script gives a ped, by number: what
 motion-states	Motion states	names	How a ped moves: idle, walking, swimming and so on.		
 enter-vehicle-flags	Enter and leave vehicle flags	flags	How a ped gets into a vehicle or out of it.	Native.Task.TASK_LEAVE_VEHICLE(ped, vehicle, {combined})	
 flee-flags	Flee flags	flags	How a ped flees. Each bit was followed through the flee tasks to the game's own list of flee styles, where some bits switch a style on and others switch off one that is on by itself; the names are that list's.	Native.Task.TASK_FLEE_PED(ped, target, 0, {combined})	
+flee-reasons	Kinds of flight	values	Why, and so how, a ped runs away: from a nervous step back to an escape from the police.		
 clear-area-flags	Clear area flags	flags	What is taken away from an area.	Native.Misc.CLEAR_AREA(coords, 20.0, {combined})	
 prompt-attributes	Prompt attributes	values	How a prompt looks and behaves, each on or off.		
 prompt-priorities	Prompt priorities	values	Which prompt is shown when there are several.		
@@ -41,12 +43,21 @@ wanted-levels	Wanted levels	values	The player's wanted level, in stars.
 easing-curves	Easing curves	values	How a value goes from one end to the other: evenly, slowly at first, with a bounce.		
 weapon-attach-points	Weapon attach points	values	Where on a ped a weapon is: a hand, a holster, the back.	local held = Native.Weapon._IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT(ped, {value})	
 vehicle-seats	Vehicle seats	values	A seat of a vehicle, by the game's number.	Native.Task.TASK_WARP_PED_INTO_VEHICLE(ped, vehicle, {value})	
-vehicle-doors	Vehicle doors	values	A door of a vehicle, by the game's number, as read on one car. Numbers up to 31 are taken; other vehicles may have theirs elsewhere.		
-entity-kinds	Kinds of entities	flags	Which entities a search looks at.		
-shape-test-flags	Shape test flags	flags	What a shape test (a raycast) can hit. The game reads 13 bits; which bit is what is not known yet.		
-rotation-orders	Rotation orders	values	The order a rotation's three angles are turned in. The game has six; its own scripts give 2 nearly always, and sometimes 0. Which order each is, is not known yet.		
+vehicle-doors	Vehicle doors	values	A door of a vehicle, by the game's number. The first four are the same on every vehicle; hood and boot are as read on one car. Numbers up to 31 are taken. The names are ROME VI's.		
+vehicle-windows	Vehicle windows	values	A window of a vehicle. A vehicle without that window ignores it. The names are ROME VI's.	Native.Vehicle.SMASH_VEHICLE_WINDOW(vehicle, {value})	
+vehicle-wheels	Vehicle wheels	values	A wheel of a vehicle. The middle ones are the second axle of a vehicle with three or more. 6 and 7 are the two wheels of a bike. The names are ROME VI's.		
+entity-kinds	Kinds of entities	flags	Which entities a search looks at. The names are ROME VI's.		
+shape-test-flags	Shape test flags	flags	What a shape test (a raycast) can hit. The game reads 13 bits. The names are ROME VI's, from what each bit found among the things standing in a running game.		
+rotation-orders	Rotation orders	values	The order a rotation's three angles are turned in, around the world's fixed axes: with YXZ the game turns around Y first, then X, then Z. The game's own scripts give 2 nearly always.		
 vehicle-door-locks	Vehicle door locks	values	How a vehicle's doors are locked. The game takes 0 to 20; what each does is not known yet.		
 vehicle-part-groups	Vehicle part groups	names	The groups of a vehicle's parts that take damage together. A native takes the name.		
 look-intensities	Look intensities	values	How strongly a ped looks at what made it react.		
 combat-style-priorities	Combat style priorities	values	Which way of fighting wins when a ped has been given several.		
 ped-memories	What a ped has noticed	values	What happened to a ped or in front of it, as it keeps it in mind.	local hit = Native.Ped._GET_HAS_PED_RECEIVED_EVENT_RECENTLY(ped, {value}, 5000)	
+ped-health-states	Ped health states	values	How badly a ped is hurt. The natives keep a ped's state from getting better or worse than one.		
+gesture-priorities	Gesture priorities	values	How important a gesture is; a higher one replaces a lower one.		
+damage-cleanliness	Damage cleanliness	values	How intact an animal's body is, for what it is worth.		
+ambient-population	Kinds of street population	values	Which part of the people and traffic the game makes by itself.		
+script-area-types	Kinds of script areas	values	What an area was made for.		
+armed-kinds	Kinds of being armed	flags	What counts as armed. Bare hands never do. The names are ROME VI's, from what the native looks at; the second bit asks for one way of firing whose name is not known.		
+driving-flags	Driving flags	flags	How a ped drives. The names are ROME VI's, from what the driving code does with the bit; what the others change is not known yet. The game's own scripts mostly give 1065091 or 1064983.		

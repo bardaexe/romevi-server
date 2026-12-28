@@ -6,8 +6,9 @@
 
     python tools/natives/values.py --research <folder> [--check]
 
-Reads tools/natives/values.toml (which list a parameter takes, and how that is known) and, from
-the research folder, what was read from the game on this PC:
+Reads tools/natives/values.toml (which list a parameter takes, and how that is known),
+tools/natives/names-in-memory.tsv (names the running game holds as texts, for hashes its reflection
+data leaves without a name) and, from the research folder, what was read from the game on this PC:
 
   schema-names.tsv, schema-ragepar-only.tsv
                            the game's own reflection data: every list with its values, each value's
@@ -40,6 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BINDINGS = ROOT / "tools/natives/values.toml"
+MORE_NAMES = ROOT / "tools/natives/names-in-memory.tsv"
 DATA = ROOT / "crates/romevi-natives/data/natives"
 REFERENCE = ROOT / "docs/api/romevi-api.json"
 
@@ -69,15 +71,18 @@ def read_tsv(path):
         return list(csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
-def read_enums(*paths):
-    """{hash: (the list's name, {value: (name, sure)})} of the game's reflection data."""
+def read_enums(*paths, more_names, chance_names):
+    """{hash: (the list's name, {value: (name, sure)})} of the game's reflection data.
+
+    `more_names` is {hash of a name: name}, for names the reflection data has only the hash of;
+    `chance_names` are spellings that fit a hash and are not its name."""
     names, values = {}, collections.defaultdict(dict)
     for row in (row for path in paths for row in read_tsv(path)):
         if row["kind"] == "enum":
             names.setdefault(row["owner_hash"], row["resolved_name"])
         elif row["kind"] == "enum_value":
-            spellings = [word for word in re.split(r"[|,; ]+", row["candidate_spellings"]) if word]
-            name, sure = row["resolved_name"], PROVEN
+            spellings = [word for word in re.split(r"[|,; ]+", row["candidate_spellings"]) if word and word not in chance_names]
+            name, sure = row["resolved_name"] or more_names.get(int(row["schema_hash"], 16), ""), PROVEN
             if not name:
                 name, sure = (spellings[0], CONCLUDED) if len(spellings) == 1 else ("", "")
             known = values[row["owner_hash"]]
@@ -193,9 +198,12 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
-    lists = tomllib.loads(BINDINGS.read_text(encoding="utf-8"))["list"]
+    bindings = tomllib.loads(BINDINGS.read_text(encoding="utf-8"))
+    lists = bindings["list"]
     natives = json.loads(REFERENCE.read_text(encoding="utf-8"))["natives"]["entries"]
-    enums = read_enums(args.research / "schema-names.tsv", args.research / "schema-ragepar-only.tsv")
+    more_names = {int(row["hash"], 16): row["name"] for row in read_tsv(MORE_NAMES)}
+    schemas = (args.research / "schema-names.tsv", args.research / "schema-ragepar-only.tsv")
+    enums = read_enums(*schemas, more_names=more_names, chance_names=bindings["chance_names"])
     scripts = Scripts(args.research)
     values = {entry["id"]: list_values(entry, enums) for entry in lists}
     uses = uses_of(lists, natives)

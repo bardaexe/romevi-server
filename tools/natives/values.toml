@@ -16,6 +16,16 @@
 #               list's size, it is the converter of the list, or scripts pass its names' hashes)
 #   concluded   the same subject, and every value the game's own scripts pass is in the list
 
+# Spellings a word list found for a hash by chance: nothing like the names around them. Three such
+# names were shown wrong by the running game's own texts. They are left out, as names not known.
+chance_names = [
+    "AFCowardly", "HCLate", "BeenTasksPcf", "BUSHESConnecting", "CompanionCircle",
+    "FORMATIONRobbing", "WALLACE8", "RegionFinished", "COINS27", "COVSTATUSDOF",
+    "StreamingHELI_ROTOR_MAIN_SLOW", "ClothPoseBreakoutArchetypes", "CRIME_REQUEST_FLAGS",
+    "DirectorBg", "downOffsetPos", "ClothingOdriscollboys", "REPORTING_IN_REACTION", "FallOutside",
+    "BSSTRIKE", "EVENTAIMGUNTRIGGER", "IOMSequential",
+]
+
 [[list]]
 id = "ped-config-flags"
 title = "Ped config flags"
@@ -156,7 +166,7 @@ title = "Damage types"
 kind = "values"
 enum = "eDamageType"
 about = "What kind of damage it is. Bullets, fire, a fall: the kinds a weapon or an accident does."
-uses = [{ native = "(?!_GET_LAST_DAMAGE_AMOUNT_BY_TYPE).*", parameter = "damageType", sure = "proven" }]
+uses = [{ native = "(?!_GET_LAST_DAMAGE_AMOUNT_BY_TYPE).*", parameter = "damageType", sure = "proven" }, { native = "_SET_PLAYER_DEFENSE_TYPE_MODIFIER", parameter = "type", sure = "concluded" }]
 
 [[list]]
 id = "explosion-types"
@@ -175,7 +185,7 @@ uses = [
 id = "entity-proofs"
 title = "Entity proofs"
 kind = "flags"
-about = "What cannot hurt an entity."
+about = "What cannot hurt an entity. The names are ROME VI's."
 example = "Native.Entity.SET_ENTITY_PROOFS(entity, {combined}, false)"
 values = [
     { value = 0, name = "Bullets", sure = "proven" },
@@ -197,6 +207,17 @@ enum = "CCarryingFlags__Flags"
 about = "Whether and how an entity can be carried, or carry."
 example = "Native.Entity._SET_ENTITY_CARRYING_FLAG(entity, {combined}, true)"
 uses = [{ native = "_[SG]ET_(ENTITY|ALL_ENTITY)_CARRYING_FLAGS?", parameter = "flagMask|flags", sure = "concluded" }]
+
+[[list]]
+id = "carrying-flag-bits"
+title = "Carrying flags in one call"
+kind = "flags"
+enum = "CCarryingFlags__Flags"
+last = 16
+about = "The first 17 carrying flags, which this native sets together from one mask."
+uses = [
+    { native = "_SET_CARRYING_FLAGS_FOR_ENTITY", parameter = "flags", sure = "proven" },
+]
 
 [[list]]
 id = "looting-flags"
@@ -319,6 +340,16 @@ values = [
     { value = 38 },
 ]
 uses = [{ native = ".*", parameter = "fleeFlags", sure = "concluded" }]
+
+[[list]]
+id = "flee-reasons"
+title = "Kinds of flight"
+kind = "values"
+enum = "0xA86E6890"
+about = "Why, and so how, a ped runs away: from a nervous step back to an escape from the police."
+uses = [
+    { native = "_?TASK_FLEE_.*", parameter = "fleeType", sure = "concluded" },
+]
 
 [[list]]
 id = "clear-area-flags"
@@ -473,12 +504,12 @@ uses = [{ native = ".*VEHICLE.*", parameter = "seat|seatIndex", sure = "conclude
 id = "vehicle-doors"
 title = "Vehicle doors"
 kind = "values"
-about = "A door of a vehicle, by the game's number, as read on one car. Numbers up to 31 are taken; other vehicles may have theirs elsewhere."
+about = "A door of a vehicle, by the game's number. The first four are the same on every vehicle; hood and boot are as read on one car. Numbers up to 31 are taken. The names are ROME VI's."
 values = [
-    { value = 0, name = "Front left", sure = "concluded" },
-    { value = 1, name = "Rear left", sure = "concluded" },
-    { value = 2, name = "Front right", sure = "concluded" },
-    { value = 3, name = "Rear right", sure = "concluded" },
+    { value = 0, name = "Front left", sure = "proven" },
+    { value = 1, name = "Rear left", sure = "proven" },
+    { value = 2, name = "Front right", sure = "proven" },
+    { value = 3, name = "Rear right", sure = "proven" },
     { value = 4, name = "Hood", sure = "concluded" },
     { value = 5, name = "Boot", sure = "concluded" },
     { value = 6 }, { value = 7 }, { value = 8 }, { value = 9 }, { value = 10 }, { value = 11 },
@@ -490,10 +521,50 @@ values = [
 uses = [{ native = ".*VEHICLE.*", parameter = "doorId|doorIndex", sure = "concluded" }]
 
 [[list]]
+id = "vehicle-windows"
+title = "Vehicle windows"
+kind = "values"
+about = "A window of a vehicle. A vehicle without that window ignores it. The names are ROME VI's."
+example = "Native.Vehicle.SMASH_VEHICLE_WINDOW(vehicle, {value})"
+values = [
+    { value = 0, name = "Front left", sure = "proven" },
+    { value = 1, name = "Front right", sure = "proven" },
+    { value = 2, name = "Rear left", sure = "proven" },
+    { value = 3, name = "Rear right", sure = "proven" },
+    { value = 4, name = "Middle left", sure = "proven" },
+    { value = 5, name = "Middle right", sure = "proven" },
+    { value = 6, name = "Windscreen", sure = "proven" },
+    { value = 7, name = "Rear windscreen", sure = "proven" },
+]
+uses = [
+    { native = "IS_VEHICLE_WINDOW_INTACT|REMOVE_VEHICLE_WINDOW|ROLL_(DOWN|UP)_WINDOW|SMASH_VEHICLE_WINDOW|_EJECT_VEHICLE_WINDOW", parameter = "windowIndex", sure = "proven" },
+]
+
+[[list]]
+id = "vehicle-wheels"
+title = "Vehicle wheels"
+kind = "values"
+about = "A wheel of a vehicle. The middle ones are the second axle of a vehicle with three or more. 6 and 7 are the two wheels of a bike. The names are ROME VI's."
+values = [
+    { value = 0, name = "Front left", sure = "proven" },
+    { value = 1, name = "Front right", sure = "proven" },
+    { value = 2, name = "Middle left", sure = "proven" },
+    { value = 3, name = "Middle right", sure = "proven" },
+    { value = 4, name = "Rear left", sure = "proven" },
+    { value = 5, name = "Rear right", sure = "proven" },
+    { value = 6, name = "Bike front", sure = "proven" },
+    { value = 7, name = "Bike rear", sure = "proven" },
+]
+uses = [
+    { native = "IS_VEHICLE_TYRE_BURST|SET_VEHICLE_TYRE_(BURST|FIXED)", parameter = "wheelIndex", sure = "proven" },
+    { native = "_SET_VEHICLE_TYRE_BULLETPROOF", parameter = "tyreIndex", sure = "proven" },
+]
+
+[[list]]
 id = "entity-kinds"
 title = "Kinds of entities"
 kind = "flags"
-about = "Which entities a search looks at."
+about = "Which entities a search looks at. The names are ROME VI's."
 values = [
     { value = 0, name = "Peds", sure = "proven" },
     { value = 1, name = "Vehicles", sure = "proven" },
@@ -506,24 +577,44 @@ uses = [{ native = "_GET_ALL_ENTITIES_WITH_TAG|_GET_NUMBER_OF_ENTITIES_WITH_TAG"
 id = "shape-test-flags"
 title = "Shape test flags"
 kind = "flags"
-about = "What a shape test (a raycast) can hit. The game reads 13 bits; which bit is what is not known yet."
+about = "What a shape test (a raycast) can hit. The game reads 13 bits. The names are ROME VI's, from what each bit found among the things standing in a running game."
 values = [
-    { value = 0 }, { value = 1 }, { value = 2 }, { value = 3 }, { value = 4 }, { value = 5 }, { value = 6 },
-    { value = 7 }, { value = 8 }, { value = 9 }, { value = 10 }, { value = 11 }, { value = 12 },
+    { value = 0, name = "Map", sure = "proven", meaning = "Buildings, the ground and other fixed things, as a ped bumps into them" },
+    { value = 1, name = "Vehicles", sure = "proven" },
+    { value = 2, name = "Peds", sure = "proven", meaning = "A ped's simple shape, as others bump into it" },
+    { value = 3, name = "PedBodies", sure = "proven", meaning = "A ped limb by limb, as a shot hits it" },
+    { value = 4, name = "Objects", sure = "proven", meaning = "Props that can move" },
+    { value = 5 },
+    { value = 6 },
+    { value = 7 },
+    { value = 8, name = "Plants", sure = "proven", meaning = "Trees, bushes and hedges" },
+    { value = 9 },
+    { value = 10 },
+    { value = 11 },
+    { value = 12, name = "MapDetail", sure = "concluded", meaning = "The map as a shot hits it; posters and signs on a wall have only this one" },
 ]
 uses = [
     { native = "_?START_.*SHAPE_TEST.*", parameter = "flags", sure = "proven" },
     { native = "TEST_VERTICAL_PROBE_AGAINST_ALL_WATER", parameter = "flags", sure = "proven" },
-    { native = "_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD", parameter = "excludeFlags", sure = "proven" },
+    { native = "_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD", parameter = "flags|excludeFlags", sure = "proven" },
 ]
 
 [[list]]
 id = "rotation-orders"
 title = "Rotation orders"
 kind = "values"
-about = "The order a rotation's three angles are turned in. The game has six; its own scripts give 2 nearly always, and sometimes 0. Which order each is, is not known yet."
-values = [{ value = 0 }, { value = 1 }, { value = 2 }, { value = 3 }, { value = 4 }, { value = 5 }]
-uses = [{ native = ".*", parameter = "rotationOrder", sure = "proven" }]
+about = "The order a rotation's three angles are turned in, around the world's fixed axes: with YXZ the game turns around Y first, then X, then Z. The game's own scripts give 2 nearly always."
+values = [
+    { value = 0, name = "XYZ", sure = "proven", meaning = "Around X, then Y, then Z" },
+    { value = 1, name = "XZY", sure = "proven", meaning = "Around X, then Z, then Y" },
+    { value = 2, name = "YXZ", sure = "proven", meaning = "Around Y, then X, then Z" },
+    { value = 3, name = "YZX", sure = "proven", meaning = "Around Y, then Z, then X" },
+    { value = 4, name = "ZXY", sure = "proven", meaning = "Around Z, then X, then Y" },
+    { value = 5, name = "ZYX", sure = "proven", meaning = "Around Z, then Y, then X" },
+]
+uses = [
+    { native = ".*", parameter = "rotationOrder", sure = "proven" },
+]
 
 [[list]]
 id = "vehicle-door-locks"
@@ -572,3 +663,113 @@ enum = "CSimpleMemoryMeta__Type"
 about = "What happened to a ped or in front of it, as it keeps it in mind."
 example = "local hit = Native.Ped._GET_HAS_PED_RECEIVED_EVENT_RECENTLY(ped, {value}, 5000)"
 uses = [{ native = "_GET_HAS_PED_RECEIVED_EVENT(_RECENTLY)?", parameter = "event", sure = "proven" }]
+
+[[list]]
+id = "ped-health-states"
+title = "Ped health states"
+kind = "values"
+enum = "0x0B9EDB9D"
+about = "How badly a ped is hurt. The natives keep a ped's state from getting better or worse than one."
+uses = [
+    { native = "_SET_PED_M(IN|AX)_INJURY_LEVEL", parameter = "level", sure = "concluded" },
+]
+
+[[list]]
+id = "gesture-priorities"
+title = "Gesture priorities"
+kind = "values"
+enum = "eGesturePriority"
+first = 0
+last = 7
+about = "How important a gesture is; a higher one replaces a lower one."
+uses = [
+    { native = "SET_PED_CAN_PLAY_GESTURE_ANIMS", parameter = "priority", sure = "concluded" },
+]
+
+[[list]]
+id = "damage-cleanliness"
+title = "Damage cleanliness"
+kind = "values"
+enum = "CDamageCleanliness__Type"
+about = "How intact an animal's body is, for what it is worth."
+uses = [
+    { native = "_SET_PED_DAMAGE_CLEANLINESS", parameter = "damageCleanliness", sure = "concluded" },
+]
+
+[[list]]
+id = "ambient-population"
+title = "Kinds of street population"
+kind = "values"
+enum = "0xD5FFA5BB"
+about = "Which part of the people and traffic the game makes by itself."
+uses = [
+    { native = "_CLEAR_ALL_AMBIENT_POPULATION_OF_TYPE|_ENABLE_AMBIENT_POPULATION_TYPE", parameter = "type", sure = "concluded" },
+]
+
+[[list]]
+id = "script-area-types"
+title = "Kinds of script areas"
+kind = "values"
+enum = "0x045CB782"
+about = "What an area was made for."
+uses = [
+    { native = ".*_SCRIPT_AREAS?_OF_TYPE.*", parameter = "type", sure = "concluded" },
+]
+
+[[list]]
+id = "armed-kinds"
+title = "Kinds of being armed"
+kind = "flags"
+about = "What counts as armed. Bare hands never do. The names are ROME VI's, from what the native looks at; the second bit asks for one way of firing whose name is not known."
+values = [
+    { value = 0, name = "Melee", sure = "proven", meaning = "The weapon does melee damage, held or thrown" },
+    { value = 1 },
+    { value = 2, name = "Gun", sure = "proven", meaning = "The weapon is marked as a gun" },
+]
+uses = [
+    { native = "IS_PED_ARMED", parameter = "typeFlags", sure = "proven" },
+]
+
+[[list]]
+id = "driving-flags"
+title = "Driving flags"
+kind = "flags"
+about = "How a ped drives. The names are ROME VI's, from what the driving code does with the bit; what the others change is not known yet. The game's own scripts mostly give 1065091 or 1064983."
+values = [
+    { value = 0 },
+    { value = 1, name = "MindPeds", sure = "concluded", meaning = "Look out for peds in the way" },
+    { value = 2 },
+    { value = 3 },
+    { value = 4 },
+    { value = 5 },
+    { value = 6 },
+    { value = 7 },
+    { value = 8 },
+    { value = 9 },
+    { value = 10, name = "Reverse", sure = "concluded", meaning = "Drive backwards" },
+    { value = 11 },
+    { value = 12 },
+    { value = 13 },
+    { value = 14 },
+    { value = 15 },
+    { value = 16 },
+    { value = 17 },
+    { value = 18 },
+    { value = 19 },
+    { value = 20 },
+    { value = 21 },
+    { value = 22 },
+    { value = 23 },
+    { value = 24 },
+    { value = 25 },
+    { value = 26 },
+    { value = 27 },
+    { value = 28 },
+    { value = 29 },
+    { value = 30 },
+    { value = 31 },
+]
+uses = [
+    { native = ".*", parameter = "drivingFlags", sure = "proven" },
+    { native = "SET_DRIVE_TASK_DRIVING_STYLE", parameter = "drivingStyle", sure = "concluded" },
+]

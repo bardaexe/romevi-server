@@ -175,8 +175,9 @@ This makes a group in one game only; for groups every game shares, use
 ## Flags and fixed values
 
 Many natives take a number that stands for something: a ped flag, a kind of damage, how to get into
-a car. The [lists of values](/natives/values) have those numbers with the game's own names, and a
-native's page links the list of each of its parameters. There are three kinds of list:
+a car. The [lists of values](/natives/values) have those numbers with the game's own names (a list
+says so when a name is ours), and a native's page links the list of each of its parameters. There
+are three kinds of list:
 
 - **One value.** Give one number of the list. [`SET_PED_CONFIG_FLAG`](ref:native/SET_PED_CONFIG_FLAG)
   takes one of the [ped config flags](/catalog/ped_flags).
