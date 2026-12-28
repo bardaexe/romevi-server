@@ -23,20 +23,15 @@ The protocol is the same, so older games go on playing on a newer server.
 | [`bucket:SetWeatherPlan`](ref:method/Bucket:SetWeatherPlan), [`bucket:GetWeatherForecast`](ref:method/Bucket:GetWeatherForecast) | New: a bucket's weather planned ahead, and what comes next | Use them instead of a timer of your own |
 | [`Timer.ServerNow`](ref:function/Timer.ServerNow@ingame) | New: one clock the server and every player's game share | Use it for countdowns every player sees alike |
 | [`Drivetrain.Read`](ref:function/Drivetrain.Read) | New, in an in-game function: a car's gears | Use it for a gear display ([Gears](vehicles.md#gears-in-a-players-game)) |
+| [`PersonalVehicle`](ref:class/PersonalVehicle) | New: vehicles players own, kept by the server over restarts; given, called, delivered and put away by resources | Use it instead of a table of your own ([Personal vehicles](personal-vehicles.md)) |
+| [`player.LoadingScreen`](ref:class/PlayerLoadingScreen), [`player.SkyCamera`](ref:class/PlayerSkyCamera) | New: the loading screen, and a camera above the map, in a resource's hands. For a player whose ROME VI is older the camera's calls end with `unsupported` | Use them for a character screen or a scene before the spawn ([The join's camera](join-camera.md)) |
+| [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Take a list of options. The form with one table still works | See [Interactions with options](#interactions-with-options) |
+| [`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage), and scripts that name an explosion's type | The damage goes by the game's own types | See [Explosion types are the game's numbers](#explosion-types-are-the-games-numbers) |
 | Door and window natives | Refused until the car's model is loaded | Try again a moment later ([Natives](natives.md)) |
 | `Server.GetSetting('stamina')` | Nil: the owner has no such setting any more | Nothing: `SetGameSystem('stamina', ...)` and `IsGameSystemEnabled('stamina')` work as before |
 | `SetGameSystem('story_door_locks', ...)` | An unknown name, so an error: the story's doors are always open | Take the call out; lock the doors you want locked with [`Door`](ref:class/Door) |
 
-## Since protocol 40: what natives take
-
-A call that worked goes on working.
-
-| Where | What changed | What you do |
-| --- | --- | --- |
-| Text for an `Any` | Refused, on the server at once: no native reads text there | Give the number the native takes; for a name, `Hash.Of('name')` |
-| 64-bit keys and handles | One the game cannot have given is refused before the call | Give what a native returned or the reference lists ([Arguments and results](natives.md#arguments-and-results)) |
-
-## Explosion types are the game's numbers
+### Explosion types are the game's numbers
 
 The server's table of what an explosion does to players went by numbers that are not this game's.
 It now goes by the game's own, with the game's radius and damage. The number a script gives always
@@ -48,6 +43,28 @@ chose what the games show, and still does. What changes is the damage that goes 
 | Sets a type's damage with [`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage) | Check the number against the [explosions](/catalog/explosions) of the game catalog. All of the damage is done within a quarter of the radius, for every type |
 | Reads `explosion.type` in [`World.OnExplosion`](ref:hook/World.OnExplosion) | It was the game's number already: compare it with the same list |
 | Sets nothing | Grenades reach 6 m instead of 8 and rockets 7 m instead of 10; steam, water and gas no longer kill |
+
+### Interactions with options
+
+An interaction has a list of options, each with its own `action` and `canInteract`. Nothing you have stops
+working: a single table with a `label` counts as one option, and the log hints at it once for each resource.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | The second argument is a list of options; `offset`, `facing` and `bucket` are in a third table | Write `{ { id = 'buy', label = 'Buy a coffee' } }` for `{ label = 'Buy a coffee' }` ([Interactions](interactions-and-menus.md#interactions)) |
+| [`Interaction.CreateOnEvery`](ref:function/Interaction.CreateOnEvery), and an [`Area`](ref:class/Area) as the target | New: on every vehicle, ped, object or player, and everywhere in an area | Nothing |
+| [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Shared vehicles and peds of the model have the prompt too | Nothing |
+| [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A fourth and a fifth argument: the option, and what it was used on | Nothing |
+| Options on a ped or a player | They show in the game's focus: the player holds the focus button (L2 or LT on a pad), also for one option. While they are there, the game's own options for that person are off ([Interactions](interactions-and-menus.md#interactions)) | Nothing. Players need the mod of this version for it |
+
+## Since protocol 40: what natives take
+
+A call that worked goes on working.
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| Text for an `Any` | Refused, on the server at once: no native reads text there | Give the number the native takes; for a name, `Hash.Of('name')` |
+| 64-bit keys and handles | One the game cannot have given is refused before the call | Give what a native returned or the reference lists ([Arguments and results](natives.md#arguments-and-results)) |
 
 ## The configuration is TOML
 
@@ -73,7 +90,6 @@ radians ([Natives](natives.md)). A plain `player:Notify` shows the game's help b
 | [`player:TakePhoto`](ref:method/Player:TakePhoto) | Needs `permissions { screenshots = '...' }`; the player allows it in their launcher before they join. A refusal reads `the player did not allow screenshots` | Name it, with the reason ([Screenshots of players](captures.md)) |
 | [`player:RecordVoice`](ref:method/Player:RecordVoice), [`Recording`](ref:class/Recording) | New: a recording of a player's microphone into a file of your resource's, if the player allowed it before they joined | Use it for voicemails and reports ([Recordings of players](recordings.md)) |
 | [`player:RecordScreen`](ref:method/Player:RecordScreen) | New: a recording of a player's game into an MP4 file of your resource's, if the player allowed it before they joined | Use it for replays and reports ([Recordings of players](recordings.md#recording-the-game)) |
-| [`PersonalVehicle`](ref:class/PersonalVehicle) | New: vehicles players own, kept by the server over restarts; given, called, delivered and put away by resources | Use it instead of a table of your own ([Personal vehicles](personal-vehicles.md)) |
 | [`VoicePlayback`](ref:class/VoicePlayback) | New: a voice recording played to players through voice, placed or to chosen players | Use it to play a voicemail or a radio message ([Playing a recording](voice.md#playing-a-recording)) |
 | [`player:GetProfile`](ref:method/Player:GetProfile) | `screenshots` is no field any more: naming it is an error | Take it out |
 | [`player:GetProfile`](ref:method/Player:GetProfile) of `email` or `about` | An error in the script when the manifest does not name the field; a player who was not asked is answered at once, as refused | The same |
@@ -164,19 +180,6 @@ Vehicles held in place and invincible vehicles. Nothing you have stops working.
 | [`vehicle:SetFrozen`](ref:method/Vehicle:SetFrozen), [`vehicle:IsFrozen`](ref:method/Vehicle:IsFrozen) | New: a vehicle no game moves | Use it where you ran `FREEZE_ENTITY_POSITION` in every game |
 | [`vehicle:SetInvincible`](ref:method/Vehicle:SetInvincible), [`vehicle:IsInvincible`](ref:method/Vehicle:IsInvincible) | New: a vehicle nothing damages | Use it where you ran `SET_ENTITY_INVINCIBLE` in every game |
 | [`entity:SetShownTo`](ref:method/Entity:SetShownTo), [`entity:GetShownTo`](ref:method/Entity:GetShownTo) | New: a vehicle, ped or object always or never sent to one player | Nothing |
-
-### Interactions with options
-
-An interaction has a list of options, each with its own `action` and `canInteract`. Nothing you have stops
-working: a single table with a `label` counts as one option, and the log hints at it once for each resource.
-
-| Where | What changed | What you do |
-| --- | --- | --- |
-| [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | The second argument is a list of options; `offset`, `facing` and `bucket` are in a third table | Write `{ { id = 'buy', label = 'Buy a coffee' } }` for `{ label = 'Buy a coffee' }` ([Interactions](interactions-and-menus.md#interactions)) |
-| [`Interaction.CreateOnEvery`](ref:function/Interaction.CreateOnEvery), and an [`Area`](ref:class/Area) as the target | New: on every vehicle, ped, object or player, and everywhere in an area | Nothing |
-| [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Shared vehicles and peds of the model have the prompt too | Nothing |
-| [`Interaction.OnUsed`](ref:hook/Interaction.OnUsed) | A fourth and a fifth argument: the option, and what it was used on | Nothing |
-| Options on a ped or a player | They show in the game's focus: the player holds the focus button (L2 or LT on a pad), also for one option. While they are there, the game's own options for that person are off ([Interactions](interactions-and-menus.md#interactions)) | Nothing. Players need the mod of this version for it |
 
 ### Prompts on models
 

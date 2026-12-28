@@ -1,7 +1,15 @@
 **New**
 - A server's page can have your mouse while you go on walking and driving with the keyboard. Your game runtime has to be up to date too.
+- Joining a server, going from one to another and leaving show the camera pulling out into the sky and the game's own loading screen. On a server the camera then comes down where you spawn.
+- Several options at one thing or person each have their own button. On a person you hold the game's focus button to see them; on cars, objects and places they are there at once.
 
 **Better**
+- Joining from single player no longer spends about a minute on getting the game ready.
+- An open pause menu or map no longer stops a join: it closes by itself. If you are dead, falling or in a short scene, the join waits until you can move again.
+- On a server with a character screen the loading screen stays until that screen is there, and you no longer walk around behind it.
+- Your place in single player is no longer kept or sent when you join a server.
+- On servers that are up to date, explosions do the damage of their real type: rockets hit much harder.
+- The first install keeps trying for as long as the game runs when your connection is away.
 - You see the shots other players fire from cars, motorcycles and boats.
 - Other players' high beams light the road ahead.
 - Street traffic no longer slows down or speeds up when another player's game takes it over.

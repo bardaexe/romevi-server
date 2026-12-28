@@ -86,7 +86,8 @@ end, { restricted = true, params = { { name = 'id', type = 'integer' } } })
 - Beside the reasons above, the promise rejects with `the player is not spawned`, `the player is
   spectating`, `the camera is farther than 200 metres from the player` (their game has the world
   loaded only around them), when their game has no camera it can show, when they leave the world
-  or start spectating before it is taken, and when it is not taken within a few seconds.
+  or start spectating before it is taken, while a resource holds their camera above the map
+  ([`player.SkyCamera`](ref:class/PlayerSkyCamera)), and when it is not taken within a few seconds.
 
 ## Handle it with care
 

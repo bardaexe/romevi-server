@@ -57,9 +57,10 @@ pub(crate) fn holds() -> bool {
         .is_some()
 }
 
-/// Once a frame: the camera of `wanted` shown, or, for none, the game's own camera again; a
-/// `spectating` player's camera is the spectator's, which is left showing.
-pub(crate) fn tick(game: &Game, wanted: Option<Shot>, spectating: bool) -> Said {
+/// Once a frame: the camera of `wanted` shown, or, for none, the game's own camera again; when
+/// `another` camera of the framework's has the picture (a spectator's, one held above the map), that
+/// one is left showing.
+pub(crate) fn tick(game: &Game, wanted: Option<Shot>, another: bool) -> Said {
     let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
     match (wanted, *held) {
         (Some(_), Some(_)) => Said::Shown,
@@ -71,7 +72,7 @@ pub(crate) fn tick(game: &Game, wanted: Option<Shot>, spectating: bool) -> Said 
             Err(why) => Said::Missing(why),
         },
         (None, Some(camera)) => {
-            release(game, camera, spectating);
+            release(game, camera, another);
             *held = None;
             Said::Gone
         }
@@ -117,10 +118,10 @@ fn shown(game: &Game, shot: Shot) -> Result<i64, &'static str> {
     Ok(camera)
 }
 
-/// The game's own camera shown again (unless a spectator's shows) and `camera` gone.
-fn release(game: &Game, camera: i64, spectating: bool) {
+/// The game's own camera shown again (unless `another` of ours shows) and `camera` gone.
+fn release(game: &Game, camera: i64, another: bool) {
     camera_calls(game, || {
-        if !spectating {
+        if !another {
             render(game, false);
         }
         game.run(
