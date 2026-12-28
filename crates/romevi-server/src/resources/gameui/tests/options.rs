@@ -368,13 +368,19 @@ fn cost_of_asking() {
         let mut host = shop(
             &fixture,
             &format!(
-                "local asked = 0 for i = 1, 250 do Interaction.Create(Vector3({x}, 0.0, 10.0), {{ \
+                "local asked, i = 0, 0 \
+                Command.Register('more', function() for _ = 1, 25 do i = i + 1 Interaction.Create(Vector3({x}, 0.0, 10.0), {{ \
                 {{ id = 'a', label = 'A', canInteract = function(player) asked = asked + 1 return player.Id % 2 == 0 end }}, \
                 {{ id = 'b', label = 'B' }}, \
-                {{ id = 'c', label = 'C', canInteract = function(player, _, option) asked = asked + 1 return option.data.on end, data = {{ on = true }} }} }}) end \
+                {{ id = 'c', label = 'C', canInteract = function(player, _, option) asked = asked + 1 return option.data.on end, data = {{ on = true }} }} }}) end end) \
                 Command.Register('asked', function() seen('asked', asked) end)"
             ),
         );
+        // A script makes only so many in one go.
+        for _ in 0..10 {
+            run(&mut host, "more");
+        }
+        assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
         host.players((1..=PLAYERS).map(player).collect());
         for id in 1..=PLAYERS {
             crate::resources::api::player::spawned(&host.book, id);
