@@ -197,6 +197,7 @@ impl Phone {
         else {
             return Vec::new();
         };
+        drop(held);
         if opens {
             self.go(|place| place.entry = Some(token));
         }

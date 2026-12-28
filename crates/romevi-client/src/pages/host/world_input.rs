@@ -6,11 +6,12 @@
 
 use std::collections::BTreeSet;
 
-use romevi_nui::ipc::ToHost;
+use romevi_nui::ipc::{PHONE_VIEW, ToHost};
 
 use super::input::{At, Input, KEY_CODE, Polled, is_button, word};
 use crate::pages::dui::space::View;
 use crate::pages::dui::{Spot, pointed};
+use crate::pages::phone_apps;
 
 /// What the pages in the world are seen from in the frames now; none while no camera reads.
 pub(super) type World = Option<View>;
@@ -82,6 +83,16 @@ impl Polled {
             return At::Screen;
         };
         let inside = input.x >= 0 && input.y >= 0 && input.width > 0 && input.height > 0;
+        if view == PHONE_VIEW {
+            let dragged = self.held.keys().any(|code| is_button(*code));
+            let mouse = (input.x as f32, input.y as f32);
+            let size = (input.width as f32, input.height as f32);
+            return At::Page(
+                inside
+                    .then(|| phone_apps::pointed(mouse, size, dragged))
+                    .flatten(),
+            );
+        }
         let spot = world.flatten().filter(|_| inside).and_then(|seen| {
             // The middle of the pixel the mouse is on.
             let share = |at: i32, size: u32| (at as f32 + 0.5) / size as f32;

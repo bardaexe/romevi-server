@@ -14,10 +14,12 @@ use super::convert;
 /// The setup the game's phone is to show, once a frame: `wanted` as the server sent it, or held
 /// under the page while one is on the phone's screen.
 pub(super) fn held(wanted: Option<Setup>) -> Option<Setup> {
-    let page = crate::platform::phone_screen::page();
-    let kept = crate::platform::phone_screen::app().filter(|_| page);
+    // An app of a resource's that is open has the phone to itself, and its back is its own.
+    let back = crate::platform::phone_apps::is_open();
+    let page = back || crate::platform::phone_screen::page();
+    let kept = crate::platform::phone_screen::app().filter(|_| page && !back);
     let app = kept.and_then(convert::stock_id).unwrap_or(0);
-    romevi_game::phone::hold(romevi_game::phone::Hold { page, app });
+    romevi_game::phone::hold(romevi_game::phone::Hold { page, app, back });
     if crate::platform::phone_screen::take_open() {
         romevi_game::phone::let_open();
     }

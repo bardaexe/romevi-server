@@ -5,15 +5,17 @@
 //! held to take them back, and the keys in-game functions read.
 
 use std::{
+    borrow::Cow,
     collections::{BTreeMap, BTreeSet},
     sync::atomic::Ordering,
     time::{Duration, Instant},
 };
 
-use romevi_nui::ipc::ToHost;
+use romevi_nui::ipc::{PHONE_VIEW, ToHost};
 
 use super::process::{Nui, nui};
 use super::world_input::{Pointing, World};
+use crate::platform::phone_apps;
 
 /// What the runtime gives each poll (`romevi_input_v1`).
 #[repr(C)]
@@ -72,6 +74,8 @@ pub(super) struct Polled {
     /// The keys log said they are kept from the game.
     told_kept: bool,
     escape: EscapeHold,
+    /// Escape was down at the last poll: in an app of the phone it is back, once a press.
+    phone_back: bool,
     /// The mouse on a page in the world.
     pub(super) world: Pointing,
 }
@@ -148,6 +152,26 @@ pub(super) fn kept_from_game(polled: &mut Polled, keyboard: bool, keys: &[u32]) 
     }
     polled.kept.retain(|code| held.contains(code));
     !polled.kept.is_empty()
+}
+
+/// The keys for the page that has the keyboard. In an app of the phone (`in_phone`) Escape is not
+/// one of them: it is back, once a press.
+fn phone_keys<'a>(
+    polled: &mut Polled,
+    keys: &'a [u32],
+    escape: bool,
+    in_phone: bool,
+) -> Cow<'a, [u32]> {
+    let pressed = escape && !std::mem::replace(&mut polled.phone_back, escape);
+    phone_apps::holds_escape(escape && in_phone);
+    if !in_phone {
+        return Cow::Borrowed(keys);
+    }
+    if pressed {
+        phone_apps::pressed_back(1);
+    }
+    let others = keys.iter().copied();
+    others.filter(|key| key & KEY_CODE != ESCAPE).collect()
 }
 
 /// The keys that stay away from the pages until they are let go: a page that is given the keyboard
@@ -379,6 +403,8 @@ impl Nui {
         // (it starts, hangs or is gone).
         let view = self.focused_view();
         let drawn_now = match view {
+            // An app's page in the phone is there while the phone is in the hand.
+            Some(PHONE_VIEW) => crate::platform::phone_screen::out(),
             Some(_) => drawn.world.is_some(),
             None => drawn.screen,
         };
@@ -390,6 +416,13 @@ impl Nui {
         } else {
             (false, false)
         };
+        let all = keys;
+        let keys = &*phone_keys(
+            &mut polled,
+            all,
+            escape,
+            view == Some(PHONE_VIEW) && focus.0,
+        );
         let to = view.filter(|_| focus.0).map(|view| (view, focus.1));
         let mut words = polled.turn_to(to, keys);
         let at = polled.points_at(input, drawn.world);
@@ -400,7 +433,7 @@ impl Nui {
             }
             self.send(message);
         }
-        let kept = kept_from_game(&mut polled, focus.0, keys) && input.flags == 0;
+        let kept = kept_from_game(&mut polled, focus.0, all) && input.flags == 0;
         if kept && !polled.told_kept && crate::platform::settings::keys_log() {
             tracing::info!(
                 "keys: the page let go of the keyboard; the game gets it once {} {} let go",

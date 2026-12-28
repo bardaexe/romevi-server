@@ -1,0 +1,205 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 -->
+
+<!-- The apps of the game's phone without a page of their own: what the server says is in them
+     (crate::pages::phone_apps::list), in the look of the phone's own apps. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Phone</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  html { background: #f2f2f7; }
+  body { font: 26px/1.3 'Segoe UI', Arial, sans-serif; color: #1c1c1e; padding-bottom: 130px; }
+  button, input { font: inherit; color: inherit; border: 0; background: none; text-align: left; }
+  header { position: sticky; top: 0; z-index: 1; background: #f2f2f7; padding: 64px 20px 12px; }
+  header div { display: flex; align-items: center; min-height: 48px; }
+  h1 { flex: 1; font-size: 32px; font-weight: 700; text-align: center; overflow: hidden;
+       white-space: nowrap; text-overflow: ellipsis; }
+  #back { width: 44px; font-size: 44px; line-height: 40px; color: #0a7aff; }
+  .side { width: 44px; }
+  nav { display: flex; margin-top: 12px; padding: 4px; border-radius: 14px; background: #e3e3e8; }
+  nav button { flex: 1; padding: 8px 4px; border-radius: 11px; text-align: center; font-size: 22px;
+               overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  nav .on { background: #fff; font-weight: 600; }
+  main { padding: 8px 20px; }
+  .row { display: flex; align-items: center; margin-bottom: 8px; border-radius: 18px; background: #fff; }
+  .main { flex: 1; min-width: 0; min-height: 84px; display: flex; align-items: center; gap: 16px;
+          padding: 12px 18px; border-radius: 18px; }
+  .words { flex: 1; min-width: 0; }
+  .label, .text { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .label { font-weight: 600; }
+  .text { font-size: 22px; color: #6c6c72; }
+  .note { font-size: 20px; color: #6c6c72; white-space: nowrap; }
+  .dot { width: 14px; height: 14px; border-radius: 7px; background: #0a7aff; }
+  img { width: 60px; height: 60px; border-radius: 14px; object-fit: cover; background: #e3e3e8; }
+  .press { margin-right: 14px; padding: 10px 18px; border-radius: 14px; background: #e3eeff;
+           color: #0a7aff; font-weight: 600; font-size: 22px; }
+  .off { opacity: .45; }
+  .read { display: block; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .read .label, .read .text { white-space: pre-wrap; }
+  .read .text { color: inherit; font-size: 24px; }
+  .read img { width: 100%; height: auto; margin-bottom: 12px; }
+  .say { width: fit-content; max-width: 82%; margin-bottom: 8px; padding: 12px 18px;
+         border-radius: 24px; background: #e3e3e8; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .say.mine { margin-left: auto; background: #0a7aff; color: #fff; }
+  .say small { display: block; font-size: 18px; opacity: .7; }
+  .none { padding: 140px 30px; text-align: center; color: #6c6c72; }
+  form { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px;
+         padding: 14px 20px 44px; background: #f2f2f7; }
+  form input { flex: 1; min-width: 0; height: 60px; padding: 0 22px; border-radius: 30px; background: #fff; }
+  form button { padding: 0 24px; border-radius: 30px; background: #0a7aff; color: #fff; font-weight: 600; }
+  :focus { outline: 4px solid #0a7aff; outline-offset: 2px; }
+  form button:focus, .on:focus { outline-color: #003f8a; }
+</style>
+</head>
+<body>
+<header hidden><div><button id="back" tabindex="-1">&lsaquo;</button><h1></h1><span class="side"></span></div><nav></nav></header>
+<main></main>
+<form hidden><input maxlength="500" autocomplete="off"><button></button></form>
+<script>
+(function () {
+  if (!Nui.phone) return;
+  var view = null, pictures = {};
+  var header = document.querySelector('header'), nav = document.querySelector('nav');
+  var main = document.querySelector('main'), form = document.querySelector('form');
+  var line = form.querySelector('input'), send = form.querySelector('button');
+  var back = document.getElementById('back');
+
+  function act(what) {
+    Nui.call('phone:act', { app: view.app, serial: view.serial, act: what }).catch(function () {});
+  }
+  function make(kind, name, words) {
+    var node = document.createElement(kind);
+    if (name) node.className = name;
+    if (words !== undefined) node.textContent = words;
+    return node;
+  }
+  function picture(of) {
+    var node = make('img'), key = JSON.stringify(of);
+    node.dataset.of = key;
+    if (pictures[key]) node.src = pictures[key];
+    return node;
+  }
+  function words(row) {
+    var node = make('span', 'words');
+    if (row.label) node.append(make('span', 'label', row.label));
+    if (row.text) node.append(make('span', 'text', row.text));
+    return node;
+  }
+  function choice(row) {
+    var node = make('div', row.disabled ? 'row off' : 'row'), choose = make('button', 'main');
+    if (row.picture) choose.append(picture(row.picture));
+    choose.append(words(row));
+    if (row.note) choose.append(make('span', 'note', row.note));
+    if (row.dot) choose.append(make('span', 'dot'));
+    choose.disabled = !!row.disabled;
+    choose.dataset.key = 'row ' + row.key;
+    choose.onclick = function () { act({ row: row.key }); };
+    node.append(choose);
+    if (row.button) {
+      var press = make('button', 'press', row.button);
+      press.disabled = !!row.disabled;
+      press.dataset.key = 'button ' + row.key;
+      press.onclick = function () { act({ button: row.key }); };
+      node.append(press);
+    }
+    return node;
+  }
+  function said(row) {
+    var node = make('div', row.kind === 'mine' ? 'say mine' : 'say', row.text || row.label);
+    if (row.note) node.append(make('small', '', row.note));
+    return node;
+  }
+  function read(row) {
+    var node = make('div', 'row read');
+    if (row.picture) node.append(picture(row.picture));
+    node.append(words(row));
+    return node;
+  }
+  function show(next) {
+    var fresh = !view || view.serial !== next.serial, talk = false;
+    var at = document.activeElement, had = at && at.dataset ? at.dataset.key : null;
+    var low = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+    view = next;
+    header.hidden = false;
+    header.querySelector('h1').textContent = view.title;
+    back.style.visibility = view.back ? 'visible' : 'hidden';
+    nav.replaceChildren();
+    nav.hidden = !(view.tabs && view.tabs.length);
+    (view.tabs || []).forEach(function (name, tab) {
+      var node = make('button', tab === (view.tab || 0) ? 'on' : '', name);
+      node.dataset.key = 'tab ' + tab;
+      node.onclick = function () { act({ tab: tab }); };
+      nav.append(node);
+    });
+    main.replaceChildren();
+    view.rows.forEach(function (row) {
+      var kind = row.kind || 'choice';
+      talk = talk || kind === 'mine' || kind === 'theirs';
+      main.append(kind === 'choice' ? choice(row) : kind === 'text' ? read(row) : said(row));
+    });
+    if (!view.rows.length && view.empty) main.append(make('div', 'none', view.empty));
+    form.hidden = !view.input;
+    if (view.input) {
+      line.placeholder = view.input.hint;
+      send.textContent = view.input.button;
+      if (fresh) line.value = '';
+    }
+    // The focus stays on what had it, and starts on the first row of another view.
+    if (at !== line || form.hidden) {
+      var keep = !fresh && had && document.querySelector('[data-key="' + had + '"]');
+      var first = keep || main.querySelector('button:not(:disabled)') || (talk && !form.hidden && send);
+      if (first) first.focus();
+    }
+    if (talk && (fresh || low)) window.scrollTo(0, document.documentElement.scrollHeight);
+    else if (fresh) window.scrollTo(0, 0);
+  }
+
+  back.onclick = function () { act('back'); };
+  form.onsubmit = function (event) {
+    event.preventDefault();
+    var text = line.value.trim();
+    if (!text) return line.focus();
+    line.value = '';
+    act({ text: text });
+  };
+  document.addEventListener('keydown', function (event) {
+    if (!view) return;
+    var at = document.activeElement;
+    if (at === line) {
+      // The line's own keys; Enter of a pad opens it for writing, a written line is sent.
+      if (event.key === 'Enter' && line.value.trim() && !event.isTrusted) {
+        event.preventDefault();
+        form.requestSubmit ? form.requestSubmit() : form.onsubmit(event);
+      }
+      return;
+    }
+    if (event.key === 'Escape' && view.back) {
+      event.preventDefault();
+      act('back');
+    }
+    var step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    var count = view.tabs ? view.tabs.length : 0;
+    if (!step || !count || (at && at.closest('.row') && at.closest('.row').querySelector('.press'))) return;
+    event.preventDefault();
+    var tab = (view.tab || 0) + step;
+    if (tab >= 0 && tab < count) act({ tab: tab });
+  });
+  Nui.onMessage(function (said) {
+    if (said.view) show(said.view);
+    if (said.picture) {
+      var key = JSON.stringify(said.picture.of);
+      pictures[key] = said.picture.url;
+      document.querySelectorAll('img').forEach(function (node) {
+        if (node.dataset.of === key) node.src = said.picture.url;
+      });
+    }
+  });
+  Nui.call('phone:ready').catch(function () {});
+})();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ to_host.unload	{"t":"unload","resource":"hud"}
 to_host.message	{"t":"message","resource":"hud","data":{"action":"open"}}
 to_host.message.2	{"t":"message","resource":"hud","data":{"clock":"12:00"},"view":2}
 to_host.view	{"t":"view","view":2,"resource":"hud","page":"ui/screen.html","width":1280,"height":720,"transparent":false,"fps":30,"frame":420}
+to_host.press	{"t":"press","view":4294967295,"press":"back"}
 to_host.view_close	{"t":"view_close","view":2}
 to_host.focus	{"t":"focus","resource":"hud","focus":true,"cursor":false}
 to_host.view_focus	{"t":"view_focus","view":2,"focus":true,"cursor":true}

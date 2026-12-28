@@ -20,7 +20,7 @@ mod vitals;
 mod tests;
 
 pub(crate) use orders::{clear, orders, requests};
-pub(crate) use own::{body_changes, busy};
+pub(crate) use own::{body_changes, busy, current};
 pub(crate) use sitter::Sitter;
 
 use std::time::Instant;

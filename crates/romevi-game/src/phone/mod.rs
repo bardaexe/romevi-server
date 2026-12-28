@@ -41,8 +41,8 @@ mod under;
 pub use code::{ALL, STOCK_APPS};
 pub use events::{Event, Kind};
 pub use picture::{decode_png, key_for};
-pub use story::hide as hide_story;
-pub use under::{Hold, app_open, hold, let_open};
+pub use story::{hide as hide_story, set_owner};
+pub use under::{Hold, app_open, hold, let_open, take_backs};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

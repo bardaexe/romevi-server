@@ -60,7 +60,8 @@
   });
   // The page's object `Nui`: its resource's name, its DUI's number (null over the screen), calls
   // to the resource's server callbacks (`Nui.OnCallback` in Lua) and the messages the resource
-  // sends (`Nui.Send`, `dui:Send`).
+  // sends (`Nui.Send`, `dui:Send`, `app:Send`), and in an app of the game's phone `phone` (else
+  // null).
   var realFetch = window.fetch, listeners = [];
   window.addEventListener('message', function (event) {
     if (event.source !== window.parent || !listeners.length) return;
@@ -134,9 +135,115 @@
     listeners.push(fn);
     ready();
   }
+  // An app's page in the game's phone (`PHONE_VIEW` in ipc.rs). The phone's buttons come as presses:
+  // each is a keydown and a keyup of the arrow, Enter or Escape where the focus is, and what the
+  // page does not prevent the bridge does: the arrows move the focus, accept clicks, back leaves a
+  // text field and else the app. The framework goes home by itself when a page does not answer.
+  var phone = null;
+  if (dui === 4294967295) {
+    dui = null;
+    phone = (function () {
+      var KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', accept: 'Enter', back: 'Escape' };
+      var REACH = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]';
+      // How far the page scrolls when nothing lies that way, in pixels, and how much more a step
+      // aside counts than one ahead.
+      var SCROLL = 160, ASIDE = 2;
+      var typing = false, checking = null;
+      // The framework's own answers matter to nobody here.
+      function tell(name, data) { call('phone:' + name, data).catch(function () {}); }
+      function editable(at) {
+        if (!at || at.disabled || at.readOnly) return false;
+        if (at.nodeName === 'TEXTAREA' || at.isContentEditable) return true;
+        return at.nodeName === 'INPUT' &&
+          !/^(button|checkbox|color|file|image|radio|range|reset|submit)$/.test(at.type);
+      }
+      // A text field that has the focus is given the keyboard, and lets go of it with the focus.
+      function check() {
+        clearTimeout(checking);
+        checking = setTimeout(function () {
+          var now = editable(document.activeElement);
+          if (now === typing) return;
+          typing = now;
+          tell('typing', { on: now });
+        }, 50);
+      }
+      document.addEventListener('focusin', check, true);
+      document.addEventListener('focusout', check, true);
+      function reachable() {
+        return Array.prototype.filter.call(document.querySelectorAll(REACH), function (at) {
+          var box = at.getBoundingClientRect();
+          return !at.disabled && at.tabIndex >= 0 && box.width > 0 && box.height > 0;
+        });
+      }
+      function move(key) {
+        var from = document.activeElement, list = reachable();
+        var upright = key === 'up' || key === 'down', ahead = key === 'down' || key === 'right' ? 1 : -1;
+        if (list.indexOf(from) < 0) {
+          if (list.length) show(list[0]);
+          else if (upright) window.scrollBy(0, SCROLL * ahead);
+          return;
+        }
+        var here = from.getBoundingClientRect(), best = null, least = Infinity;
+        function middle(box) {
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        }
+        var start = middle(here);
+        list.forEach(function (at) {
+          if (at === from) return;
+          var to = middle(at.getBoundingClientRect());
+          var way = (upright ? to.y - start.y : to.x - start.x) * ahead;
+          var aside = Math.abs(upright ? to.x - start.x : to.y - start.y);
+          if (way < 1) return;
+          if (way + aside * ASIDE < least) {
+            least = way + aside * ASIDE;
+            best = at;
+          }
+        });
+        if (best) show(best);
+        else if (upright) window.scrollBy(0, SCROLL * ahead);
+      }
+      function show(at) {
+        at.focus();
+        try { at.scrollIntoView({ block: 'nearest' }); } catch (error) {}
+      }
+      function press(key) {
+        var name = KEYS[key], at = document.activeElement || document.body;
+        if (!name || !at) return;
+        function event(type) {
+          return new KeyboardEvent(type, { key: name, code: name, bubbles: true, cancelable: true });
+        }
+        var free = at.dispatchEvent(event('keydown'));
+        at.dispatchEvent(event('keyup'));
+        if (key === 'back') {
+          if (free && editable(at)) at.blur();
+          else if (free) return tell('home');
+          return tell('stay');
+        }
+        if (!free) return;
+        if (key === 'accept') {
+          if (at !== document.body && !editable(at)) at.click();
+          else if (editable(at)) check();
+        } else {
+          move(key);
+        }
+      }
+      // Not through window.addEventListener, which tells the holder that the page listens.
+      listen.call(window, 'message', function (event) {
+        if (event.source !== window.parent || !event.data || event.data.__nui !== 'press') return;
+        event.stopImmediatePropagation();
+        press(event.data.key);
+      });
+      return Object.freeze({
+        // Leave the app for the phone's home screen.
+        home: function () { tell('home'); },
+        // The page is given the keyboard, and with `cursor` the mouse, or gives them back.
+        setFocus: function (focus, cursor) { tell('focus', { focus: !!focus, cursor: !!cursor }); },
+      });
+    })();
+  }
   // Writable and configurable, so that a page with a `Nui` of its own still loads.
   Object.defineProperty(window, 'Nui', {
-    value: Object.freeze({ resource: resource, dui: dui, call: call, onMessage: onMessage }),
+    value: Object.freeze({ resource: resource, dui: dui, phone: phone, call: call, onMessage: onMessage }),
     enumerable: true,
     writable: true,
     configurable: true,

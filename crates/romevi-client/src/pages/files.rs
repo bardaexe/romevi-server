@@ -216,8 +216,9 @@ impl Pages {
     }
 }
 
-/// Every resource's page goes.
+/// Every resource's page goes, and the phone's app that shows one.
 fn unload_all() {
+    crate::pages::phone_apps::clear();
     for resource in crate::pages::host::pages().into_keys() {
         crate::pages::host::unload(&resource);
     }
@@ -501,7 +502,9 @@ pub fn deliver(packets: Vec<ToClient>) {
                     tracing::debug!("the server's words for a framework page were dropped");
                     continue;
                 }
-                let Some(packet) = crate::gameui::deliver(packet) else {
+                let Some(packet) =
+                    crate::pages::phone_apps::deliver(packet).and_then(crate::gameui::deliver)
+                else {
                     continue;
                 };
                 if !crate::pages::host::deliver(packet) {

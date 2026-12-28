@@ -21,6 +21,7 @@ pub(crate) fn holds() -> bool {
     with(|state| {
         state.pictures_given > 0
             || !state.pictures.is_empty()
+            || crate::platform::phone_apps::holds()
             || state
                 .applied
                 .as_ref()

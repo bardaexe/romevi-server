@@ -193,6 +193,7 @@ impl Host {
                 Ok(order) => self.views.order(&self.servo, order),
                 Err(why) => self.delegate.note(why),
             },
+            ToHost::Press { view, press } => self.views.press(view, press),
             ToHost::ViewClose { view } => self.views.close(view),
             ToHost::Focus {
                 resource,

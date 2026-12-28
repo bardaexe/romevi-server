@@ -57,6 +57,7 @@ pub fn wanted(width: u32, height: u32) -> bool {
     }
     if waited_for(Instant::now())
         || super::model_screen::wanted()
+        || super::phone_screen::wanted()
         || crate::pages::social::shown().is_some()
         || crate::pages::social::opening(Instant::now()).is_some()
     {
@@ -69,7 +70,6 @@ pub fn wanted(width: u32, height: u32) -> bool {
         page || shown.notice.is_some()
             || shown.world.is_some_and(|world| !world.duis.is_empty())
             || shown.badge.is_some()
-            || shown.phone.is_some()
     })
 }
 
@@ -154,9 +154,6 @@ pub unsafe fn present(present: *const Present) -> bool {
     if opening || content.overlay.as_ref().is_some_and(|it| it.share > 0.0) {
         tally::wanted(What::Overlay);
     }
-    if content.servers.is_none() {
-        super::phone_screen::off();
-    }
     let own = content.opening.is_some() || content.overlay.is_some();
     // SAFETY: the caller's contract.
     let Some((device, list, target)) = (unsafe { lent(present) }) else {
@@ -164,6 +161,14 @@ pub unsafe fn present(present: *const Present) -> bool {
     };
     // SAFETY: an open list on `device`; what it reads is kept until it has run.
     unsafe { super::model_screen::frame(device, list, &keep) };
+    // Not under the join's loading screen.
+    let phone = if crate::platform::join::hides_ui() {
+        None
+    } else {
+        crate::pages::dui::on_phone()
+    };
+    // SAFETY: as above.
+    unsafe { super::phone_screen::frame(device, list, phone.as_deref(), &keep) };
     if !own && content.servers.is_none() {
         return false;
     }
@@ -248,8 +253,6 @@ impl Compose {
         content: Shown,
         keep: &dyn Fn(*mut c_void),
     ) -> bool {
-        // SAFETY: the caller's contract.
-        unsafe { super::phone_screen::frame(device, list, content.phone.as_deref(), keep) };
         // The pages in the world first: the pages over the screen stay on top of them.
         let mut drawn = content.world.is_some_and(|world| {
             // SAFETY: as above.
@@ -300,10 +303,9 @@ pub(super) struct Shown<'a> {
     /// The pages in the world; none when they are in the picture already ([`present_world`]).
     pub(super) world: Option<World>,
     pub(super) badge: Option<crate::pages::voice_badge::Badge>,
-    pub(super) phone: Option<std::sync::Arc<crate::pages::dui::Memory>>,
 }
 
-/// What this frame shows, or nothing (then a page on the phone's screen is let go). Over the
+/// What this frame shows, or nothing. Over the
 /// join's loading screen only the notice of a server's hold (a queue, a check), nothing else of
 /// the framework's; under a switch's cover only the cover. The pages in the world only when they
 /// are still to be drawn (`with_world`).
@@ -327,7 +329,6 @@ fn shown(width: u32, height: u32, with_world: bool) -> Option<Shown<'static>> {
             notice,
             world: with_world.then(|| world(width, height)),
             badge: crate::pages::voice_badge::current(),
-            phone: crate::pages::dui::on_phone(),
         }
     };
     let no_world = shown
@@ -335,7 +336,7 @@ fn shown(width: u32, height: u32, with_world: bool) -> Option<Shown<'static>> {
         .as_ref()
         .is_none_or(|world| world.duis.is_empty());
     let nothing = shown.picture.is_none() && shown.notice.is_none() && no_world;
-    (!nothing || shown.badge.is_some() || shown.phone.is_some()).then_some(shown)
+    (!nothing || shown.badge.is_some()).then_some(shown)
 }
 
 impl Compose {

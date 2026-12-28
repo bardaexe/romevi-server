@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use romevi_nui::ipc::PHONE_VIEW;
 use romevi_nui::shm::Shared;
 use romevi_session::nui::dui::{MAX_SURFACES, Picture, Quad};
 
@@ -29,7 +30,7 @@ mod seen;
 pub(crate) mod space;
 
 pub(crate) use hands::{Spot, pointed};
-pub(crate) use phone::on_phone;
+pub(crate) use phone::{app_answers, close_app, on_phone, open_app};
 pub(crate) use seen::{Drawn, drawn, seen_from};
 
 /// A DUI's shared memory: the host writes its picture, the drawing thread reads it.
@@ -47,6 +48,8 @@ pub(crate) struct Dui {
     pub(crate) page: String,
     pub(crate) picture: Picture,
     pub(crate) memory: Arc<Memory>,
+    /// Its page lies on its side in the picture (an app of the phone held sideways).
+    pub(crate) turned: bool,
     surfaces: BTreeMap<String, Quad>,
     /// Its page stopped answering: it is not drawn, and a new host does not load it.
     held: bool,
@@ -64,6 +67,11 @@ fn duis() -> std::sync::MutexGuard<'static, BTreeMap<u32, Dui>> {
 /// `Dui.Create`: DUI `id` of `resource` shows `page`. Its memory is made here, and the host is
 /// told to load the page into it.
 pub(crate) fn create(id: u32, resource: String, page: String, picture: Picture) {
+    make(id, (resource, page), picture, false);
+}
+
+/// Page `page` of a resource drawn as DUI `id`, on its side with `turned`.
+fn make(id: u32, (resource, page): (String, String), picture: Picture, turned: bool) {
     if let Some(problem) = picture.problem() {
         tracing::warn!("{resource}: a page for the world was not made: {problem}");
         return;
@@ -80,6 +88,7 @@ pub(crate) fn create(id: u32, resource: String, page: String, picture: Picture) 
         page,
         picture,
         memory,
+        turned,
         surfaces: BTreeMap::new(),
         held: false,
     };
@@ -119,11 +128,12 @@ pub(crate) fn delete(id: u32) {
     }
 }
 
-/// The resource's code in this game is gone: its DUIs go.
+/// The resource's code in this game is gone: its DUIs go. The page of the phone's open app is not
+/// that code's: it goes with the app.
 pub(crate) fn release(resource: &str) {
     let gone: Vec<u32> = duis()
         .iter()
-        .filter(|(_, dui)| dui.resource == resource)
+        .filter(|(id, dui)| dui.resource == resource && **id != PHONE_VIEW)
         .map(|(id, _)| *id)
         .collect();
     for id in gone {
@@ -131,10 +141,12 @@ pub(crate) fn release(resource: &str) {
     }
 }
 
-/// The in-game functions start over: every DUI goes.
+/// The in-game functions start over: every DUI of theirs goes.
 pub(crate) fn clear() {
     let gone: Vec<u32> = duis().keys().copied().collect();
-    gone.into_iter().for_each(delete);
+    gone.into_iter()
+        .filter(|id| *id != PHONE_VIEW)
+        .for_each(delete);
 }
 
 /// Whether a DUI is kept (a switch's census).
@@ -142,16 +154,23 @@ pub(crate) fn any() -> bool {
     !duis().is_empty()
 }
 
-/// What the host needs to load DUI `id` (not one left out): its resource, page, picture and
-/// memory.
-pub(crate) fn view(id: u32) -> Option<(String, String, Picture, Arc<Memory>)> {
-    duis().get(&id).filter(|dui| !dui.held).map(|dui| {
-        (
-            dui.resource.clone(),
-            dui.page.clone(),
-            dui.picture,
-            Arc::clone(&dui.memory),
-        )
+/// What the host needs to load a DUI.
+pub(crate) struct Wanted {
+    pub(crate) resource: String,
+    pub(crate) page: String,
+    pub(crate) picture: Picture,
+    pub(crate) turned: bool,
+    pub(crate) memory: Arc<Memory>,
+}
+
+/// What the host needs to load DUI `id` (not one left out).
+pub(crate) fn view(id: u32) -> Option<Wanted> {
+    duis().get(&id).filter(|dui| !dui.held).map(|dui| Wanted {
+        resource: dui.resource.clone(),
+        page: dui.page.clone(),
+        picture: dui.picture,
+        turned: dui.turned,
+        memory: Arc::clone(&dui.memory),
     })
 }
 

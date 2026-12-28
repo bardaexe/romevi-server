@@ -32,7 +32,7 @@ fn rows(rows: &[&str]) -> AppSpec {
 
 fn registry() -> Registry {
     let mut registry = Registry::default();
-    registry.joined(PLAYER);
+    registry.joined(PLAYER, "Player");
     registry.support(PLAYER, Support::ALL);
     registry
 }

@@ -16,6 +16,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_game::outfit::Source;
+use romevi_session::Look;
 use serde_json::{Value, json};
 
 use super::orders::{Wanted, answer, answer_made, take_become};
@@ -80,6 +81,18 @@ static OWN: Mutex<Own> = Mutex::new(Own {
     settling: None,
     body_changes: 0,
 });
+
+/// The look the server made the player, once they are it, at the height of its model: how tall
+/// they are changes no picture of them.
+pub(crate) fn current() -> Option<Look> {
+    let own = OWN.lock().unwrap_or_else(|e| e.into_inner());
+    own.made.as_ref().map(|made| Look {
+        model: made.model,
+        pieces: made.pieces.clone(),
+        variants: made.variants.clone(),
+        height: 0,
+    })
+}
 
 /// Whether the player's ped may change now, `last` the last change.
 pub(crate) fn may_change(now: Instant, last: Option<Instant>) -> bool {

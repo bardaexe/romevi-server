@@ -7,18 +7,19 @@
 //! - The Gallery's albums of the story: only the album of the player's own photos stays.
 //! - The wallpapers of a character: only [`NEUTRAL_WALLPAPERS`] are offered, and a home screen
 //!   with any other shows the first of them.
-//! - The character's name and picture at the head of Settings and of Fitness: the game's own
-//!   words and picture for a phone without an owner.
+//! - The character's name and picture at the head of Settings and of Fitness: the player's
+//!   ([`set_owner`]), and until those are there the game's own words and picture for a phone
+//!   without an owner.
 //!
 //! The scripts fill the apps as in the story and the UI is given something else to show, so
 //! nothing of the game's saves, settings or photos is changed. Off ([`hide`]), every app is the
 //! game's own again the next time it opens.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use super::appended::Appended;
 use super::home::{HOME_CLASS, OBJECT_FIELDS, notify_field};
-use super::{class_of, put32, put64, word, word32};
+use super::{class_of, put32, put64, text, word, word32};
 
 /// The Gallery's album of the photos the player took: the title's label of its card. The other
 /// albums come from the story's picture service.
@@ -69,6 +70,36 @@ const OWNERS: [(u32, usize, usize); 2] = [
 ];
 
 static HIDDEN: AtomicBool = AtomicBool::new(false);
+/// The label of the owner's name and the key of their picture; 0 for none.
+static OWNER_NAME: AtomicU32 = AtomicU32::new(0);
+static OWNER_PICTURE: AtomicU64 = AtomicU64::new(0);
+
+/// Whose phone it is: the label of their name and the key of their picture, each when known.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Owner {
+    pub name: Option<u32>,
+    pub picture: Option<u64>,
+}
+
+/// The name and the picture (its key in the game's picture store) of the phone's owner while the
+/// story is hidden; none: the game's own for a phone without one. The apps show them the next
+/// time they open.
+pub fn set_owner(name: Option<&str>, picture: Option<u64>) -> Result<(), String> {
+    OWNER_PICTURE.store(picture.unwrap_or(0), Ordering::Release);
+    let label = name.map(text::label).transpose();
+    OWNER_NAME.store(
+        label.as_ref().ok().copied().flatten().unwrap_or(0),
+        Ordering::Release,
+    );
+    label.map(|_| ())
+}
+
+fn owner() -> Owner {
+    Owner {
+        name: Some(OWNER_NAME.load(Ordering::Acquire)).filter(|name| *name != 0),
+        picture: Some(OWNER_PICTURE.load(Ordering::Acquire)).filter(|key| *key != 0),
+    }
+}
 
 /// Whether the phone's apps are to show nothing of the story from now: the client says so each
 /// frame, true while the player is on a server.
@@ -116,7 +147,7 @@ pub(super) enum Instead {
 
 /// What the field `offset` of an object of `class` shows instead of a character's, if it is one
 /// that names them. `picture`: the key a picture field holds now.
-pub(super) fn instead(class: u32, offset: usize, picture: u64) -> Option<Instead> {
+pub(super) fn instead(class: u32, offset: usize, picture: u64, owner: Owner) -> Option<Instead> {
     if class == HOME_CLASS {
         return (offset == HOME_WALLPAPER
             && picture != 0
@@ -125,8 +156,8 @@ pub(super) fn instead(class: u32, offset: usize, picture: u64) -> Option<Instead
     }
     let (_, name, face) = OWNERS.into_iter().find(|(owner, ..)| *owner == class)?;
     match offset {
-        offset if offset == name => Some(Instead::Label(NOBODY_NAME)),
-        offset if offset == face => Some(Instead::Picture(NOBODY_PICTURE)),
+        offset if offset == name => Some(Instead::Label(owner.name.unwrap_or(NOBODY_NAME))),
+        offset if offset == face => Some(Instead::Picture(owner.picture.unwrap_or(NOBODY_PICTURE))),
         _ => None,
     }
 }
@@ -142,7 +173,7 @@ pub(super) fn field_notified(field: usize) {
     }
     let found = OFFSETS.into_iter().find_map(|offset| {
         let object = field.checked_sub(OBJECT_FIELDS + offset)?;
-        instead(class_of(object)?, offset, word(field)? as u64)
+        instead(class_of(object)?, offset, word(field)? as u64, owner())
     });
     let changed = match found {
         Some(Instead::Label(label)) if word32(field) != Some(label) => {

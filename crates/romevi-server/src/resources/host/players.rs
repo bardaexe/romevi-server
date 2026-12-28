@@ -83,11 +83,8 @@ impl Host {
             let account = self.players.get(&id).and_then(|p| p.account.clone());
             player::data::joined(&self.book, self.world.as_ref(), id, account.as_deref());
             player::attributes::joined(&self.book, self.world.as_ref(), id, account.as_deref());
-            {
-                let mut phones = crate::resources::api::phone::lock(&self.phones);
-                phones.joined(id);
-                phones.name_owner(id, &self.name(id));
-            }
+            let name = self.name(id);
+            crate::resources::api::phone::lock(&self.phones).joined(id, &name);
             self.runtime.player_joined(id);
             self.look_joined(id);
             // How the wait that let them in ended, if a resource held them: just before.

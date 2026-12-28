@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 724, unsafe fn 245, unsafe impl 17
+romevi-client: blocks 728, unsafe fn 246, unsafe impl 18
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -242,6 +242,7 @@ romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above. The server's streamed assets that arrived go to the game.
 romevi-client: SAFETY: as above. What it found is logged, and kept for the lock's reading.
 romevi-client: SAFETY: as above; `game` is dropped before this returns.
@@ -364,6 +365,8 @@ romevi-client: SAFETY: our own buffer.
 romevi-client: SAFETY: our own fence.
 romevi-client: SAFETY: our own fence.
 romevi-client: SAFETY: our own reference, taken in `keep_candidate`; the list that may read the texture keeps one of its own until it has run.
+romevi-client: SAFETY: our own reference, taken in `keep_view`; the list that may read the texture keeps one of its own until it has run.
+romevi-client: SAFETY: our texture, never let go, and a view of it, at the same handle.
 romevi-client: SAFETY: ours and live.
 romevi-client: SAFETY: ours and live.
 romevi-client: SAFETY: ours and live; nothing advances it from here on.
@@ -405,6 +408,7 @@ romevi-client: SAFETY: plain creation, out pointer to one of ours.
 romevi-client: SAFETY: plain creation.
 romevi-client: SAFETY: plain creation.
 romevi-client: SAFETY: plain creation; both are kept until the test ends.
+romevi-client: SAFETY: plain numbers and descriptions; the addresses are of free-threaded D3D12 objects.
 romevi-client: SAFETY: plain numbers and descriptions; the addresses are of free-threaded D3D12 objects.
 romevi-client: SAFETY: plain object creation.
 romevi-client: SAFETY: plain object creation.
@@ -450,6 +454,7 @@ romevi-client: SAFETY: the caller's arguments.
 romevi-client: SAFETY: the caller's arguments.
 romevi-client: SAFETY: the caller's contract, passed on.
 romevi-client: SAFETY: the caller's contract, passed on.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
@@ -571,7 +576,6 @@ romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise.
-romevi-client: SAFETY: the caller's promise.
 romevi-client: SAFETY: the caller's promise: a wrapper, whose object is a COM object with that method.
 romevi-client: SAFETY: the caller's promise: the movie is held by this thread.
 romevi-client: SAFETY: the caller's promise: the movie is new, ours, and on this thread.
@@ -618,6 +622,7 @@ romevi-client: SAFETY: the frame's first step, inside the framework's script sco
 romevi-client: SAFETY: the frame's own list of kept objects, alive until it has run; an open list.
 romevi-client: SAFETY: the function that stood in this place, with the caller's argument.
 romevi-client: SAFETY: the game's resource, description and handle for the call, read only. A panic reads as no say: the view is made as the game asked.
+romevi-client: SAFETY: the game's texture (our reference holds it) and its own view, at the handle the game made it at and has made no other view at since.
 romevi-client: SAFETY: the game's texture (our reference holds it) and its own view, at the handle the game made it at and has made no other view at since.
 romevi-client: SAFETY: the group's type says what it points at.
 romevi-client: SAFETY: the handle is checked, and ours from here on.

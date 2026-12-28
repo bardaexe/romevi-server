@@ -566,6 +566,7 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
         resource: "__romevi-test",
         files: &[("index.html", b"<p>hi</p>"), ("style.css", b"p{}")],
         sites: Vec::new,
+        in_phone: false,
     };
     let ToHost::Page {
         resource,
@@ -593,12 +594,18 @@ fn a_builtin_page_lists_its_files_as_a_resource_page_would() {
         resource: "__romevi-stream",
         files: &[("index.html", b"<audio></audio>")],
         sites: || vec!["https://radio.example.com".to_owned()],
+        in_phone: true,
     };
     let ToHost::Page { index, .. } = STREAM.message() else {
         panic!("not a page");
     };
     let index = UiIndex::parse(index.to_string().as_bytes()).unwrap();
     assert_eq!(index.sites, ["https://radio.example.com"]);
+    // One for the phone is a page of a view, not one over the screen.
+    assert_eq!(
+        (index.page, index.dui_pages),
+        (None, vec!["index.html".to_owned()])
+    );
 }
 
 /// A [`Nui`] without a program, as if its host ran, and the words for it.

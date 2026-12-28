@@ -95,9 +95,17 @@ pub(super) struct Told {
     owner: Option<Owner>,
 }
 
+/// The highest number a badge shows; past it a plus stands behind it. The game keeps every label
+/// it was given, so a number that counts up without end would fill its room for them.
+const MOST_BADGE: u32 = 9;
+
 /// An app's label with the number of its badge.
 pub(super) fn numbered(label: &str, number: u32) -> String {
-    let full = format!("{label} ({number})");
+    let full = if number > MOST_BADGE {
+        format!("{label} ({MOST_BADGE}+)")
+    } else {
+        format!("{label} ({number})")
+    };
     if number == 0 || full.len() > MAX_LABEL {
         label.to_owned()
     } else {
@@ -234,13 +242,6 @@ impl Registry {
                 shows: Some(shows),
                 ..Told::default()
             };
-        }
-    }
-
-    /// The name `player`'s phone has when no resource gives it one.
-    pub(crate) fn name_owner(&mut self, player: u64, name: &str) {
-        if let Some(phone) = self.phones.get_mut(&player) {
-            name.clone_into(&mut phone.name);
         }
     }
 

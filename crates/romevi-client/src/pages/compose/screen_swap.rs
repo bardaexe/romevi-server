@@ -90,6 +90,7 @@ unsafe extern "system" fn on_view(
     // SAFETY: set before the slot was changed; the method that was there.
     let original: CreateView =
         unsafe { std::mem::transmute(ORIGINAL_VIEW.load(Ordering::Acquire)) };
+    super::phone_screen::seen(resource, handle);
     super::model_screen::seen(resource, handle);
     for matcher in MATCHERS {
         // SAFETY: the game's resource, description and handle for the call, read only. A panic
@@ -157,6 +158,11 @@ pub(super) unsafe fn hook(device: &ID3D12Device) -> bool {
             false
         }
     }
+}
+
+/// Whether [`hook`] was called in this game run.
+pub(super) fn tried() -> bool {
+    TRIED.load(Ordering::Acquire)
 }
 
 /// Whether `device` is the one the hook was put in on: the game's views it is told of are that

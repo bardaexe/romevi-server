@@ -101,9 +101,9 @@ pub(crate) struct Registry {
 }
 
 impl Registry {
-    /// Player `id` came: their phone is empty.
-    pub(crate) fn joined(&mut self, id: u64) {
-        self.phones.entry(id).or_default();
+    /// Player `id` came: their phone is empty, and `name`'s until a resource says whose it is.
+    pub(crate) fn joined(&mut self, id: u64, name: &str) {
+        name.clone_into(&mut self.phones.entry(id).or_default().name);
         self.name_empty(id);
     }
 

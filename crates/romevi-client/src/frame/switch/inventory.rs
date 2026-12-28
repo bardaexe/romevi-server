@@ -241,6 +241,12 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| {},
         holds: || !crate::pages::host::pages().is_empty(),
     },
+    // The open app's page is not one of those: it is a view of its own.
+    Part {
+        name: "phone apps",
+        leave: |_| crate::pages::phone_apps::clear(),
+        holds: crate::pages::phone_apps::holds,
+    },
     Part {
         name: "permissions",
         leave: |_| crate::pages::permissions::clear(),

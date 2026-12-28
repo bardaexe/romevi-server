@@ -152,6 +152,86 @@ const FOCUS_AFTER: &str = r#"
 })().catch((error) => { console.error(error); process.exit(1); });
 "#;
 
+/// An app's page in the phone: two buttons over a text field, and what the bridge asks for.
+const PHONE_BEFORE: &str = r#"
+const assert = require('node:assert');
+globalThis.window = globalThis;
+const parent = { postMessage() {} };
+window.parent = parent;
+const heard = [], caught = {};
+window.addEventListener = (type, fn) => { if (type === 'message') heard.push(fn); };
+const turn = () => new Promise((resolve) => setTimeout(resolve, 80));
+let prevent = null;
+const element = (nodeName, top) => ({
+  nodeName, type: nodeName === 'INPUT' ? 'text' : '', tabIndex: 0, clicks: 0, keys: [],
+  getBoundingClientRect: () => ({ left: 0, top, width: 100, height: 40 }),
+  focus() { document.activeElement = this; caught.focusin(); },
+  blur() { document.activeElement = body; caught.focusout(); },
+  click() { this.clicks += 1; },
+  dispatchEvent(event) {
+    this.keys.push(event.type + ' ' + event.key);
+    return !(event.type === 'keydown' && event.key === prevent);
+  },
+});
+const body = element('BODY', 0);
+const list = [element('BUTTON', 0), element('BUTTON', 50), element('INPUT', 100)];
+globalThis.document = {
+  readyState: 'complete', body, activeElement: body, hasFocus: () => true,
+  querySelectorAll: () => list,
+  addEventListener: (type, fn) => { caught[type] = fn; },
+};
+globalThis.KeyboardEvent = function (type, init) { return { type, ...init }; };
+window.scrollBy = () => {};
+const asked = [];
+window.fetch = async (url, init) => {
+  asked.push([url.split('/').pop(), JSON.parse(decodeURIComponent(init.headers.get('X-Nui-Body')))]);
+  return new Response('null', { status: 200 });
+};
+const press = (key) => {
+  let going = true;
+  const event = { source: parent, data: { __nui: 'press', key }, stopImmediatePropagation() { going = false; } };
+  for (const fn of heard) if (going) fn(event);
+};
+"#;
+
+const PHONE_AFTER: &str = r#"
+(async () => {
+  assert.strictEqual(Nui.dui, null);
+  assert.ok(Nui.phone);
+  // The arrows move the focus, accept clicks.
+  press('down');
+  assert.strictEqual(document.activeElement, list[0]);
+  press('down');
+  press('accept');
+  assert.strictEqual(list[1].clicks, 1);
+  assert.deepStrictEqual(list[1].keys, ['keydown Enter', 'keyup Enter']);
+  // A text field gets the keyboard; back leaves the field first, then the app.
+  press('down');
+  await turn();
+  press('back');
+  await turn();
+  press('back');
+  // What the page takes for itself stays the page's.
+  prevent = 'Escape';
+  press('back');
+  prevent = 'ArrowDown';
+  press('down');
+  assert.strictEqual(document.activeElement, body);
+  Nui.phone.setFocus(true, true);
+  assert.deepStrictEqual(asked, [
+    ['phone:typing', { on: true }], ['phone:stay', null], ['phone:typing', { on: false }],
+    ['phone:home', null], ['phone:stay', null], ['phone:focus', { focus: true, cursor: true }],
+  ]);
+  console.log('page ok');
+})().catch((error) => { console.error(error); process.exit(1); });
+"#;
+
+#[test]
+fn an_apps_page_in_the_phone_is_worked_with_the_phones_buttons() {
+    let view = romevi_nui::ipc::PHONE_VIEW.to_string();
+    run_as("nui-bridge-phone.js", &view, PHONE_BEFORE, PHONE_AFTER);
+}
+
 #[test]
 fn the_page_object_calls_the_server_and_hears_its_messages() {
     run("nui-bridge-page.js", BEFORE, AFTER);
@@ -164,11 +244,16 @@ fn a_page_given_the_keyboard_keeps_the_field_it_opened() {
 
 /// The bridge between `before` and `after`, in Node.
 fn run(name: &str, before: &str, after: &str) {
+    run_as(name, "4", before, after);
+}
+
+/// [`run`], as the page of view `dui`.
+fn run_as(name: &str, dui: &str, before: &str, after: &str) {
     let quote = |text: &str| serde_json::to_string(text).unwrap();
     let bridge = BRIDGE
         .replace("__RESOURCE__", &quote("hud"))
         .replace("__TOKEN__", &quote("secret"))
-        .replace("__DUI__", "4");
+        .replace("__DUI__", dui);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
     let script = dir.join(name);
     std::fs::write(&script, format!("{before}\n{bridge}\n{after}")).unwrap();

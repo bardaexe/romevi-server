@@ -18,7 +18,7 @@ use std::{
 
 use romevi_link::nui_cache::Page;
 use romevi_nui::{
-    ipc::{self, FromHost, ToHost},
+    ipc::{self, FromHost, PHONE_VIEW, ToHost},
     launch,
     shm::Shared,
 };
@@ -31,6 +31,7 @@ use super::talk::Waiting;
 use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
 use super::watchdog::{Ended, Failure, Heard, answers, supervise};
 use super::{HOST, HOST_FOLDER};
+use crate::pages::phone_apps;
 
 /// What the supervisor ([`supervise`]) does with the host.
 pub(super) enum Out {
@@ -126,10 +127,16 @@ pub(super) fn nui() -> Option<&'static Nui> {
     NUI.get()?.as_ref()
 }
 
+/// Whether pages may be shown in this game: the drawing layer is on, and this game may start the
+/// host.
+pub(crate) fn possible() -> bool {
+    crate::platform::settings::drawing_layer() && crate::platform::host::may_start_programs()
+}
+
 /// Start the host, once. `false` when pages cannot be shown in this game (said in the log), and
 /// always with the drawing layer off (a safe start: the host is never started, said at attach).
 pub fn start() -> bool {
-    if !crate::platform::settings::drawing_layer() || !crate::platform::host::may_start_programs() {
+    if !possible() {
         return false;
     }
     NUI.get_or_init(|| match launch() {
@@ -365,7 +372,7 @@ impl Nui {
             ipc::write(output, &holder)?;
         }
         for id in crate::pages::dui::live() {
-            if let Some(view) = view_for(host, id) {
+            if let Some(view) = super::view::view_for(host, id) {
                 ipc::write(output, &view)?;
             }
         }
@@ -465,6 +472,16 @@ pub(crate) fn raise_this_thread(name: &str) {
     let _ = name;
 }
 
+/// A page's `callback` queued for the server; false once nobody takes them any more.
+fn forward(nui: &Nui, called: &mpsc::Sender<ToServer>, callback: ToServer) -> bool {
+    nui.waiting.heard();
+    let sent = called.send(callback).is_ok();
+    if !sent {
+        nui.waiting.taken(1);
+    }
+    sent
+}
+
 /// The words of host `run`, as they come: callbacks for the server, files to read, the log,
 /// and whether it runs.
 fn listen(
@@ -505,8 +522,14 @@ fn listen(
                 name,
                 id,
                 body,
-                ..
+                view,
             } => {
+                // What an app's page in the phone says to the framework itself.
+                if view == Some(PHONE_VIEW) && name.starts_with(phone_apps::CALLS) {
+                    phone_apps::called(&resource, &name, body);
+                    super::view::taken(nui, id);
+                    continue;
+                }
                 crate::pages::stats::heard(id);
                 let callback = ToServer::NuiCallback {
                     resource,
@@ -514,9 +537,7 @@ fn listen(
                     id,
                     body,
                 };
-                nui.waiting.heard();
-                if called.send(callback).is_err() {
-                    nui.waiting.taken(1);
+                if !forward(nui, called, callback) {
                     return;
                 }
             }
@@ -534,31 +555,9 @@ fn listen(
     }
 }
 
-/// The host's word to load DUI `id`, its memory handed to `host`; none for a DUI gone or left
-/// out, or memory that cannot be handed (said in the log).
-pub(super) fn view_for(host: &launch::Host, id: u32) -> Option<ToHost> {
-    let (resource, page, picture, memory) = crate::pages::dui::view(id)?;
-    match host.hand(memory.0.handle()) {
-        Ok(frame) => Some(ToHost::View {
-            view: id,
-            resource,
-            page,
-            width: picture.width,
-            height: picture.height,
-            transparent: picture.transparent,
-            fps: picture.fps,
-            frame,
-        }),
-        Err(error) => {
-            tracing::warn!("{resource}: the page {page} cannot be drawn into the world: {error}");
-            None
-        }
-    }
-}
-
 /// A file the host asked for: only a file of a page shown, as its index lists it, checked
 /// against its hash; the framework's own pages' from this DLL.
-fn read(nui: &Nui, resource: &str, path: &str) -> Option<Vec<u8>> {
+pub(super) fn read(nui: &Nui, resource: &str, path: &str) -> Option<Vec<u8>> {
     let builtin = nui
         .builtins
         .lock()

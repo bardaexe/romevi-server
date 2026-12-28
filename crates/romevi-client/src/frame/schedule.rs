@@ -150,6 +150,7 @@ fn resources_ui(
     crate::gameui::tick(game, online, in_world, reading);
     crate::gameui::pause::probe::tick(game, in_world);
     crate::world::phone::tick(game, online, reading);
+    crate::pages::phone_apps::tick(game, online);
 }
 
 /// Voice: where the listener and the other players are, for its mix, and its sign over the

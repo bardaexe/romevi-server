@@ -11,7 +11,7 @@
 //! ROMEVI_PIN_WRITE=1 cargo test -p romevi-nui --test ipc_pins
 //! ```
 
-use romevi_nui::ipc::{self, FromHost, PHASES, ToHost};
+use romevi_nui::ipc::{self, FromHost, PHASES, PHONE_VIEW, Press, ToHost};
 use serde_json::json;
 
 const GOLDEN: &str = concat!(
@@ -52,6 +52,7 @@ fn to_host_name(message: &ToHost) -> &'static str {
         ToHost::Unload { .. } => "unload",
         ToHost::Message { .. } => "message",
         ToHost::View { .. } => "view",
+        ToHost::Press { .. } => "press",
         ToHost::ViewClose { .. } => "view_close",
         ToHost::Focus { .. } => "focus",
         ToHost::ViewFocus { .. } => "view_focus",
@@ -122,6 +123,11 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             transparent: false,
             fps: 30,
             frame: 420,
+            turned: false,
+        },
+        ToHost::Press {
+            view: PHONE_VIEW,
+            press: Press::Back,
         },
         ToHost::ViewClose { view: 2 },
         ToHost::Focus {
