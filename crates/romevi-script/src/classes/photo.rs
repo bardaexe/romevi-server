@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Photos of a player's game: `player:TakePhoto(width)` (`api/photo.lua`), a promise of the game's
-//! frame as a PNG, for a resource whose manifest names `screenshots` in `permissions`.
+//! Photos of a player's game: `player:TakePhoto(width, camera)` (`api/photo.lua`), a promise of the
+//! game's frame as a PNG, of the player's own view or from a place, for a resource whose manifest
+//! names `screenshots` in `permissions`.
 //!
 //! The game is asked here ([`primitives`]): the server orders the photo (`romevi_session::photo`), the
 //! player's game refuses what they did not allow before they joined, and the server puts the parts
@@ -11,6 +12,7 @@
 
 use crate::runtime::{Outbound, Resource, Runtime};
 use mlua::{Function, Value};
+use romevi_session::photo::Camera;
 use std::{
     sync::{
         Arc,
@@ -43,16 +45,40 @@ pub struct Taken {
     pub png: Vec<u8>,
 }
 
-/// The primitive of `player:TakePhoto` (`api/photo.lua`): `photo(player, width, handler)` asks
-/// player `player`'s game for a photo at most `width` wide (64 to 1280). `handler` gets
-/// `(true, width, height, png)`, or `(false, why)`. Returns why it cannot ask, or nothing.
+/// The arguments of `photo`: the player, the width, the camera's table (or nil) and the handler.
+type Asked = (u64, u32, Option<mlua::Table>, Function);
+
+/// A camera from the table `api/photo.lua` checked: `{ from = {x, y, z}, lookAt = {x, y, z},
+/// fieldOfView = degrees }`.
+fn camera(table: &mlua::Table) -> mlua::Result<Camera> {
+    let place = |key: &str| -> mlua::Result<[f32; 3]> {
+        let at: mlua::Table = table.get(key)?;
+        Ok([at.get(1)?, at.get(2)?, at.get(3)?])
+    };
+    Ok(Camera {
+        from: place("from")?,
+        look_at: place("lookAt")?,
+        field_of_view: romevi_session::photo::field_of_view_of(table.get("fieldOfView")?),
+    })
+}
+
+/// The primitive of `player:TakePhoto` (`api/photo.lua`): `photo(player, width, camera, handler)`
+/// asks player `player`'s game for a photo at most `width` wide (64 to 1280), from `camera` when it
+/// is a table ([`camera`]). `handler` gets `(true, width, height, png)`, or `(false, why)`. Returns
+/// why it cannot ask, or nothing.
 pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
     let owner: String = primitives.get("name")?;
     let state = Arc::clone(&resource.state);
     primitives.set(
         "photo",
-        lua.create_function(move |_, (player, width, handler): (u64, u32, Function)| {
+        lua.create_function(move |_, (player, width, placed, handler): Asked| {
+            let camera = placed.as_ref().map(camera).transpose()?;
+            if camera.is_some_and(|camera| !camera.is_sound()) {
+                return Ok(Some(
+                    "the camera's place is not one a game can show".to_owned(),
+                ));
+            }
             let mut state = state
                 .lock()
                 .map_err(|error| mlua::Error::runtime(error.to_string()))?;
@@ -80,6 +106,7 @@ pub(crate) fn primitives(resource: &Resource, primitives: &mlua::Table) -> mlua:
                 player,
                 id,
                 width: romevi_session::photo::width_of(Some(width)),
+                camera,
                 resource: owner.clone(),
             });
             Ok(None)

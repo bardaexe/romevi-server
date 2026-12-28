@@ -17,14 +17,24 @@ join`, `the player has no launcher to be asked about
 screenshots`, the game could not read its frame (an HDR
 picture), or the game did not send the screenshot within 30 seconds.
 
+With a `camera`, the screenshot is taken from that place instead of the player's own view: the
+player's game shows a camera there for a few frames, takes the screenshot and goes back, while the
+player keeps seeing their own view, held still for that moment, with every page and menu still
+live over it. The same permission and the same consent apply, and the player's launcher tells it
+as any other screenshot. The promise also rejects with why: `the player is not spawned`, `the
+player is spectating`, the camera is farther than 200 metres from the player (the game has the
+world loaded only around them), the player's game has no camera it can show, or it did not take
+the screenshot in time.
+
 The screenshot is personal data: what is on the player's screen. Keep it only as long as your
 server needs it.
 """
 params = [
   { name = "width", type = "integer?", doc = "The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit." },
+  { name = "camera", type = "PhotoCamera?", doc = "Where the screenshot is taken from; the player's own view when left out." },
 ]
 returns = [{ type = "Promise", doc = "Resolves with a `Photo`." }]
-see = ["ref:manifest/permissions", "ref:shape/Photo"]
+see = ["ref:manifest/permissions", "ref:shape/Photo", "ref:shape/PhotoCamera"]
 
 [[shape]]
 name = "Photo"
@@ -33,4 +43,13 @@ fields = [
   { name = "width", type = "integer", doc = "Its width in pixels." },
   { name = "height", type = "integer", doc = "Its height in pixels." },
   { name = "png", type = "string", doc = "The PNG file's bytes, at most 4 MiB." },
+]
+
+[[shape]]
+name = "PhotoCamera"
+summary = "Where `player:TakePhoto` takes a screenshot from: a camera's place, where it looks and how wide it sees."
+fields = [
+  { name = "from", type = "Vector3", doc = "Where the camera is: within 200 metres of the player." },
+  { name = "lookAt", type = "Vector3", doc = "The place the camera looks at; not `from` itself." },
+  { name = "fieldOfView", type = "number?", doc = "How wide the camera sees, 5 to 120 degrees; 50 when left out." },
 ]

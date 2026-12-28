@@ -22,8 +22,9 @@
 //! screen is copied into the texture the phone shows ([`phone_screen`]), and a DUI on a game
 //! model's own screen into the texture that screen shows ([`model_screen`]); both through the
 //! device's view hook ([`screen_swap`]). A photo of the frame for the
-//! server is copied before anything is drawn ([`photo`]), and so are a screen recording's frames
-//! ([`grab`]). The player's own overlay
+//! server is copied before anything is drawn ([`photo`]); while one is taken from a place, the
+//! player's own view is laid over the frames before anything is drawn ([`cover`]). A screen
+//! recording's frames are copied as a photo is ([`grab`]). The player's own overlay
 //! (`crate::pages::social`) is drawn last, over all of it ([`overlay`]), and until its page is there its
 //! place ([`opening`]).
 
@@ -60,6 +61,7 @@ pub(super) const VERSION: u32 = 1;
 const _: () = assert!(std::mem::size_of::<Present>() == 72);
 
 mod badge;
+mod cover;
 mod depth;
 mod device;
 mod draw;

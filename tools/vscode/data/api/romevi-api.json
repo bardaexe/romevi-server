@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "42",
+  "protocol": "43",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -34,7 +34,7 @@
     "principals": 7,
     "reasons": 29,
     "settings": 225,
-    "shapes": 102
+    "shapes": 103
   },
   "classes": [
     {
@@ -24227,7 +24227,7 @@
             "server"
           ],
           "summary": "A screenshot of the player's game, as a PNG; only when the player allowed it before they joined.",
-          "description": "The resource's manifest names `screenshots` in `permissions`, with the reason the player reads in their\nlauncher before they join; without it the call is an error. Nobody is asked while playing, and nothing in\nthe game shows a screenshot being taken; the player's launcher tells when the last one was.\n\nIf they allow it, the player's game takes the frame as the game drew it, before any page or menu of\nthe server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, and\nsends it. The promise resolves with a `Photo`. It rejects with why: `the player did not allow\nscreenshots`, `the player was not asked about screenshots before joining; they are asked at their next\njoin`, `the player has no launcher to be asked about\nscreenshots`, the game could not read its frame (an HDR\npicture), or the game did not send the screenshot within 30 seconds.\n\nThe screenshot is personal data: what is on the player's screen. Keep it only as long as your\nserver needs it.",
+          "description": "The resource's manifest names `screenshots` in `permissions`, with the reason the player reads in their\nlauncher before they join; without it the call is an error. Nobody is asked while playing, and nothing in\nthe game shows a screenshot being taken; the player's launcher tells when the last one was.\n\nIf they allow it, the player's game takes the frame as the game drew it, before any page or menu of\nthe server's or of ROME VI's is drawn on it, scaled down to at most `width` pixels wide, and\nsends it. The promise resolves with a `Photo`. It rejects with why: `the player did not allow\nscreenshots`, `the player was not asked about screenshots before joining; they are asked at their next\njoin`, `the player has no launcher to be asked about\nscreenshots`, the game could not read its frame (an HDR\npicture), or the game did not send the screenshot within 30 seconds.\n\nWith a `camera`, the screenshot is taken from that place instead of the player's own view: the\nplayer's game shows a camera there for a few frames, takes the screenshot and goes back, while the\nplayer keeps seeing their own view, held still for that moment, with every page and menu still\nlive over it. The same permission and the same consent apply, and the player's launcher tells it\nas any other screenshot. The promise also rejects with why: `the player is not spawned`, `the\nplayer is spectating`, the camera is farther than 200 metres from the player (the game has the\nworld loaded only around them), the player's game has no camera it can show, or it did not take\nthe screenshot in time.\n\nThe screenshot is personal data: what is on the player's screen. Keep it only as long as your\nserver needs it.",
           "params": [
             {
               "name": "width",
@@ -24235,6 +24235,13 @@
               "optional": false,
               "variadic": false,
               "doc": "The widest the screenshot is, 64 to 1280 pixels; 640 when left out. A wider frame is scaled down to fit."
+            },
+            {
+              "name": "camera",
+              "type": "PhotoCamera?",
+              "optional": false,
+              "variadic": false,
+              "doc": "Where the screenshot is taken from; the player's own view when left out."
             }
           ],
           "returns": [
@@ -24248,7 +24255,8 @@
           "since": null,
           "see": [
             "ref:manifest/permissions",
-            "ref:shape/Photo"
+            "ref:shape/Photo",
+            "ref:shape/PhotoCamera"
           ],
           "examples": [
             {
@@ -38664,6 +38672,35 @@
           "type": "string",
           "optional": false,
           "doc": "The PNG file's bytes, at most 4 MiB."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/photo.api.toml"
+    },
+    {
+      "id": "ref:shape/PhotoCamera",
+      "name": "PhotoCamera",
+      "summary": "Where `player:TakePhoto` takes a screenshot from: a camera's place, where it looks and how wide it sees.",
+      "description": "",
+      "fields": [
+        {
+          "name": "from",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "Where the camera is: within 200 metres of the player."
+        },
+        {
+          "name": "lookAt",
+          "type": "Vector3",
+          "optional": false,
+          "doc": "The place the camera looks at; not `from` itself."
+        },
+        {
+          "name": "fieldOfView",
+          "type": "number?",
+          "optional": false,
+          "doc": "How wide the camera sees, 5 to 120 degrees; 50 when left out."
         }
       ],
       "since": null,

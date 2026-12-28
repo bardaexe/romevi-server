@@ -36,7 +36,7 @@ const SCRIPT: &str = r#"
 "#;
 
 /// A server with players 1 and 2 seated and in its world.
-fn server() -> crate::Server {
+pub(super) fn server() -> crate::Server {
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

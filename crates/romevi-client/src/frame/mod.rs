@@ -10,6 +10,7 @@ pub(crate) mod game_entry;
 pub(crate) mod game_settings;
 mod gas_probe;
 mod join_hold;
+mod photo_camera;
 mod player_group;
 mod probe;
 mod schedule;

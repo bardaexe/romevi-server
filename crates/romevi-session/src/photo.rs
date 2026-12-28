@@ -9,6 +9,10 @@
 //! the width asked for, and sends the PNG back in parts ([`Part`], `photo.part`, at most
 //! [`PART`] bytes each and [`MAX_PHOTO`] in all), or says why it could not ([`Failed`],
 //! `photo.failed`). The server puts the parts together ([`Assembly`]), checking each as it comes.
+//!
+//! Since protocol 43 a photo may be taken from a place ([`Camera`]): the game shows a script
+//! camera there for a few frames, takes the photo, and goes back to the player's own view, which
+//! the player keeps seeing all along.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -27,14 +31,66 @@ pub const MAX_PHOTO: usize = 4 * 1024 * 1024;
 pub const MAX_PARTS: u32 = MAX_PHOTO.div_ceil(PART) as u32;
 /// The longest reason a game gives for a photo it could not take, in characters.
 pub const MAX_WHY: usize = 200;
+/// The farthest a photo's camera may be from the player, in metres: the game has the world
+/// loaded only around them.
+pub const MAX_CAMERA_DISTANCE: f32 = 200.0;
+/// The narrowest and the widest field of view of a photo's camera, in degrees.
+pub const MIN_FIELD_OF_VIEW: f32 = 5.0;
+pub const MAX_FIELD_OF_VIEW: f32 = 120.0;
+/// The field of view of a photo's camera when the script names none, in degrees.
+pub const DEFAULT_FIELD_OF_VIEW: f32 = 50.0;
 /// What every PNG file starts with.
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
-/// The order `photo`: take photo `id`, at most `width` pixels wide.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// The order `photo`: take photo `id`, at most `width` pixels wide, of the player's own view or,
+/// with a `camera`, from that place (protocol 43).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ask {
     pub id: u64,
     pub width: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<Camera>,
+}
+
+/// Where a photo is taken from: a camera at `from`, looking at `look_at`, with a field of view
+/// of `field_of_view` degrees.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Camera {
+    pub from: [f32; 3],
+    pub look_at: [f32; 3],
+    pub field_of_view: f32,
+}
+
+impl Camera {
+    /// Whether a game can show it: every number finite, the field of view within
+    /// [`MIN_FIELD_OF_VIEW`] and [`MAX_FIELD_OF_VIEW`], and a place to look at that is not its own.
+    pub fn is_sound(&self) -> bool {
+        let finite = self.from.iter().chain(&self.look_at).all(|n| n.is_finite());
+        finite
+            && (MIN_FIELD_OF_VIEW..=MAX_FIELD_OF_VIEW).contains(&self.field_of_view)
+            && self.from != self.look_at
+    }
+
+    /// Whether it is within [`MAX_CAMERA_DISTANCE`] of `player`.
+    pub fn near(&self, player: [f32; 3]) -> bool {
+        let squared: f32 = self
+            .from
+            .iter()
+            .zip(player)
+            .map(|(camera, player)| (camera - player).powi(2))
+            .sum();
+        squared <= MAX_CAMERA_DISTANCE.powi(2)
+    }
+}
+
+/// A script's field of view, kept within [`MIN_FIELD_OF_VIEW`] and [`MAX_FIELD_OF_VIEW`];
+/// [`DEFAULT_FIELD_OF_VIEW`] for none.
+pub fn field_of_view_of(asked: Option<f32>) -> f32 {
+    asked
+        .filter(|degrees| degrees.is_finite())
+        .unwrap_or(DEFAULT_FIELD_OF_VIEW)
+        .clamp(MIN_FIELD_OF_VIEW, MAX_FIELD_OF_VIEW)
 }
 
 /// One part of photo `id`: number `index` of `count`, the photo's size, and its PNG bytes as
@@ -193,6 +249,68 @@ mod tests {
         let mut many = parts[0].clone();
         many.count = MAX_PARTS + 1;
         assert!(Assembly::new(4).add(&many).is_err());
+    }
+
+    #[test]
+    fn an_ask_goes_with_and_without_a_camera_and_comes_back_the_same() {
+        let plain = Ask {
+            id: 3,
+            width: 320,
+            camera: None,
+        };
+        let text = serde_json::to_string(&plain).unwrap();
+        assert_eq!(text, r#"{"id":3,"width":320}"#, "an older ask's bytes");
+        assert_eq!(serde_json::from_str::<Ask>(&text).unwrap(), plain);
+        let placed = Ask {
+            camera: Some(Camera {
+                from: [1.0, 2.0, 30.5],
+                look_at: [10.0, 2.0, 30.0],
+                field_of_view: 40.0,
+            }),
+            ..plain
+        };
+        let text = serde_json::to_string(&placed).unwrap();
+        assert!(text.contains(r#""lookAt":[10.0,2.0,30.0]"#), "{text}");
+        assert!(text.contains(r#""fieldOfView":40.0"#), "{text}");
+        assert_eq!(serde_json::from_str::<Ask>(&text).unwrap(), placed);
+    }
+
+    #[test]
+    fn a_camera_is_sound_only_with_finite_numbers_and_near_only_within_reach() {
+        let camera = Camera {
+            from: [0.0, 0.0, 10.0],
+            look_at: [5.0, 0.0, 10.0],
+            field_of_view: DEFAULT_FIELD_OF_VIEW,
+        };
+        assert!(camera.is_sound());
+        assert!(
+            !Camera {
+                from: [f32::NAN, 0.0, 0.0],
+                ..camera
+            }
+            .is_sound()
+        );
+        assert!(
+            !Camera {
+                field_of_view: 1.0,
+                ..camera
+            }
+            .is_sound()
+        );
+        assert!(
+            !Camera {
+                look_at: camera.from,
+                ..camera
+            }
+            .is_sound(),
+            "nowhere to look"
+        );
+        assert!(camera.near([0.0, MAX_CAMERA_DISTANCE, 10.0]));
+        assert!(!camera.near([0.0, MAX_CAMERA_DISTANCE + 1.0, 10.0]));
+        assert_eq!(field_of_view_of(None), DEFAULT_FIELD_OF_VIEW);
+        assert_eq!(field_of_view_of(Some(1.0)), MIN_FIELD_OF_VIEW);
+        assert_eq!(field_of_view_of(Some(f32::INFINITY)), DEFAULT_FIELD_OF_VIEW);
+        assert_eq!(field_of_view_of(Some(70.0)), 70.0);
     }
 
     #[test]

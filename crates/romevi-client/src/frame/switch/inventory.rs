@@ -197,6 +197,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: world::spectate::holds,
     },
     Part {
+        name: "photo camera",
+        leave: world::photo_camera::leave,
+        holds: world::photo_camera::holds,
+    },
+    Part {
         name: "condition",
         leave: world::condition::leave,
         holds: world::condition::holds,

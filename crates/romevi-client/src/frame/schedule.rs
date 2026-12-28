@@ -40,6 +40,8 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let isolated = free_roam(&game, verified, owner, session);
     // SAFETY: as above.
     unsafe { crate::world::tick(image, &view, reading.as_ref()) };
+    // A photo from a place: its camera, after the spectator's.
+    super::photo_camera::tick(&game, view.in_world);
     super::join_hold::tick(&game, isolated, view.me.is_some());
     crate::world::environment(&game);
     crate::world::places::tick(&game, view.in_world);

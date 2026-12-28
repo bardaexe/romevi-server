@@ -166,12 +166,13 @@ pub enum Outbound {
         fields: Vec<String>,
         resource: String,
     },
-    /// `player:TakePhoto`: ask their game for a photo at most `width` wide;
-    /// [`Runtime::photo_result`] takes it.
+    /// `player:TakePhoto`: ask their game for a photo at most `width` wide, from `camera` when
+    /// there is one; [`Runtime::photo_result`] takes it.
     Photo {
         player: u64,
         id: u64,
         width: u32,
+        camera: Option<romevi_session::photo::Camera>,
         resource: String,
     },
     /// `player:RecordVoice` and `player:RecordScreen`: record player `player`'s microphone (no `video`)

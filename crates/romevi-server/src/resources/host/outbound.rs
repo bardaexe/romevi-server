@@ -182,8 +182,12 @@ impl Host {
                 player, id, fields, ..
             } => self.profile(player, id, fields),
             Outbound::Photo {
-                player, id, width, ..
-            } => self.photo(player, id, width),
+                player,
+                id,
+                width,
+                camera,
+                ..
+            } => self.photo(player, id, width, camera),
             Outbound::Record {
                 player,
                 id,

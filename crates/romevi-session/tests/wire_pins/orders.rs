@@ -131,7 +131,15 @@ pub(crate) fn orders() -> Vec<Order> {
             at: [-990.25, -2700.0, 20.5],
             hidden: true,
         }),
-        Order::Photo(romevi_session::photo::Ask { id: 7, width: 640 }),
+        Order::Photo(romevi_session::photo::Ask {
+            id: 7,
+            width: 640,
+            camera: Some(romevi_session::photo::Camera {
+                from: [-990.25, -2700.0, 25.5],
+                look_at: [-980.0, -2700.0, 20.0],
+                field_of_view: 50.0,
+            }),
+        }),
         Order::Record(romevi_session::record::Ask {
             id: 4,
             kind: romevi_session::capture::Kind::Screen,
