@@ -35,10 +35,10 @@
 //!   player is dead and shortly after.
 //! - **The minimap kept on** ([`minimap`]): `minimap_auto_hide` off keeps the minimap on when the
 //!   player stands still.
-//! - **The story's doors** ([`doors`]): `story_door_locks` off opens the doors the story keeps
-//!   locked, except those the server locks.
+//! - **The story's doors** ([`doors`]): the doors the story keeps locked are open, always, except
+//!   those the server locks.
 //!
-//! When one of these last five changes, or the player dies, the log says what the game shows:
+//! When one of the last four of these switches changes, or the player dies, the log says what the game shows:
 //! its movies, its running effects, the player's minimap setting and its locked doors.
 //!
 //! The map categories some systems govern (`collectibles`, `photo_ops`, `personal_vehicles`, the
@@ -86,13 +86,8 @@ use crate::game::Game;
 use crate::game::census::Population;
 
 /// The systems whose change logs what the game shows, in [`romevi_session::features::SYSTEMS`]' terms.
-pub(super) const SHOWN_SYSTEMS: [&str; 5] = [
-    "game_hud",
-    "minimap",
-    effects::SYSTEM,
-    minimap::SYSTEM,
-    doors::SYSTEM,
-];
+pub(super) const SHOWN_SYSTEMS: [&str; 4] =
+    ["game_hud", "minimap", effects::SYSTEM, minimap::SYSTEM];
 
 /// The values of [`SHOWN_SYSTEMS`] when they were last looked at.
 static SHOWN: Mutex<Option<[bool; SHOWN_SYSTEMS.len()]>> = Mutex::new(None);
@@ -115,7 +110,7 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     // Outside free roam or a session, the screens' movies, the doors' and the radio's locks are
     // given back.
     screens::tick(game, features.as_ref(), now);
-    doors::tick(game, features.as_ref(), now);
+    doors::tick(game, features.is_some(), now);
     radio::tick(game, features.as_ref(), now);
     let Some(features) = features else {
         return;

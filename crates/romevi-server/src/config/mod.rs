@@ -22,6 +22,7 @@ mod own;
 mod permissions;
 mod problems;
 pub mod registry;
+mod retired;
 mod starters;
 mod statement;
 mod text;
@@ -42,6 +43,7 @@ pub(crate) use registry::choice;
 pub use registry::{
     Command, MAX_SECONDS, Param, Place, Registry, Runs, Setting, Table, Takes, Value, When, place,
 };
+pub(crate) use retired::retired_setting;
 pub(crate) use statement::{Says, last_of_each};
 pub use values::DEFAULT_HOSTNAME;
 pub(crate) use values::{
@@ -118,6 +120,9 @@ impl Settings {
         let reading = read(registry, &root, &path, true);
         for line in statement::replaced(&reading.statements) {
             info!("setting", "{line}");
+        }
+        for note in &reading.notes {
+            warn!("setting", "{note}");
         }
         let db = root.join("db");
         let settings = Self {

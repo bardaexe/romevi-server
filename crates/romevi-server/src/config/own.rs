@@ -19,6 +19,9 @@ use toml::{
     de::{DeTable, DeValue},
 };
 
+/// The table of the variables for resources.
+const VARIABLES: &str = "variables";
+
 impl Walk<'_> {
     /// `key`, written at `spot`, has `value`.
     pub(super) fn file_key(&mut self, key: &FileKey, spot: &Spot, value: &Spanned<DeValue<'_>>) {
@@ -216,6 +219,9 @@ impl Walk<'_> {
     }
 
     fn one_variable(&mut self, name: String, entry: &Entry<'_, '_>) {
+        if self.retired(VARIABLES, entry) {
+            return;
+        }
         let spot = self.spot(entry);
         if let Some(place) = self.registry.place_of(&name) {
             let message = format!(

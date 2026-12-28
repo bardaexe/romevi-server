@@ -1,25 +1,22 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `story_door_locks` off (the default) opens the doors the game's story keeps locked: every
+//! The doors the game's story keeps locked are open on a server, always: every
 //! [`DOOR_PASS_INTERVAL`] the game's doors are read ([`romevi_game::doors`]) and each locked one
 //! is asked to open with the game's own native (`_SET_DOOR_FLAG_ENABLED`), except the doors the
 //! server locks with the `Door` class (`crate::world::objects::locked_doors`): the server wins.
-//! A door is asked once; one that opened and is locked again is asked again. Turned on again, or
-//! outside free roam, exactly the doors asked get their lock back.
+//! A door is asked once; one that opened and is locked again is asked again. Outside free
+//! roam exactly the doors asked get their lock back.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use romevi_game::doors::{LOCKED_FLAG, Pass};
-use romevi_session::features::Features;
 use serde_json::json;
 
 use crate::game::{Game, native};
 
-/// The system's name.
-pub(super) const SYSTEM: &str = "story_door_locks";
 /// How often the doors are read.
 pub(super) const DOOR_PASS_INTERVAL: Duration = Duration::from_secs(2);
 /// The most doors told to open or lock in one pass, so a join's hundreds do not share a frame.
@@ -121,8 +118,8 @@ pub(super) fn holds() -> bool {
         .is_ok_and(|doors| doors.as_ref().is_some_and(|doors| doors.asked.any()))
 }
 
-/// Once a frame; `features` only in free roam: without them the locks are given back.
-pub(super) fn tick(game: &Game, features: Option<&Features>, now: Instant) {
+/// Once a frame; `on_a_server`: in a server's free roam. Outside it the locks are given back.
+pub(super) fn tick(game: &Game, on_a_server: bool, now: Instant) {
     let Ok(mut doors) = DOORS.lock() else {
         return;
     };
@@ -131,7 +128,7 @@ pub(super) fn tick(game: &Game, features: Option<&Features>, now: Instant) {
         return;
     }
     doors.at = Some(now);
-    if features.is_none_or(|features| features.system(SYSTEM)) {
+    if !on_a_server {
         let back = doors.asked.give_back(|_| true);
         for &door in &back {
             lock(game, door, true);

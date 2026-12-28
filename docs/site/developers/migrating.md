@@ -11,6 +11,13 @@ section: Moving over
 This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
 
+## Two settings are gone
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| `Server.GetSetting('stamina')` | Nil: the owner has no such setting any more | Nothing: `SetGameSystem('stamina', ...)` and `IsGameSystemEnabled('stamina')` work as before |
+| `SetGameSystem('story_door_locks', ...)` | An unknown name, so an error: the story's doors are always open | Take the call out; lock the doors you want locked with [`Door`](ref:class/Door) |
+
 ## Since protocol 40: what natives take
 
 A call that worked goes on working.

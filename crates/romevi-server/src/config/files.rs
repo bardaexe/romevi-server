@@ -33,6 +33,8 @@ pub(crate) struct Reading {
     pub(crate) files: Vec<String>,
     /// Everything wrong in any of them; nothing counts when there is something.
     pub(crate) problems: Problems,
+    /// What the log says of keys this server no longer has.
+    pub(crate) notes: Vec<String>,
 }
 
 /// Reads `file` and all it includes, files of the folder `root` (both canonical), and with
@@ -120,6 +122,7 @@ impl<'a> Reader<'a> {
             secrets,
             statements: &mut self.reading.statements,
             problems: &mut self.reading.problems,
+            notes: &mut self.reading.notes,
         }
         .table("", table.get_ref());
     }

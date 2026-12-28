@@ -634,7 +634,6 @@ back or stops.
 | [`game.robberies = true\|false`](ref:setting/robberies) | The game's own robberies (cash machines, stores, armored cars). Not yet active | `false` | `set robberies` |
 | [`hud.money = true\|false`](ref:setting/money_hud) | The cash and the bank leave the HUD, for a server whose resources show money their own way. Always off with `money.enabled = false` | `true` | `set money_hud` |
 | [`hud.health = true\|false`](ref:setting/health_hud) | The health bar leaves the HUD, for a server whose resources show health their own way | `true` | `set health_hud` |
-| [`game.stamina = true\|false`](ref:setting/stamina) | Stamina never runs out, and its bar leaves the HUD | `true` | `set stamina` |
 | [`game.rentals = true\|false`](ref:setting/rentals) | The game's scooter rentals stay held, like a kind of place whose switch is off: their icons leave the map | `true` | `set rentals` |
 | [`game.trunk_loot = true\|false`](ref:setting/trunk_loot) | The items the game stocks in cars' trunks are taken away, so players cannot pick up the game's goods outside your economy. The trunk still opens. A car emptied stays empty when you turn it on again | `true` | `set trunk_loot` |
 | [`game.body_loot = true\|false`](ref:setting/body_loot) | Nobody can search a person who is dead or knocked out, player or not (see below). Not checked in the game yet | `true` | `set body_loot` |
@@ -656,7 +655,6 @@ back or stops.
 | [`death.respawn_points = "<x y z heading, ...>"`](ref:setting/death_respawn_points) | Where they come back: the nearest of these. Without any, near where they died | none | `set death_respawn_points` |
 | [`death.filter = true\|false`](ref:setting/death_filter) | Off, with `death.enabled` on: the death screen without its grey look | `true` | `set death_filter` |
 | [`hud.minimap_auto_hide = true\|false`](ref:setting/minimap_auto_hide) | On: whether the minimap hides when a player stands still is their own choice in the game's settings. Off: your server keeps it on for everyone | `true` | `set minimap_auto_hide` |
-| [`game.story_door_locks = true\|false`](ref:setting/story_door_locks) | On: the doors the game's story keeps locked stay locked. Off: every game opens them, except the doors a resource locks with the `Door` class | `false` | `set story_door_locks` |
 
 The game no longer draws other players' names over their heads: a resource that wants names
 draws its own.
@@ -739,11 +737,15 @@ its log (`framework.log`) in `systems:` lines, such as
 `systems: stamina unlimited, its bar hidden; focus off on a server, its bar hidden` or
 `systems: hud: cash hidden (money_hud off)`.
 
+**Stamina is the game's own.** There is no switch for it here. A resource can give one player or a
+bucket stamina that never runs out (`SetGameSystem('stamina', false)`); its bar then leaves their
+HUD.
+
 **Focus is always off.** Focus, the ability that slows the world around a player, never works
 on a server: in a shared world no player may slow time for the others. There is no switch for
 it, and a resource cannot give it to a player. Its bar never shows.
 
-**The HUD.** `hud.money`, `hud.health` and `game.stamina` off take their part off the game's own HUD in each
+**The HUD.** `hud.money` and `hud.health` off take their part off the game's own HUD in each
 player's game, within a second of the change and again whenever the game makes its HUD
 anew. Turned on again, the game shows them as it always does. The cash and bank on the pause
 map's pages stay. A game that cannot find a part of its HUD where it expects it leaves it alone
@@ -765,10 +767,10 @@ again within 10 seconds of coming back, comes back at the last spawn a resource 
 the grey look is still being confirmed, so a player may see part of it for a moment. A resource
 that spawns the player first always wins, and a game mode with deaths of its own turns the system
 off for its players by itself. `death.enabled = false` leaves everything to your resources: **without
-one that spawns players, the dead stay dead.** `game.story_door_locks` off (the default) opens the doors the game's story keeps locked,
-within a few seconds of a join; a door a resource locks with the `Door` class stays as your
-server says. About one locked door in ten is held shut by the game in another way and may stay
-shut. Turning it on again gives the opened doors their locks back. Each game logs what it
+one that spawns players, the dead stay dead.** The doors the game's story keeps locked
+are always open, within a few seconds of a join; a door a resource locks with the `Door` class
+stays as your server says. About one locked door in ten is held shut by the game in another way
+and may stay shut. Each game logs what it
 did (`systems: screens: hud taken off (game_hud off)`, `systems: doors: N of the story's
 doors locked, N asked to open now; N kept locked for the server, of N doors`).
 

@@ -8,6 +8,7 @@ use super::{
     document::Document,
     problems::{Problems, Spot, closest},
     registry::{Place, Registry, Setting, listed},
+    retired::retired,
     statement::{Says, Statement},
     typed,
 };
@@ -30,6 +31,8 @@ pub(super) struct Walk<'a> {
     pub(super) secrets: bool,
     pub(super) statements: &'a mut Vec<Statement>,
     pub(super) problems: &'a mut Problems,
+    /// What the log says of keys that are gone.
+    pub(super) notes: &'a mut Vec<String>,
 }
 
 /// The entries of `table` in the order they are written: the parser keeps them by name.
@@ -59,7 +62,7 @@ impl Walk<'_> {
                 if self.allowed(&spot, setting.place, setting.secret) {
                     self.setting(setting, value);
                 }
-            } else {
+            } else if !self.retired(path, &entry) {
                 self.nested(path, &entry);
             }
         }
@@ -121,6 +124,17 @@ impl Walk<'_> {
             Ok(text) => self.say(spot, Says::Setting(setting, text)),
             Err(why) => self.problems.add(&spot, why),
         }
+    }
+
+    /// Whether an entry of the table at `path` is a key that is gone, which is said and skipped.
+    pub(super) fn retired(&mut self, path: &str, entry: &Entry<'_, '_>) -> bool {
+        let name = entry.0.get_ref().as_ref();
+        let Some(says) = retired(path, name) else {
+            return false;
+        };
+        let spot = self.spot(entry);
+        self.notes.push(format!("{spot}: {name}: {says}"));
+        true
     }
 
     /// A key of the table at `path` that is neither a setting nor the reader's own: a table

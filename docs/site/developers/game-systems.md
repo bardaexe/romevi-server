@@ -124,13 +124,12 @@ end)
 | `world_events_ambient` | The reckless drivers, street crimes and chases of the game's own street population. Not yet active: the game has them whatever this says. |
 | `money_hud` | The cash and the bank leave the HUD. Always off while the server keeps no money (`set money_enabled off`), whatever was set: `player:IsGameSystemEnabled('money_hud')` reads false then. |
 | `health_hud` | The health bar leaves the HUD. Health itself works as before. |
-| `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. |
+| `stamina` | Stamina never runs out; its bar leaves the HUD. On again: the game's own stamina. Only resources change it: the owner has no setting for it. |
 | `game_hud` | The game's own HUD leaves the screen whole. On again: it comes back as it was. |
 | `minimap` | The game's minimap leaves the screen whole. On again: it comes back as it was. |
 | `death_system` | No death screen and no respawn by itself: your resource does both ([Respawning after a death](fights.md#respawning-after-a-death)). The game's HUD is not drawn while the player is dead. On: the game's own death screen, then the server brings them back. |
 | `death_filter` | Without the grey look of the death screen. Counts only with `death_system` on. |
 | `minimap_auto_hide` | The minimap stays on when the player stands still. On: as the player chose in the game's settings. |
-| `story_door_locks` | The doors the game's story keeps locked open, except the doors a `Door` locks (off by default). On: the story's locks count again. |
 | `talking_faces` | This player's game moves no mouths while players talk on voice, theirs or anyone else's. The other games still move this player's mouth by their own setting. Not checked in the game yet. |
 | `arrest_release` | An arrested player stays arrested until a resource lets them go ([A jail after an arrest](#a-jail-after-an-arrest)). On: they are let go after 5 seconds, without stars. |
 | `rentals` | The game's scooter rentals stay held: their icons leave the map. |

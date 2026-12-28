@@ -213,3 +213,22 @@ fn a_file_has_a_largest_size() {
     folder.write(CONFIG_FILE, "#".repeat(largest + 1));
     assert_eq!(folder.problems(), ["server.toml: it is over 64 KiB"]);
 }
+
+/// A file of the build before may still name the switches that are gone: the server starts, and
+/// the log says of each line once that it counts for nothing.
+#[test]
+fn switches_that_are_gone_are_said_and_stop_nothing() {
+    let text = "[game]\nstamina = false\nstory_door_locks = true\npolice = true\n\
+        [variables]\nstamina = \"off\"\n";
+    let folder = Scratch::with(&[(CONFIG_FILE, text)]);
+    let settings = folder.load().unwrap();
+    assert_eq!(settings.convars, [("police".to_owned(), "on".to_owned())]);
+    let reading = files::read(&REGISTRY, &folder.0, &folder.0.join(CONFIG_FILE), true);
+    assert_eq!(reading.notes.len(), 3);
+    assert!(reading.notes[0].starts_with("server.toml:2:1: stamina: it is no longer a setting"));
+    assert!(
+        reading.notes[1].contains("always open"),
+        "{:?}",
+        reading.notes
+    );
+}

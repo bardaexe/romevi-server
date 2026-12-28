@@ -616,7 +616,7 @@ mod tests {
         assert_eq!(place_of("unlock_hair"), "unlocks.hair");
         assert_eq!(place_of("money_hud"), "hud.money");
         assert_eq!(place_of("death_system"), "death.enabled");
-        assert_eq!(place_of("stamina"), "game.stamina");
+        assert_eq!(place_of("combat_roll"), "game.combat_roll");
         assert_eq!(place_of("sv_maxclients"), "server.max_players");
         assert_eq!(REGISTRY.place_of("no_such_name"), None);
     }

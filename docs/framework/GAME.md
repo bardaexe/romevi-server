@@ -412,7 +412,7 @@ places' step):
   the path that shipped; whether it keeps the minimap on needs checking in the game, and if not,
   the fallback is writing that setting.
 - **The story's doors** (`doors.rs`, every 2 s, with `romevi-game/src/doors.rs`):
-  `story_door_locks` off reads the door map at `+0x7C22880` (u32 group count, groups at `+8`; a
+  always open on a server, no switch. The step reads the door map at `+0x7C22880` (u32 group count, groups at `+8`; a
   group is 16 control bytes, bit 7 empty, then 16 slots `{u64 hash, u64 record}`, 272 bytes; at
   most 4096 groups). A record (vtable `+0x633F2B0`) has its hash at `+0x10`, what
   `_GET_DOOR_FROM_HASH` gives and the door natives take, and its flags at `+0x34`, bit 0 locked.
@@ -421,8 +421,8 @@ places' step):
   asked once with `_SET_DOOR_FLAG_ENABLED(door, 0x10, false)`: its worker `+0x3CDE210` sets bit 0
   (`+0x30AA6B0` maps `0x10` to it) in layer 4, the scripts'. In the memory of a running game 373
   of 411 locked doors were locked by lower layers and should open; 38 were locked by layers 5, 6
-  and 8 and should not. Doors the server locks with the `Door` class are left. On again, or
-  outside free roam, the same native locks exactly the doors asked. Needs checking in the game.
+  and 8 and should not. Doors the server locks with the `Door` class are left. Outside
+  free roam the same native locks exactly the doors asked. Needs checking in the game.
 - **The census**: when one of those five systems changes, and at each death, one line lists the
   movies, the running effects, the minimap setting and the count of locked doors (`screens:
   movies [...]; effects ...; minimap setting N; locked doors N`).

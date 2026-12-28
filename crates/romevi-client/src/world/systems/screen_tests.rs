@@ -25,9 +25,9 @@ fn features(systems: &[(&str, bool)]) -> Features {
 }
 
 #[test]
-fn the_defaults_show_the_screens_and_take_the_story_s_doors_and_death_look_off() {
+fn the_defaults_show_the_screens() {
     let defaults = features(&[]);
-    assert_eq!(shown_values(&defaults), [true, true, true, true, false]);
+    assert_eq!(shown_values(&defaults), [true; SHOWN_SYSTEMS.len()]);
     for system in SHOWN_SYSTEMS {
         assert!(
             SYSTEMS.iter().any(|(known, _)| *known == system),

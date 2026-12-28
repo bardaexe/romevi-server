@@ -327,14 +327,6 @@ Settings {
             "on",
         ),
         (
-            "stamina",
-            "on",
-        ),
-        (
-            "story_door_locks",
-            "off",
-        ),
-        (
             "combat_roll",
             "off",
         ),
