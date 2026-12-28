@@ -4,7 +4,7 @@
 //! The game's own UI for server resources (`docs/design/GAME-UI.md`): interactions, the list
 //! menu (a resource's menu or a dialog), notices and the objective line.
 //!
-//! The character switcher ([`switcher`]) is the framework's own drawing, in the game's fonts.
+//! The character switcher ([`switcher`]) is the game's own, with the characters resources give the player.
 //!
 //! The server decides; the game only shows and reports. Packets from the server are queued by
 //! [`deliver`] (on the session's thread) and acted on in [`tick`] (on the game's); the reports

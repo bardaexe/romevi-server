@@ -36,6 +36,7 @@ mod tests;
 mod text;
 mod under;
 
+pub(crate) use code::NOTIFY_FIELD;
 pub use code::{ALL, STOCK_APPS};
 pub use events::{Event, Kind};
 pub use picture::{decode_png, key_for};

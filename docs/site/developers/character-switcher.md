@@ -31,10 +31,13 @@ closes and is gone.
 
 ## What the player sees
 
-A row of portraits, the highlighted one larger with its name and line under it. The player holds
-the key, moves with the menu's left and right, and lets go to choose; or presses it once, and
-chooses with the menu's accept button. It works the same on a pad. The back button, or the key
-again, closes it.
+The game's own switch, in the bottom right corner of the screen: two portraits side by side, the
+highlighted one with a light frame, and its name and line beside them. With more than two characters
+the portraits move along as the player does, and the name says which one it is (`Maya 3/5`).
+
+The player holds the key, moves with the menu's left and right, and lets go to choose; or presses it
+once, and chooses with the menu's accept button. It works the same on a pad. The back button, or the
+key again, closes it.
 
 It closes by itself when the player dies, when another of the game's screens comes up, and when
 the last character is taken away.

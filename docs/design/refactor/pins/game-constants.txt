@@ -8206,6 +8206,65 @@ src/ui/settings_rows.rs: const MAKE_ROW: u64 = 0x23A_1050
 src/ui/settings_rows.rs: const MAKE_ROW_SITE: u64 = 0x239_DFFF
 src/ui/settings_rows.rs: const FIELD_DESCRIPTION: u64 = 0x08
 src/ui/settings_rows.rs: const DESCRIPTION_NAME: u64 = 0x18
+src/ui/switch_tiles/fields.rs: const VISIBLE_CHARACTERS: u64 = 0
+src/ui/switch_tiles/fields.rs: const LEFT_ONLY: i32 = 0
+src/ui/switch_tiles/fields.rs: const BOTH: i32 = 3
+src/ui/switch_tiles/fields.rs: const VISIBLE: u64 = 140
+src/ui/switch_tiles/fields.rs: const LEFT: Side = Side { mission_count: 76, temperament: 80, highlighted: 84, state: 88, cooldown_visible: 120, dictionary: 128, texture: 136, }
+src/ui/switch_tiles/fields.rs: const RIGHT: Side = Side { mission_count: 12, temperament: 16, highlighted: 20, state: 24, cooldown_visible: 56, dictionary: 64, texture: 72, }
+src/ui/switch_tiles/fields.rs: const DARK: i32 = 0
+src/ui/switch_tiles/fields.rs: const PLAIN: i32 = 1
+src/ui/switch_tiles/fields.rs: const NO_MOOD: i32 = 1
+src/ui/switch_tiles/source.rs: 0xC7258F1E
+src/ui/switch_tiles/source.rs: 0x588348A4
+src/ui/switch_tiles/source.rs: 0x112824C0
+src/ui/switch_tiles/source.rs: 0x18
+src/ui/switch_tiles/source.rs: 0x8
+src/ui/switch_tiles/source.rs: 0x1540FD0
+src/ui/switch_tiles/source.rs: 0x9E24948
+src/ui/switch_tiles/source.rs: 0x9E24950
+src/ui/switch_tiles/source.rs: 0x190
+src/ui/switch_tiles/source.rs: 0x80
+src/ui/switch_tiles/source.rs: 0x4C0
+src/ui/switch_tiles/source.rs: 0x4C8
+src/ui/switch_tiles/source.rs: const HUD: u32 = 0xC725_8F1E
+src/ui/switch_tiles/source.rs: const HUD_CLASS: u32 = 0x5883_48A4
+src/ui/switch_tiles/source.rs: const PART_CLASS: u32 = 0x1128_24C0
+src/ui/switch_tiles/source.rs: const CLASS_HASH: u64 = 0x18
+src/ui/switch_tiles/source.rs: const OBJECT_FIELDS: u64 = 0x8
+src/ui/switch_tiles/source.rs: const PART: u64 = 24
+src/ui/switch_tiles/source.rs: const OBJECT_OF: Code = Code { name: "the scripts' object of a handle", rva: 0x154_0FD0, bytes: "56 48 83 EC 30 85 C9 0F 84 8D 00 00 00 89 CE 48 8D 4C 24 28", }
+src/ui/switch_tiles/source.rs: const GROUPS: u64 = 0x9E2_4948
+src/ui/switch_tiles/source.rs: const FIRST_GROUP: u64 = 0x9E2_4950
+src/ui/switch_tiles/source.rs: const GROUP_BYTES: u64 = 0x190
+src/ui/switch_tiles/source.rs: const PLACES: usize = 16
+src/ui/switch_tiles/source.rs: const PLACE_BYTES: usize = 24
+src/ui/switch_tiles/source.rs: const PLACE_SOURCE: usize = 8
+src/ui/switch_tiles/source.rs: const NOBODY: u8 = 0x80
+src/ui/switch_tiles/source.rs: const MOST_GROUPS: u32 = 1024
+src/ui/switch_tiles/source.rs: const SOURCE_HANDLE: u64 = 0x4C0
+src/ui/switch_tiles/source.rs: const SOURCE_CLASS: u64 = 0x4C8
+src/ui/switch_tiles/story.rs: 0x95A0F
+src/ui/switch_tiles/story.rs: 0xB7
+src/ui/switch_tiles/story.rs: 0x8C
+src/ui/switch_tiles/story.rs: 0xD7
+src/ui/switch_tiles/story.rs: 0x32
+src/ui/switch_tiles/story.rs: 0x5E
+src/ui/switch_tiles/story.rs: 0xB3
+src/ui/switch_tiles/story.rs: 0xA2
+src/ui/switch_tiles/story.rs: 0xDB
+src/ui/switch_tiles/story.rs: 0x258156
+src/ui/switch_tiles/story.rs: 0x03
+src/ui/switch_tiles/story.rs: 0x8B
+src/ui/switch_tiles/story.rs: 0x75
+src/ui/switch_tiles/story.rs: 0x3E
+src/ui/switch_tiles/story.rs: 0x5D
+src/ui/switch_tiles/story.rs: 0x85
+src/ui/switch_tiles/story.rs: 0x03
+src/ui/switch_tiles/story.rs: 0x8B
+src/ui/switch_tiles/story.rs: const WINDOW: usize = 8
+src/ui/switch_tiles/story.rs: const RETURN: u16 = 144
+src/ui/switch_tiles/story.rs: const OPCODE: usize = 2
 src/unlocks/asked.rs: const MOST: usize = 64
 src/unlocks/mod.rs: 0x02
 src/unlocks/mod.rs: 0x04

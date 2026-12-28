@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use base64::Engine;
+use romevi_game::ui::switch_tiles::fields::Tile;
 use romevi_game::ui::{open_screens, screen_text};
 use romevi_session::Look;
 use romevi_session::gameui::switcher::{self, Entry};
@@ -16,8 +17,9 @@ use romevi_session::phone;
 use serde_json::json;
 
 use super::art::Art;
-use super::layout::{self, Block, Shows};
+use super::layout::{self, Block, Shown, Shows};
 use super::portraits::{Picture, Portraits};
+use super::tiles::{TILES, Tiles, first_shown};
 use super::wheel::{Buttons, Told, Wheel};
 use crate::game::local::Reading;
 use crate::game::{Game, native};
@@ -46,6 +48,9 @@ pub(crate) fn key_held(down: bool) {
 pub(in crate::gameui) struct Switcher {
     wheel: Wheel,
     portraits: Portraits,
+    tiles: Tiles,
+    /// The first character on the tiles.
+    first: usize,
     /// The pictures the server sent, by name: waiting for the game's store, then in it.
     sent: HashMap<String, Vec<u8>>,
     pictures: HashMap<String, Picture>,
@@ -93,6 +98,8 @@ impl Switcher {
     pub(in crate::gameui) fn clear(&mut self, game: &Game) {
         self.wheel = Wheel::default();
         self.portraits.clear(game);
+        self.tiles.clear(game);
+        self.first = 0;
         self.sent.clear();
         self.pictures.clear();
         self.told = false;
@@ -107,6 +114,7 @@ impl Switcher {
         out: &mut Vec<ToServer>,
     ) {
         self.tell(out);
+        self.tiles.hold(game, now);
         let at = reading.map(|reading| reading.position);
         self.prepare(game, at, now);
         let dead = game
@@ -133,6 +141,8 @@ impl Switcher {
         if let Some(highlight) = self.wheel.highlighted() {
             self.portraits.check(game);
             self.draw(game, highlight);
+        } else {
+            self.tiles.hide(game);
         }
     }
 
@@ -221,25 +231,45 @@ impl Switcher {
             .unwrap_or(art.outline)
     }
 
-    fn draw(&self, game: &Game, highlight: usize) {
-        let Some(Ok(art)) = &self.art else {
+    /// The characters around the highlighted one on the game's own tiles, or on ours in their place,
+    /// and the highlighted one's words beside them.
+    fn draw(&mut self, game: &Game, highlight: usize) {
+        let Some(Ok(art)) = self.art else {
             return;
         };
         let entries = self.wheel.entries();
+        self.first = first_shown(self.first, highlight, entries.len());
+        let tiles: Vec<Tile> = entries
+            .iter()
+            .enumerate()
+            .skip(self.first)
+            .take(TILES)
+            .map(|(place, entry)| Tile {
+                picture: self.picture(entry, &art),
+                marked: place == highlight,
+                locked: entry.locked.is_some(),
+            })
+            .collect();
+        let ours = !self.tiles.show(game, &tiles);
         let aspect = game
             .float(native!("_GET_ASPECT_RATIO"), &[])
             .filter(|aspect| aspect.is_finite() && *aspect > 0.0)
             .unwrap_or(USUAL_ASPECT);
-        let scene = layout::scene(entries, highlight, aspect);
-        for block in &scene.blocks {
-            let picture = match block.shows {
-                Shows::White | Shows::Ground => art.white,
-                Shows::Shade => art.shade,
-                Shows::Entry(place) => self.picture(&entries[place], art),
-            };
-            draw_block(game, picture, block);
+        let shown = Shown {
+            entries: self.wheel.entries(),
+            highlight,
+            tiles: &tiles,
+        };
+        if ours {
+            for block in &layout::blocks(&shown, aspect) {
+                let picture = match block.shows {
+                    Shows::White => art.white,
+                    Shows::Portrait(place) => tiles[place].picture,
+                };
+                draw_block(game, picture, block);
+            }
         }
-        crate::ingame::screen_text::draw_now(game, &scene.texts);
+        crate::ingame::screen_text::draw_now(game, &layout::words(&shown, aspect));
     }
 }
 

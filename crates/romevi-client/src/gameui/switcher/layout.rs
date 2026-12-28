@@ -1,50 +1,57 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Where everything of the switcher is on the screen: a row of portraits at the bottom, the
-//! highlighted one larger and framed, its name and line under it, a mark under who the player is.
-//! Measured in pixels of a screen 1080 high; its width is what the screen's shape makes it.
+//! Where the switcher is on the screen: the highlighted character's words beside the tiles, and, where the
+//! game's own tiles cannot be used, tiles of ours in their place. Measured as the game's HUD page is, in
+//! pixels of a screen 2160 high; its width is what the screen's shape makes it.
 
 use romevi_game::ui::screen_text::{Align, Text};
+use romevi_game::ui::switch_tiles::fields::Tile;
 use romevi_session::gameui::switcher::Entry;
 
-/// The screen's height in the pixels of this file, and the shape texts are laid out for.
-const HEIGHT: f32 = 1080.0;
+use super::tiles::TILES;
+
+/// The screen's height in the pixels of this file.
+const HEIGHT: f32 = 2160.0;
+/// The texts' own sizes are of a screen 1080 high and are laid out for its usual width.
+const TEXT_HEIGHT: f32 = 1080.0;
 const TEXT_WIDTH: f32 = 1920.0;
-/// A portrait's side, the highlighted one's, and the room between two.
-const SIDE: f32 = 132.0;
-const LARGE: f32 = 172.0;
-const GAP: f32 = 18.0;
-/// The most of the screen's width a row takes before it is drawn smaller.
-const MOST_WIDTH: f32 = 0.86;
-/// Where the portraits stand, and what is under them.
-const FLOOR: f32 = 940.0;
-const FRAME: f32 = 4.0;
-const MARK: f32 = 5.0;
-const MARK_GAP: f32 = 7.0;
-const NAME_TOP: f32 = 958.0;
-const LINE_TOP: f32 = 998.0;
-const NAME_SIZE: f32 = 34.0;
-const LINE_SIZE: f32 = 22.0;
-/// How much of the screen's bottom the shade covers.
-const SHADE: f32 = 460.0;
-/// The colours: red, green, blue, alpha.
+/// A tile's side, and the line around its picture.
+const SIDE: f32 = 180.0;
+const LINE: f32 = 4.0;
+/// The room to the right of the tiles, and from their top to the screen's bottom.
+const RIGHT: f32 = 64.0;
+const FROM_BOTTOM: f32 = 236.0;
+/// The room between the words and the tiles.
+const WORDS_GAP: f32 = 16.0;
+/// The words' tops under the tiles' top.
+const NAME_TOP: f32 = 52.0;
+const LINE_TOP: f32 = 104.0;
+const NAME_SIZE: f32 = 20.0;
+const LINE_SIZE: f32 = 16.0;
+/// The colours: red, green, blue, alpha. A tile's line and ground are light when it is marked.
 const WHOLE: [u8; 4] = [255, 255, 255, 255];
-const ASIDE: [u8; 4] = [188, 188, 188, 255];
-const LOCKED: [u8; 4] = [84, 84, 88, 255];
-const BLACK: [u8; 4] = [0, 0, 0, 215];
-const GROUND: [u8; 4] = [38, 40, 46, 235];
+const DARK_LINE: [u8; 4] = [20, 20, 22, 255];
+const LIGHT_GROUND: [u8; 4] = [255, 255, 255, 51];
+const DARK_GROUND: [u8; 4] = [16, 16, 18, 51];
+/// Over the picture of a locked one.
+const SHUT: [u8; 4] = [16, 16, 18, 204];
 const SOFTER: [u8; 4] = [214, 214, 214, 255];
+
+/// The switcher on this frame: every character, the highlighted one's place, and who is on the tiles.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Shown<'a> {
+    pub(super) entries: &'a [Entry],
+    pub(super) highlight: usize,
+    pub(super) tiles: &'a [Tile],
+}
 
 /// What a box shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shows {
     White,
-    Shade,
-    /// What is behind a portrait: the game's have nothing behind the person.
-    Ground,
-    /// The portrait of the entry at this place.
-    Entry(usize),
+    /// The picture of the tile at this place.
+    Portrait(usize),
 }
 
 /// A box on the screen: its middle and its size, 0 to 1 of the screen.
@@ -56,86 +63,81 @@ pub(super) struct Block {
     pub(super) colour: [u8; 4],
 }
 
-/// The boxes from the back to the front, and the texts over them.
-#[derive(Debug, Default)]
-pub(super) struct Scene {
-    pub(super) blocks: Vec<Block>,
-    pub(super) texts: Vec<Text>,
+/// The left edge of the tiles on a screen `width` wide.
+fn tiles_left(tiles: usize, width: f32) -> f32 {
+    width - RIGHT - SIDE * tiles as f32
 }
 
-/// The switcher on a screen `aspect` times as wide as high, `highlight` a place in `entries`.
-pub(super) fn scene(entries: &[Entry], highlight: usize, aspect: f32) -> Scene {
+/// Tiles of ours, from the back to the front, on a screen `aspect` times as wide as high.
+pub(super) fn blocks(shown: &Shown, aspect: f32) -> Vec<Block> {
     let width = HEIGHT * aspect;
-    let mut scene = Scene::default();
+    let top = HEIGHT - FROM_BOTTOM;
+    let mut blocks = Vec::new();
     let mut put = |shows, [left, top, wide, high]: [f32; 4], colour| {
-        scene.blocks.push(Block {
+        blocks.push(Block {
             shows,
             middle: [(left + wide / 2.0) / width, (top + high / 2.0) / HEIGHT],
             size: [wide / width, high / HEIGHT],
             colour,
         });
     };
-    put(Shows::Shade, [0.0, HEIGHT - SHADE, width, SHADE], BLACK);
-    let count = entries.len() as f32;
-    let row = count * SIDE + (LARGE - SIDE) + (count - 1.0) * GAP;
-    let scale = (width * MOST_WIDTH / row).min(1.0);
-    let mut left = (width - row * scale) / 2.0;
-    let mut under = width / 2.0;
-    for (place, entry) in entries.iter().enumerate() {
-        let on = place == highlight;
-        let side = scale * if on { LARGE } else { SIDE };
-        let top = FLOOR - side;
-        if on {
-            under = left + side / 2.0;
-            let around = side + 2.0 * FRAME;
-            let frame = [left - FRAME, top - FRAME, around, around];
-            put(Shows::White, frame, WHOLE);
-        }
-        let colour = match (&entry.locked, on) {
-            (Some(_), _) => LOCKED,
-            (None, true) => WHOLE,
-            (None, false) => ASIDE,
+    let first = tiles_left(shown.tiles.len(), width);
+    for (place, tile) in shown.tiles.iter().enumerate() {
+        let left = first + SIDE * place as f32;
+        let (line, ground) = match tile.marked {
+            true => (WHOLE, LIGHT_GROUND),
+            false => (DARK_LINE, DARK_GROUND),
         };
-        put(Shows::Ground, [left, top, side, side], GROUND);
-        put(Shows::Entry(place), [left, top, side, side], colour);
-        if entry.current {
-            let mark = [left, FLOOR + MARK_GAP, side, MARK];
-            put(Shows::White, mark, WHOLE);
+        let far = SIDE - LINE;
+        for edge in [
+            [left, top, SIDE, LINE],
+            [left, top + far, SIDE, LINE],
+            [left, top + LINE, LINE, far - LINE],
+            [left + far, top + LINE, LINE, far - LINE],
+        ] {
+            put(Shows::White, edge, line);
         }
-        left += side + GAP * scale;
+        let inside = [left + LINE, top + LINE, far - LINE, far - LINE];
+        put(Shows::White, inside, ground);
+        put(Shows::Portrait(place), inside, WHOLE);
+        if tile.locked {
+            put(Shows::White, inside, SHUT);
+        }
     }
-    if let Some(entry) = entries.get(highlight) {
-        scene.texts = words(entry, under / width, aspect);
-    }
-    scene
+    blocks
 }
 
-/// The highlighted entry's name, and its line or why it is locked, around `x` (0 to 1).
-fn words(entry: &Entry, x: f32, aspect: f32) -> Vec<Text> {
-    let text = |text: &str, face, top: f32, size, colour| Text {
+/// The highlighted one's name, with its number when there are more than the tiles show, and its line or
+/// why it is locked: they end left of the tiles, where the game's own words for its switch stand.
+pub(super) fn words(shown: &Shown, aspect: f32) -> Vec<Text> {
+    let Some(entry) = shown.entries.get(shown.highlight) else {
+        return Vec::new();
+    };
+    let width = HEIGHT * aspect;
+    // The game stretches a text with its screen: smaller on a wider one, it is not too wide.
+    let shape = (TEXT_WIDTH / TEXT_HEIGHT / aspect).min(1.0);
+    let text = |text: &str, face, under: f32, size: f32, colour| Text {
         text: text.to_owned(),
-        x,
-        y: top / HEIGHT,
-        size,
+        x: (tiles_left(shown.tiles.len(), width) - WORDS_GAP) / width,
+        y: (HEIGHT - FROM_BOTTOM + under) / HEIGHT,
+        size: size * shape,
         face,
         colour,
-        align: Align::Centre,
+        align: Align::Right,
         shadow: true,
         ..Text::default()
     };
+    let count = shown.entries.len();
+    let name = if count > TILES {
+        format!("{}  {}/{count}", entry.name, shown.highlight + 1)
+    } else {
+        entry.name.clone()
+    };
     let line = entry.locked.as_deref().filter(|why| !why.is_empty());
     let line = line.unwrap_or(&entry.line);
-    // The game stretches a text with its screen: smaller on a wider one, it is not too wide.
-    let shape = (TEXT_WIDTH / HEIGHT / aspect).min(1.0);
-    let mut words = vec![text(
-        &entry.name,
-        "bold",
-        NAME_TOP,
-        NAME_SIZE * shape,
-        WHOLE,
-    )];
+    let mut words = vec![text(&name, "bold", NAME_TOP, NAME_SIZE, WHOLE)];
     if !line.is_empty() {
-        words.push(text(line, "regular", LINE_TOP, LINE_SIZE * shape, SOFTER));
+        words.push(text(line, "regular", LINE_TOP, LINE_SIZE, SOFTER));
     }
     words
 }
@@ -162,47 +164,72 @@ mod tests {
             .collect()
     }
 
-    fn portraits(scene: &Scene) -> Vec<Block> {
-        let portrait = |block: &&Block| matches!(block.shows, Shows::Entry(_));
-        scene.blocks.iter().filter(portrait).copied().collect()
+    fn tile(marked: bool, locked: bool) -> Tile {
+        Tile {
+            picture: (1, 2),
+            marked,
+            locked,
+        }
     }
 
-    #[test]
-    fn the_row_is_in_the_middle_square_and_on_the_screen() {
-        for aspect in [4.0 / 3.0, WIDE, WIDEST] {
-            for count in 1..=8 {
-                let shown = portraits(&scene(&entries(count), 0, aspect));
-                assert_eq!(shown.len() as u32, count);
-                let (first, last) = (shown[0], shown[shown.len() - 1]);
-                let left = first.middle[0] - first.size[0] / 2.0;
-                let right = last.middle[0] + last.size[0] / 2.0;
-                assert!((left + right - 1.0).abs() < 1e-3, "{count} at {aspect}");
-                assert!(left > 0.05, "{count} at {aspect}: {left}");
-                let [wide, high] = first.size;
-                assert!((wide * aspect - high).abs() < 1e-4, "square");
-                assert!(first.middle[1] + high / 2.0 < 1.0);
-            }
+    fn shown<'a>(entries: &'a [Entry], highlight: usize, tiles: &'a [Tile]) -> Shown<'a> {
+        Shown {
+            entries,
+            highlight,
+            tiles,
         }
     }
 
     #[test]
-    fn the_highlighted_one_is_larger_and_its_words_are_under_it() {
-        let scene = scene(&entries(3), 2, WIDE);
-        let shown = portraits(&scene);
-        assert!(shown[2].size[0] > shown[1].size[0]);
-        assert_eq!(scene.texts[0].text, "Character 3");
-        assert!((scene.texts[0].x - shown[2].middle[0]).abs() < 1e-5);
+    fn the_tiles_are_square_side_by_side_in_the_corner() {
+        let (all, tiles) = (entries(2), [tile(true, false), tile(false, false)]);
+        for aspect in [4.0 / 3.0, WIDE, WIDEST] {
+            let blocks = blocks(&shown(&all, 0, &tiles), aspect);
+            let portrait = |place| {
+                let shows = Shows::Portrait(place);
+                let found = blocks.iter().find(|block| block.shows == shows);
+                *found.expect("a portrait")
+            };
+            let (left, right) = (portrait(0), portrait(1));
+            let [wide, high] = left.size;
+            assert!((wide * aspect - high).abs() < 1e-4, "square");
+            let apart = (right.middle[0] - left.middle[0]) * aspect * HEIGHT;
+            assert!((apart - SIDE).abs() < 0.1, "{apart}");
+            assert!(right.middle[0] + wide / 2.0 < 1.0);
+            assert!(left.middle[1] > 0.5 && left.middle[1] + high / 2.0 < 1.0);
+        }
     }
 
     #[test]
-    fn a_locked_one_is_dark_and_says_why_in_place_of_its_line() {
+    fn a_marked_tile_has_the_light_line_and_a_locked_one_is_darkened_in_front() {
+        let all = entries(1);
+        let one = |tile| blocks(&shown(&all, 0, &[tile]), WIDE);
+        assert_eq!(one(tile(true, false))[0].colour, WHOLE);
+        assert_eq!(one(tile(false, false))[0].colour, DARK_LINE);
+        let last = one(tile(true, true)).pop().expect("blocks");
+        assert_eq!((last.shows, last.colour), (Shows::White, SHUT));
+    }
+
+    #[test]
+    fn the_words_are_the_highlighted_ones_and_end_left_of_the_tiles() {
         let mut all = entries(2);
         all[1].locked = Some("In prison".to_owned());
-        let shown = scene(&all, 1, WIDE);
-        assert_eq!(shown.texts[1].text, "In prison");
-        assert_eq!(portraits(&shown)[1].colour, LOCKED);
+        let tiles = [tile(false, false), tile(true, true)];
+        let texts = words(&shown(&all, 1, &tiles), WIDE);
+        assert_eq!(texts[0].text, "Character 2");
+        assert_eq!(texts[1].text, "In prison");
+        let first = blocks(&shown(&all, 1, &tiles), WIDE)[0];
+        assert!(texts[0].x < first.middle[0] - first.size[0] / 2.0);
         // Locked without a word, it keeps its line.
         all[1].locked = Some(String::new());
-        assert_eq!(scene(&all, 1, WIDE).texts[1].text, "A line");
+        assert_eq!(words(&shown(&all, 1, &tiles), WIDE)[1].text, "A line");
+    }
+
+    #[test]
+    fn with_more_than_the_tiles_show_the_name_says_which_it_is() {
+        let tiles = [tile(true, false), tile(false, false)];
+        let texts = words(&shown(&entries(5), 3, &tiles), WIDE);
+        assert_eq!(texts[0].text, "Character 4  4/5");
+        assert!(words(&shown(&[], 0, &[]), WIDE).is_empty());
     }
 }

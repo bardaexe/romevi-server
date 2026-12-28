@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The switcher's own few textures, drawn here in code and put in the game's picture store once:
-//! a plain white, the shade behind the row, and the outline of somebody whose portrait is not
-//! there. None of them is the game's or a picture of one.
+//! a plain white, and the outline of somebody whose portrait is not there. Neither is the game's or a
+//! picture of one.
 
 use romevi_game::image::Image;
 
@@ -11,12 +11,9 @@ use super::portraits::Picture;
 
 /// The textures' names in the store.
 const WHITE: &str = "romevi_switcher_white";
-const SHADE: &str = "romevi_switcher_shade";
 const OUTLINE: &str = "romevi_switcher_outline";
 /// Their sides in pixels.
 const WHITE_SIDE: u32 = 8;
-const SHADE_WIDTH: u32 = 8;
-const SHADE_HEIGHT: u32 = 256;
 const OUTLINE_SIDE: u32 = 256;
 /// The person, with nothing behind them, as the game's portraits have.
 const PERSON: [u8; 4] = [104, 108, 118, 255];
@@ -26,11 +23,10 @@ const SHOULDERS: ([f32; 2], [f32; 2]) = ([0.5, 1.04], [0.40, 0.37]);
 /// How far an edge is softened, in parts of the side.
 const SOFT: f32 = 0.006;
 
-/// The three textures.
+/// The two textures.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Art {
     pub(super) white: Picture,
-    pub(super) shade: Picture,
     pub(super) outline: Picture,
 }
 
@@ -46,12 +42,6 @@ impl Art {
                 WHITE_SIDE,
                 WHITE_SIDE,
                 pixels(WHITE_SIDE, WHITE_SIDE, |_, _| [u8::MAX; 4]),
-            )?,
-            shade: put(
-                SHADE,
-                SHADE_WIDTH,
-                SHADE_HEIGHT,
-                pixels(SHADE_WIDTH, SHADE_HEIGHT, shade),
             )?,
             outline: put(
                 OUTLINE,
@@ -71,17 +61,6 @@ fn pixels(width: u32, height: u32, of: impl Fn(f32, f32) -> [u8; 4]) -> Vec<u8> 
         .flat_map(|y| (0..width).map(move |x| (x, y)))
         .flat_map(|(x, y)| of(at(x, width), at(y, height)))
         .collect()
-}
-
-/// White, from nothing at the top to whole at the bottom, slow at both ends.
-fn shade(_x: f32, y: f32) -> [u8; 4] {
-    let whole = y * y * (3.0 - 2.0 * y);
-    [
-        u8::MAX,
-        u8::MAX,
-        u8::MAX,
-        (whole * f32::from(u8::MAX)) as u8,
-    ]
 }
 
 /// Head and shoulders, and nothing around them.
@@ -107,12 +86,5 @@ mod tests {
         assert_eq!(outline(0.02, 0.02)[3], 0);
         let drawn = pixels(OUTLINE_SIDE, OUTLINE_SIDE, outline);
         assert_eq!(drawn.len(), (OUTLINE_SIDE * OUTLINE_SIDE * 4) as usize);
-    }
-
-    #[test]
-    fn the_shade_grows_downwards() {
-        let alpha = |y| shade(0.0, y)[3];
-        assert_eq!((alpha(0.0), alpha(1.0)), (0, u8::MAX));
-        assert!(alpha(0.3) < alpha(0.6));
     }
 }

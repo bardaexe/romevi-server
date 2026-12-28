@@ -30,6 +30,7 @@ pub mod pause;
 pub mod prompt;
 pub mod screen_text;
 pub mod settings_rows;
+pub mod switch_tiles;
 
 use std::sync::Mutex;
 
