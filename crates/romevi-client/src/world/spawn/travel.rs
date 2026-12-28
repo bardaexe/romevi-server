@@ -95,6 +95,7 @@ pub(super) fn end(game: &Game, why: &str) {
 /// A spawn's arrival: `ped` held and put at `to`, landed once the ground around it is loaded
 /// ([`Trip::arrive`]); its answer goes then. The caller ended any trip under way.
 pub(super) fn arrive(game: &Game, ped: &Value, to: [f64; 3], arrival: Arrival) {
+    super::parked::let_go(game);
     let (trip, steps) = Trip::arrive(to.map(|value| value as f32), Instant::now());
     run(game, &steps, ped);
     arrival::begun();
@@ -116,13 +117,22 @@ pub(super) fn whereabouts(game: &Game, body: &Value) -> Option<[f32; 3]> {
     game.vector(native!("GET_ENTITY_COORDS"), &[body.clone(), json!(false)])
 }
 
+/// Which way `ped` looks, in radians; north when the game does not say.
+fn heading(game: &Game, ped: &Value) -> f32 {
+    game.float(native!("GET_ENTITY_HEADING"), std::slice::from_ref(ped))
+        .unwrap_or(0.0)
+}
+
 /// Carry out a teleport of `ped` to `position`: at once when it is near, else the trip starts.
 pub(super) fn start(game: &Game, ped: &Value, position: [f64; 3]) -> Result<(), String> {
     end(game, "another teleport");
+    super::parked::let_go(game);
+    crate::world::sky::aim(position.map(|value| value as f32), heading(game, ped));
     let body = body(game, ped);
     let to = position.map(|value| value as f32);
     let Some(from) = whereabouts(game, &body).filter(|from| trip::far(*from, to)) else {
         let (native, args) = place(&body, &position);
+        crate::world::sky::landed();
         return game
             .run(native, &args)
             .then_some(())
@@ -215,7 +225,10 @@ pub(super) fn tick(game: &Game, in_world: bool) {
         if let Ok(mut held) = GOING.lock() {
             *held = Some(going);
         }
-    } else if let Some(arrival) = going.arrival {
-        arrival::ended(game, arrival);
+    } else {
+        crate::world::sky::landed();
+        if let Some(arrival) = going.arrival {
+            arrival::ended(game, arrival);
+        }
     }
 }

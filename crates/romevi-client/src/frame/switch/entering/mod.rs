@@ -5,8 +5,9 @@
 //! single player"). The launcher orders it on the switch's line when the game said that it can
 //! ([`why_not`]).
 //!
-//! It begins on that line's thread ([`start`]): the drawn cover goes up, and the framework's parts go into
-//! the running game, the saves' first. From then on it is walked by the frame ([`joining`]), a
+//! It begins on that line's thread ([`start`]): the game's own menu closes, and the framework's parts go
+//! into the running game, the saves' first. Then the camera pulls out, and the game's loading screen is up
+//! while the join goes on (`crate::world::sky`). From then on it is walked by the frame ([`joining`]), a
 //! stage at a time ([`machine`]). The player's story is not touched before the server let them in and the
 //! saves are proven to be held back: until then a failure gives it back as it was. After that only a
 //! restart into the server helps, as for a switch that failed.
@@ -34,9 +35,11 @@ use ready::Offer;
 /// What the launcher is told when the join did not come about and a restart would not help: the player is
 /// in their story and reads why.
 const REFUSED: &str = "refused";
-/// How long the player may take to close the game's menu, and how often it is looked at.
+/// How often the game's menu is asked to close, how long until the player is asked to do it, and how long
+/// it may stay open in all.
+const MENU_LOOK: Duration = Duration::from_millis(250);
+const MENU_BY_ITSELF: Duration = Duration::from_secs(4);
 const MENU_LIMIT: Duration = Duration::from_secs(30);
-const MENU_LOOK: Duration = Duration::from_millis(200);
 
 /// Places the framework's parts in the running game, or says why it cannot (`crate::attach`).
 pub(crate) type Place = fn() -> Result<(), String>;
@@ -61,13 +64,15 @@ pub(super) fn why_not() -> Option<&'static str> {
 /// The launcher's order to join `to`, on its line's own thread: nothing of the frame's lock is held.
 pub(super) fn start(to: SwitchTo) {
     tracing::info!("join in place: to {} ({})", to.name, to.address);
-    if !menu_closed(&to) {
+    // The player's overlay goes, and no page takes a key from here on.
+    cover::draw(cover::entering(&to.name));
+    if !menus_closed(&to) {
+        cover::undraw();
         let why = "Close the game's menu, then join again.";
         poll::tell(to.id, REFUSED, Some(why.into()));
         return;
     }
     saves::hold_back();
-    cover::draw(cover::entering(&to.name));
     let began = Instant::now();
     let place = PLACE.get().ok_or("nothing to place".to_owned());
     let placed = place.and_then(|place| place());
@@ -83,19 +88,21 @@ pub(super) fn start(to: SwitchTo) {
     *switching() = Some(Way::Enter(Box::new(entering)));
 }
 
-/// Wait for the player to close the game's own menu, which pauses the game: whether it is closed.
-fn menu_closed(to: &SwitchTo) -> bool {
+/// Close the game's own menu, which pauses the game: whether it is closed. One that does not go by itself
+/// is the player's to close.
+fn menus_closed(to: &SwitchTo) -> bool {
     let began = Instant::now();
     while ready::menu_open() {
-        if began.elapsed() >= MENU_LIMIT {
-            crate::pages::notice::hide_hold();
+        let waited = began.elapsed();
+        if waited >= MENU_LIMIT {
             return false;
         }
-        let words = format!("Close the game's menu to join {}", to.name);
-        crate::pages::notice::show_hold(&words, None);
+        ready::close_menus();
+        if waited >= MENU_BY_ITSELF {
+            cover::text(cover::waiting(&to.name, "Close the game's menu"));
+        }
         std::thread::sleep(MENU_LOOK);
     }
-    crate::pages::notice::hide_hold();
     true
 }
 

@@ -356,7 +356,7 @@ it and the frame driver.
 | The shared clock, the HUD's render phase, body poses, the phone model, the pause menu, the phone, the screens of props | functions' entries, two table entries | placed; each passes everything on until a server says otherwise |
 | Script starts, unlocks, weapon drops, fuel, reduced damage, shot cameras, settings rows, `GET_CLOSEST_VEHICLE`, the phone's events, the game hooks | calls replaced | placed; the same |
 | The frame driver | a call replaced | placed last |
-| The held loading screen | two calls replaced | not placed: the game takes its screen down once in a run, long ago. The switch's cover is the screen |
+| The held loading screen | two calls replaced | not placed: nothing of the game's takes the screen down here. The join raises it again itself ([below](#the-way-over-the-sky)) |
 | Text in the game's fonts | a function's entry | not placed: the game opened its fonts long ago. A server that uses it asks for a restart |
 | The key prompts | a data pointer and an entry | not placed: the game hands its icon movie over once, as it starts. The runtime's own prompts stay |
 | Pages, input, the overlay | the runtime's and Windows' interfaces | there since the start, passing everything on |
@@ -393,12 +393,12 @@ keeps them until it closes. Which kinds of job came is told in `framework.log` (
 
 | Stage | What | When it fails |
 | --- | --- | --- |
-| before | On the launcher's line: the game's menu is closed (the player is asked to, 30 s), the cover is drawn, the parts are placed | The story goes on; a restart into the server |
-| ready | The framework's script thread runs; the player has been in control for half a second: no scene, mission, menu or loading | The story goes on, the player reads why; no restart |
-| cover | The screen is black; the saves are proven | The story goes on; a restart |
+| before | On the launcher's line: ROME VI's own overlay closes, the game's pause menu, its map and its settings are closed (`ui/pause/close.rs`; after 4 s the player is asked to, 30 s in all), the parts are placed | The story goes on; a restart into the server, or, with a menu that stays open, the player reads why |
+| ready | The framework's script thread runs; the player has been in control for half a second: no scene, mission, menu or loading. A death, a short scene and a menu opened meanwhile are waited out, 60 s | The story goes on, the player reads why; no restart |
+| cover | The player and their car are held still; the camera pulls out and the game's loading screen is up; the saves are proven | The story goes on; a restart |
 | join | The session; the server lets the player in (a queue is waited for) | The story goes on, the player reads the server's reason; no restart |
-| story | **From here on the story is over.** Its scripts are asked to leave and ended (free roam), the player's ped and the screen are made plain, and the weapons they carry are taken with their rounds | A restart into the server |
-| arrive | The look, the spawn, the ground; the cover comes down | A restart into the server |
+| story | **From here on the story is over.** Its scripts are asked to leave and ended (free roam), the player's ped and the screen are made plain, and the weapons they carry are taken with their rounds. The player is parked: out of sight, and where they are is not sent, until the server places them (`world/spawn/parked.rs`) | A restart into the server |
+| arrive | The look, the spawn, the ground (with a held spawn: the page of the resource); the camera comes down | A restart into the server |
 
 The game hooks, whose policy withholds damage as soon as it is set, are placed switched off and turned on in
 the stage `story`.
@@ -432,6 +432,30 @@ it 8.
 left on the server; the phone's apps and the pause menu's pages there; a join refused by the server, and one
 from a scene, that go back to the story, which then saves again; a second join in the same run; a join in a
 mission that asks for the restart; no story weapon or round on the server.
+
+### The way over the sky
+
+A join in the running game, a switch between servers and a leave look the same (`world/sky/`): the camera
+pulls out from the player into the sky, the game's own loading screen is up for as long as the work takes,
+and the camera comes down where the player stands then. Both are the game's:
+
+- **The camera** is the one of its character switch (`_START_PLAYER_SWITCH_LONG`), started without a place
+  to come down to, so that it waits in the sky (state 6). The spawn gives it the place
+  (`_SET_SWITCH_TARGET_POS_AND_HEADING`), and it comes down (`_CLEAR_HALT_DESCENT`) once the game says that
+  the place is loaded.
+- **The loading screen** comes with a fade out that asks for it (`_INITIATE_SCREEN_FADE_OUT`, its flag
+  `+0x28`) and goes with the fade's end: the game does the same between its own chapters. Its pictures,
+  their movement and its sounds are the player's own game's. One small line at the bottom says what goes on.
+- Should the loading screen not come within 4 seconds, a plain dark cover stands in for it, with a warning
+  in `framework.log`. Every step is told there (`sky: ...`).
+
+With a held spawn the loading screen goes once the resource's page shows something, 10 seconds later at
+the latest, and the page lies over the camera's view from the sky. A camera of the resource's own
+(`RENDER_SCRIPT_CAMS`) ends ours. When the hold ends and the player stands at their spawn, the camera comes
+down.
+
+A failure before the stage `story` brings the camera down onto the player where they were, and they read
+why. For a leave the camera and the loading screen come first; then the game starts anew.
 
 ## Leaving a server
 

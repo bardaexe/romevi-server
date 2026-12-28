@@ -12,16 +12,19 @@ use crate::platform::launcher::SwitchTo;
 use crate::platform::session::{self, Session, Status};
 use crate::platform::{host, join, target};
 
+use super::super::still::Still;
 use super::super::weapons::Weapons;
 use super::super::{cover, player, poll};
 use super::machine::{Fact, Stage, Steps, Why};
-use super::ready::{Control, Now};
+use super::ready::{self, Control, Now};
 
 pub(super) struct Live<'a> {
     pub(super) game: &'a Game<'a>,
     pub(super) control: &'a mut Control,
     pub(super) asked: &'a mut Now,
-    pub(super) faded: &'a mut bool,
+    pub(super) still: &'a mut Still,
+    /// The next server, by name.
+    pub(super) name: &'a str,
     pub(super) weapons: &'a mut Weapons,
 }
 
@@ -31,7 +34,7 @@ impl Steps for Live<'_> {
         match stage {
             Stage::Ready => {}
             Stage::Cover => {
-                *self.faded = true;
+                self.still.hold(self.game);
                 cover::raise(self.game, cover::entering(&to.name));
             }
             Stage::Join => {
@@ -39,7 +42,10 @@ impl Steps for Live<'_> {
                 let generation = session::replace(Session::start());
                 tracing::info!("join in place: session {generation} joins {}", to.name);
             }
-            Stage::Story => end_the_story(self.game),
+            Stage::Story => {
+                self.still.let_go(self.game);
+                end_the_story(self.game);
+            }
             Stage::Arrive => crate::frame::join_hold::arm_for_switch(Instant::now()),
         }
     }
@@ -50,10 +56,14 @@ impl Steps for Live<'_> {
                 // SAFETY: the frame's first step, inside the framework's script scope; the natives were
                 // verified before anything was placed.
                 *self.asked = unsafe { Now::ask(self.game) };
+                if let Some(why) = self.asked.waits_for() {
+                    ready::close_menus();
+                    cover::text(cover::waiting(self.name, why));
+                }
                 done_if(self.control.steady(self.asked, Instant::now()))
             }
             Stage::Cover => {
-                done_if(cover::faded(self.game) && saves::proven(self.game.image()).is_ok())
+                done_if(cover::is_up(self.game) && saves::proven(self.game.image()).is_ok())
             }
             Stage::Join => self.joined(),
             Stage::Story => done_if(self.weapons.step(self.game, Instant::now())),
@@ -70,7 +80,7 @@ impl Steps for Live<'_> {
             Stage::Cover => Why::Game(
                 saves::proven(self.game.image())
                     .err()
-                    .unwrap_or("the screen did not go black")
+                    .unwrap_or("the game's loading screen did not come")
                     .into(),
             ),
             Stage::Join => Why::Player("The server did not answer in time.".into()),
@@ -119,6 +129,7 @@ fn end_the_story(game: &Game) {
     crate::combat::hits::turn_on();
     player::leave(game);
     player::screen(game);
+    crate::world::spawn::parked::park(game);
 }
 
 /// The spawn landed and the cover came down; never with an asset of the game's own where the server has

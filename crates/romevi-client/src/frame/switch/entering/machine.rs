@@ -14,7 +14,7 @@ use crate::platform::launcher::SwitchTo;
 pub(crate) enum Stage {
     /// The framework's script thread runs, and the player is in control in the world.
     Ready,
-    /// The screen faded to black, beside the drawn cover.
+    /// The camera pulled out, and the game's loading screen is up.
     Cover,
     /// The session made, and the server let the player in; the saves are proven to be held back.
     Join,
@@ -25,10 +25,12 @@ pub(crate) enum Stage {
     Arrive,
 }
 
-/// How long the player may take to be in control, the framework's script thread's start included.
-const READY_LIMIT: Duration = Duration::from_secs(15);
-/// How long the game's fade out may take, and a save that is being written.
-const COVER_LIMIT: Duration = Duration::from_secs(10);
+/// How long the player may take to be in control: a death, a fall and a short scene are waited out.
+const READY_LIMIT: Duration = Duration::from_secs(60);
+/// How long the framework's first frame may take, its script thread's start included.
+const FIRST_FRAME_LIMIT: Duration = Duration::from_secs(15);
+/// How long the camera and the game's loading screen may take, and a save that is being written.
+const COVER_LIMIT: Duration = Duration::from_secs(20);
 /// How long the join may take, as a switch's: the launcher signs in and the server answers.
 const JOIN_LIMIT: Duration = Duration::from_secs(75);
 /// How long the player's weapons may take to go; they give up sooner themselves (`weapons.rs`).
@@ -184,7 +186,7 @@ impl Walk {
 
     /// No frame of the framework's has come since the join began: whether that is too long at `now`.
     pub(crate) fn never_ran(&self, now: Instant) -> bool {
-        self.limit_from.is_none() && now.saturating_duration_since(self.began) >= READY_LIMIT
+        self.limit_from.is_none() && now.saturating_duration_since(self.began) >= FIRST_FRAME_LIMIT
     }
 
     fn times(&self, now: Instant) -> String {

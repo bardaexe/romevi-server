@@ -63,6 +63,12 @@ pub(super) fn world_up_since() -> Option<Instant> {
     hold().rule.ready_since()
 }
 
+/// Whether a resource has something to show for a spawn it holds: a page, or a camera of its own.
+fn page_shown() -> bool {
+    let page = crate::pages::host::picture().and_then(|picture| picture.peek());
+    page.is_some_and(|page| page.visible) || crate::game::natives::script_camera::shown()
+}
+
 /// This frame's facts. For a switch the cover is the screen, and the gate is the cover.
 fn facts(game: &Game, isolated: bool, joined: bool, switching: bool) -> Facts {
     let (asked, gate, screen_up) = if switching {
@@ -84,6 +90,7 @@ fn facts(game: &Game, isolated: bool, joined: bool, switching: bool) -> Facts {
         spawn_placed: crate::world::spawn::placed(),
         spawn_landed: crate::world::spawn::landed(),
         spawn_held: crate::world::spawn::held(),
+        page_shown: page_shown(),
     }
 }
 
@@ -152,7 +159,7 @@ fn release(
 ) {
     join::shown();
     if hold.switching {
-        return switching::lowered(game, hold, waited, missing);
+        return switching::lowered(game, (hold, facts.spawn_held), waited, missing);
     }
     if !facts.gate {
         if join::enabled() {

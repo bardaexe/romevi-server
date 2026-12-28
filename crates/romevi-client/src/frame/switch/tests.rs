@@ -3,8 +3,6 @@
 
 use std::collections::BTreeSet;
 
-use serde_json::Value;
-
 use super::cover;
 use super::inventory::PARTS;
 use super::player::{Call, ped_back, screen_back};
@@ -65,19 +63,6 @@ fn the_screen_is_put_back_with_natives_of_the_table() {
             "CLEAR_GPS_PLAYER_WAYPOINT",
         ]
     );
-}
-
-#[test]
-fn the_cover_fades_under_its_own_owner() {
-    assert_eq!(
-        romevi_game::ui::list_menu::joaat("romevi_switch_cover"),
-        cover::COVER_OWNER
-    );
-    let (out, out_args) = cover::fade_out();
-    let (back, back_args) = cover::fade_in();
-    check(&[(out, out_args.clone()), (back, back_args.clone())]);
-    assert_eq!(out_args[0], Value::from(cover::COVER_OWNER));
-    assert_eq!(back_args[0], Value::from(cover::COVER_OWNER));
 }
 
 #[test]

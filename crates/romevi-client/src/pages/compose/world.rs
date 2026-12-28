@@ -17,7 +17,6 @@ use super::draw::{lent, made_for, unusable};
 use super::quads::Quads;
 use super::{Present, depth, scene};
 use crate::pages::dui::space::View;
-use crate::pages::notice::Place;
 
 /// The pages in the world, as one frame sees them.
 #[derive(Default)]
@@ -77,8 +76,8 @@ pub(super) fn in_scene(eye: &Eye) -> World {
     if let Some(world) = IN_TEST.with_borrow(|world| world.as_ref().map(|world| world(eye))) {
         return world;
     }
-    let covered = crate::pages::notice::shown(Instant::now())
-        .is_some_and(|notice| notice.place == Place::Whole);
+    let covered =
+        crate::pages::notice::shown(Instant::now()).is_some_and(|notice| notice.place.is_alone());
     if covered || crate::platform::join::hides_ui() {
         return World::default();
     }
@@ -126,8 +125,8 @@ pub unsafe fn present_world(present: *const Present) {
         return;
     };
     WORLD_DRAWN.store(true, Ordering::Release);
-    let covered = crate::pages::notice::shown(Instant::now())
-        .is_some_and(|notice| notice.place == Place::Whole);
+    let covered =
+        crate::pages::notice::shown(Instant::now()).is_some_and(|notice| notice.place.is_alone());
     if covered || crate::platform::join::hides_ui() {
         return;
     }

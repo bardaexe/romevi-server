@@ -225,7 +225,7 @@ their game. Their `framework.log` (in the build's folder, under `framework\home\
 warning that starts with `join: the loading screen comes down` and names what was still awaited:
 the story, the look, the spawn (none was ordered or it could not be placed) or the ground. A
 resource that shows its own screen before the spawn holds the spawn (`player:SetSpawnHold`): the
-loading screen then comes down for that screen and does not wait.
+loading screen then comes down once that screen shows something and does not wait for the spawn.
 
 **Players past a certain number cannot join, and the log says `could not start a stream's
 thread`.** The system or the container does not let the server start more threads. The server

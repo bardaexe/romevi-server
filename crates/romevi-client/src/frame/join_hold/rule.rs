@@ -19,6 +19,12 @@ use std::time::{Duration, Instant};
 /// person and loads the ground at the spawn.
 pub(crate) const JOIN_HOLD_LIMIT: Duration = Duration::from_secs(60);
 
+/// The longest it is held for the page of a resource that holds the spawn, once nothing else is awaited:
+/// a resource may hold it without a page.
+pub(crate) const PAGE_LIMIT: Duration = Duration::from_secs(10);
+/// How [`missing`] names that page.
+const THE_PAGE: &str = "the page";
+
 /// What the game and the framework say, in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Facts {
@@ -41,6 +47,8 @@ pub(crate) struct Facts {
     pub spawn_landed: bool,
     /// The server says a resource holds the player's spawn.
     pub spawn_held: bool,
+    /// That resource has something to show: a page, or a camera of its own.
+    pub page_shown: bool,
 }
 
 /// Where the join's loading screen is.
@@ -77,10 +85,13 @@ pub(crate) struct Rule {
     asked_at: Option<Instant>,
     /// When the session was first seen online.
     joined_at: Option<Instant>,
+    /// Since when only the page of a resource that holds the spawn is awaited.
+    page_from: Option<Instant>,
 }
 
-/// What is still awaited, in the words of the log: the server (not joined yet), the story, the look, the spawn (not placed)
-/// or the ground (placed, not landed). A held spawn awaits no spawn.
+/// What is still awaited, in the words of the log: the server (not joined yet), the story, the look, the
+/// spawn (not placed) or the ground (placed, not landed). A held spawn awaits no spawn, but the
+/// page of the resource that holds it.
 pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
     let mut missing = Vec::new();
     if !facts.joined {
@@ -92,12 +103,14 @@ pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
     if facts.look_busy {
         missing.push("the look");
     }
-    if !facts.spawn_held {
-        if !facts.spawn_placed {
-            missing.push("the spawn");
-        } else if !facts.spawn_landed {
-            missing.push("the ground");
+    if facts.spawn_held {
+        if !facts.page_shown {
+            missing.push(THE_PAGE);
         }
+    } else if !facts.spawn_placed {
+        missing.push("the spawn");
+    } else if !facts.spawn_landed {
+        missing.push("the ground");
     }
     missing
 }
@@ -110,6 +123,7 @@ impl Rule {
             seen_up: false,
             asked_at: None,
             joined_at: None,
+            page_from: None,
         }
     }
 
@@ -123,6 +137,7 @@ impl Rule {
             seen_up: true,
             asked_at: Some(now),
             joined_at: None,
+            page_from: None,
         }
     }
 
@@ -176,7 +191,15 @@ impl Rule {
             return Step::Wait;
         };
         let waited = now.saturating_duration_since(ready);
-        let missing = missing(&facts);
+        let mut missing = missing(&facts);
+        if missing == [THE_PAGE] {
+            let from = *self.page_from.get_or_insert(now);
+            if now.saturating_duration_since(from) >= PAGE_LIMIT {
+                missing.clear();
+            }
+        } else {
+            self.page_from = None;
+        }
         if missing.is_empty() {
             self.stage = Stage::Shown;
             Step::Release { waited }
@@ -257,22 +280,37 @@ mod tests {
         assert_eq!(rule.stage(), Stage::Shown);
     }
 
-    #[test]
-    fn a_held_spawn_releases_without_a_spawn() {
-        let start = Instant::now();
-        let mut rule = Rule::new();
-        let held_spawn = Facts {
+    fn held_spawn() -> Facts {
+        Facts {
             spawn_placed: false,
             spawn_landed: false,
             spawn_held: true,
             ..ready()
+        }
+    }
+
+    #[test]
+    fn a_held_spawn_releases_without_a_spawn_once_its_page_shows() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        assert_eq!(rule.step(held_spawn(), start), Step::Wait);
+        let shown = Facts {
+            page_shown: true,
+            ..held_spawn()
         };
-        assert_eq!(
-            rule.step(held_spawn, start),
-            Step::Release {
-                waited: Duration::ZERO
-            }
-        );
+        let waited = Duration::from_secs(1);
+        assert_eq!(rule.step(shown, start + waited), Step::Release { waited });
+    }
+
+    #[test]
+    fn a_held_spawn_without_a_page_does_not_wait_for_long() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        assert_eq!(rule.step(held_spawn(), start), Step::Wait);
+        assert!(matches!(
+            rule.step(held_spawn(), start + PAGE_LIMIT),
+            Step::Release { .. }
+        ));
     }
 
     #[test]

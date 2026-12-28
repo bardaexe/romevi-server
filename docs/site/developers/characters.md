@@ -354,10 +354,15 @@ leaves and when their game reconnects.
 
 The player's game is told when their spawn is held. A joining player's game keeps its loading
 screen up until their spawn is in place, except while a resource holds it: then the loading
-screen comes down as soon as the game's story is ended and the kept skin is made, so your screen
-is seen. The spawn that follows once every resource let go arrives under a short black fade: the
+screen comes down as soon as the game's story is ended, the kept skin is made and one of your pages
+shows something (or a camera of yours does), 10 seconds later at the latest. The spawn that follows once every resource let go arrives under a short black fade: the
 player sees the screen go black, then stands at the spawn once the ground there is loaded, and
 `Player.OnSpawned` is heard when the fade lifts.
+
+A player who joins without a restart (from single player, or from another server) sees your page over the
+city from high above, unless you show a camera of your own. Their person is out of sight and cannot move or
+be hurt until you place them. When every resource let go, the camera comes down onto them at the spawn
+instead of the black fade.
 
 A player whose skin is kept for their account waits up to 20 seconds for their game to make it
 before their spawn goes out, so nobody sees the game's own character first.

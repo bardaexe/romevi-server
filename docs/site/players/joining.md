@@ -43,6 +43,10 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
    the loading screen goes; after it, the screen turns black for a moment and you stand at your
    spawn. The pause menu and the map work as usual.
 
+**Without a restart** (from [single player](#joining-from-single-player), or from one server to another) the
+camera pulls out into the sky, the game's own loading screen is up while you join, and the camera comes down
+where the server puts you.
+
 **A server may hold you while you connect**: it checks your account, or you wait in its queue.
 Its words then show in a dark panel over the loading screen (`Position 4 of 12`, `Checking your
 account…`, or `Connecting to the server…` when it says nothing), with a percent below when it
@@ -219,8 +223,10 @@ its spawn. Some switches still restart the game:
 ## Joining from single player
 
 With ROME VI in your game as a mod, you can join a server while you play your story: open ROME VI (**Home**),
-pick a server and press **Join**. The screen goes black with "Joining *name*", your story ends, and the server
-shows once you stand at its spawn. The game does not restart.
+pick a server and press **Join**. The game's menu closes if it is open, the camera pulls out from you into the
+sky, the game's own loading screen is up while your story ends and the server lets you in, and the camera comes
+down where the server puts you. The game does not restart. If you are dead, falling or in a short scene, ROME VI
+waits up to a minute until you can move again.
 
 Your story stays as you last saved it: nothing is written to it on a server. What it has not saved is lost,
 so save before you join.
@@ -233,7 +239,8 @@ Some joins still restart the game. The question then says **Restart and join**:
 - the server has something the game only loads while it starts: more than 1,000 map type files, or text on the
   screen in the game's own fonts. The window before the join says so.
 
-If the server does not let you in, or a scene is playing, your story goes on and the game says why.
+If the server does not let you in, or a scene goes on for longer, your story goes on where you were and the game
+says why.
 
 ## Leaving
 

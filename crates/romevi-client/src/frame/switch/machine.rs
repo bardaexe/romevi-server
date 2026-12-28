@@ -36,8 +36,8 @@ pub(crate) enum Stage {
 /// How long the session's teardown may take: its requests to the launcher (the lease given
 /// back) are answered within the launcher's own minute, usually at once.
 const LEAVE_LIMIT: Duration = Duration::from_secs(20);
-/// How long the game's fade out may take.
-const COVER_LIMIT: Duration = Duration::from_secs(5);
+/// How long the camera may take to pull out and the game's loading screen to come.
+const COVER_LIMIT: Duration = Duration::from_secs(20);
 /// How long a stage done within one frame may take.
 const FRAME_STAGE_LIMIT: Duration = Duration::from_secs(5);
 /// How long the deletes of the world may take, done a few a frame.

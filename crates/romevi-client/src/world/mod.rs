@@ -40,6 +40,7 @@ mod requests;
 pub(crate) mod roll;
 pub(crate) mod scenery;
 pub(crate) mod sitting;
+pub(crate) mod sky;
 pub(crate) mod spawn;
 pub(crate) mod spectate;
 pub(crate) mod streets;

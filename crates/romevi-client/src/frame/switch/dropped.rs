@@ -82,7 +82,7 @@ pub(crate) fn drop_from_server(game: &Game, session: &Session, reason: &str) {
     recorder::write_in_background(Reason::SessionEnd);
     session.leave();
     crate::pages::notice::hide();
-    cover::raise(game, cover::dropped(reason));
+    cover::raise_to_end(game, cover::dropped(reason));
     *switching() = Some(Way::Dropped(Dropped::new(
         reason.to_owned(),
         Instant::now(),

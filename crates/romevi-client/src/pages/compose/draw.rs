@@ -19,7 +19,6 @@ use super::tally::{self, Seen, What};
 use super::upload::{Fill, copy_rows, take, upload};
 use super::world::{self, World, world};
 use super::{Present, VERSION, depth};
-use crate::pages::notice::Place;
 
 /// When the pages were last drawn (a frame count, 0: never): input goes to the pages only while
 /// they are being drawn.
@@ -311,7 +310,7 @@ fn shown(width: u32, height: u32, with_world: bool) -> Option<Shown<'static>> {
     let notice = crate::pages::notice::shown(std::time::Instant::now());
     let covered = notice
         .as_ref()
-        .is_some_and(|notice| notice.place == Place::Whole);
+        .is_some_and(|notice| notice.place.is_alone());
     let hidden = covered || crate::platform::join::hides_ui();
     if hidden && !covered && !crate::pages::notice::holding() {
         return None;

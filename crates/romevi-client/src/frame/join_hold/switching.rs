@@ -28,15 +28,20 @@ pub(crate) fn released() -> bool {
     super::hold().rule.stage() == Stage::Shown
 }
 
-/// The cover comes down (`crate::frame::switch`): one line in the log, a warning when `missing`
+/// The cover comes down (`crate::frame::switch`), or, with the spawn `held`, opens for the resource's
+/// page: one line in the log, a warning when `missing`
 /// was still awaited at the limit.
 pub(super) fn lowered(
     game: &Game,
-    hold: &Hold,
+    (hold, held): (&Hold, bool),
     waited: Duration,
     missing: Option<&[&'static str]>,
 ) {
-    crate::frame::switch::lower(game);
+    if held {
+        crate::frame::switch::open(game);
+    } else {
+        crate::frame::switch::lower(game);
+    }
     let asked = hold.rule.asked_at();
     let summary = format!(
         "switch: the cover comes down {:.1} s after the join (look {}, spawn {}, landing {})",

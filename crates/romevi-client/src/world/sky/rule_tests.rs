@@ -1,0 +1,167 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
+
+use std::time::{Duration, Instant};
+
+use super::rule::{Act, Facts, Rule};
+
+const PICTURE: Facts = Facts {
+    camera: false,
+    waits: false,
+    ready: false,
+    loading: false,
+    black: false,
+    picture: true,
+};
+const RISING: Facts = Facts {
+    camera: true,
+    ..PICTURE
+};
+const IN_THE_SKY: Facts = Facts {
+    waits: true,
+    ..RISING
+};
+const LOADING: Facts = Facts {
+    camera: true,
+    waits: true,
+    ready: false,
+    loading: true,
+    black: true,
+    picture: false,
+};
+const BELOW_LOADED: Facts = Facts {
+    waits: false,
+    ready: true,
+    ..LOADING
+};
+
+/// A way whose loading screen is up, and the time then.
+fn covered() -> (Rule, Instant) {
+    let start = Instant::now();
+    let mut rule = Rule::new();
+    assert!(rule.rise(false, start));
+    assert_eq!(rule.step(&RISING, start), []);
+    let up = start + Duration::from_secs(5);
+    assert_eq!(rule.step(&IN_THE_SKY, up), [Act::Raise]);
+    assert!(!rule.covers(&IN_THE_SKY));
+    assert_eq!(rule.step(&LOADING, up), []);
+    assert!(rule.covers(&LOADING));
+    (rule, up)
+}
+
+#[test]
+fn out_over_the_loading_screen_and_down_at_the_new_place() {
+    let (mut rule, up) = covered();
+    // However long the work takes, the loading screen stays.
+    assert_eq!(rule.step(&LOADING, up + Duration::from_secs(600)), []);
+    rule.aim();
+    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
+    assert_eq!(rule.step(&BELOW_LOADED, up), []);
+    rule.land(up);
+    assert_eq!(rule.step(&LOADING, up), []);
+    assert_eq!(rule.step(&BELOW_LOADED, up), [Act::Lower]);
+    let clear = Facts {
+        ready: true,
+        ..RISING
+    };
+    assert_eq!(rule.step(&clear, up), [Act::Descend]);
+    assert_eq!(rule.step(&RISING, up), []);
+    assert_eq!(rule.step(&PICTURE, up), [Act::Show]);
+    assert!(!rule.runs());
+}
+
+#[test]
+fn a_held_spawn_is_waited_for_in_the_sky_with_the_page_shown() {
+    let (mut rule, up) = covered();
+    assert!(rule.open(up));
+    assert!(!rule.open(up));
+    let later = up + Duration::from_secs(900);
+    assert_eq!(rule.step(&IN_THE_SKY, later), []);
+    assert!(rule.is_open());
+    rule.aim();
+    assert_eq!(rule.step(&IN_THE_SKY, later), [Act::Aim]);
+    rule.land(later);
+    let ready = Facts {
+        ready: true,
+        ..RISING
+    };
+    assert_eq!(rule.step(&ready, later), [Act::Descend]);
+    // The page was shown long ago.
+    assert_eq!(rule.step(&PICTURE, later), []);
+    assert!(!rule.runs());
+}
+
+#[test]
+fn the_server_s_own_camera_ends_ours() {
+    let (mut rule, up) = covered();
+    rule.open(up);
+    assert_eq!(rule.cut(), [Act::Cut]);
+    assert!(!rule.runs());
+}
+
+#[test]
+fn without_the_camera_the_loading_screen_comes_and_goes_all_the_same() {
+    let start = Instant::now();
+    let mut rule = Rule::new();
+    rule.rise(false, start);
+    let soon = start + Duration::from_secs(1);
+    assert_eq!(rule.step(&PICTURE, soon), [Act::Raise]);
+    let up = Facts {
+        camera: false,
+        waits: false,
+        ..LOADING
+    };
+    rule.land(soon);
+    assert_eq!(rule.step(&up, soon), [Act::Lower]);
+    assert_eq!(rule.step(&PICTURE, soon), [Act::Show]);
+}
+
+#[test]
+fn a_loading_screen_that_does_not_come_is_stood_in_for_once() {
+    let start = Instant::now();
+    let mut rule = Rule::new();
+    rule.rise(false, start);
+    let at = start + Duration::from_secs(1);
+    rule.step(&PICTURE, at);
+    let black = Facts {
+        black: true,
+        picture: false,
+        ..PICTURE
+    };
+    assert!(!rule.covers(&black));
+    let late = at + Duration::from_secs(4);
+    assert_eq!(rule.step(&black, late), [Act::Plain]);
+    assert_eq!(rule.step(&black, late), []);
+    assert!(rule.covers(&black));
+}
+
+#[test]
+fn a_place_that_never_loads_does_not_keep_the_player_in_the_sky() {
+    let (mut rule, up) = covered();
+    rule.aim();
+    rule.land(up);
+    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
+    let late = up + Duration::from_secs(20);
+    assert_eq!(rule.step(&LOADING, late), [Act::Lower]);
+    assert_eq!(rule.step(&RISING, late), []);
+    let picture_late = late + Duration::from_secs(3);
+    assert_eq!(rule.step(&RISING, picture_late), [Act::Cut, Act::Show]);
+    assert!(!rule.runs());
+}
+
+#[test]
+fn a_leave_is_covered_soon_and_a_way_under_way_is_covered_again() {
+    let start = Instant::now();
+    let mut rule = Rule::new();
+    rule.rise(true, start);
+    // Not on the camera's word: the launcher waits.
+    assert_eq!(rule.step(&IN_THE_SKY, start), []);
+    let soon = start + Duration::from_secs(2);
+    assert_eq!(rule.step(&RISING, soon), [Act::Raise]);
+    // The server is lost while a page is open over the sky.
+    let (mut rule, up) = covered();
+    rule.open(up);
+    assert!(!rule.rise(false, up));
+    let soon = up + Duration::from_secs(2);
+    assert_eq!(rule.step(&IN_THE_SKY, soon), [Act::Raise]);
+}

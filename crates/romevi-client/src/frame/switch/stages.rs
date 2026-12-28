@@ -11,6 +11,7 @@ use crate::platform::launcher::SwitchTo;
 use crate::platform::session::{self, Session, Status};
 
 use super::machine::{Fact, Stage, Steps};
+use super::still::Still;
 use super::{cover, inventory, poll};
 
 /// The stages as the game carries them out.
@@ -19,13 +20,17 @@ pub(super) struct Live<'a> {
     pub(super) owner: u32,
     pub(super) old: &'a mut Option<Session>,
     pub(super) recycled: &'a mut Option<u32>,
+    pub(super) still: &'a mut Still,
 }
 
 impl Steps for Live<'_> {
     fn begin(&mut self, stage: Stage, to: &SwitchTo) {
         tracing::info!("switch: {}", stage.name());
         match stage {
-            Stage::Cover => cover::raise(self.game, cover::joining(&to.name)),
+            Stage::Cover => {
+                self.still.hold(self.game);
+                cover::raise(self.game, cover::joining(&to.name));
+            }
             Stage::Leave => {
                 *self.old = session::take();
                 if let Some(old) = self.old.as_ref() {
@@ -33,9 +38,12 @@ impl Steps for Live<'_> {
                 }
             }
             Stage::Resources => resources(self.game),
-            Stage::World => inventory::PARTS
-                .iter()
-                .for_each(|part| (part.leave)(self.game)),
+            Stage::World => {
+                self.still.let_go(self.game);
+                inventory::PARTS
+                    .iter()
+                    .for_each(|part| (part.leave)(self.game));
+            }
             Stage::Pages => {}
             Stage::Recycle => {
                 *self.recycled = Some(self.owner);
@@ -44,6 +52,7 @@ impl Steps for Live<'_> {
             Stage::Census => {}
             Stage::Join => {
                 crate::platform::target::switch_to(crate::platform::target::of_switch(to));
+                crate::world::spawn::parked::park(self.game);
                 let generation = session::replace(Session::start());
                 tracing::info!("switch: session {generation} joins {}", to.name);
             }
@@ -53,7 +62,7 @@ impl Steps for Live<'_> {
 
     fn fact(&mut self, stage: Stage, _to: &SwitchTo) -> Fact {
         match stage {
-            Stage::Cover => done_if(cover::faded(self.game)),
+            Stage::Cover => done_if(cover::is_up(self.game)),
             Stage::Leave => done_if(self.old.as_ref().is_none_or(Session::has_ended)),
             Stage::Resources => {
                 done_if(!crate::ingame::scripts::running() && !crate::pages::dui::any())

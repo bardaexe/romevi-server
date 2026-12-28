@@ -24,6 +24,7 @@ mod machine;
 mod player;
 mod poll;
 mod stages;
+mod still;
 mod weapons;
 
 #[cfg(test)]
@@ -44,8 +45,9 @@ use leaving::Leaving;
 use machine::{Progress, Stage, Under};
 use poll::Order;
 use stages::Live;
+use still::Still;
 
-pub(crate) use cover::lower;
+pub(crate) use cover::{lower, open};
 pub(crate) use dropped::drop_from_server;
 
 /// How long a failed switch waits under its cover for the launcher to restart the game before
@@ -59,6 +61,7 @@ struct Switching {
     old: Option<Session>,
     /// The framework's script thread when a fresh one was asked for.
     recycled: Option<u32>,
+    still: Still,
     /// When the switch failed, and why: the cover stays up while the launcher restarts.
     failed: Option<(Instant, String)>,
 }
@@ -99,6 +102,7 @@ pub(crate) fn under_way() -> bool {
 /// gave and walk it one step. Whether the rest of the frame runs.
 pub(crate) fn tick(game: &Game, owner: u32) -> bool {
     poll::start();
+    crate::world::sky::tick(game);
     entering::tell_saves();
     let mut guard = switching();
     let now = Instant::now();
@@ -109,7 +113,7 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
         None => return true,
         Some(Way::Switch(switch)) => switch,
         Some(Way::Leave(leaving)) => {
-            let step = leaving.step(cover::faded(game), poll::launcher_gone(), now);
+            let step = leaving.step(cover::is_up(game), poll::launcher_gone(), now);
             drop(guard);
             step.carry_out();
             return false;
@@ -135,6 +139,7 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
         owner,
         old: &mut switch.old,
         recycled: &mut switch.recycled,
+        still: &mut switch.still,
     };
     match switch.under.step(&mut live, now) {
         Progress::Going => switch.under.stage >= Stage::Join,
@@ -171,13 +176,14 @@ fn taken(game: &Game, order: Order, now: Instant) -> Option<Way> {
                 under: Under::accept(to),
                 old: None,
                 recycled: None,
+                still: Still::default(),
                 failed: None,
             }))
         }),
         Order::Leave(to) => match leaving::accept(&to, now) {
             Ok(leaving) => {
                 tracing::info!("leave: to single player by a restart (the launcher's)");
-                cover::raise(game, cover::leaving());
+                cover::raise_to_end(game, cover::leaving());
                 Some(Way::Leave(leaving))
             }
             Err(why) => {
