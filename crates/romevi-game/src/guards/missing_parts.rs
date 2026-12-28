@@ -33,11 +33,12 @@ pub(crate) const COLOUR: &str = "timed-colour-no-variants";
 pub(crate) const STREAM_ADD: &str = "stream-reference-add-dead-head";
 pub(crate) const JOB_WAIT: &str = "job-wait-slots-full";
 pub(crate) const LOADING: &str = "loading-screen-before-buffers";
+pub(crate) const BONES: &str = "car-bone-matrices-missing";
 
 /// Every guard of this list, in the order they are put in and their counters kept: its name and
 /// the offset from the image base where the game faulted (or stopped) before it, for the crash
 /// catalogue.
-pub const CRASHES: [(&str, u64); 15] = [
+pub const CRASHES: [(&str, u64); 16] = [
     (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
     (WHEEL, entity_parts::WHEEL_AT as u64),
     (SIREN, entity_parts::SIREN_FAULT as u64),
@@ -53,6 +54,7 @@ pub const CRASHES: [(&str, u64); 15] = [
     (STREAM_ADD, streams::ADD_READ as u64),
     (JOB_WAIT, job_waits::FULL_AT as u64),
     (LOADING, loading::STOP as u64),
+    (BONES, entity_parts::BONES_FAULT as u64),
 ];
 
 /// How many counters the list keeps: one per guard.
@@ -89,6 +91,7 @@ pub(crate) fn sites(base: usize, counters: usize, sleep: usize) -> Vec<Site> {
         sites.push(wait_site(base, sleep, count(JOB_WAIT)));
     }
     sites.push(loading_site(base, count(LOADING)));
+    sites.push(bones_site(base, count(BONES)));
     sites
 }
 
@@ -299,6 +302,16 @@ fn loading_site(base: usize, counter: usize) -> Site {
         .around(base, DRAW_END, &DRAW_END_BYTES)
 }
 
+/// A car's bones placed without their matrices.
+fn bones_site(base: usize, counter: usize) -> Site {
+    use entity_parts::*;
+    let back = base + BONES_AT + BONES_BYTES.len();
+    let stub = bones(back, base + BONES_OUT, counter);
+    near_jumps::site(BONES, base + BONES_AT, &BONES_BYTES, stub)
+        .around(base, BONES_AT + BONES_BYTES.len(), &BONES_NEXT)
+        .around(base, BONES_OUT, &BONES_OUT_BYTES)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -331,6 +344,52 @@ mod tests {
             MEMORY + (engine::COUNTERS - 1) * size_of::<u64>()
         );
         assert_eq!(counter(0, 3), 0);
+    }
+
+    /// The function's bytes from the bones' site to the end of its way out, with the byte at
+    /// `changed` (an offset from the site) one higher.
+    fn bones_code(changed: Option<usize>) -> Vec<u8> {
+        use entity_parts::*;
+        let mut code = vec![0xCC; BONES_OUT + BONES_OUT_BYTES.len() - BONES_AT];
+        code[..BONES_BYTES.len()].copy_from_slice(&BONES_BYTES);
+        let next = BONES_BYTES.len();
+        code[next..next + BONES_NEXT.len()].copy_from_slice(&BONES_NEXT);
+        code[BONES_OUT - BONES_AT..].copy_from_slice(&BONES_OUT_BYTES);
+        if let Some(at) = changed {
+            code[at] = code[at].wrapping_add(1);
+        }
+        code
+    }
+
+    #[test]
+    fn the_car_bones_guard_goes_in_only_over_this_builds_bytes() {
+        use entity_parts::*;
+        use near_jumps::{Found, found};
+        let site = bones_site(BASE, MEMORY);
+        // The reads of the title's code, over `code` at the site; never one that matches in
+        // full is installed, which would write to the made-up address.
+        let reader = |code: Vec<u8>| {
+            let start = BASE + BONES_AT;
+            move |at: usize, out: &mut [u8]| {
+                let from = at.checked_sub(start);
+                let Some(there) = from.and_then(|from| code.get(from..from + out.len())) else {
+                    return false;
+                };
+                out.copy_from_slice(there);
+                true
+            }
+        };
+        assert_eq!(found(&reader(bones_code(None)), &site), Found::Original);
+        let after = BONES_BYTES.len()..BONES_BYTES.len() + BONES_NEXT.len();
+        let way_out = BONES_OUT - BONES_AT..BONES_OUT + BONES_OUT_BYTES.len() - BONES_AT;
+        for at in (0..BONES_BYTES.len()).chain(after).chain(way_out) {
+            let read = reader(bones_code(Some(at)));
+            let outcome = near_jumps::install(&read, BASE, &site);
+            assert!(
+                matches!(outcome, Outcome::Skipped(_)),
+                "byte {at}: {outcome}"
+            );
+        }
     }
 
     #[test]

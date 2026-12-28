@@ -67,6 +67,7 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `stream-reference-add-dead-head` | `+0x50367EC` | A stream reference added to a chain whose first entry was freed. | `stream-reference-add-dead-head` | stub test | guarded |
 | `job-wait-slots-full` | `+0xC69488` | Every slot for a thread that waits for the game's jobs is taken. | `job-wait-slots-full` | stub test | guarded |
 | `loading-screen-before-buffers` | `+0x31F50` | The loading screen is drawn before the frame buffers it builds in exist. | `loading-screen-before-buffers` | stub test | guarded |
+| `car-bone-matrices-missing` | `+0x2F049` | A car's bones are placed while the car has no matrices for them. | `car-bone-matrices-missing` | stub test | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
 | `empty getter` | `+0x4E3FA80` | A getter reads through an object that is empty. | `empty getter` | stub test | guarded |
@@ -238,6 +239,8 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`job-wait-slots-full`.** The search for a slot stops the game (`int3`) instead of waiting; the guard waits a millisecond and searches again. Reached: ten seconds after a player was moved into a new session (seen once).
 
 **`loading-screen-before-buffers`.** The render thread can draw before the graphics setup ran, and the buffer stops the game (`int3`); the guard leaves the picture out until the buffer is there. Reached: a cold start (a few in a hundred on a test machine).
+
+**`car-bone-matrices-missing`.** The placing clears a mark in each bone's matrix without a look; the guard takes the function's own way out, and the car's bones keep their place for that frame. Reached: many cars about, not on demand (seen once).
 
 **`list walk`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
 

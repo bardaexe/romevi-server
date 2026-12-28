@@ -271,6 +271,45 @@ fn a_new_entity_whose_model_has_no_bone_data_has_no_bone() {
 }
 
 #[test]
+fn a_car_without_bone_matrices_takes_the_way_out() {
+    /// A bone's offset in the matrices (`r14`), and where the mark is cleared after it.
+    const BONE_OFFSET: u64 = 0x40;
+    const MARK: usize = 0x3C;
+    /// What the matrices hold before the mark is cleared.
+    const SET: u32 = u32::MAX;
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let code = Code::new(|back, exit, _| entity_parts::bones(back, exit, counter));
+    let mark = (BONE_OFFSET as usize + MARK) / size_of::<u32>();
+    // Written by the stub: its address taken from a mutable borrow.
+    let mut matrices = [SET; 0x100 / 4];
+    let matrices_at = std::hint::black_box(matrices.as_mut_ptr()) as u64;
+    let mut part = [0u64; 0x80 / 8];
+    part[0x78 / 8] = matrices_at;
+    let run = |part: &[u64]| {
+        code.run(Registers {
+            rcx: address(&part[0]),
+            r14: BONE_OFFSET,
+            ..Registers::default()
+        })
+    };
+    let placed = run(&part);
+    assert_eq!((placed.r11, placed.rcx), (WENT_BACK, matrices_at));
+    let cleared = std::hint::black_box(&matrices);
+    assert_eq!(cleared[mark - 1..=mark + 1], [SET, 0, SET]);
+    assert_eq!(counted(&COUNT), 0);
+    let none = [0u64; 0x80 / 8];
+    let left = run(&none);
+    assert_eq!((left.r11, left.rcx), (WENT_OUT, address(&none[0])));
+    assert_eq!(
+        std::hint::black_box(&none),
+        &[0; 0x80 / 8],
+        "nothing written"
+    );
+    assert_eq!(counted(&COUNT), 1);
+}
+
+#[test]
 fn a_person_without_the_part_is_not_writhing() {
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let counter = COUNT.as_ptr() as usize;

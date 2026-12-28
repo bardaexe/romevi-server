@@ -177,4 +177,15 @@ pub const CRASHES: &[Crash] = &[
         check: Check::Stub,
         state: State::Guarded,
     },
+    Crash {
+        id: "car-bone-matrices-missing",
+        offsets: &[0x2_F049],
+        what: "A car's bones are placed while the car has no matrices for them.",
+        cause: "The placing clears a mark in each bone's matrix without a look; the guard takes \
+                the function's own way out, and the car's bones keep their place for that frame.",
+        reproduce: "many cars about, not on demand (seen once)",
+        guard: Some("car-bone-matrices-missing"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
 ];
