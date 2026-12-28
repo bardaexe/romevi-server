@@ -51,9 +51,9 @@ fields = [
   { name = "duration", type = "integer", optional = true, doc = "1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out." },
   { name = "rate", type = "number", optional = true, doc = "How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out." },
   { name = "startPhase", type = "number", optional = true, doc = "Where in the clip it starts, 0 to 1. 0 if left out." },
-  { name = "flags", type = "integer", optional = true, doc = "The game's own animation flags, as they are. 0 if left out." },
-  { name = "aiFlags", type = "integer", optional = true, doc = "The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out." },
-  { name = "ikFlags", type = "integer", optional = true, doc = "The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out." },
+  { name = "flags", type = "integer", optional = true, doc = "The game's own animation flags, as they are. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-flags)." },
+  { name = "aiFlags", type = "integer", optional = true, doc = "The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ai-flags)." },
+  { name = "ikFlags", type = "integer", optional = true, doc = "The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags)." },
   { name = "blendInDuration", type = "integer", optional = true, doc = "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most." },
   { name = "blendOutDuration", type = "integer", optional = true, doc = "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out." },
 ]

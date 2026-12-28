@@ -1,0 +1,52 @@
+id	title	kind	about	example	members
+ped-config-flags	Ped config flags	values	What a ped is like until a script changes it: each flag is on or off, and stays.	Native.Ped.SET_PED_CONFIG_FLAG(ped, {value}, true)	
+ped-reset-flags	Ped reset flags	values	Flags the game itself sets on a ped for one frame. No native of this build is known to take them, so a script cannot set one.		
+combat-attributes	Combat attributes	values	What a ped may do in a fight, each on or off.	Native.Ped.SET_PED_COMBAT_ATTRIBUTES(ped, {value}, true)	
+combat-floats	Combat numbers	values	The numbers a ped fights by: distances, chances and times.	Native.Ped.SET_COMBAT_FLOAT(ped, {value}, 1.0)	
+combat-movement	Combat movement	values	How much a ped moves in a fight.	Native.Ped.SET_PED_COMBAT_MOVEMENT(ped, {value})	
+combat-range	Combat range	values	How far from its target a ped likes to fight.	Native.Ped.SET_PED_COMBAT_RANGE(ped, {value})	
+combat-ability	Combat ability	values	How well a ped fights.	Native.Ped.SET_PED_COMBAT_ABILITY(ped, {value})	
+target-loss-responses	Target loss responses	values	What a fighting ped does when it loses sight of its target.	Native.Ped.SET_PED_TARGET_LOSS_RESPONSE(ped, {value})	
+ped-actions-to-disable	Fighting actions a ped can be kept from	values	The moves of a fight that can be switched off for a ped, or against it.	Native.Ped.SET_PED_TARGET_ACTION_DISABLE_FLAG(ped, {value})	
+ragdoll-blocking-flags	Ragdoll blocking flags	flags	What may not make a ped fall.	Native.Ped.SET_RAGDOLL_BLOCKING_FLAGS(ped, {combined})	
+lasso-flags	Lasso and hogtie flags	values	Whether and how a ped can be lassoed and tied.		
+ped-attributes	Ped attributes	values	The attributes a ped has a rank in: health, stamina and so on.	Native.Attribute.GET_ATTRIBUTE_RANK(ped, {value})	
+animal-tuning-switches	Animal behaviour switches	values	Switches of an animal's behaviour, each on or off.		
+animal-tuning-numbers	Animal behaviour numbers	values	The numbers an animal behaves by.		
+transport-config-flags	Transport config flags	values	What a vehicle (or another ride) is like until a script changes it.	Native.Aitransport.SET_TRANSPORT_CONFIG_FLAG(vehicle, {value}, true)	
+damage-types	Damage types	values	What kind of damage it is. Bullets, fire, a fall: the kinds a weapon or an accident does.		
+explosion-types	Explosion types	values	The game's explosions. The game catalog has a page for each, with its radius and damage.	World.CreateExplosion(position, {value})	ref:function/World.CreateExplosion ref:function/World.SetExplosionAllowed ref:function/World.SetExplosionDamage
+entity-proofs	Entity proofs	flags	What cannot hurt an entity.	Native.Entity.SET_ENTITY_PROOFS(entity, {combined}, false)	
+carrying-flags	Carrying flags	flags	Whether and how an entity can be carried, or carry.	Native.Entity._SET_ENTITY_CARRYING_FLAG(entity, {combined}, true)	
+looting-flags	Looting flags	flags	Whether an entity can be looted, and by whom.		
+anim-flags	Animation flags	flags	How a clip plays. Seen in the game: TAF_LOOPING starts the clip again at its end, TAF_HOLD_LAST_FRAME holds its last frame, and bit 10 keeps it from playing.	ped:PlayAnimation(dictionary, clip, { flags = {combined} })	ref:method/Player:PlayAnimation ref:method/Ped:PlayAnimation
+anim-ai-flags	Animation AI flags	flags	How a ped's other tasks go with the clip. Seen in the game: TAAF_SECONDARY plays it beside the ped's main task.	ped:PlayAnimation(dictionary, clip, { aiFlags = {combined} })	ref:method/Player:PlayAnimation ref:method/Ped:PlayAnimation
+anim-ik-flags	Animation IK flags	flags	Which of the body's own adjustments (legs to the ground, hands, head) a clip keeps or switches off.	ped:PlayAnimation(dictionary, clip, { aiFlags = 1, ikFlags = {combined} })	ref:method/Player:PlayAnimation ref:method/Ped:PlayAnimation
+script-tasks	Script tasks	values	The tasks a script gives a ped, by number: what GET_SCRIPT_TASK_STATUS asks about.	Native.Task.GET_SCRIPT_TASK_STATUS(ped, {value})	
+motion-states	Motion states	names	How a ped moves: idle, walking, swimming and so on.		
+enter-vehicle-flags	Enter and leave vehicle flags	flags	How a ped gets into a vehicle or out of it.	Native.Task.TASK_LEAVE_VEHICLE(ped, vehicle, {combined})	
+flee-flags	Flee flags	flags	How a ped flees. Each bit was followed through the flee tasks to the game's own list of flee styles, where some bits switch a style on and others switch off one that is on by itself; the names are that list's.	Native.Task.TASK_FLEE_PED(ped, target, 0, {combined})	
+clear-area-flags	Clear area flags	flags	What is taken away from an area.	Native.Misc.CLEAR_AREA(coords, 20.0, {combined})	
+prompt-attributes	Prompt attributes	values	How a prompt looks and behaves, each on or off.		
+prompt-priorities	Prompt priorities	values	Which prompt is shown when there are several.		
+controls	Controls	names	The game's inputs: what a key, a button or a stick does. A native takes the name.	Native.Pad.IS_CONTROL_PRESSED(0, '{value}')	
+scenario-point-flags	Scenario point flags	values	How a scenario point (a place where people do something) may be used.		
+scenario-flags	Scenario flags	values	What a kind of scenario is like.		
+shocking-events	Shocking events	values	What people nearby notice and react to.		
+speech-events	Speech events	values	Moments the game has a ped say something at.		
+player-memories	What a ped remembers of the player	values	The short memories a ped keeps of what the player did.		
+group-formations	Group formations	values	How a group of peds stands and walks around its leader.		
+special-abilities	Special abilities	values	A character's special ability.		
+wanted-levels	Wanted levels	values	The player's wanted level, in stars.		
+easing-curves	Easing curves	values	How a value goes from one end to the other: evenly, slowly at first, with a bounce.		
+weapon-attach-points	Weapon attach points	values	Where on a ped a weapon is: a hand, a holster, the back.	local held = Native.Weapon._IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT(ped, {value})	
+vehicle-seats	Vehicle seats	values	A seat of a vehicle, by the game's number.	Native.Task.TASK_WARP_PED_INTO_VEHICLE(ped, vehicle, {value})	
+vehicle-doors	Vehicle doors	values	A door of a vehicle, by the game's number, as read on one car. Numbers up to 31 are taken; other vehicles may have theirs elsewhere.		
+entity-kinds	Kinds of entities	flags	Which entities a search looks at.		
+shape-test-flags	Shape test flags	flags	What a shape test (a raycast) can hit. The game reads 13 bits; which bit is what is not known yet.		
+rotation-orders	Rotation orders	values	The order a rotation's three angles are turned in. The game has six; its own scripts give 2 nearly always, and sometimes 0. Which order each is, is not known yet.		
+vehicle-door-locks	Vehicle door locks	values	How a vehicle's doors are locked. The game takes 0 to 20; what each does is not known yet.		
+vehicle-part-groups	Vehicle part groups	names	The groups of a vehicle's parts that take damage together. A native takes the name.		
+look-intensities	Look intensities	values	How strongly a ped looks at what made it react.		
+combat-style-priorities	Combat style priorities	values	Which way of fighting wins when a ped has been given several.		
+ped-memories	What a ped has noticed	values	What happened to a ped or in front of it, as it keeps it in mind.	local hit = Native.Ped._GET_HAS_PED_RECEIVED_EVENT_RECENTLY(ped, {value}, 5000)	

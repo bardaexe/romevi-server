@@ -28,10 +28,14 @@ shown only in the game that made it, and hurts nobody.
 
 ## Explosion types
 
-An explosion type is the game's number for it, 0 to 1023. The server's damage table numbers the
-types 0 to 35: 0 grenade, 1 grenade launcher, 2 sticky bomb, 3 molotov, 4 rocket, 5 tank shell,
-7 car, 9 petrol pump, 21 tear gas, 23 gas canister, among others. **This build of the game's own
-list has not been checked yet**, so these numbers may change.
+An explosion type is the game's number for it. The game has 68, 0 to 67, and the
+[explosions](/catalog/explosions) of the game catalog list them with their names, radius and
+damage: 0 is a grenade, 1 a sticky bomb, 2 a molotov, 5 a car, 7 a petrol pump, 14 BZ gas, 38 a
+rocket.
+
+**The server's own damage table does not follow that list yet**: it was numbered before the list
+was read, and gives some types another's damage. Until it does, say what the types you use do with
+[`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage).
 
 ## Damage, from distance
 
@@ -41,10 +45,9 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 | Type | Full damage | Within | Nothing past |
 | --- | --- | --- | --- |
 | Grenade (0) | 100 | 2 m | 8 m |
-| Rocket (4) | 100 | 3 m | 10 m |
-| Car (7) | 80 | 2.5 m | 9 m |
-| Molotov (3) | 15 | 1 m | 4 m |
-| Smoke, flare, extinguisher | 0 | | |
+| 4 | 100 | 3 m | 10 m |
+| 7 | 80 | 2.5 m | 9 m |
+| 3 | 15 | 1 m | 4 m |
 | A type the table does not know | 50 | 2 m | 8 m |
 
 - Distances are judged where each player was when the reporting game saw it. **Walls count
@@ -73,11 +76,11 @@ radius. Points are of a 100-point health bar, scaled to the victim's maximum:
 
 ```lua
 local grenade = 0
-local tearGas = 21
+local bzGas = 14
 
 World.AddNoBlastZone('spawn', Vector3(-990.0, -2700.0, 20.0), 20.0)
 World.SetExplosionDamage(grenade, 60, 6.0)
-World.SetExplosionAllowed(tearGas, false)
+World.SetExplosionAllowed(bzGas, false)
 ```
 
 The rules a resource set go when it stops.
@@ -138,7 +141,7 @@ end)
 ```
 
 ```lua
-local rocket = 4
+local rocket = 38
 
 Timer.Every(120000, function()
     World.CreateExplosion(Vector3(-990.0, -2700.0, 20.0), rocket, { scale = 1.5 })
@@ -213,4 +216,4 @@ in: a game's in its player's bucket, a resource's in its owner's.
 ## A complete example
 
 The `arena` example resource that comes with the server keeps its spawns free of blasts, weakens
-grenades, forbids tear gas, and drops a rocket in the middle every two minutes.
+grenades, forbids BZ gas, and drops a rocket in the middle every two minutes.

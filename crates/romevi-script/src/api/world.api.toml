@@ -21,7 +21,7 @@ summary = "An explosion of one of the game's types, shown in every game in range
 description = "Its damage is computed as any other's. `World.OnExplosion` hears it, with no reporter."
 params = [
   { name = "position", type = "Vector3|Vector4|table", doc = "Where, on the map." },
-  { name = "type", type = "integer", doc = "The explosion type, 0 to 1023." },
+  { name = "type", type = "integer", doc = "The explosion type, 0 to 1023: the number the [game catalog](https://docs.romevi.net/catalog/explosions) gives each." },
   { name = "options", type = "ExplosionOptions", optional = true },
 ]
 returns = [{ type = "boolean" }]

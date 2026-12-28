@@ -172,6 +172,42 @@ end)
 This makes a group in one game only; for groups every game shares, use
 [`RelationshipGroup`](ref:class/RelationshipGroup).
 
+## Flags and fixed values
+
+Many natives take a number that stands for something: a ped flag, a kind of damage, how to get into
+a car. The [lists of values](/natives/values) have those numbers with the game's own names, and a
+native's page links the list of each of its parameters. There are three kinds of list:
+
+- **One value.** Give one number of the list. [`SET_PED_CONFIG_FLAG`](ref:native/SET_PED_CONFIG_FLAG)
+  takes one of the [ped config flags](/catalog/ped_flags).
+- **Flags together.** The parameter is a set of switches, one per bit, and the list gives each bit
+  its value. Join the ones you want with `|`; `0` is none.
+- **A name.** Give the name as a string, as the [controls](/natives/values/controls) are.
+
+Bullets and explosions do not hurt this player: bits 0 and 2 of the
+[entity proofs](/natives/values/entity-proofs), whose values are 1 and 4.
+
+```lua
+local bullets = 1     -- bit 0: 1 << 0
+local explosions = 4  -- bit 2: 1 << 2
+
+local protect = InGameFunction(function()
+    Native.Entity.SET_ENTITY_PROOFS(Native.Player.PLAYER_PED_ID(), bullets | explosions, false)
+end)
+
+Command.Register('protect', function(player)
+    if player then protect:Run(player) end
+end)
+```
+
+To see whether a flag is in a number you were given, test it with `&`: `flags & explosions ~= 0`.
+
+Each name in a list is marked by how it is known. **Proven**: the game's own data holds the name.
+**Concluded**: a name that fits what the data holds, not certain. A value with neither is one the
+game has and whose meaning is not known yet. Where a parameter's list itself is not known, the
+native's page shows the numbers the game's own scripts give it. The editor extension offers the
+names while you write the argument.
+
 ## Structs
 
 Some natives take a struct: a block of fields they read, or fill. The game's script structs

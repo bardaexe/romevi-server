@@ -1,0 +1,574 @@
+# Which of the game's lists of values each native parameter takes: read by tools/natives/values.py,
+# which writes crates/romevi-natives/data/natives/values.tsv and value-uses.tsv from it.
+#
+# Each [[list]]: `id` (its address), `title`, `kind`:
+#   values   a parameter takes one of the numbers
+#   flags    a parameter takes a bit mask: the list's numbers are bits, added together
+#   names    a parameter takes the name (the native hashes it)
+# `enum` is the list's hash in the game's own reflection data; `first` and `last` keep a part of
+# it; `values` writes a list out by hand (value, name, sure, meaning), for what was read in a
+# handler or seen in the game. `about` says what the list is, `example` is one line of Lua.
+#
+# `members` are the script API's own members that take the list's values.
+#
+# Each use: `native` and `parameter` (regular expressions that match whole names) and `sure`:
+#   proven      the native's handler ties the parameter to this list (its bound or its mask is the
+#               list's size, it is the converter of the list, or scripts pass its names' hashes)
+#   concluded   the same subject, and every value the game's own scripts pass is in the list
+
+[[list]]
+id = "ped-config-flags"
+title = "Ped config flags"
+kind = "values"
+enum = "0x8FBDF0C8"
+about = "What a ped is like until a script changes it: each flag is on or off, and stays."
+example = "Native.Ped.SET_PED_CONFIG_FLAG(ped, {value}, true)"
+uses = [{ native = "[SG]ET_PED_CONFIG_FLAG", parameter = "flagId", sure = "proven" }]
+
+[[list]]
+id = "ped-reset-flags"
+title = "Ped reset flags"
+kind = "values"
+enum = "0x298BB421"
+about = "Flags the game itself sets on a ped for one frame. No native of this build is known to take them, so a script cannot set one."
+uses = []
+
+[[list]]
+id = "combat-attributes"
+title = "Combat attributes"
+kind = "values"
+enum = "0x11286914"
+about = "What a ped may do in a fight, each on or off."
+example = "Native.Ped.SET_PED_COMBAT_ATTRIBUTES(ped, {value}, true)"
+uses = [
+    { native = "SET_PED_COMBAT_ATTRIBUTES", parameter = "attributeId", sure = "proven" },
+    { native = "_GET_PED_COMBAT_ATTRIBUTE", parameter = "attributeIndex", sure = "proven" },
+]
+
+[[list]]
+id = "combat-floats"
+title = "Combat numbers"
+kind = "values"
+enum = "0x3BD9124C"
+about = "The numbers a ped fights by: distances, chances and times."
+example = "Native.Ped.SET_COMBAT_FLOAT(ped, {value}, 1.0)"
+uses = [{ native = "[SG]ET_COMBAT_FLOAT", parameter = "combatType", sure = "proven" }]
+
+[[list]]
+id = "combat-movement"
+title = "Combat movement"
+kind = "values"
+enum = "CCombatData__Movement"
+about = "How much a ped moves in a fight."
+example = "Native.Ped.SET_PED_COMBAT_MOVEMENT(ped, {value})"
+uses = [{ native = "SET_PED_COMBAT_MOVEMENT", parameter = "combatMovement", sure = "concluded" }]
+
+[[list]]
+id = "combat-range"
+title = "Combat range"
+kind = "values"
+enum = "CCombatData__Range"
+about = "How far from its target a ped likes to fight."
+example = "Native.Ped.SET_PED_COMBAT_RANGE(ped, {value})"
+uses = [{ native = "SET_PED_COMBAT_RANGE", parameter = "combatRange", sure = "concluded" }]
+
+[[list]]
+id = "combat-ability"
+title = "Combat ability"
+kind = "values"
+enum = "CCombatData__Ability"
+about = "How well a ped fights."
+example = "Native.Ped.SET_PED_COMBAT_ABILITY(ped, {value})"
+uses = [{ native = "SET_PED_COMBAT_ABILITY", parameter = "abilityLevel", sure = "concluded" }]
+
+[[list]]
+id = "target-loss-responses"
+title = "Target loss responses"
+kind = "values"
+enum = "CCombatData__TargetLossResponse"
+about = "What a fighting ped does when it loses sight of its target."
+example = "Native.Ped.SET_PED_TARGET_LOSS_RESPONSE(ped, {value})"
+uses = [{ native = "SET_PED_TARGET_LOSS_RESPONSE", parameter = "responseType", sure = "concluded" }]
+
+[[list]]
+id = "ped-actions-to-disable"
+title = "Fighting actions a ped can be kept from"
+kind = "values"
+enum = "0x3591C854"
+about = "The moves of a fight that can be switched off for a ped, or against it."
+example = "Native.Ped.SET_PED_TARGET_ACTION_DISABLE_FLAG(ped, {value})"
+uses = [{ native = "_?(SET|CLEAR)_PED_(TARGET|MELEE)_ACTION_DISABLE_FLAG", parameter = "flag", sure = "concluded" }]
+
+[[list]]
+id = "ragdoll-blocking-flags"
+title = "Ragdoll blocking flags"
+kind = "flags"
+enum = "0x5B94B4B3"
+about = "What may not make a ped fall."
+example = "Native.Ped.SET_RAGDOLL_BLOCKING_FLAGS(ped, {combined})"
+uses = [{ native = "(SET|CLEAR)_RAGDOLL_BLOCKING_FLAGS", parameter = "blockingFlag", sure = "proven" }]
+
+[[list]]
+id = "lasso-flags"
+title = "Lasso and hogtie flags"
+kind = "values"
+enum = "CLassoHogtieFlags__Flags"
+about = "Whether and how a ped can be lassoed and tied."
+uses = [{ native = "SET_PED_LASSO_HOGTIE_FLAG", parameter = "flagId", sure = "concluded" }]
+
+[[list]]
+id = "ped-attributes"
+title = "Ped attributes"
+kind = "values"
+enum = "PedAttribute__AttributeType"
+about = "The attributes a ped has a rank in: health, stamina and so on."
+example = "Native.Attribute.GET_ATTRIBUTE_RANK(ped, {value})"
+uses = [{ native = "(?!.*COMBAT).*ATTRIBUTE.*", parameter = "attributeIndex|attribute", sure = "proven", domain = "Attribute" }]
+
+[[list]]
+id = "animal-tuning-switches"
+title = "Animal behaviour switches"
+kind = "values"
+enum = "AnimalTuning__BoolAttribute"
+about = "Switches of an animal's behaviour, each on or off."
+uses = [{ native = "_?[SG]ET_ANIMAL_TUNING_BOOL_PARAM", parameter = ".*", sure = "proven" }]
+
+[[list]]
+id = "animal-tuning-numbers"
+title = "Animal behaviour numbers"
+kind = "values"
+enum = "AnimalTuning__FloatAttribute"
+about = "The numbers an animal behaves by."
+uses = [{ native = "_?[SG]ET_ANIMAL_TUNING_FLOAT_PARAM", parameter = ".*", sure = "proven" }]
+
+[[list]]
+id = "transport-config-flags"
+title = "Transport config flags"
+kind = "values"
+enum = "0xE38478B2"
+about = "What a vehicle (or another ride) is like until a script changes it."
+example = "Native.Aitransport.SET_TRANSPORT_CONFIG_FLAG(vehicle, {value}, true)"
+uses = [{ native = "[SG]ET_TRANSPORT_CONFIG_FLAG", parameter = "flagId", sure = "proven" }]
+
+[[list]]
+id = "damage-types"
+title = "Damage types"
+kind = "values"
+enum = "eDamageType"
+about = "What kind of damage it is. Bullets, fire, a fall: the kinds a weapon or an accident does."
+uses = [{ native = "(?!_GET_LAST_DAMAGE_AMOUNT_BY_TYPE).*", parameter = "damageType", sure = "proven" }]
+
+[[list]]
+id = "explosion-types"
+title = "Explosion types"
+kind = "values"
+enum = "0x8AE262D6"
+about = "The game's explosions. The game catalog has a page for each, with its radius and damage."
+example = "World.CreateExplosion(position, {value})"
+members = ["ref:function/World.CreateExplosion", "ref:function/World.SetExplosionAllowed", "ref:function/World.SetExplosionDamage"]
+uses = [
+    { native = "_?ADD_.*EXPLOSION.*", parameter = "explosionType", sure = "proven" },
+    { native = ".*", parameter = "explosionType", sure = "concluded" },
+]
+
+[[list]]
+id = "entity-proofs"
+title = "Entity proofs"
+kind = "flags"
+about = "What cannot hurt an entity."
+example = "Native.Entity.SET_ENTITY_PROOFS(entity, {combined}, false)"
+values = [
+    { value = 0, name = "Bullets", sure = "proven" },
+    { value = 1, name = "Flames", sure = "proven" },
+    { value = 2, name = "Explosions", sure = "proven" },
+    { value = 3, name = "Collisions", sure = "proven" },
+    { value = 4, name = "Melee", sure = "proven" },
+    { value = 5, name = "Steam", sure = "proven" },
+    { value = 6, name = "Smoke", sure = "proven" },
+    { value = 7, name = "Projectiles", sure = "proven" },
+]
+uses = [{ native = "SET_ENTITY_PROOFS", parameter = "proofsBitset", sure = "proven" }]
+
+[[list]]
+id = "carrying-flags"
+title = "Carrying flags"
+kind = "flags"
+enum = "CCarryingFlags__Flags"
+about = "Whether and how an entity can be carried, or carry."
+example = "Native.Entity._SET_ENTITY_CARRYING_FLAG(entity, {combined}, true)"
+uses = [{ native = "_[SG]ET_(ENTITY|ALL_ENTITY)_CARRYING_FLAGS?", parameter = "flagMask|flags", sure = "concluded" }]
+
+[[list]]
+id = "looting-flags"
+title = "Looting flags"
+kind = "flags"
+enum = "CLootingFlags__Flags"
+about = "Whether an entity can be looted, and by whom."
+uses = [{ native = "SET_LOOTING_FLAG|_SET_ALL_ENTITY_LOOT_FLAGS", parameter = "lootFlag|flags", sure = "concluded" }]
+
+[[list]]
+id = "anim-flags"
+title = "Animation flags"
+kind = "flags"
+enum = "eAnimFlags"
+about = "How a clip plays. Seen in the game: TAF_LOOPING starts the clip again at its end, TAF_HOLD_LAST_FRAME holds its last frame, and bit 10 keeps it from playing."
+example = "ped:PlayAnimation(dictionary, clip, { flags = {combined} })"
+members = ["ref:method/Player:PlayAnimation", "ref:method/Ped:PlayAnimation"]
+uses = []
+
+[[list]]
+id = "anim-ai-flags"
+title = "Animation AI flags"
+kind = "flags"
+enum = "eTaskAnimationAiFlags"
+about = "How a ped's other tasks go with the clip. Seen in the game: TAAF_SECONDARY plays it beside the ped's main task."
+example = "ped:PlayAnimation(dictionary, clip, { aiFlags = {combined} })"
+members = ["ref:method/Player:PlayAnimation", "ref:method/Ped:PlayAnimation"]
+uses = []
+
+[[list]]
+id = "anim-ik-flags"
+title = "Animation IK flags"
+kind = "flags"
+enum = "eIkControlFlags"
+about = "Which of the body's own adjustments (legs to the ground, hands, head) a clip keeps or switches off."
+example = "ped:PlayAnimation(dictionary, clip, { aiFlags = 1, ikFlags = {combined} })"
+members = ["ref:method/Player:PlayAnimation", "ref:method/Ped:PlayAnimation"]
+uses = []
+
+[[list]]
+id = "script-tasks"
+title = "Script tasks"
+kind = "values"
+enum = "ScriptTaskTypes"
+about = "The tasks a script gives a ped, by number: what GET_SCRIPT_TASK_STATUS asks about."
+example = "Native.Task.GET_SCRIPT_TASK_STATUS(ped, {value})"
+uses = [{ native = "_?(GET|CLEAR|IS)_.*SCRIPT_TASK.*", parameter = "task|taskId|taskHash|scriptTask|taskType|taskName", sure = "proven" }]
+
+[[list]]
+id = "motion-states"
+title = "Motion states"
+kind = "names"
+enum = "CPedMotionStates__eMotionState"
+about = "How a ped moves: idle, walking, swimming and so on."
+uses = [
+    { native = "FORCE_PED_MOTION_STATE", parameter = "motionStateHash", sure = "proven" },
+    { native = "TASK_FORCE_MOTION_STATE", parameter = "state", sure = "proven" },
+]
+
+[[list]]
+id = "enter-vehicle-flags"
+title = "Enter and leave vehicle flags"
+kind = "flags"
+enum = "CVehicleEnterExitFlags__Flags"
+first = 0
+last = 31
+about = "How a ped gets into a vehicle or out of it."
+example = "Native.Task.TASK_LEAVE_VEHICLE(ped, vehicle, {combined})"
+uses = [
+    { native = "TASK_ENTER_VEHICLE", parameter = "flags?", sure = "proven" },
+    { native = "TASK_LEAVE_(ANY_)?VEHICLE", parameter = "flags", sure = "proven" },
+    { native = "_TASK_(BOARD|DISEMBARK)_VEHICLE", parameter = "boardingFlags", sure = "proven" },
+]
+
+[[list]]
+id = "flee-flags"
+title = "Flee flags"
+kind = "flags"
+about = "How a ped flees. Each bit was followed through the flee tasks to the game's own list of flee styles, where some bits switch a style on and others switch off one that is on by itself; the names are that list's."
+example = "Native.Task.TASK_FLEE_PED(ped, target, 0, {combined})"
+values = [
+    { value = 0, name = "BlockConfrontingCriminal", sure = "concluded" },
+    { value = 1 },
+    { value = 2, name = "DisableEnterVehicles", sure = "concluded", meaning = "Off with this bit: the ped may get into vehicles" },
+    { value = 3, name = "AddLocalPlayerTarget, AddNearbyThreateningTargets", sure = "concluded" },
+    { value = 4 },
+    { value = 5, name = "DisableMountingNonOwnedMounts", sure = "concluded" },
+    { value = 6 },
+    { value = 7, name = "CanUseChaseDialogue", sure = "concluded" },
+    { value = 8, name = "DisableHide", sure = "concluded" },
+    { value = 9, name = "AllowTurnOnRoad", sure = "concluded" },
+    { value = 10 },
+    { value = 11, name = "AllowStillSpeed", sure = "concluded" },
+    { value = 12, name = "BlockStandardInteractions", sure = "concluded" },
+    { value = 13, name = "BlockWitnessMoveToLawUntilSafe", sure = "concluded" },
+    { value = 14, name = "CanHandleCalmEvent", sure = "concluded" },
+    { value = 15 },
+    { value = 16, name = "AllowStopAndExitVehicleForThreatAlongRoute", sure = "concluded" },
+    { value = 17, name = "AnimalAllowUseDoors", sure = "concluded" },
+    { value = 18 },
+    { value = 19, name = "DisableTrapped", sure = "concluded" },
+    { value = 20 },
+    { value = 21 },
+    { value = 22, name = "GenerateScreamEventWithDialogue", sure = "concluded" },
+    { value = 23 },
+    { value = 24, name = "DisableMounting", sure = "concluded", meaning = "Off with this bit: the ped may mount" },
+    { value = 25, name = "DisableScenario", sure = "concluded" },
+    { value = 26, name = "AllowDifferentOwnerMounts", sure = "concluded" },
+    { value = 27, name = "HappyToWaitBehindObstructions", sure = "concluded", meaning = "Off with this bit" },
+    { value = 28, name = "AddTargetingSystemTargets", sure = "concluded" },
+    { value = 29 },
+    { value = 30 },
+    { value = 31 },
+    { value = 32 },
+    { value = 33 },
+    { value = 34, name = "ConsiderAmbientVolumes", sure = "concluded" },
+    { value = 35 },
+    { value = 36, name = "PreferPavements", sure = "concluded" },
+    { value = 37 },
+    { value = 38 },
+]
+uses = [{ native = ".*", parameter = "fleeFlags", sure = "concluded" }]
+
+[[list]]
+id = "clear-area-flags"
+title = "Clear area flags"
+kind = "flags"
+enum = "eAnimSceneBlockingBoundClearAreaFlags"
+about = "What is taken away from an area."
+example = "Native.Misc.CLEAR_AREA(coords, 20.0, {combined})"
+uses = [{ native = "CLEAR_AREA|_CLEAR_VOLUME_AREA(_WITH_FLAGS)?|_CLEAR_SCRIPT_AREA_OF_ENTITIES", parameter = "flags", sure = "concluded" }]
+
+[[list]]
+id = "prompt-attributes"
+title = "Prompt attributes"
+kind = "values"
+enum = "eUIPromptAttribute"
+about = "How a prompt looks and behaves, each on or off."
+uses = [{ native = "_UI_PROMPT_SET_ATTRIBUTE", parameter = "attribute", sure = "concluded" }]
+
+[[list]]
+id = "prompt-priorities"
+title = "Prompt priorities"
+kind = "values"
+enum = "ePromptPriority"
+about = "Which prompt is shown when there are several."
+uses = [{ native = "_UI_PROMPT_SET_PRIORITY", parameter = "priority", sure = "concluded" }]
+
+[[list]]
+id = "controls"
+title = "Controls"
+kind = "names"
+enum = "rage__InputType"
+about = "The game's inputs: what a key, a button or a stick does. A native takes the name."
+example = "Native.Pad.IS_CONTROL_PRESSED(0, '{value}')"
+uses = [{ native = ".*(CONTROL|INPUT).*", parameter = "action", sure = "proven" }]
+
+[[list]]
+id = "scenario-point-flags"
+title = "Scenario point flags"
+kind = "values"
+enum = "CScenarioPointFlags__Flags"
+about = "How a scenario point (a place where people do something) may be used."
+uses = [{ native = "_(SET|IS)_SCENARIO_POINT_FLAG(_SET)?", parameter = "flag", sure = "proven" }]
+
+[[list]]
+id = "scenario-flags"
+title = "Scenario flags"
+kind = "values"
+enum = "CScenarioInfoFlags__Flags"
+about = "What a kind of scenario is like."
+uses = [{ native = "_IS_SCENARIO_INFO_FLAG_SET", parameter = "flag", sure = "concluded" }]
+
+[[list]]
+id = "shocking-events"
+title = "Shocking events"
+kind = "values"
+enum = "0x5D9DFBA0"
+about = "What people nearby notice and react to."
+uses = [
+    { native = ".*SHOCKING_EVENT.*", parameter = "eventType|eventId", sure = "concluded" },
+    { native = "_DOES_SHOCKING_EVENT_EXIST", parameter = "event", sure = "concluded" },
+]
+
+[[list]]
+id = "speech-events"
+title = "Speech events"
+kind = "values"
+enum = "naSpeechEventType"
+about = "Moments the game has a ped say something at."
+uses = [{ native = "_SPEECH_EVENT_(ADD|REMOVE)_SCRIPT_OVERRIDE", parameter = "speechEvent", sure = "proven" }]
+
+[[list]]
+id = "player-memories"
+title = "What a ped remembers of the player"
+kind = "values"
+enum = "CSimplePlayerMemoryMeta__Type"
+about = "The short memories a ped keeps of what the player did."
+uses = [{ native = "_GET_PED_HAS_SIMPLE_PLAYER_MEMORY_.*|_PED_SET_SIMPLE_PLAYER_MEMORY", parameter = "memoryType", sure = "proven" }]
+
+[[list]]
+id = "group-formations"
+title = "Group formations"
+kind = "values"
+enum = "CPedFormationTypes__Name"
+about = "How a group of peds stands and walks around its leader."
+uses = [{ native = "SET_GROUP_FORMATION", parameter = "formationType", sure = "concluded" }]
+
+[[list]]
+id = "special-abilities"
+title = "Special abilities"
+kind = "values"
+enum = "SpecialAbilityType"
+about = "A character's special ability."
+uses = [{ native = "_SET_SPECIAL_ABILITY_TYPE", parameter = "abilityType", sure = "concluded" }]
+
+[[list]]
+id = "wanted-levels"
+title = "Wanted levels"
+kind = "values"
+enum = "eWantedLevel"
+about = "The player's wanted level, in stars."
+uses = [
+    { native = "SET_MAX_WANTED_LEVEL", parameter = "maxWantedLevel", sure = "proven" },
+    { native = ".*", parameter = "wantedLevel", sure = "concluded" },
+]
+
+[[list]]
+id = "easing-curves"
+title = "Easing curves"
+kind = "values"
+enum = "rage__CurveLib__eEasingCurveType"
+about = "How a value goes from one end to the other: evenly, slowly at first, with a bounce."
+uses = [{ native = "_EVALUATE_EASING_CURVE.*", parameter = "curve", sure = "concluded" }]
+
+[[list]]
+id = "weapon-attach-points"
+title = "Weapon attach points"
+kind = "values"
+enum = "eWeaponAttachPoint"
+about = "Where on a ped a weapon is: a hand, a holster, the back."
+example = "local held = Native.Weapon._IS_PED_HOLDING_WEAPON_AT_ATTACH_POINT(ped, {value})"
+uses = [{ native = "(?!.*(CARRIABLE|TRAILER|SHOOT_TRIGGER)).*", parameter = "attachPoint", sure = "concluded" }]
+
+[[list]]
+id = "vehicle-seats"
+title = "Vehicle seats"
+kind = "values"
+about = "A seat of a vehicle, by the game's number."
+example = "Native.Task.TASK_WARP_PED_INTO_VEHICLE(ped, vehicle, {value})"
+values = [
+    { value = -2 },
+    { value = -1, name = "Driver", sure = "proven" },
+    { value = 0, name = "First passenger", sure = "proven" },
+    { value = 1, name = "Passenger 2", sure = "proven" },
+    { value = 2, name = "Passenger 3", sure = "proven" },
+    { value = 3, name = "Passenger 4", sure = "proven" },
+    { value = 4, name = "Passenger 5", sure = "proven" },
+    { value = 5, name = "Passenger 6", sure = "proven" },
+    { value = 6, name = "Passenger 7", sure = "proven" },
+    { value = 7, name = "Passenger 8", sure = "proven" },
+    { value = 8, name = "Passenger 9", sure = "proven" },
+    { value = 9, name = "Passenger 10", sure = "proven" },
+    { value = 10, name = "Passenger 11", sure = "proven" },
+    { value = 11, name = "Passenger 12", sure = "proven" },
+    { value = 12, name = "Passenger 13", sure = "proven" },
+    { value = 13, name = "Passenger 14", sure = "proven" },
+    { value = 14, name = "Passenger 15", sure = "proven" },
+    { value = 15, name = "Passenger 16", sure = "proven" },
+]
+uses = [{ native = ".*VEHICLE.*", parameter = "seat|seatIndex", sure = "concluded" }]
+
+[[list]]
+id = "vehicle-doors"
+title = "Vehicle doors"
+kind = "values"
+about = "A door of a vehicle, by the game's number, as read on one car. Numbers up to 31 are taken; other vehicles may have theirs elsewhere."
+values = [
+    { value = 0, name = "Front left", sure = "concluded" },
+    { value = 1, name = "Rear left", sure = "concluded" },
+    { value = 2, name = "Front right", sure = "concluded" },
+    { value = 3, name = "Rear right", sure = "concluded" },
+    { value = 4, name = "Hood", sure = "concluded" },
+    { value = 5, name = "Boot", sure = "concluded" },
+    { value = 6 }, { value = 7 }, { value = 8 }, { value = 9 }, { value = 10 }, { value = 11 },
+    { value = 12 }, { value = 13 }, { value = 14 }, { value = 15 }, { value = 16 }, { value = 17 },
+    { value = 18 }, { value = 19 }, { value = 20 }, { value = 21 }, { value = 22 }, { value = 23 },
+    { value = 24 }, { value = 25 }, { value = 26 }, { value = 27 }, { value = 28 }, { value = 29 },
+    { value = 30 }, { value = 31 },
+]
+uses = [{ native = ".*VEHICLE.*", parameter = "doorId|doorIndex", sure = "concluded" }]
+
+[[list]]
+id = "entity-kinds"
+title = "Kinds of entities"
+kind = "flags"
+about = "Which entities a search looks at."
+values = [
+    { value = 0, name = "Peds", sure = "proven" },
+    { value = 1, name = "Vehicles", sure = "proven" },
+    { value = 2, name = "Objects", sure = "proven" },
+    { value = 3, name = "The rest", sure = "proven" },
+]
+uses = [{ native = "_GET_ALL_ENTITIES_WITH_TAG|_GET_NUMBER_OF_ENTITIES_WITH_TAG", parameter = "entityTypes", sure = "proven" }]
+
+[[list]]
+id = "shape-test-flags"
+title = "Shape test flags"
+kind = "flags"
+about = "What a shape test (a raycast) can hit. The game reads 13 bits; which bit is what is not known yet."
+values = [
+    { value = 0 }, { value = 1 }, { value = 2 }, { value = 3 }, { value = 4 }, { value = 5 }, { value = 6 },
+    { value = 7 }, { value = 8 }, { value = 9 }, { value = 10 }, { value = 11 }, { value = 12 },
+]
+uses = [
+    { native = "_?START_.*SHAPE_TEST.*", parameter = "flags", sure = "proven" },
+    { native = "TEST_VERTICAL_PROBE_AGAINST_ALL_WATER", parameter = "flags", sure = "proven" },
+    { native = "_GET_GROUND_Z_AND_MATERIAL_FOR_3D_COORD", parameter = "excludeFlags", sure = "proven" },
+]
+
+[[list]]
+id = "rotation-orders"
+title = "Rotation orders"
+kind = "values"
+about = "The order a rotation's three angles are turned in. The game has six; its own scripts give 2 nearly always, and sometimes 0. Which order each is, is not known yet."
+values = [{ value = 0 }, { value = 1 }, { value = 2 }, { value = 3 }, { value = 4 }, { value = 5 }]
+uses = [{ native = ".*", parameter = "rotationOrder", sure = "proven" }]
+
+[[list]]
+id = "vehicle-door-locks"
+title = "Vehicle door locks"
+kind = "values"
+about = "How a vehicle's doors are locked. The game takes 0 to 20; what each does is not known yet."
+values = [
+    { value = 0 }, { value = 1 }, { value = 2 }, { value = 3 }, { value = 4 }, { value = 5 }, { value = 6 },
+    { value = 7 }, { value = 8 }, { value = 9 }, { value = 10 }, { value = 11 }, { value = 12 }, { value = 13 },
+    { value = 14 }, { value = 15 }, { value = 16 }, { value = 17 }, { value = 18 }, { value = 19 }, { value = 20 },
+]
+uses = [{ native = "SET_VEHICLE_(INDIVIDUAL_)?DOORS_LOCKED", parameter = "doorLockStatus", sure = "proven" }]
+
+[[list]]
+id = "vehicle-part-groups"
+title = "Vehicle part groups"
+kind = "names"
+enum = "0x737E244F"
+about = "The groups of a vehicle's parts that take damage together. A native takes the name."
+uses = [
+    { native = "_GET_VEHICLE_PART_GROUP_DAMAGE", parameter = "group", sure = "proven" },
+    { native = "_SET_VEHICLE_PARAMETER_TO_DEFAULT", parameter = "part", sure = "proven" },
+]
+
+[[list]]
+id = "look-intensities"
+title = "Look intensities"
+kind = "values"
+enum = "SEventContext__LookIntensity"
+about = "How strongly a ped looks at what made it react."
+uses = [{ native = "SET_PED_SHOULD_PLAY_.*", parameter = "lookIntensity", sure = "concluded" }]
+
+[[list]]
+id = "combat-style-priorities"
+title = "Combat style priorities"
+kind = "values"
+enum = "Combat__StylePriority__Priority"
+about = "Which way of fighting wins when a ped has been given several."
+uses = [{ native = "_(SET|CLEAR)_PED_COMBAT_STYLE(_MOD)?", parameter = "priority", sure = "concluded" }]
+
+[[list]]
+id = "ped-memories"
+title = "What a ped has noticed"
+kind = "values"
+enum = "CSimpleMemoryMeta__Type"
+about = "What happened to a ped or in front of it, as it keeps it in mind."
+example = "local hit = Native.Ped._GET_HAS_PED_RECEIVED_EVENT_RECENTLY(ped, {value}, 5000)"
+uses = [{ native = "_GET_HAS_PED_RECEIVED_EVENT(_RECENTLY)?", parameter = "event", sure = "proven" }]
