@@ -1,6 +1,7 @@
 **New**
 - A server's page can have your mouse while you go on walking and driving with the keyboard. Your game runtime has to be up to date too.
 - Joining a server, going from one to another and leaving show the camera pulling out into the sky and the game's own loading screen. On a server the camera then comes down where you spawn.
+- On servers that give you characters, the key that switches characters in the story shows yours, on the game's own switch, each with a portrait.
 - Several options at one thing or person each have their own button. On a person you hold the game's focus button to see them; on cars, objects and places they are there at once.
 
 **Better**

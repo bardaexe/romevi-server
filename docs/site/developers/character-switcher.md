@@ -95,12 +95,15 @@ why.
 
 ## Choosing before the first spawn
 
-Hold the spawn, and open the switcher yourself:
+Hold the spawn, put the player's camera above the map, and open the switcher yourself. The game's loading
+screen stays up until you end it, and the switcher cannot open behind it:
 
 ```lua
 Player.OnJoining(function(player)
     player:SetSpawnHold(true)
     addCharacters(player)
+    player.SkyCamera:Rise({ limit = 300 })
+    player.LoadingScreen:Hide()
     -- The player's game says it has a switcher as it joins.
     while player:IsConnected() and not player.CharacterSwitcher:Open() do Thread.Wait(500) end
 end)
@@ -110,6 +113,9 @@ CharacterSwitcher.OnChosen(function(player, id)
     player:SetSpawnHold(false)
 end)
 ```
+
+The camera comes down by itself where the player spawns ([The loading screen and the sky
+camera](join-camera.md)). Its `limit` is the longest the player may take.
 
 A player who closes it without choosing is still held: open it again from
 `CharacterSwitcher.OnClosed`. Release the hold some other way for a player whose game has no

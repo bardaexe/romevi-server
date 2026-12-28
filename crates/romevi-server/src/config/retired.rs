@@ -46,7 +46,7 @@ const RETIRED: &[Retired] = &[
     Retired {
         table: None,
         name: "character_wheel",
-        says: "it is no longer a setting: the story's character wheel is always disabled; this line counts for nothing and can be deleted",
+        says: "it is no longer a setting: the story's character switch is always disabled, and its key shows the characters resources give a player; this line counts for nothing and can be deleted",
     },
 ];
 
