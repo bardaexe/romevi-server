@@ -68,7 +68,7 @@ in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the ser
 
 ### server.toml
 
-- `server.toml` and the files beside it are TOML, checked and completed from the server's own schema
+- `server.toml` and the files beside it (`mods.toml` too) are TOML, checked and completed from their own schemas
   by [Even Better TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml)
   (installed with this extension): every table and key with its description, range and default,
   unknown keys and wrong values marked. Keep the first line of each file

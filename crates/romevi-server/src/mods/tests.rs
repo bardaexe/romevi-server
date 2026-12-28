@@ -16,11 +16,12 @@ use romevi_mods::sha256;
 use serde_json::{Value, json};
 
 use super::board::{Board, NEEDS_LAUNCHER, NOT_READY};
-use super::desk::{Desk, Prepared, blocks, higher};
+use super::check::{check_folder, check_text};
+use super::desk::{Desk, blocks, higher};
 use super::lock::Lock;
-use super::settings::{self, removed, written};
+use super::newer::{Looked, Newer, look};
+use super::settings;
 use super::source::Source;
-use super::tool::{Add, Tool};
 use super::web::Web;
 
 /// A folder of a server, gone after the test.
@@ -138,7 +139,7 @@ fn a_new_mod_takes_the_newest_version_and_stays_there() {
     let (folder, web) = (Folder::new(), Table::default());
     folder.mods(BENCHES);
     web.release("1.0.0", "someone", &texture(1));
-    let first = desk(&folder, &web, None).prepare().unwrap().set;
+    let first = desk(&folder, &web, None).prepare().unwrap();
     let row = &first.mods[0].row;
     assert_eq!((row.version.as_str(), row.program), ("1.0.0", false));
     assert_eq!(
@@ -148,86 +149,150 @@ fn a_new_mod_takes_the_newest_version_and_stays_there() {
     assert_eq!(first.mods[0].files[0].leaf, "benches.ztd");
 
     web.release("1.1.0", "someone", &texture(2));
-    let second = desk(&folder, &web, None).prepare().unwrap().set;
+    let second = desk(&folder, &web, None).prepare().unwrap();
     assert_eq!(second, first, "a start changes no version");
-    let newer = desk(&folder, &web, None).newer().unwrap();
-    assert_eq!(newer, [("benches".to_owned(), "1.1.0".to_owned())]);
+    assert_eq!(
+        look(&desk(&folder, &web, None)).unwrap(),
+        newer("1.0.0", "1.1.0", false, None)
+    );
     assert_eq!(
         version_of(&folder.0),
         "1.0.0",
         "looking changes none either"
     );
     // Every place it came from may be gone: the server has the file.
-    let offline = desk(&folder, &Table::default(), None)
-        .prepare()
-        .unwrap()
-        .set;
+    let offline = desk(&folder, &Table::default(), None).prepare().unwrap();
     assert_eq!(offline, first);
 }
 
-#[test]
-fn only_the_owner_changes_a_version_and_can_go_back() {
-    let (folder, web) = (Folder::new(), Table::default());
-    folder.mods(BENCHES);
-    web.release("1.0.0", "someone", &texture(1));
-    let first = desk(&folder, &web, None).prepare().unwrap().set;
-    web.release("1.1.0", "someone", &texture(2));
-    desk(&folder, &web, None)
-        .update(Some("benches"), None)
-        .unwrap();
-    assert_eq!(version_of(&folder.0), "1.1.0");
-    let second = desk(&folder, &web, None).prepare().unwrap().set;
-    assert_ne!(second.mark, first.mark);
+/// What the look says when `benches` has a newer version.
+fn newer(now: &str, newest: &str, written: bool, refused: Option<&str>) -> Looked {
+    let one = Newer {
+        id: "benches".into(),
+        now: now.into(),
+        newest: newest.into(),
+        written,
+        refused: refused.map(str::to_owned),
+    };
+    Looked {
+        newer: vec![one],
+        ..Looked::default()
+    }
+}
 
-    desk(&folder, &web, None).back("benches").unwrap();
-    assert_eq!(desk(&folder, &web, None).prepare().unwrap().set, first);
-    desk(&folder, &web, None).back("benches").unwrap();
-    assert_eq!(version_of(&folder.0), "1.1.0");
-    desk(&folder, &web, None)
-        .update(None, Some("1.0.0"))
-        .unwrap();
-    assert_eq!(
-        version_of(&folder.0),
-        "1.0.0",
-        "a named version may be a lower one"
-    );
-
-    // A version in mods.toml wins, and the command says where it is.
-    folder.mods(&format!("{BENCHES}version = \"v1.1.0\"\n"));
-    desk(&folder, &web, None).prepare().unwrap();
-    assert_eq!(version_of(&folder.0), "1.1.0");
-    let said = desk(&folder, &web, None).update(None, None).unwrap();
-    assert!(said[0].contains("names version 1.1.0"), "{said:?}");
+fn with_version(version: &str) -> String {
+    format!("{BENCHES}version = \"{version}\"\n")
 }
 
 #[test]
-fn an_update_that_fails_a_check_leaves_the_old_version() {
+fn a_written_version_is_exactly_that_one_and_going_back_is_writing_the_older() {
+    let (folder, web) = (Folder::new(), Table::default());
+    folder.mods(BENCHES);
+    web.release("1.0.0", "someone", &texture(1));
+    let first = desk(&folder, &web, None).prepare().unwrap();
+    web.release("1.1.0", "someone", &texture(2));
+    folder.mods(&with_version("v1.1.0"));
+    let second = desk(&folder, &web, None).prepare().unwrap();
+    assert_eq!(version_of(&folder.0), "1.1.0");
+    assert_ne!(second.mark, first.mark);
+    // The file of the version before is still here, whatever became of its page.
+    let offline = Table::default();
+    folder.mods(&with_version("1.0.0"));
+    assert_eq!(desk(&folder, &offline, None).prepare().unwrap(), first);
+    // Without the line it stays at the last one.
+    folder.mods(BENCHES);
+    assert_eq!(desk(&folder, &web, None).prepare().unwrap(), first);
+    // A version that cannot be had is an error, never another version.
+    folder.mods(&with_version("1.2.0"));
+    let why = desk(&folder, &web, None).prepare().unwrap_err();
+    let why = format!("{why:#}");
+    assert!(why.starts_with("mods.toml:1: [mod.benches]"), "{why}");
+    assert!(why.contains("does not have version 1.2.0"), "{why}");
+    assert_eq!(version_of(&folder.0), "1.0.0");
+    // An entry that is gone is forgotten.
+    folder.mods("");
+    assert!(desk(&folder, &web, None).prepare().unwrap().mods.is_empty());
+    assert!(Lock::read(&folder.0).unwrap().mods.is_empty());
+}
+
+#[test]
+fn a_file_that_changed_under_its_version_is_refused_and_a_new_name_takes_it() {
     let (folder, web) = (Folder::new(), Table::default());
     folder.mods(BENCHES);
     web.release("1.0.0", "someone", &texture(1));
     desk(&folder, &web, None).prepare().unwrap();
-    let refused = |why: &str| {
-        let said = desk(&folder, &web, None).update(None, None).unwrap();
-        assert!(
-            said[0].contains("stays as it is") && said[0].contains(why),
-            "{said:?}"
-        );
-        assert_eq!(version_of(&folder.0), "1.0.0");
+    std::fs::remove_dir_all(folder.0.join("mods")).unwrap();
+    web.release("1.0.0", "someone", &texture(3));
+    let why = desk(&folder, &web, None).prepare().unwrap_err();
+    let why = format!("{why:#}");
+    assert!(
+        why.contains("another file") && why.contains("[mod.benches-new]"),
+        "{why}"
+    );
+    folder.mods(&BENCHES.replace("[mod.benches]", "[mod.benches-new]"));
+    assert!(desk(&folder, &web, None).prepare().is_ok());
+}
+
+#[test]
+fn the_look_at_start_names_a_newer_version_and_changes_nothing() {
+    let (folder, web) = (Folder::new(), Table::default());
+    let looked = |folder: &Folder| look(&desk(folder, &web, None)).unwrap();
+    folder.mods(BENCHES);
+    web.release("1.0.0", "someone", &texture(1));
+    let first = desk(&folder, &web, None).prepare().unwrap();
+    assert_eq!(looked(&folder).newest, 1);
+    web.release("0.9.0", "someone", &texture(2));
+    assert_eq!(looked(&folder).newest, 1, "an older one is not newer");
+
+    web.release("1.1.0", "someone", &texture(2));
+    for _ in 0..2 {
+        assert_eq!(looked(&folder), newer("1.0.0", "1.1.0", false, None));
+        assert_eq!(desk(&folder, &web, None).prepare().unwrap(), first);
+    }
+    // Written or not: it is said all the same.
+    folder.mods(&with_version("1.0.0"));
+    desk(&folder, &web, None).prepare().unwrap();
+    assert_eq!(looked(&folder), newer("1.0.0", "1.1.0", true, None));
+    // It was looked into, so the start that takes it needs no internet.
+    folder.mods(&with_version("1.1.0"));
+    assert!(desk(&folder, &Table::default(), None).prepare().is_ok());
+    // No answer is no error.
+    let silent = look(&desk(&folder, &Table::default(), None)).unwrap();
+    assert_eq!(
+        (silent.silent, silent.newer),
+        (vec!["benches".to_owned()], vec![])
+    );
+}
+
+#[test]
+fn a_newer_version_that_a_start_would_refuse_is_not_recommended() {
+    let (folder, web) = (Folder::new(), Table::default());
+    folder.mods(BENCHES);
+    web.release("1.0.0", "someone", &texture(1));
+    desk(&folder, &web, None).prepare().unwrap();
+    let refused = |blocked: Option<&Blocked>, says: &str| {
+        let looked = look(&desk(&folder, &web, blocked)).unwrap();
+        let why = looked.newer[0].refused.as_deref().unwrap_or_default();
+        assert!(why.contains(says), "{looked:?}");
+        assert_eq!(Lock::read(&folder.0).unwrap().mods["benches"].newest, None);
     };
     web.release("1.1.0", "other", &texture(2));
-    refused("is by other now");
-    web.release("0.9.0", "someone", &texture(2));
-    refused("lower than 1.0.0");
-    web.release("1.0.0", "someone", &texture(3));
-    refused("another file than before");
-    web.release("1.2.0", "someone", b"not a texture");
-    refused("refused");
-    web.release("1.2.0", "someone", &texture(4));
+    refused(None, "is by other now");
+    web.release("1.1.0", "someone", b"not a texture");
+    refused(None, "refused");
+    web.release("1.1.0", "someone", &texture(4));
     web.put(
-        "https://github.com/someone/benches/releases/1.2.0.ztd",
+        "https://github.com/someone/benches/releases/1.1.0.ztd",
         &texture(5),
     );
-    refused("not");
+    refused(None, "is not the file of version 1.1.0");
+    web.release("1.1.0", "someone", &texture(6));
+    let blocked = json!({"format": 1, "serial": 1, "issued": 0,
+        "mods": [{"sha256": sha256(&texture(6)), "why": "Harmful"}]});
+    refused(Some(&list(blocked)), "Harmful");
+    // A name without {version} finds no newer file, and the owner reads what to write.
+    folder.mods(&format!("{BENCHES}file = \"benches.zip\"\n"));
+    refused(None, "{version}");
 }
 
 #[test]
@@ -238,21 +303,22 @@ fn a_mod_that_cannot_be_used_stops_the_start_whole() {
     ));
     web.release("1.0.0", "someone", &texture(1));
     let why = desk(&folder, &web, None).prepare().unwrap_err();
-    assert!(format!("{why:#}").contains("mod gone"), "{why:#}");
+    assert!(
+        format!("{why:#}").contains("mods.toml:4: [mod.gone]"),
+        "{why:#}"
+    );
     // Two mods with the same file of the game, and different contents.
     folder.write("a.ztd", &texture(1));
     std::fs::create_dir_all(folder.0.join("b")).unwrap();
     folder.write("b/a.ztd", &texture(2));
-    let own = |id: &str, path: &str| {
-        format!("[mod.{id}]\nsource = \"own\"\nrights = \"own\"\npath = \"{path}\"\n")
-    };
+    let own = |id: &str, path: &str| format!("[mod.{id}]\npermission = true\npath = \"{path}\"\n");
     folder.mods(&(own("one", "a.ztd") + &own("two", "b/a.ztd")));
     let why = desk(&folder, &web, None).prepare().unwrap_err();
     assert!(format!("{why:#}").contains("both change a.ztd"), "{why:#}");
     // Handing on needs a right to it.
-    folder.mods("[mod.one]\nsource = \"own\"\npath = \"a.ztd\"\n");
+    folder.mods("[mod.one]\npath = \"a.ztd\"\n");
     let why = desk(&folder, &web, None).prepare().unwrap_err();
-    assert!(format!("{why:#}").contains("rights"), "{why:#}");
+    assert!(format!("{why:#}").contains("permission = true"), "{why:#}");
 }
 
 #[test]
@@ -260,14 +326,14 @@ fn a_program_is_one_whatever_its_name_says() {
     let (folder, web) = (Folder::new(), Table::default());
     folder.write("menu.asi", &library());
     folder.write("bench.ztd", &library());
-    folder.mods("[mod.menu]\nsource = \"own\"\nrights = \"permission\"\npath = \"menu.asi\"\n");
-    let set = desk(&folder, &web, None).prepare().unwrap().set;
+    folder.mods("[mod.menu]\npermission = true\npath = \"menu.asi\"\n");
+    let set = desk(&folder, &web, None).prepare().unwrap();
     let one = &set.mods[0];
     assert!(one.row.program && one.files.is_empty() && one.package.is_some());
     assert_eq!(one.row.entry, ["menu.asi"]);
     assert_eq!((set.programs(), set.needs_launcher()), (1, true));
     // Called a texture, it is no texture; and as a program it has nothing that can be loaded.
-    folder.mods("[mod.menu]\nsource = \"own\"\nrights = \"own\"\npath = \"bench.ztd\"\n");
+    folder.mods("[mod.menu]\npermission = true\npath = \"bench.ztd\"\n");
     assert!(desk(&folder, &web, None).prepare().is_err());
 }
 
@@ -281,7 +347,7 @@ fn a_blocked_mod_is_found_by_its_file_or_page_and_never_taken_again() {
     folder.mods(BENCHES);
     web.release("1.0.0", "someone", &texture(1));
     let mut blocked = list(json!({"format": 1, "serial": 1, "issued": 0}));
-    let Prepared { set, .. } = desk(&folder, &web, Some(&blocked)).prepare().unwrap();
+    let set = desk(&folder, &web, Some(&blocked)).prepare().unwrap();
     assert_eq!(blocks(&blocked, &set.mods[0]), None);
     blocked.mods.push(BlockedFile {
         sha256: sha256(&texture(1)),
@@ -315,56 +381,60 @@ fn a_mod_of_vice_mods_needs_another_way_to_the_players() {
         &json!({"version": "2.0.0", "files": [{"id": "f1", "role": "primary",
             "filename": "menu.asi", "sizeBytes": package.len(), "sha256": sha256(&package)}]}),
     );
-    let tool = Tool::with_web(&folder.0, "https://portal.example", Box::new(web.clone()));
-    let add = |second: Option<&str>| {
-        tool.add(Add {
-            address: "vicemods:other/menu".into(),
-            second: second.map(str::to_owned),
-            ..Add::default()
-        })
+    let entry = "[mod.menu]\nsource = \"vicemods:other/menu\"\n";
+    let with = |keys: &str| {
+        folder.mods(&format!("{entry}{keys}"));
+        desk(&folder, &web, None).prepare()
     };
-    let why = add(None).unwrap_err();
+    let why = with("").unwrap_err();
+    let why = format!("{why:#}");
     assert!(
-        format!("{why:#}").contains("players cannot fetch it"),
-        "{why:#}"
-    );
-    assert!(
-        !folder.0.join(settings::FILE).exists(),
-        "nothing was entered"
+        why.contains("players cannot fetch it") && why.contains("second"),
+        "{why}"
     );
     let second = "https://github.com/other/menu/releases/menu.asi";
+    let line = format!("second = \"{second}\"\n");
     web.put(second, b"MZ something else");
-    let why = add(Some(second)).unwrap_err();
+    let why = with(&line).unwrap_err();
     assert!(format!("{why:#}").contains("SHA-256"), "{why:#}");
     web.put(second, &package);
-    let said = add(Some(second)).unwrap();
-    assert!(said.contains("cannot fetch from Vice Mods yet"), "{said}");
-    assert!(said.contains("PROGRAM"), "{said}");
-    let set = desk(&folder, &web, None).prepare().unwrap().set;
+    let set = with(&line).unwrap();
     let row = &set.mods[0].row;
     assert_eq!(
-        (row.second.as_deref(), row.url.as_str()),
-        (Some(second), "")
+        (row.second.as_deref(), row.url.as_str(), row.program),
+        (Some(second), "", true)
     );
     assert_eq!(row.vicemods.as_ref().unwrap().file, "f1");
+    // The owner's copy, handed out by the server.
+    folder.write("menu.asi", &package);
+    let set = with("path = \"menu.asi\"\npermission = true\n").unwrap();
+    assert_eq!(set.mods[0].row.deliver, Deliver::Server);
     // The portal's list turns the source on: no second place is needed then.
-    folder.mods("[mod.menu]\nsource = \"vicemods:other/menu\"\n");
     let on = list(json!({"format": 1, "serial": 1, "issued": 0, "sources_on": ["vicemods"]}));
-    assert!(desk(&folder, &web, Some(&on)).prepare().is_ok());
+    let _ = std::fs::remove_file(folder.0.join("mods.lock.json"));
+    assert!(with("").is_err());
+    let set = desk(&folder, &web, Some(&on)).prepare().unwrap();
+    assert_eq!(set.mods[0].row.deliver, Deliver::Source);
+}
+
+/// PortWatch's list leads to a repository, which is what players and the block list are told.
+#[test]
+fn a_mod_of_portwatch_comes_from_the_repository_its_list_names() {
+    let (folder, web) = (Folder::new(), Table::default());
+    web.release("1.0.0", "someone", &texture(1));
+    web.json(
+        "https://portwatch-vi.xyz/data/mods.json",
+        &json!({"mods": [{"id": "benches", "repo": "https://github.com/someone/benches"},
+            {"id": "odd", "repo": "https://vicemods6.com/mods/a/b"}]}),
+    );
+    folder.mods("[mod.benches]\nsource = \"https://portwatch-vi.xyz/mods/benches\"\n");
+    let set = desk(&folder, &web, None).prepare().unwrap();
+    assert_eq!(set.mods[0].row.source, "github");
+    let off = json!({"format": 1, "serial": 1, "issued": 0,
+        "pages": [{"page": "https://github.com/someone/benches", "why": "Harmful"}]});
+    assert!(desk(&folder, &web, Some(&list(off))).prepare().is_err());
+    folder.mods("[mod.odd]\nsource = \"portwatch:odd\"\n");
     assert!(desk(&folder, &web, None).prepare().is_err());
-    // Nor to enter it, and nothing warns of a source that is on.
-    std::fs::remove_file(folder.0.join(settings::FILE)).unwrap();
-    let mut tool = Tool::with_web(&folder.0, "https://portal.example", Box::new(web.clone()));
-    tool.hears(on);
-    let said = tool
-        .add(Add {
-            address: "vicemods:other/menu".into(),
-            ..Add::default()
-        })
-        .unwrap();
-    assert!(!said.contains("cannot fetch"), "{said}");
-    let set = tool.check().unwrap();
-    assert!(set.contains("where it is published"), "{set}");
 }
 
 #[test]
@@ -374,23 +444,15 @@ fn players_join_only_with_this_very_set() {
     assert_eq!(board.refuses(None), None, "no mods, nothing to have");
     folder.mods(BENCHES);
     web.release("1.0.0", "someone", &texture(1));
-    let first = desk(&folder, &web, None).prepare().unwrap().set;
+    let first = desk(&folder, &web, None).prepare().unwrap();
     board.put(Arc::new(first.clone()));
     // Files the server hands out reach an older launcher as streamed files.
     assert_eq!(board.refuses(None), None);
     assert_eq!(board.refuses(Some(&first.mark)), None);
-    assert!(!board.wait(first.clone()), "the same set is no change");
 
     folder.mods(&format!("{BENCHES}deliver = \"source\"\n"));
-    let second = desk(&folder, &web, None).prepare().unwrap().set;
-    assert!(board.wait(second.clone()));
-    assert_eq!(
-        board.refuses(Some(&first.mark)),
-        None,
-        "waiting changes nothing yet"
-    );
-    board.put(board.waiting().unwrap());
-    assert!(board.waiting().is_none());
+    let second = desk(&folder, &web, None).prepare().unwrap();
+    board.put(Arc::new(second.clone()));
     assert_eq!(board.refuses(Some(&first.mark)).as_deref(), Some(NOT_READY));
     assert_eq!(board.refuses(None).as_deref(), Some(NEEDS_LAUNCHER));
     assert_eq!(board.refuses(Some(&second.mark)), None);
@@ -407,7 +469,7 @@ fn only_several_players_together_say_that_a_mod_crashes() {
     folder.mods(BENCHES);
     web.release("1.0.0", "someone", &texture(1));
     let board = Board::default();
-    board.put(Arc::new(desk(&folder, &web, None).prepare().unwrap().set));
+    board.put(Arc::new(desk(&folder, &web, None).prepare().unwrap()));
     let hash = sha256(&texture(1));
     for _ in 0..5 {
         assert_eq!(board.crashed(&hash, Some(1)), None);
@@ -420,58 +482,105 @@ fn only_several_players_together_say_that_a_mod_crashes() {
 }
 
 #[test]
-fn the_file_takes_what_it_knows_and_names_the_line_of_the_rest() {
+fn the_file_takes_what_it_knows_and_says_what_to_write_for_the_rest() {
     let mods = settings::parse(&format!(
-        "{BENCHES}order = 2\n[mod.a]\nsource = \"own\"\npath = \"a.zip\"\n"
+        "{BENCHES}\n[mod.a]\npath = \"a.zip\"\npermission = true\nentry = \"x.asi\"\n"
     ));
     let mods = mods.unwrap();
-    assert_eq!(mods[0].id, "a");
-    assert_eq!(mods[1].source, Source::GitHub("someone/benches".into()));
+    assert_eq!((mods[0].id.as_str(), mods[1].id.as_str()), ("benches", "a"));
+    assert_eq!(mods[0].source, Source::GitHub("someone/benches".into()));
+    assert_eq!((mods[1].line, &mods[1].source), (4, &Source::Own));
+    let source = |keys: &str| format!("[mod.x]\nsource = \"github:a/b\"\n{keys}\n");
     for (text, says) in [
-        ("[mod.x]\n", "mods.toml:1: x: it has no source"),
-        ("\n[mod.X]\nsource = \"own\"\n", "mods.toml:2"),
-        ("[mod.x]\nsource = \"ftp:a/b\"\n", "a source is"),
-        ("[mod.x]\nsource = \"github:a/../b\"\n", "not owner/name"),
         (
-            "[mod.x]\nsource = \"own\"\npath = \"../a.zip\"\n",
-            "below the server's folder",
+            "[mod.x]\n".to_owned(),
+            "mods.toml:1:6: [mod.x]: it says nowhere where the mod is",
         ),
         (
-            "[mod.x]\nsource = \"own\"\npath = \"C:/a.zip\"\n",
-            "below the server's folder",
-        ),
-        ("[mod.x]\nsource = \"own\"\n", "needs path"),
-        (
-            "[mod.x]\nsource = \"github:a/b\"\nautoupdate = true\n",
-            "no key of a mod",
+            "\n[mod.X]\n".into(),
+            "mods.toml:2:6: [mod.X]: a mod's name has small letters",
         ),
         (
-            "[mod.x]\nsource = \"github:a/b\"\nsecond = \"http://a.b/c\"\n",
-            "second",
+            "[mod.x]\nsource = \"ftp:a/b\"\n".into(),
+            "mods.toml:2:1: [mod.x]: a source is",
         ),
         (
-            "[mod.x]\nsource = \"github:a/b\"\nsha256 = \"12\"\n",
-            "64 hex digits",
+            "[mod.x]\nsource = \"github:a/../b\"\n".into(),
+            "not owner/name",
         ),
-        ("[server]\nname = \"x\"\n", "only [mod.<id>]"),
+        (
+            "[mod.x]\npath = \"../a.zip\"\n".into(),
+            "a file in the server's folder",
+        ),
+        (
+            "[mod.x]\npath = \"C:/a.zip\"\n".into(),
+            "a file in the server's folder",
+        ),
+        ("[mod.x]\npath = \"a.zip\"\n".into(), "permission = true"),
+        (
+            "[mod.x]\npath = \"a.zip\"\npermission = true\nsecond = \"server\"\n".into(),
+            "mods.toml:4:1: [mod.x]: second is for a mod with source",
+        ),
+        (
+            source("vershion = \"1\""),
+            "mods.toml:3:1: [mod.x]: there is no key vershion; did you mean version?",
+        ),
+        (
+            source("autoupdate = true"),
+            "there is no key autoupdate; a mod takes source, version",
+        ),
+        (
+            source("version = 1.5"),
+            "version takes text in quotes, such as version = \"1.4.0\"",
+        ),
+        (
+            source("permission = \"yes\""),
+            "permission takes true or false",
+        ),
+        (
+            source("deliver = \"me\""),
+            "deliver takes \"server\" or \"source\"",
+        ),
+        (
+            source("second = \"http://a.b/c\""),
+            "second takes an https address",
+        ),
+        (
+            "[server]\nname = \"x\"\n".into(),
+            "mods.toml:1:2: there is no table [server]",
+        ),
+        (
+            "source = \"github:a/b\"\n".into(),
+            "write it below its [mod.benches] line",
+        ),
+        (source("version = 1.5.0"), "mods.toml:3:"),
     ] {
-        let why = settings::parse(text).unwrap_err().to_string();
+        let why = check_text(&text).unwrap_err().to_string();
         assert!(why.contains(says), "{text:?}: {why}");
     }
 }
 
 #[test]
-fn what_the_tool_writes_reads_back_and_comes_out_again() {
-    let mut wanted = settings::Wanted::new("benches", Source::GitHub("someone/benches".into()));
-    wanted.file = Some("benches-{version}.zip".into());
-    wanted.license = Some("a \"quoted\" licence \\ here".into());
-    wanted.deliver = Some(Deliver::Source);
-    let own = "# mine\n[mod.a]\nsource = \"own\"\npath = \"a.zip\"\n";
-    let text = own.to_owned() + &written(&wanted);
-    assert_eq!(settings::parse(&text).unwrap()[1], wanted);
-    let without = removed(&text, "benches").unwrap();
-    assert_eq!(without.trim(), own.trim());
-    assert_eq!(removed(&text, "other"), None);
+fn every_mistake_is_said_in_the_order_of_the_file() {
+    let text = "[mod.b]\nversion = 1\nentry = 2\n[mod.a]\n";
+    let why = check_text(text).unwrap_err().to_string();
+    let at = |place: &str| why.find(place).unwrap_or_else(|| panic!("{place}: {why}"));
+    assert!(at("mods.toml:2:1") < at("mods.toml:3:1"), "{why}");
+    assert!(at("mods.toml:3:1") < at("mods.toml:4:6"), "{why}");
+}
+
+#[test]
+fn the_check_looks_at_the_files_of_the_folder_and_asks_nobody() {
+    let folder = Folder::new();
+    assert_eq!(check_folder(&folder.0).unwrap(), 0, "no file, no mods");
+    let own = "[mod.a]\npath = \"a.ztd\"\npermission = true\n";
+    folder.mods(&format!("{BENCHES}{own}"));
+    let why = format!("{:#}", check_folder(&folder.0).unwrap_err());
+    assert!(why.starts_with("mods.toml:3: [mod.a]"), "{why}");
+    folder.write("a.ztd", &texture(1));
+    assert_eq!(check_folder(&folder.0).unwrap(), 2);
+    folder.write("a.ztd", b"no texture");
+    assert!(check_folder(&folder.0).is_err());
 }
 
 #[test]

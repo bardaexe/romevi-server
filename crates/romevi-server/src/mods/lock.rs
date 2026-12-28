@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! `mods.lock.json`: which version and which exact file each mod is now, and which it was before.
-//! The server writes it; the owner's words are in `mods.toml`.
+//! `mods.lock.json`: which version and which exact file each mod is, and those one step away. The
+//! server writes it and nobody else; the owner's words are in `mods.toml`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -12,6 +12,7 @@ use romevi_mods::listing::ViceMods;
 use serde::{Deserialize, Serialize};
 
 use super::places::Found;
+use super::settings::Wanted;
 
 pub(crate) const FILE: &str = "mods.lock.json";
 const FORMAT: u32 = 1;
@@ -21,6 +22,9 @@ const FORMAT: u32 = 1;
 pub(crate) struct Pinned {
     /// As `mods.toml` named it: another source is another mod.
     pub source: String,
+    /// The `file` of `mods.toml` it was picked by.
+    #[serde(default)]
+    pub picked: Option<String>,
     pub version: String,
     pub sha256: String,
     pub blake3: String,
@@ -39,9 +43,10 @@ pub(crate) struct Pinned {
 
 impl Pinned {
     /// `found` with what the server knows of its bytes.
-    pub(crate) fn of(source: String, found: Found, sha256: String) -> Self {
+    pub(crate) fn of(wanted: &Wanted, found: Found, sha256: String) -> Self {
         Self {
-            source,
+            source: wanted.source.to_string(),
+            picked: wanted.file.clone(),
             version: found.version,
             sha256,
             blake3: found.blake3.unwrap_or_default(),
@@ -59,12 +64,24 @@ impl Pinned {
     }
 }
 
-/// A mod's file now, and the one before.
+/// A mod's file now, the one before it, and the newest one that passed every check: when the
+/// owner writes one of those versions, its file is here already.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Kept {
     pub now: Pinned,
     #[serde(default)]
     pub before: Option<Pinned>,
+    #[serde(default)]
+    pub newest: Option<Pinned>,
+}
+
+impl Kept {
+    /// Every file it names.
+    pub(crate) fn all(&self) -> impl Iterator<Item = &Pinned> {
+        [Some(&self.now), self.before.as_ref(), self.newest.as_ref()]
+            .into_iter()
+            .flatten()
+    }
 }
 
 /// The whole file, by the mods' ids.
@@ -94,7 +111,7 @@ impl Lock {
             other => other.with_context(|| format!("reading {FILE}"))?,
         };
         let lock: Self = serde_json::from_slice(&text)
-            .with_context(|| format!("{FILE} is broken: put a good copy back, or delete it"))?;
+            .with_context(|| format!("{FILE} is broken: put a good copy back, or delete it (mods without a version in mods.toml then take their newest one)"))?;
         if lock.format != FORMAT {
             bail!("{FILE} is of another version of the server");
         }
@@ -108,28 +125,22 @@ impl Lock {
 
     /// Mod `id` is `pinned` from now on; what it was stays as the one before.
     pub(crate) fn set(&mut self, id: &str, pinned: Pinned) {
-        let before = self.mods.remove(id);
-        let before = match before {
-            Some(kept) if kept.now.sha256 == pinned.sha256 => kept.before,
-            Some(kept) => Some(kept.now),
-            None => None,
+        let kept = match self.mods.remove(id) {
+            Some(kept) if kept.now.sha256 == pinned.sha256 => Kept {
+                now: pinned,
+                ..kept
+            },
+            Some(kept) => Kept {
+                before: Some(kept.now).filter(|before| before.source == pinned.source),
+                newest: kept.newest.filter(|newest| newest.source == pinned.source),
+                now: pinned,
+            },
+            None => Kept {
+                now: pinned,
+                before: None,
+                newest: None,
+            },
         };
-        let now = Kept {
-            now: pinned,
-            before,
-        };
-        self.mods.insert(id.to_owned(), now);
-    }
-
-    /// Mod `id` is what it was before, and the other way round.
-    pub(crate) fn swap(&mut self, id: &str) -> anyhow::Result<&Pinned> {
-        let kept = self
-            .mods
-            .get_mut(id)
-            .with_context(|| format!("there is no mod {id}"))?;
-        let before = kept.before.take();
-        let before = before.with_context(|| format!("{id} had no other version before"))?;
-        kept.before = Some(std::mem::replace(&mut kept.now, before));
-        Ok(&kept.now)
+        self.mods.insert(id.to_owned(), kept);
     }
 }

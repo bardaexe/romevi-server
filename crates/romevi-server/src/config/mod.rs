@@ -29,6 +29,7 @@ mod text;
 pub mod typed;
 mod values;
 mod walk;
+pub(crate) use document::Document;
 pub(crate) use event_zone::MAX_EVENT_ZONES;
 pub use event_zone::{
     EventZone, MAX_RADIUS as MAX_EVENT_ZONE_RADIUS, MIN_RADIUS as MIN_EVENT_ZONE_RADIUS,

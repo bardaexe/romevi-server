@@ -42,8 +42,9 @@ In Docker, pull the new image instead: see [Updating the image](docker.md#updati
 
 ## Automatic updates
 
-Every server installs newer builds of its channel by itself. It looks for one when it starts and every
-six hours after, and soon again when the portal did not answer or a download failed. There is no
+Every server installs newer builds of its channel by itself. **It looks for one when it starts, and only
+then**: a server that runs gets a newer build after its next restart. When the portal did not answer or a
+download failed, it tries again every half hour until it worked once. There is no
 setting that turns this off: players' launchers and games update by themselves too, and a server on
 an older protocol cannot be joined.
 
@@ -58,9 +59,14 @@ The log tells you each step under the `update` topic:
 14:02:11  update    build 41 · channel release · newer builds are installed, and taken up once nobody plays or joins
 14:02:12  update    build 42 is out (this is build 41); downloading it
 14:02:19  update    build 42 is checked and ready: it takes over as soon as nobody plays or joins, or at the next start
-16:40:03  update    nobody plays or joins: restarting into build 42
-16:40:52  update    build 42 runs; the update is done
+14:02:20  update    build 42 is in place (the files it replaced are in updates/previous); starting it
+14:03:24  update    build 42 runs; the update is done
 ```
+
+The look comes before the server opens, so the new build usually runs before the first player is on. The
+start waits at most five seconds for the portal's answer and a minute for the download. When that is not
+enough, the server starts on its build and goes on beside it; the new build then takes over as soon as
+nobody plays, or at the next start.
 
 **From build 14 or older.** Those builds install nothing unless `automatic = true` is under `[updates]`.
 Put a newer build in once by hand, or write that line and restart the server; from then on it updates by
@@ -73,15 +79,15 @@ and you can delete it.
    channel for its system. On `release` it sends no license key and nothing about your server;
    on `dev` it sends its license key, which the portal needs to know whether the key's owner is
    a developer (see [The Dev channel](#the-dev-channel)). If the portal cannot be reached, it
-   says so and tries again at the next check.
+   says so and tries again every half hour.
 2. **Download and verify.** It downloads the package and checks it three times: its signature,
    which only ROME VI can make; the size and SHA-256 the portal lists for it; and every file against
    the package's own list (`manifest.json`). A package that fails a check is thrown away. The checked
    files wait in the `updates` folder beside the program (`updates/staged`).
 3. **Try your files.** The new program reads your `.toml` files as its `check` command does, without
    opening anything. If it does not take them, the log says what is wrong, and your server stays on
-   its build. Correct the files; the server tries again every half hour and at the next start.
-4. **Take over.** As soon as nobody plays, is joining or may still come back after a lost connection,
+   its build. Correct the files; the server tries again every half hour while it is empty, and at the next start.
+4. **Take over.** At once while the server is still starting. Later, as soon as nobody plays, is joining or may still come back after a lost connection,
    the server stops as `quit` does (resources stop, the license is released), and the program and the
    files that ship with it (the license texts, the starter `.example.toml` files, the package's
    notes) are replaced. The files they replace are kept in `updates/previous`. Then the new build
@@ -96,8 +102,8 @@ The server never installs a build while it runs, and never touches your `.toml` 
 or `db`. The rest of the new package (its example resources and assistant skills) waits in
 `updates/package`; copy what you want from there.
 
-A server that is never empty and never restarted stays on its build; the log says once a day that a
-newer one waits. A build of a new protocol installs the same way. Players' games follow it by
+**A server that is never restarted stays on its build**, and does not hear of newer ones. Restart it now and
+then, once a day at a quiet hour for example. A build of a new protocol installs the same way. Players' games follow it by
 themselves, and a server on the older protocol cannot be joined by them (see
 [Which games can join which servers](#which-games-can-join-which-servers)).
 
@@ -131,10 +137,10 @@ Otherwise it says the owner is not one, and the server writes this once in its l
 14:02:12  update    sv_updatechannel dev: the owner of this server's license key is not a developer (Dev needs a license key whose owner has the developer role); following release, so this server still gets fixes
 ```
 
-From then on it follows `release`, so it keeps getting fixes, and at every check it asks for
-Dev again: once the key's owner has the developer role, the log says so and the server follows
+It then follows `release`, so it keeps getting fixes, and at every start it asks for
+Dev again: once the key's owner has the developer role, restart the server and it follows
 Dev. A license key the portal does not know (rotated, or from a deleted server) is named in the
-log as such, and no build is looked for until the key is fixed.
+log as such, and no build is installed until the key is fixed and the server restarted.
 
 ### Going back to the build before
 

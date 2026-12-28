@@ -49,7 +49,7 @@ impl Hub {
             error!(
                 "mods",
                 "the games of several players closed right after loading {name}: take it out of \
-                 mods.toml, or go back to its version before (mod_back)"
+                 mods.toml, or write another version there, and restart the server"
             );
         }
         json!({ "heard": true })

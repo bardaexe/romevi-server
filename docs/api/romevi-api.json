@@ -22,9 +22,9 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 45,
+    "aces": 41,
     "classes": 86,
-    "commands": 44,
+    "commands": 40,
     "convars": 194,
     "globals": 2,
     "manifest": 16,
@@ -46867,115 +46867,6 @@
       "defined_in": "crates/romevi-server/src/console/commands/permissions.rs"
     },
     {
-      "id": "ref:command/mod_back",
-      "name": "mod_back",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Mods",
-      "summary": "Take the version a mod had before the last update",
-      "description": "",
-      "usage": "mod_back <mod>",
-      "params": [
-        {
-          "name": "mod",
-          "type": "string",
-          "optional": false,
-          "choices": [],
-          "doc": "The mod's id in mods.toml"
-        }
-      ],
-      "options": [],
-      "ace": "command.mod_back",
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mods.rs"
-    },
-    {
-      "id": "ref:command/mod_update",
-      "name": "mod_update",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Mods",
-      "summary": "Take a mod's newest version, or the one named; counts once nobody is on the server, or with mods_apply now",
-      "description": "",
-      "usage": "mod_update <mod> [version]",
-      "params": [
-        {
-          "name": "mod",
-          "type": "string",
-          "optional": false,
-          "choices": [],
-          "doc": "The mod's id in mods.toml, or all"
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "optional": true,
-          "choices": [],
-          "doc": "The version to take; the newest without it"
-        }
-      ],
-      "options": [],
-      "ace": "command.mod_update",
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mods.rs"
-    },
-    {
-      "id": "ref:command/mods",
-      "name": "mods",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Mods",
-      "summary": "The server's mods: version, creator, whether it is a program, who hands it out, and newer versions found",
-      "description": "",
-      "usage": "mods",
-      "params": [],
-      "options": [],
-      "ace": "command.mods",
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mods.rs"
-    },
-    {
-      "id": "ref:command/mods_apply",
-      "name": "mods_apply",
-      "aliases": [],
-      "contexts": [
-        "console",
-        "resource"
-      ],
-      "group": "Mods",
-      "summary": "Read mods.toml again; with now, change the mods at once: every player is disconnected and has to join again",
-      "description": "",
-      "usage": "mods_apply [now]",
-      "params": [
-        {
-          "name": "when",
-          "type": "string",
-          "optional": true,
-          "choices": [
-            "now"
-          ],
-          "doc": "now to change them at once"
-        }
-      ],
-      "options": [],
-      "ace": "command.mods_apply",
-      "example": null,
-      "see": [],
-      "defined_in": "crates/romevi-server/src/console/commands/mods.rs"
-    },
-    {
       "id": "ref:command/money",
       "name": "money",
       "aliases": [],
@@ -51350,7 +51241,7 @@
       "table": "updates",
       "key": "restart_when_empty",
       "summary": "Whether the server restarts into a newer build as soon as nobody plays or joins.",
-      "description": "On (the default): once a newer build is downloaded and checked, and the new program says it can read\nthis server's files, the server waits until nobody plays, is joining or may still come back after a\nlost connection. Then it stops as `quit` does (its resources stop, its license is released) and\nstarts again on the new build. It never restarts while a player is on. Off: the new build takes over\nat the next start. A new build that does not start is taken back, and the one before runs again.\nRead at start.",
+      "description": "On (the default): once a newer build, looked for when the server starts, is downloaded and checked, and the new program says it can read\nthis server's files, the server waits until nobody plays, is joining or may still come back after a\nlost connection. Then it stops as `quit` does (its resources stop, its license is released) and\nstarts again on the new build. It never restarts while a player is on. Off: the new build takes over\nat the next start. A new build that does not start is taken back, and the one before runs again.\nRead at start.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",
@@ -51626,7 +51517,7 @@
       "table": "updates",
       "key": "channel",
       "summary": "The channel whose builds the server installs.",
-      "description": "Every server installs newer builds of its channel by itself. Read at start. Dev builds are for developers: with `dev` the server asks the portal with its\nlicense key (in a header, over https), and the portal lists Dev builds only when the account\nthat owns the key has the developer role. Any other server set to `dev` says once in its log that\nthe key's owner is not a developer and follows `release`, so it still gets fixes; each later\ncheck asks for Dev again.",
+      "description": "Every server installs newer builds of its channel by itself. Read at start. Dev builds are for developers: with `dev` the server asks the portal with its\nlicense key (in a header, over https), and the portal lists Dev builds only when the account\nthat owns the key has the developer role. Any other server set to `dev` says once in its log that\nthe key's owner is not a developer and follows `release`, so it still gets fixes; each\nstart asks for Dev again. The server looks for a newer build when it starts, and only then.",
       "type": "text",
       "file_type": "string",
       "takes": "`\"release\"` or `\"dev\"`",
@@ -54785,34 +54676,6 @@
       "summary": "Run the console command `list_principals` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/list_principals"
-    },
-    {
-      "id": "ref:ace/command.mod_back",
-      "object": "command.mod_back",
-      "summary": "Run the console command `mod_back` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/mod_back"
-    },
-    {
-      "id": "ref:ace/command.mod_update",
-      "object": "command.mod_update",
-      "summary": "Run the console command `mod_update` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/mod_update"
-    },
-    {
-      "id": "ref:ace/command.mods",
-      "object": "command.mods",
-      "summary": "Run the console command `mods` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/mods"
-    },
-    {
-      "id": "ref:ace/command.mods_apply",
-      "object": "command.mods_apply",
-      "summary": "Run the console command `mods_apply` from a resource's `Command.Run`.",
-      "allowed_by_default": [],
-      "command": "ref:command/mods_apply"
     },
     {
       "id": "ref:ace/command.money",

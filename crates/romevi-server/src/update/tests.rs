@@ -17,7 +17,7 @@ use std::{
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use super::check::{CHECK_EVERY, RETRY_EVERY};
+use super::check::RETRY_EVERY;
 use super::options::build_number;
 use super::release::newest_in;
 use super::*;
@@ -475,22 +475,29 @@ fn a_newer_build_is_staged_and_restarted_into_once_no_player_is_on() {
     assert_eq!(soon.tick(now, Some(0)), Step::Restart(5));
 }
 
+/// Longer than any server waits between two looks.
+const DAYS: std::time::Duration = std::time::Duration::from_secs(10 * 24 * 60 * 60);
+
 #[test]
-fn the_portal_is_asked_at_the_first_step_and_then_every_six_hours() {
+fn a_running_server_looks_no_more_once_the_look_of_its_start_succeeded() {
     let (scratch, fake) = (Scratch::new(), Fake::default());
-    let mut updates = updater(&fake, installing(false), BUILD_4, &scratch.0);
     let start = Instant::now();
-    updates.tick(start, Some(0));
-    updates.tick(start + CHECK_EVERY / 2, Some(0));
-    assert_eq!(fake.asked.load(Ordering::SeqCst), 1);
-    // Nothing newer then; build 5 comes out, and the next check finds it.
+    let mut running = updater(&fake, installing(true), BUILD_4, &scratch.0);
+    running.tick(start, Some(0));
+    // Build 5 comes out while the server runs: only its next start finds it.
     fake.offer(5);
-    updates.tick(start + CHECK_EVERY, Some(0));
+    for later in [RETRY_EVERY, DAYS] {
+        assert_eq!(running.tick(start + later, Some(0)), Step::Wait);
+    }
+    assert_eq!(fake.asked.load(Ordering::SeqCst), 1);
+    assert_eq!(running.staged(), None);
+    let mut next = updater(&fake, installing(false), BUILD_4, &scratch.0);
+    next.tick(start, Some(0));
+    assert_eq!(next.staged(), Some(5));
+    next.tick(start + DAYS, Some(0));
     assert_eq!(fake.asked.load(Ordering::SeqCst), 2);
-    assert_eq!(updates.staged(), Some(5));
-    // Staged once: the next check does not download it again.
-    updates.tick(start + CHECK_EVERY * 2, Some(0));
     assert_eq!(fake.downloads.load(Ordering::SeqCst), 1);
+    assert!(!next.downloading().load(Ordering::SeqCst));
 }
 
 #[test]
@@ -506,11 +513,16 @@ fn an_unreachable_portal_or_a_bad_download_stages_nothing() {
     if let Some((release, _)) = fake.newest.lock().unwrap().as_mut() {
         release.sha256 = "00".repeat(32);
     }
-    // Not six hours later: soon.
+    assert_eq!(updates.tick(start + RETRY_EVERY / 2, Some(0)), Step::Wait);
+    assert_eq!(fake.downloads.load(Ordering::SeqCst), 0, "not yet");
     assert_eq!(updates.tick(start + RETRY_EVERY, Some(0)), Step::Wait);
     assert_eq!(fake.downloads.load(Ordering::SeqCst), 1);
     assert_eq!(updates.staged(), None);
     assert!(!scratch.0.join("staged").exists());
+    // Again until it is here.
+    fake.offer(5);
+    let third = start + RETRY_EVERY * 2;
+    assert_eq!(updates.tick(third, Some(0)), Step::Restart(5));
 }
 
 /// Options that follow Dev.
@@ -531,11 +543,14 @@ fn dev_without_a_developers_key_follows_release_until_the_owner_is_a_developer()
     updates.tick(start, Some(3));
     assert_eq!(updates.following(), "release");
     assert_eq!(*fake.channels.lock().unwrap(), ["dev", "release"]);
-    // Every check asks for Dev first: once the key's owner is a developer, Dev is followed.
+    // The running server stays with that; its next start asks for Dev first again.
     *fake.refuse_dev.lock().unwrap() = false;
     fake.offer_on("dev", 6);
-    updates.tick(start + CHECK_EVERY, Some(3));
-    assert_eq!(updates.following(), "dev");
+    updates.tick(start + DAYS, Some(3));
+    assert_eq!(updates.following(), "release");
+    let mut next = updater(&fake, on_dev(), BUILD_4, &scratch.0);
+    next.tick(start, Some(3));
+    assert_eq!((next.following(), next.staged()), ("dev", Some(6)));
     assert_eq!(*fake.channels.lock().unwrap(), ["dev", "release", "dev"]);
 }
 

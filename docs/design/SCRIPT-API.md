@@ -3290,7 +3290,7 @@ Phase 7's tooling (before the examples were written) took these:
   example's length. The length is 3 to 12 non-blank lines, and 16 for an example that defines an
   in-game function: the brief's own model of one (10.2) has 13.
 - Each example starts in the server's resource host, as a resource of its own whose manifest is
-  `script 'server.lua'`: it starts, runs one tick and stops (`romevi-server`'s
+  `scripts = ["server.lua"]`: it starts, runs one tick and stops (`romevi-server`'s
   `reference::start_scripts`), several hosts at once. Hooks and commands are registered, not fired.
 - Coverage (every class, function, method and hook has an example, and no native's is todo) is
   `COVERAGE` in `example_check/report.rs`, on since the examples were written. `-- --missing` lists what is
@@ -3482,7 +3482,7 @@ this section, the reference entry of the thing, and section 3.
 1. **One example per reference id**, in the `*.examples.toml` beside the entry, keyed by its id.
    Every function, method and hook gets one; a class gets one that shows its most common use.
 2. **It stands alone.** Pasted into the `server.lua` of a resource whose manifest is
-   `script 'server.lua'`, it works. No variable that is not defined in it, no `...`, no "your code
+   `scripts = ["server.lua"]`, it works. No variable that is not defined in it, no `...`, no "your code
    here", no helper from another example.
 3. **It is very basic.** One idea. 3 to 12 lines. One entry point. No configuration tables, no
    framework, no extra features, no error handling unless the entry is about failing.

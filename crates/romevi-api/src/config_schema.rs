@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The JSON Schemas of server.toml and relay.toml, for editors: every table and key with what it
+//! The JSON Schemas of server.toml, mods.toml and relay.toml, for editors: every table and key with what it
 //! takes, its default and what it is for, made from the same lists the readers walk. The docs
 //! site serves them at the address the starters' first line names.
 use crate::model::Api;
@@ -14,6 +14,7 @@ use romevi_server::{
         typed::written,
     },
     console::REGISTRY,
+    mods::keys as mod_keys,
 };
 use serde_json::{Map, Value, json};
 
@@ -77,6 +78,36 @@ pub fn relay() -> anyhow::Result<String> {
         put(&mut root, key.table, key.key, schema)?;
     }
     finish(root, "relay", "ROME VI relay configuration: relay.toml")
+}
+
+/// mods.schema.json: mods.toml.
+pub fn mods() -> anyhow::Result<String> {
+    let text = || json!({ "type": "string", "minLength": 1, "maxLength": mod_keys::MAX_TEXT });
+    let keys = mod_keys::KEYS.iter().map(|key| {
+        let mut schema = match key.takes {
+            mod_keys::Takes::Text => text(),
+            mod_keys::Takes::Word(words) => json!({ "type": "string", "enum": words }),
+            mod_keys::Takes::Yes => json!({ "type": "boolean" }),
+            mod_keys::Takes::Texts => json!({ "type": ["array", "string"], "items": text() }),
+        };
+        schema["description"] = format!("{}\n\n{}", key.help, key.example).into();
+        (key.name.to_owned(), schema)
+    });
+    let one = json!({
+        "type": "object",
+        "description": "A mod every player of this server has. The name after \"mod.\" is yours to choose.",
+        "properties": keys.collect::<Map<String, Value>>(),
+        "anyOf": [{ "required": ["source"] }, { "required": ["path"] }],
+        "additionalProperties": false,
+    });
+    let mut root = table();
+    let all = json!({
+        "type": "object",
+        "propertyNames": { "pattern": "^[a-z0-9_-]{1,48}$" },
+        "additionalProperties": one,
+    });
+    put(&mut root, "", mod_keys::TABLE, all)?;
+    finish(root, "mods", "ROME VI server mods: mods.toml")
 }
 
 /// The file of `root`: the schema the docs site serves as `name`.

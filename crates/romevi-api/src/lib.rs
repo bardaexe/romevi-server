@@ -68,6 +68,7 @@ pub fn outputs(api: &model::Api) -> anyhow::Result<BTreeMap<String, String>> {
         ),
         ("server.schema.json".to_owned(), config_schema::server(api)?),
         ("relay.schema.json".to_owned(), config_schema::relay()?),
+        ("mods.schema.json".to_owned(), config_schema::mods()?),
         (
             "manifest.schema.json".to_owned(),
             manifest_schema::manifest(api)?,

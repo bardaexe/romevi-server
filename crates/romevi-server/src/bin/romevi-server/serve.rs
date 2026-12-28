@@ -5,8 +5,8 @@
 use anyhow::{Context, Result, anyhow, bail};
 use romevi_server::update;
 use romevi_server::{
-    ReachSettings, RelaySettings, Reports, RouterPort, Server, ServerList, ServerOptions, error,
-    info, portal, warn,
+    NewerMods, ReachSettings, RelaySettings, Reports, RouterPort, Server, ServerList,
+    ServerOptions, error, info, portal, warn,
 };
 use romevi_server::{
     config::{CONFIG_FILE, DEFAULT_HOSTNAME, SECRETS_FILE, Settings},
@@ -104,7 +104,7 @@ fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
     );
     // Before the resources: a script may ban or unban from its first line.
     server.set_accounts(profiles);
-    configure(&server, &mut settings, &hostname, licensed, assets)?;
+    let newer_mods = configure(&server, &mut settings, &hostname, licensed, assets)?;
 
     info!(
         "server",
@@ -122,7 +122,7 @@ fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
         reports,
         unlisted: list.not_on_the_portal(),
     };
-    run_until_stopped(server, outside, &db, Some(updates))
+    run_until_stopped(server, outside, newer_mods, &db, Some(updates))
 }
 
 fn hostname_of(settings: &Settings) -> String {
@@ -344,8 +344,8 @@ fn lease_within_portal_slots(
 
 /// Gives the bound server what server.toml and the lease say: its name, world, slots,
 /// permissions, owner (a warning when the portal names none), variables, the occlusion map (the
-/// published one through the license's portal), voice and, last, its resources. A development
-/// server has no lease: its slots are server.toml's, and it has no owner but permissions.toml's
+/// published one through the license's portal), voice and, last, its resources. Gives back the
+/// look for newer mods that goes on meanwhile. A development server has no lease: its slots are server.toml's, and it has no owner but permissions.toml's
 /// admins.
 pub(crate) fn configure(
     server: &Server,
@@ -353,7 +353,7 @@ pub(crate) fn configure(
     hostname: &str,
     licensed: Option<(&portal::Lease, &Arc<portal::Portal>)>,
     assets: romevi_server::Assets,
-) -> Result<()> {
+) -> Result<NewerMods> {
     let lease = licensed.map(|(lease, _)| lease);
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
@@ -384,7 +384,7 @@ pub(crate) fn configure(
         );
     }
     // Before the resources, which may need one of them (needs_mods).
-    server.set_mods(&settings.config_directory, DEFAULT_PORTAL)?;
+    let newer_mods = server.set_mods(&settings.config_directory, DEFAULT_PORTAL)?;
     // Last: the scripts run now, and read all of the above from their first line.
     server.set_resources_with_assets(
         settings.resources.clone(),
@@ -398,21 +398,22 @@ pub(crate) fn configure(
             "the portal did not name this server's owner; only permissions.toml's admins can run admin commands"
         );
     }
-    Ok(())
+    Ok(newer_mods)
 }
 
 /// Runs `server` with its console (its history in `db`) and its updater, if it has `updates`,
 /// until the console, Ctrl+C, the window closing or a restart into a new build stops it, then
-/// closes it once (`Shutdown`), and tells who is `outside`: the
+/// closes it once (`Shutdown`). What is known of `newer_mods` is said when it is ready. Tells who is `outside`: the
 /// license is freed, the router's forward taken back; never returns.
 pub(crate) fn run_until_stopped(
     server: Server,
     outside: Outside,
+    newer_mods: NewerMods,
     db: &Path,
     updates: Option<Arc<Updates>>,
 ) -> Result<()> {
     romevi_server::log::print_behind();
-    let updater = updates.as_ref().map(|updates| updates.updater());
+    let updater = updates.clone();
     let shutdown = Arc::new(Shutdown {
         resources: server.handle(),
         connections: server.closer(),
@@ -422,7 +423,10 @@ pub(crate) fn run_until_stopped(
     });
     if let Some(updater) = updater {
         let on_update = Arc::clone(&shutdown);
-        server.keep_updated(updater, Arc::new(move |build| on_update.restart(build)))?;
+        server.keep_updated(
+            move || updater.updater(),
+            Arc::new(move |build| on_update.restart(build)),
+        )?;
     }
     let on_signal = Arc::clone(&shutdown);
     ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
@@ -446,6 +450,7 @@ pub(crate) fn run_until_stopped(
         .start_anti_cheat()
         .context("starting the anti-cheat")?;
     info!("server", "ready · type help for commands, quit to stop");
+    newer_mods.tell();
     if let Some(updates) = &shutdown.updates {
         updates.is_ready();
     }
