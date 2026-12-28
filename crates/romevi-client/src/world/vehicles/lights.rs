@@ -225,12 +225,14 @@ fn run_siren(game: &Game, vehicle: &Value, steps: &[Step]) {
 /// Switch a car's siren on or off ([`Step::Switch`]): here and where a fitted part turned it off
 /// (`super::looks_game`).
 pub(super) fn switch_siren(game: &Game, vehicle: Value, on: bool) {
-    let switch = if settings::copy_sirens() {
-        native!("_SET_VEHICLE_SPECIAL_LIGHTS")
+    if settings::copy_sirens() {
+        game.run(
+            native!("_SET_VEHICLE_SPECIAL_LIGHTS"),
+            &[vehicle, json!(on)],
+        );
     } else {
-        native!("SET_VEHICLE_SIREN")
-    };
-    game.run(switch, &[vehicle, json!(on)]);
+        game.run(native!("SET_VEHICLE_SIREN"), &[vehicle, json!(on)]);
+    }
 }
 
 fn write(game: &Game, vehicle: &Value, flags: u16, changes: &Changes) {
