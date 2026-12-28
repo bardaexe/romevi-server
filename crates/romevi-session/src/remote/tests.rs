@@ -255,6 +255,23 @@ fn a_car_that_turns_across_south_turns_the_short_way() {
 }
 
 #[test]
+fn an_entity_put_somewhere_else_is_not_drawn_on_the_way_there() {
+    let body = |x: f32, speed: f32| Body {
+        velocity: [speed, 0.0, 0.0],
+        ..Body::at([x, 0.0, 0.0], 0.0)
+    };
+    // Sixty metres in a tenth of a second at ten metres a second: put there.
+    let put = VecDeque::from([(0.0, body(0.0, 10.0)), (100.0, body(60.0, 10.0))]);
+    assert_eq!(body_at(&put, 90.0).unwrap().position[0], 0.0);
+    assert_eq!(body_at(&put, 100.0).unwrap().position[0], 60.0);
+    // The same way at its own speed is drawn in between, and so is a shove from a standstill.
+    let fast = VecDeque::from([(0.0, body(0.0, 80.0)), (500.0, body(40.0, 80.0))]);
+    assert!((body_at(&fast, 250.0).unwrap().position[0] - 20.0).abs() < 1.0);
+    let shoved = VecDeque::from([(0.0, body(0.0, 0.0)), (100.0, body(6.0, 0.0))]);
+    assert!((body_at(&shoved, 50.0).unwrap().position[0] - 3.0).abs() < 0.5);
+}
+
+#[test]
 fn an_entity_whose_updates_stopped_stands_without_a_speed() {
     let bodies = VecDeque::from([(
         0.0,

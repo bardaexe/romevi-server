@@ -43,11 +43,25 @@ const RIDE_SPEED_SHARE: f32 = 2.0;
 /// ...and this many metres more was put there: a crash or a drop from a height is a move.
 const RIDE_MARGIN: f32 = 10.0;
 
+/// Whether something with these two places and velocities, `seconds` apart, was put at the second
+/// place rather than moved there: a vehicle a player rides, a shared entity.
+pub(super) fn put_there(
+    (from, from_velocity): ([f32; 3], [f32; 3]),
+    (to, to_velocity): ([f32; 3], [f32; 3]),
+    seconds: f32,
+) -> bool {
+    let speed = |velocity| apart(velocity, [0.0; 3]);
+    let explained = speed(from_velocity).max(speed(to_velocity)) * seconds;
+    apart(from, to) > RIDE_SPEED_SHARE * explained + RIDE_MARGIN
+}
+
 /// Whether the vehicle a player rides was put where the second sample has it.
 fn ride_put(from: &Ride, to: &Ride, seconds: f32) -> bool {
-    let speed = |ride: &Ride| apart(ride.velocity, [0.0; 3]);
-    let explained = speed(from).max(speed(to)) * seconds;
-    apart(from.position, to.position) > RIDE_SPEED_SHARE * explained + RIDE_MARGIN
+    put_there(
+        (from.position, from.velocity),
+        (to.position, to.velocity),
+        seconds,
+    )
 }
 
 /// Whether a player in the first sample was put where the second has them, on foot or with the

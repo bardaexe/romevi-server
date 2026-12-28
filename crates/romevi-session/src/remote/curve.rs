@@ -10,12 +10,15 @@
 //! places over the time between them) within [`VELOCITY_SLACK`] plus [`VELOCITY_SLACK_SHARE`] of
 //! the chord's speed; otherwise the chord's velocity is used there, so a stale or wrong velocity
 //! (a stop, a teleport, a ragdoll) cannot swing the curve past the samples. A segment longer than
-//! [`LONGEST_CURVE`] is a straight line. Past the newest sample a player is carried on along
+//! [`LONGEST_CURVE`] is a straight line. An entity whose two samples are farther apart than their
+//! speed explains was put there ([`put_there`]): it is not drawn on the way between them, but stays
+//! at the first until the second's time. Past the newest sample a player is carried on along
 //! its velocity, slowing evenly until it stands after [`MAX_EXTRAPOLATION`] (someone who stopped
 //! is not run on past where they stand); an entity at its velocity for as long.
 
 use std::collections::VecDeque;
 
+use super::catch_up::put_there;
 use super::rotation::blend_rotation;
 use super::{MAX_EXTRAPOLATION, MS_PER_SECOND};
 use crate::entity::Body;
@@ -105,12 +108,16 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
     let (a_at, a) = bodies[after - 1];
     let (b_at, b) = bodies[after];
     let t = ((time - a_at) / (b_at - a_at)) as f32;
+    let seconds = seconds(a_at, b_at);
+    if put_there((a.position, a.velocity), (b.position, b.velocity), seconds) {
+        return Some(a);
+    }
     let segment = Segment {
         from: a.position,
         from_velocity: a.velocity,
         to: b.position,
         to_velocity: b.velocity,
-        seconds: seconds(a_at, b_at),
+        seconds,
     };
     Some(Body {
         position: segment.at(t),
