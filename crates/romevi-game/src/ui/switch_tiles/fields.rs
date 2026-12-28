@@ -90,8 +90,10 @@ const RIGHT: Side = Side {
 /// A tile's states: darkened, or as it is. (2 pulses in the colour of damage.)
 const DARK: i32 = 0;
 const PLAIN: i32 = 1;
-/// The mood under a tile that the page leaves as it is: neither good nor bad.
-const NO_MOOD: i32 = 1;
+/// The mood under a tile. The page always shows a face there and has no value for none: with 1 it does
+/// nothing, and the face stays the grim one it starts with. This is the one both of the story's
+/// characters have while nothing weighs on them.
+const CALM_MOOD: i32 = 3;
 
 /// The switch down.
 pub(super) const HIDDEN: [Field; 1] = [field(VISIBLE, Value::Flag(false))];
@@ -114,7 +116,7 @@ impl Side {
         let state = if tile.locked { DARK } else { PLAIN };
         [
             field(self.mission_count, Value::Number(0)),
-            field(self.temperament, Value::Number(NO_MOOD)),
+            field(self.temperament, Value::Number(CALM_MOOD)),
             field(self.cooldown_visible, Value::Flag(false)),
             field(self.dictionary, Value::Key(tile.picture.0)),
             field(self.texture, Value::Name(tile.picture.1)),

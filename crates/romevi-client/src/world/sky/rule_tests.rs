@@ -76,6 +76,21 @@ fn out_over_the_loading_screen_and_down_at_the_new_place() {
 }
 
 #[test]
+fn a_loading_screen_the_game_takes_back_is_asked_for_again_at_once() {
+    let (mut rule, up) = covered();
+    let later = up + Duration::from_secs(10);
+    // The switch ended the script thread that asked for it: no plain cover, the screen again.
+    assert_eq!(rule.step(&IN_THE_SKY, later), [Act::RaiseAgain]);
+    assert_eq!(rule.step(&IN_THE_SKY, later), []);
+    assert_eq!(rule.step(&LOADING, later), []);
+    assert!(rule.covers(&LOADING));
+    // Taken back a second time, and this time it does not come.
+    assert_eq!(rule.step(&IN_THE_SKY, later), [Act::RaiseAgain]);
+    let limit = later + super::rule::SCREEN_LIMIT;
+    assert_eq!(rule.step(&IN_THE_SKY, limit), [Act::Plain]);
+}
+
+#[test]
 fn a_held_spawn_is_waited_for_in_the_sky_with_the_page_shown() {
     let (mut rule, up) = covered();
     assert!(rule.open(up));

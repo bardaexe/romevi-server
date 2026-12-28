@@ -46,6 +46,9 @@ pub(crate) enum Act {
     /// The game's loading screen goes up, or is let go.
     Raise,
     Lower,
+    /// The loading screen went while it was wanted (a switch ends the script thread that asked for it, and
+    /// the game takes back what that thread asked): it is asked for again, without a fade.
+    RaiseAgain,
     /// The loading screen did not come: the plain cover stands in for it.
     Plain,
     /// The camera hears where it goes down.
@@ -83,6 +86,8 @@ pub(crate) struct Rule {
     seen: bool,
     short: bool,
     plain: bool,
+    /// The loading screen was up since it was last asked for.
+    loaded: bool,
     /// The place below is known, and the camera heard of it.
     aimed: Option<bool>,
     /// Since when the way down is wished for.
@@ -99,6 +104,7 @@ impl Rule {
             seen: false,
             short: false,
             plain: false,
+            loaded: false,
             aimed: None,
             landing: None,
             shown: false,
@@ -210,7 +216,12 @@ impl Rule {
             Stage::Down => {}
             Stage::Rising => self.rising(facts, waited, now, &mut acts),
             Stage::Covered => {
-                if !facts.loading && !self.plain && waited >= SCREEN_LIMIT {
+                self.loaded |= facts.loading;
+                if self.loaded && !facts.loading && !self.plain {
+                    self.loaded = false;
+                    acts.push(Act::RaiseAgain);
+                    self.since = Some(now);
+                } else if !facts.loading && !self.plain && waited >= SCREEN_LIMIT {
                     self.plain = true;
                     acts.push(Act::Plain);
                 }
@@ -241,6 +252,7 @@ impl Rule {
         let ended = self.seen && !facts.camera;
         if facts.waits && !self.short || never_began || ended || waited >= limit {
             acts.push(Act::Raise);
+            self.loaded = false;
             self.enter(Stage::Covered, now);
         }
     }

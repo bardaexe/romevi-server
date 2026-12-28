@@ -185,6 +185,12 @@ pub(crate) fn is_held() -> bool {
     sky().taken.held.runs()
 }
 
+/// Whether the picture is a camera's over the sky, the way's or a resource's, or on its way there or back.
+pub(crate) fn is_above() -> bool {
+    let sky = sky();
+    sky.rule.runs() || sky.taken.held.runs()
+}
+
 /// Leaving the server: what its resources held goes back.
 pub(crate) fn leave(game: &Game) {
     let mut sky = sky();

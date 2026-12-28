@@ -19,6 +19,8 @@ const FADE_OWNER: u32 = 0xDB6B_C32C;
 const FADE_KIND: i64 = 21;
 /// How long the loading screen takes to come and to go, in milliseconds.
 const FADE_MS: i64 = 500;
+/// The same where it was up a frame ago: at once, so that nothing of the world shows between.
+const AT_ONCE_MS: i64 = 0;
 
 /// The camera's flags: it stops before it comes down, and hears later where that is.
 const STOPS_IN_THE_SKY: u32 = 0x200;
@@ -85,14 +87,14 @@ pub(super) fn facts(game: &Game) -> Facts {
     }
 }
 
-/// The fade out that brings the game's loading screen with it.
-fn raise() -> (&'static NamedNative, Vec<Value>) {
+/// The fade out that brings the game's loading screen with it, black within `ms`.
+fn raise(ms: i64) -> (&'static NamedNative, Vec<Value>) {
     let with_the_loading_screen = true;
     (
         native!("_INITIATE_SCREEN_FADE_OUT"),
         vec![
             json!(FADE_OWNER),
-            json!(FADE_MS),
+            json!(ms),
             json!(0),
             json!(0),
             json!(0),
@@ -118,7 +120,8 @@ pub(super) fn let_the_screen_go(game: &Game) {
 
 pub(super) fn act(game: &Game, what: Act, to: Option<([f32; 3], f32)>) {
     let (native, args) = match what {
-        Act::Raise => raise(),
+        Act::Raise => raise(FADE_MS),
+        Act::RaiseAgain => raise(AT_ONCE_MS),
         Act::Lower => {
             join::set_cover(Cover::Gone);
             lower()
@@ -152,7 +155,7 @@ mod tests {
     fn the_fade_brings_the_loading_screen_and_is_taken_back_under_its_own_owner() {
         let owner = romevi_game::ui::list_menu::joaat("romevi_switch_cover");
         assert_eq!(owner, FADE_OWNER);
-        for (native, args) in [raise(), lower()] {
+        for (native, args) in [raise(FADE_MS), raise(AT_ONCE_MS), lower()] {
             assert_eq!(args[0], json!(owner));
             assert_eq!(args.last(), Some(&json!(FADE_KIND)));
             let native = romevi_natives::table()
@@ -160,6 +163,6 @@ mod tests {
                 .expect("in the table");
             assert!(romevi_natives::prepare(native, &args).is_ok());
         }
-        assert_eq!(raise().1[5], json!(true));
+        assert_eq!(raise(AT_ONCE_MS).1[5], json!(true));
     }
 }

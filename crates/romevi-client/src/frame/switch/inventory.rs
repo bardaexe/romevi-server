@@ -143,10 +143,12 @@ pub(crate) const PARTS: &[Part] = &[
         leave: |_| {
             crate::platform::shared_world::clear();
             crate::platform::features::clear();
+            crate::platform::sky::clear();
         },
         holds: || {
             crate::platform::features::current().is_some()
                 || crate::platform::shared_world::current().is_some()
+                || crate::platform::sky::holds()
         },
     },
     // The game's wallet keeps what the last server put in it, as after a lost connection: the

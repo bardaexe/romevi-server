@@ -100,7 +100,9 @@ end
 
 [`player.SkyCamera:GetState`](ref:method/PlayerSkyCamera:GetState) is `'down'`, `'rising'`, `'up'`, `'moving'` or
 `'landing'`. From `Rise` until the way down the player is out of the world: nobody sees them, they
-cannot move or be hurt, and their position is not sent. A player in a vehicle is taken out of it.
+cannot move or be hurt, and their position is not sent: [`player:GetPosition`](ref:method/Player:GetPosition) is nil
+meanwhile, so keep a place you need before you call `Rise`. A player in a vehicle is taken out of it. The minimap
+is hidden until they land.
 
 ## Hear what happens
 

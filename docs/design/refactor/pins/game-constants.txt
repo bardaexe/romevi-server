@@ -8911,7 +8911,7 @@ src/ui/switch_tiles/fields.rs: const LEFT: Side = Side { mission_count: 76, temp
 src/ui/switch_tiles/fields.rs: const RIGHT: Side = Side { mission_count: 12, temperament: 16, highlighted: 20, state: 24, cooldown_visible: 56, dictionary: 64, texture: 72, }
 src/ui/switch_tiles/fields.rs: const DARK: i32 = 0
 src/ui/switch_tiles/fields.rs: const PLAIN: i32 = 1
-src/ui/switch_tiles/fields.rs: const NO_MOOD: i32 = 1
+src/ui/switch_tiles/fields.rs: const CALM_MOOD: i32 = 3
 src/ui/switch_tiles/source.rs: 0xC7258F1E
 src/ui/switch_tiles/source.rs: 0x588348A4
 src/ui/switch_tiles/source.rs: 0x112824C0

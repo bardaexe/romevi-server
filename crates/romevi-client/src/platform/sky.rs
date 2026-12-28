@@ -63,6 +63,12 @@ pub(crate) fn clear() {
     };
 }
 
+/// Whether anything of a session is still here: its wish, or that it was told of this game.
+pub(crate) fn holds() -> bool {
+    let mail = mail();
+    mail.wish.is_some() || mail.answered || mail.said.is_some()
+}
+
 /// What came since the last frame.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Taken {

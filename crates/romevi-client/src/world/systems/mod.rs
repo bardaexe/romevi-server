@@ -109,7 +109,8 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
     let features = crate::platform::features::current().filter(|_| free_roam);
     // Outside free roam or a session, the screens' movies, the doors' and the radio's locks are
     // given back.
-    screens::tick(game, features.as_ref(), now);
+    let above = crate::world::sky::is_above();
+    screens::tick(game, features.as_ref(), above, now);
     doors::tick(game, features.is_some(), now);
     radio::tick(game, features.as_ref(), now);
     let Some(features) = features else {
@@ -207,7 +208,7 @@ pub(crate) fn give_back(game: &Game) {
     world_loot::give_back(game);
     doors::give_back(game);
     radio::give_back(game, Instant::now());
-    screens::tick(game, None, Instant::now());
+    screens::tick(game, None, false, Instant::now());
 }
 
 /// Whether a body is still closed to a search, an item hidden, a safe emptied, a story door or the

@@ -9,7 +9,7 @@ use romevi_session::features::{Features, SYSTEMS};
 use serde_json::{Value, json};
 
 use super::screens::{SCREENS, Step, step};
-use super::{SHOWN_SYSTEMS, doors, effects, minimap, shown_values};
+use super::{SHOWN_SYSTEMS, doors, effects, minimap, screens, shown_values};
 
 fn features(systems: &[(&str, bool)]) -> Features {
     let systems: serde_json::Map<String, Value> = systems
@@ -49,6 +49,17 @@ fn a_screen_is_taken_off_while_off_and_given_back_once_on() {
     );
     assert_eq!(step(false, 2), Step::Show);
     assert_eq!(step(false, 0), Step::Nothing, "never touched while on");
+}
+
+#[test]
+fn the_minimap_alone_is_off_while_the_camera_stands_over_the_sky() {
+    let on = features(&[]);
+    assert!(screens::off(Some(&on), "minimap", true));
+    assert!(!screens::off(Some(&on), "game_hud", true));
+    assert!(!screens::off(Some(&on), "minimap", false));
+    assert!(!screens::off(None, "minimap", true), "given back");
+    let without = features(&[("minimap", false)]);
+    assert!(screens::off(Some(&without), "minimap", false));
 }
 
 #[test]

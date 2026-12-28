@@ -19,7 +19,9 @@ use crate::game::Game;
 pub(super) const SCREENS_EVERY: Duration = Duration::from_secs(1);
 
 /// Each system of this step and the movie name it takes off.
-pub(super) const SCREENS: [(&str, &str); 2] = [("game_hud", "hud"), ("minimap", "minimap")];
+pub(super) const SCREENS: [(&str, &str); 2] = [("game_hud", "hud"), (MINIMAP, "minimap")];
+/// The one that is off too while the camera stands over the sky: it would show a place the player is not at.
+const MINIMAP: &str = "minimap";
 
 /// What one check does for a system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +31,12 @@ pub(super) enum Step {
     /// Put the ones kept aside back.
     Show,
     Nothing,
+}
+
+/// Whether `system`'s movies are off: its switch is off, or it is the minimap and the camera stands over
+/// the sky (`above`). On without a server's word.
+pub(super) fn off(features: Option<&Features>, system: &str, above: bool) -> bool {
+    features.is_some_and(|features| !features.system(system) || (above && system == MINIMAP))
 }
 
 /// The step for a system that is `off` (none: no server's word, so on), with `aside` movies
@@ -43,6 +51,8 @@ pub(super) fn step(off: bool, aside: usize) -> Step {
 
 struct Screens {
     at: Option<Instant>,
+    /// The camera stood over the sky at the last check.
+    above: bool,
     /// Per [`SCREENS`] entry: the movies kept aside, and the last failure logged.
     aside: [Vec<Aside>; SCREENS.len()],
     failed: [Option<Missing>; SCREENS.len()],
@@ -52,20 +62,24 @@ struct Screens {
 
 static STATE: Mutex<Screens> = Mutex::new(Screens {
     at: None,
+    above: false,
     aside: [Vec::new(), Vec::new()],
     failed: [None; SCREENS.len()],
     seen: Vec::new(),
 });
 
 /// Once a frame: every [`SCREENS_EVERY`], each movie as its system says. `features`: none
-/// outside free roam or a session, where every movie is given back.
-pub(super) fn tick(game: &Game, features: Option<&Features>, now: Instant) {
+/// outside free roam or a session, where every movie is given back. `above`: the camera stands over the
+/// sky, or is on its way; a change of it is seen to at once.
+pub(super) fn tick(game: &Game, features: Option<&Features>, above: bool, now: Instant) {
     let Ok(mut state) = STATE.lock() else {
         return;
     };
-    if state
-        .at
-        .is_some_and(|at| now.saturating_duration_since(at) < SCREENS_EVERY)
+    let turned = std::mem::replace(&mut state.above, above) != above;
+    if !turned
+        && state
+            .at
+            .is_some_and(|at| now.saturating_duration_since(at) < SCREENS_EVERY)
     {
         return;
     }
@@ -78,14 +92,16 @@ pub(super) fn tick(game: &Game, features: Option<&Features>, now: Instant) {
         log_names(game, &mut state);
     }
     for (index, (system, movie)) in SCREENS.into_iter().enumerate() {
-        let off = features.is_some_and(|features| !features.system(system));
-        let outcome = match step(off, state.aside[index].len()) {
+        let outcome = match step(off(features, system, above), state.aside[index].len()) {
             Step::Nothing => continue,
             // SAFETY: the systems' step runs once a frame on the game's main thread, inside the
             // framework's script scope (`frame/schedule.rs`).
             Step::Hide => unsafe { screens::hide(game.image(), movie) }.map(|taken| {
                 if !taken.is_empty() {
-                    tracing::info!("systems: screens: {movie} taken off ({system} off)");
+                    tracing::info!(
+                        "systems: screens: {movie} taken off ({})",
+                        if above { "over the sky" } else { "system off" }
+                    );
                 }
                 state.aside[index].extend(taken);
             }),
@@ -114,7 +130,7 @@ pub(super) fn leave(game: &Game, now: Instant) {
     if let Ok(mut state) = STATE.lock() {
         state.at = None;
     }
-    tick(game, None, now);
+    tick(game, None, false, now);
 }
 
 /// Whether a movie is still kept off the screen.
