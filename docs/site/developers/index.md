@@ -102,3 +102,6 @@ reference.
 3. [The manifest](manifest.md) and [server scripts](server-scripts.md).
 4. [Threads and timers](threads-and-timers.md): waiting, repeating and promises.
 5. [Players](players.md), then the rest of the shared world.
+
+You have resources for another multiplayer platform? [Porting from another
+platform](porting-overview.md) has a guide for each.

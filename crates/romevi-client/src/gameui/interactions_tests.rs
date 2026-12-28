@@ -44,7 +44,7 @@ impl Fake {
     }
 
     /// The button that says `words`: its number.
-    fn button(&self, words: &str) -> i32 {
+    fn handle_of(&self, words: &str) -> i32 {
         let found = self.lines.iter().find(|(_, line)| line.words == words);
         *found
             .unwrap_or_else(|| panic!("no {words} in {:?}", self.words()))
@@ -334,7 +334,7 @@ fn showing(on: u32, options: Vec<Offer>) -> (Fake, Interactions, Instant) {
 
 /// Press the button that says `words` and let it go: what is reported.
 fn tap(fake: &mut Fake, ui: &mut Interactions, words: &str, now: Instant) -> Vec<Used> {
-    let button = fake.button(words);
+    let button = fake.handle_of(words);
     fake.down.insert(button);
     let used = ui.step(fake, at(0.0), now, false);
     fake.down.clear();
@@ -388,7 +388,7 @@ fn more_than_the_buttons_turn_pages() {
 #[test]
 fn a_button_held_while_its_option_changes_does_not_use_the_new_one() {
     let (mut fake, mut ui, now) = showing(PERSON, six()[..2].to_vec());
-    let button = fake.button("Two");
+    let button = fake.handle_of("Two");
     fake.down.insert(button);
     give(
         &mut ui,
@@ -397,7 +397,7 @@ fn a_button_held_while_its_option_changes_does_not_use_the_new_one() {
     );
     assert!(ui.step(&mut fake, at(0.0), now, false).is_empty());
     assert!(ui.step(&mut fake, at(0.0), now, false).is_empty());
-    assert_eq!(fake.button("Three"), button);
+    assert_eq!(fake.handle_of("Three"), button);
     fake.down.clear();
     ui.step(&mut fake, at(0.0), now, false);
     assert_eq!(tap(&mut fake, &mut ui, "Three", now), chosen(3));
@@ -406,13 +406,13 @@ fn a_button_held_while_its_option_changes_does_not_use_the_new_one() {
 #[test]
 fn options_come_and_go_without_the_group_being_made_again() {
     let (mut fake, mut ui, now) = showing(PERSON, six()[..3].to_vec());
-    let two = fake.button("Two");
+    let two = fake.handle_of("Two");
     give(&mut ui, (1, PERSON), vec![offer(2, "Two")]);
     ui.step(&mut fake, at(0.0), now, false);
     assert_eq!(fake.words(), ["Two"]);
     give(&mut ui, (1, PERSON), six()[..3].to_vec());
     ui.step(&mut fake, at(0.0), now, false);
-    assert_eq!((fake.button("Two"), fake.made), (two, 1));
+    assert_eq!((fake.handle_of("Two"), fake.made), (two, 1));
     assert_eq!(fake.words().len(), 3);
 }
 

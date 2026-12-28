@@ -4,7 +4,7 @@
 //! Every player's switcher against a world of its own: what the games are sent, and which of
 //! their words count.
 
-use super::super::view::EntityView;
+use super::super::view::{EntityView, Nearby};
 use super::*;
 
 /// The players connected, and whether each is spawned and alive.
@@ -24,6 +24,9 @@ impl View for World {
     }
     fn entity(&self, _id: u32) -> Option<EntityView> {
         None
+    }
+    fn near(&self, _at: [f32; 3], _radius: f32, _bucket: u32) -> Vec<Nearby> {
+        Vec::new()
     }
     fn players(&self) -> Vec<u64> {
         self.0.keys().copied().collect()

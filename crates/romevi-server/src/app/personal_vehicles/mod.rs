@@ -87,7 +87,7 @@ impl PersonalVehicles {
 
     /// Writes vehicle `id` down, when it is one that is kept.
     fn save(&self, id: u64) {
-        let record = self.book().to_save(id);
+        let record = self.book().save_now(id);
         if let Some(record) = record {
             self.store.save(id, &record, wall_clock());
         }

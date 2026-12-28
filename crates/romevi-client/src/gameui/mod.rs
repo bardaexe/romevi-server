@@ -42,6 +42,7 @@ use crate::world::registry;
 use interactions::{Backend, Group, Handle, Interactions, Line, Located, Near, Spot, Style};
 use menu::{Menus, Owner, Screen};
 use runner::{Button, Shown};
+pub(crate) use switcher::key_held;
 
 /// The developer switch that shows every interaction at a place as a button prompt.
 pub const POSITION_PROMPTS: &str = "ROMEVI_UI_POSITION_PROMPTS";
