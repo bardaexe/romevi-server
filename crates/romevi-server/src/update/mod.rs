@@ -9,7 +9,8 @@
 //! server set to `sv_updatechannel dev` says so once and follows Release.
 //!
 //! Every server installs newer builds; there is no setting against it. A server looks at that list
-//! at start and every few hours ([`Updater`]), downloads a newer build whose signature is ROME
+//! when it starts, and only then ([`Updater`]; again every half hour until one look and its
+//! download have succeeded), downloads a newer build whose signature is ROME
 //! VI's (`signature`), checks it against the SHA-256 the portal lists and against the package's
 //! own `manifest.json`, and unpacks it into `updates/staged` beside the program ([`stage()`]). The
 //! new program is then asked whether it can read this server's files ([`Fits`]); if it cannot, the

@@ -12,6 +12,8 @@ pub(crate) enum Source {
     Codeberg(String),
     /// A repository on GitHub whose `mod.json` (Keystone's form) names the file and its hash.
     Keystone(String),
+    /// An entry of PortWatch's list, which names a repository.
+    PortWatch(String),
     /// `owner/slug` at Vice Mods.
     ViceMods(String),
     /// A file in the server's own folder.
@@ -36,15 +38,24 @@ fn repository(path: &str, most: usize) -> Option<String> {
     ((2..=most).contains(&parts.len()) && parts.iter().all(plain)).then(|| parts.join("/"))
 }
 
+/// The entry `id` of PortWatch's list.
+fn listed(id: &str) -> Option<Source> {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte);
+    let fine = !id.is_empty() && id.len() <= MAX_PART && id.bytes().all(plain);
+    fine.then(|| Source::PortWatch(id.to_owned()))
+}
+
 impl Source {
-    /// The source `text` names.
+    /// The source `text` names: `place:owner/name`, or the address of a page.
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let text = text.trim();
-        if text == "own" {
-            return Ok(Self::Own);
+        if let Some(source) = Self::of_page(text) {
+            return Ok(source);
         }
         let of = |path: &str, most: usize| {
-            repository(path, most).ok_or_else(|| format!("{path:?} is not owner/name"))
+            repository(path, most).ok_or_else(|| {
+                format!("{path:?} is not owner/name; write it such as github:someone/benches")
+            })
         };
         match text.split_once(':') {
             Some(("github", path)) => of(path, 2).map(Self::GitHub),
@@ -52,8 +63,10 @@ impl Source {
             Some(("codeberg", path)) => of(path, 2).map(Self::Codeberg),
             Some(("keystone", path)) => of(path, 2).map(Self::Keystone),
             Some(("vicemods", path)) => of(path, 2).map(Self::ViceMods),
+            Some(("portwatch", id)) => listed(id)
+                .ok_or_else(|| format!("{id:?} is not the id of a mod in PortWatch's list")),
             _ => Err(
-                "a source is github:owner/name, gitlab:, codeberg:, keystone:, vicemods: or own"
+                "a source is github:owner/name, gitlab:owner/name, codeberg:owner/name, keystone:owner/name, portwatch:id, vicemods:owner/name, or the address of its page there; a file of your own has path and no source"
                     .to_owned(),
             ),
         }
@@ -79,12 +92,22 @@ impl Source {
                 let path = path.strip_prefix("mods/").unwrap_or(path);
                 repository(path, 2).map(Self::ViceMods)
             }
+            "portwatch-vi.xyz" => listed(path.strip_prefix("mods/")?.trim_end_matches('/')),
             "codeberg.org" => two().map(Self::Codeberg),
             "gitlab.com" => {
                 let project = path.split("/-/").next().unwrap_or(path);
                 repository(project.trim_end_matches(".git"), MAX_PARTS).map(Self::GitLab)
             }
             _ => None,
+        }
+    }
+
+    /// Where it really comes from: PortWatch's list leads to a repository, whose `page` is known
+    /// once it was looked up.
+    pub(crate) fn origin(&self, page: &str) -> Self {
+        match self {
+            Self::PortWatch(_) => Self::of_page(page).unwrap_or_else(|| self.clone()),
+            other => other.clone(),
         }
     }
 
@@ -95,6 +118,7 @@ impl Source {
             Self::GitLab(_) => "gitlab",
             Self::Codeberg(_) => "codeberg",
             Self::ViceMods(_) => romevi_mods::blocked::VICE_MODS,
+            Self::PortWatch(_) => "portwatch",
             Self::Own => "own",
         }
     }
@@ -106,6 +130,7 @@ impl Source {
             | Self::GitLab(path)
             | Self::Codeberg(path)
             | Self::Keystone(path)
+            | Self::PortWatch(path)
             | Self::ViceMods(path) => path,
             Self::Own => "",
         }

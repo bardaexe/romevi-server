@@ -55,11 +55,6 @@ impl Keeper {
         self.list.as_ref()
     }
 
-    #[cfg(test)]
-    pub(super) fn put(&mut self, list: Blocked) {
-        self.list = Some(list);
-    }
-
     /// Ask the portal at `now`. Whatever goes wrong, the list there is stays.
     pub(crate) fn refresh(&mut self, web: &dyn Web, now: u64) -> anyhow::Result<()> {
         let bytes = web.read(&self.address, MAX_LIST)?;

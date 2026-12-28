@@ -57,6 +57,7 @@ pub(crate) fn find(
         Source::GitLab(path) => gitlab(web, path, version, file),
         Source::Keystone(path) => keystone(web, path, version),
         Source::ViceMods(path) => vicemods(web, path, version),
+        Source::PortWatch(id) => find(web, &portwatch(web, id)?, version, file),
         Source::Own => bail!("the server's own file has no other versions"),
     }
 }
@@ -111,26 +112,51 @@ pub(crate) fn plain(tag: &str) -> String {
     if numbered { rest } else { tag }.to_owned()
 }
 
+/// A release that does not have the file meant.
+#[derive(Debug)]
+pub(crate) struct NoFile {
+    pub version: String,
+    pub why: String,
+}
+
+impl std::fmt::Display for NoFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "version {} {}", self.version, self.why)
+    }
+}
+
+impl std::error::Error for NoFile {}
+
 /// The place among `names` of the file meant: the one `file` names, else the only one that can be
 /// a mod.
-fn pick(names: &[String], file: Option<&str>, tag: &str) -> anyhow::Result<usize> {
+fn pick(names: &[String], file: Option<&str>, tag: &str) -> Result<usize, NoFile> {
+    let version = plain(tag);
+    let without = |why: String| NoFile {
+        version: version.clone(),
+        why,
+    };
     if let Some(file) = file {
-        let as_plain = file.replace(VERSION, &plain(tag));
+        let as_plain = file.replace(VERSION, &version);
         let as_tag = file.replace(VERSION, tag);
-        return names
+        let place = names
             .iter()
-            .position(|name| *name == as_plain || *name == as_tag)
-            .with_context(|| format!("release {tag} has no file {as_plain}"));
+            .position(|name| *name == as_plain || *name == as_tag);
+        return place.ok_or_else(|| {
+            without(format!(
+                "has no file {as_plain}; it has {}. In file, write {VERSION} where a name has the version",
+                names.join(", ")
+            ))
+        });
     }
     let can_be = |name: &String| !BESIDE.iter().any(|end| name.to_lowercase().ends_with(end));
     let mut mods = (0..names.len()).filter(|at| can_be(&names[*at]));
     match (mods.next(), mods.next()) {
         (Some(only), None) => Ok(only),
-        (None, _) => bail!("release {tag} has no file that can be a mod"),
-        _ => bail!(
-            "release {tag} has several files: name one in file ({})",
+        (None, _) => Err(without("has no file that can be a mod".to_owned())),
+        _ => Err(without(format!(
+            "has several files: write which one, file = \"...\", one of {}",
             names.join(", ")
-        ),
+        ))),
     }
 }
 
@@ -303,7 +329,9 @@ fn vicemods(web: &dyn Web, path: &str, version: Option<&str>) -> anyhow::Result<
     let file = file.or(files.first()).context("this version has no file")?;
     let sha256 = text(&file["sha256"]).to_lowercase();
     if !is_sha256(&sha256) {
-        bail!("Vice Mods does not tell its SHA-256: write it in sha256 yourself");
+        bail!(
+            "Vice Mods does not tell its SHA-256: take it from another place, or put its file in path"
+        );
     }
     let author = &one["author"];
     let said = [&release["version"], &one["latestVersion"]["version"]].map(text);
@@ -329,7 +357,7 @@ fn vicemods(web: &dyn Web, path: &str, version: Option<&str>) -> anyhow::Result<
 }
 
 /// The repository of mod `id` in PortWatch's list.
-pub(crate) fn portwatch(web: &dyn Web, id: &str) -> anyhow::Result<Source> {
+fn portwatch(web: &dyn Web, id: &str) -> anyhow::Result<Source> {
     let list = json(web, "https://portwatch-vi.xyz/data/mods.json")?;
     let mods = list["mods"]
         .as_array()
@@ -337,8 +365,16 @@ pub(crate) fn portwatch(web: &dyn Web, id: &str) -> anyhow::Result<Source> {
         .unwrap_or_default();
     let one = mods.iter().find(|one| one["id"] == id);
     let repository = text(&one.with_context(|| format!("PortWatch lists no {id}"))?["repo"]);
-    Source::of_page(&repository)
-        .or_else(|| Source::parse(&format!("github:{repository}")).ok())
+    let source = Source::of_page(&repository)
+        .or_else(|| Source::parse(&format!("github:{repository}")).ok());
+    let git = |source: &Source| {
+        matches!(
+            source,
+            Source::GitHub(_) | Source::GitLab(_) | Source::Codeberg(_)
+        )
+    };
+    source
+        .filter(git)
         .context("PortWatch names no repository for it")
 }
 

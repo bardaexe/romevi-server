@@ -11,22 +11,27 @@ use std::{
 use crate::Server;
 use crate::update::{Step, Updater};
 
-/// How often the updater's worker takes a step: a check is due only every few hours, but a
-/// staged build waits at most this long for the server to empty.
+/// How often the updater's worker takes a step: a staged build waits at most this long for the
+/// server to empty.
 const UPDATE_STEP_EVERY: Duration = Duration::from_secs(60);
 
 /// Restarts the server into the staged build of this number; never returns.
 pub type Restart = Arc<dyn Fn(u64) + Send + Sync>;
 
 impl Server {
-    /// Runs `updater` on a thread of its own until this server is dropped: its first step (the
-    /// check at start) at once, then one a minute. When a step says to restart, `restart` is
-    /// called.
-    pub fn keep_updated(&self, mut updater: Updater, restart: Restart) -> std::io::Result<()> {
+    /// Runs the updater that `updater` gives on a thread of its own until this server is dropped:
+    /// its first step at once, then one a minute. `updater` may wait there for the look that began
+    /// with the start. When a step says to restart, `restart` is called.
+    pub fn keep_updated(
+        &self,
+        updater: impl FnOnce() -> Updater + Send + 'static,
+        restart: Restart,
+    ) -> std::io::Result<()> {
         let weak = Arc::downgrade(&self.shared);
         thread::Builder::new()
             .name("romevi-update".into())
             .spawn(move || {
+                let mut updater = updater();
                 loop {
                     let Some(shared) = weak.upgrade() else { break };
                     let present = Some(shared.present());

@@ -498,8 +498,8 @@ max_screen_kbps = 1500
 # --- Updates ----------------------------------------------------------------------------
 
 [updates]
-# The server installs newer builds by itself: it looks for one at start and every six hours,
-# downloads and checks it, and goes back to the build before if the new one does not start. Your
+# The server installs newer builds by itself: it looks for one when it starts (a running
+# server gets a newer build after its next restart), downloads and checks it, and goes back to the build before if the new one does not start. Your
 # .toml files, resources and db are never touched. In Docker, pull the new image instead.
 # Which builds count: "release" or "dev".
 channel = "release"

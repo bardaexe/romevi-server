@@ -138,10 +138,8 @@ pub(crate) struct Hub {
     pub(crate) blobs: std::sync::RwLock<Arc<BTreeMap<String, Arc<Vec<u8>>>>>,
     /// What the server wants of players, for their launchers to ask before a join.
     pub(crate) wishes: std::sync::RwLock<Arc<crate::world::wishes::Told>>,
-    /// The server's mods (`crate::mods`): the set players join with, and what waits.
+    /// The server's mods (`crate::mods`): the set players join with.
     pub(crate) mods: crate::mods::Board,
-    /// Who looks after them: the owner's commands and the worker take turns.
-    pub(crate) mods_office: Mutex<Option<crate::app::mods::Office>>,
     /// The running resources' streamed assets: what `ASSETS` and `ASSET` serve.
     pub(crate) streamed: std::sync::RwLock<Arc<resources::assets::Published>>,
     /// What each player's game last said about the assets.

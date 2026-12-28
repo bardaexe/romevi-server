@@ -1,12 +1,16 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The updater's steps: a check of the newest build when one is due, then what the owner's
+//! The updater's steps: a look for the newest build once at start, then what the owner's
 //! settings say to do with a newer one. The time and the player count are given, so the steps
 //! run the same in the tests as in the server.
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -17,13 +21,9 @@ use super::release::{Newest, Release, ReleaseSource};
 use super::stage::{in_place, stage, staged_in, staged_program};
 use super::trial;
 
-/// How often the newest build is looked for after the check at start.
-pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
-/// How soon it is looked for again after the portal did not answer, a download failed, or the new
-/// build could not read this server's files.
+/// How soon the newest build is looked for again after the portal did not answer or a download
+/// failed, and a staged one is asked again whether it can read this server's files.
 pub const RETRY_EVERY: Duration = Duration::from_secs(30 * 60);
-/// How often the log says again that a checked build waits for players to leave or for a restart.
-const REMIND_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// What the server does after a step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,18 +53,20 @@ pub struct Updater {
     /// When this build has run long enough for its trial to be over; none when it has none.
     trial_ends: Option<Instant>,
     trial: bool,
-    /// When the next check is due; the first step checks.
-    next_check: Option<Instant>,
+    /// The look of this start has succeeded: a running server looks no more.
+    looked: bool,
+    /// No look before this: the one before failed.
+    look_again: Option<Instant>,
+    /// A newer build is being downloaded.
+    downloading: Arc<AtomicBool>,
     /// The build ready to take over.
     staged: Option<u64>,
     /// No restart before this: the new build could not read this server's files.
     not_before: Option<Instant>,
-    /// When the log says again that a build waits.
-    remind_at: Option<Instant>,
     /// The last thing said of a build, so it is said once.
     told: Option<String>,
-    /// The portal refused Dev to this server at the last check, which the log said; it follows
-    /// release until a check finds the key's owner is a developer.
+    /// The portal refused Dev to this server at the last look, which the log said; it follows
+    /// release until a look finds the key's owner is a developer.
     dev_refused: bool,
 }
 
@@ -77,26 +79,24 @@ impl Updater {
             options,
             server,
             trial_ends: None,
-            next_check: None,
+            looked: false,
+            look_again: None,
+            downloading: Arc::default(),
             staged: None,
             not_before: None,
-            remind_at: None,
             told: None,
             dev_refused: false,
         }
     }
 
-    /// One step at `now`: a check when one is due, then a restart into a staged build when the
-    /// owner allows it and `present`, who plays or is joining (none when unknown), is zero.
+    /// One step at `now`: the look of this start until it has succeeded once, then a restart into
+    /// a staged build when the owner allows it and `present`, who plays or is joining (none when
+    /// unknown), is zero.
     pub fn tick(&mut self, now: Instant, present: Option<usize>) -> Step {
         self.end_trial(now);
-        if self.next_check.is_none_or(|due| now >= due) {
-            let every = if self.check(now) {
-                CHECK_EVERY
-            } else {
-                RETRY_EVERY
-            };
-            self.next_check = Some(now + every);
+        if !self.looked && self.look_again.is_none_or(|due| now >= due) {
+            self.looked = self.check(now);
+            self.look_again = Some(now + RETRY_EVERY);
         }
         let Some(build) = self.staged else {
             return Step::Wait;
@@ -106,8 +106,12 @@ impl Updater {
         if may && self.not_before.is_none_or(|time| now >= time) && self.reads_our_files(now) {
             return Step::Restart(build);
         }
-        self.remind(build, now);
         Step::Wait
+    }
+
+    /// Set while a newer build is being downloaded: a start waits a little longer for one.
+    pub fn downloading(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.downloading)
     }
 
     /// The build that is ready to take over, if any.
@@ -238,15 +242,17 @@ impl Updater {
     /// Downloads, checks and stages `release`; false when that failed.
     fn install(&mut self, release: &Release, this: u64, now: Instant) -> bool {
         let build = release.build;
-        if let Err(error) = self.fetch(release, this) {
+        let fetched = self.fetch(release, this);
+        self.downloading.store(false, Ordering::Release);
+        if let Err(error) = fetched {
             warn!("update", "build {build} could not be staged: {error:#}");
             return false;
         }
         self.staged = Some(build);
         self.not_before = None;
-        self.remind_at = Some(now + REMIND_EVERY);
         if !self.reads_our_files(now) {
-            return false;
+            // It is here: only its reading is tried again, at each restart that could be.
+            return true;
         }
         info!(
             "update",
@@ -268,6 +274,7 @@ impl Updater {
             "update",
             "build {build} is out (this is build {this}); downloading it"
         );
+        self.downloading.store(true, Ordering::Release);
         let zip = self.source.download(release)?;
         stage(folder, release, &zip)
     }
@@ -293,18 +300,6 @@ impl Updater {
             "as soon as nobody plays or joins, or at the next start"
         } else {
             "at the next start"
-        }
-    }
-
-    /// Says once a day that a build still waits.
-    fn remind(&mut self, build: u64, now: Instant) {
-        if self.remind_at.is_some_and(|time| now >= time) {
-            self.remind_at = Some(now + REMIND_EVERY);
-            info!(
-                "update",
-                "build {build} still waits: it takes over {}",
-                self.when()
-            );
         }
     }
 

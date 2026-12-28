@@ -2,270 +2,312 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! `mods.toml`: the mods this server's owner chose, one `[mod.<id>]` table each. Only this file
-//! names mods; no resource can add one.
+//! names mods; no command and no resource can add one.
 
 use std::path::Path;
 
-use anyhow::{Context, bail};
-use romevi_mods::listing::{Deliver, MAX_MODS, clean, valid_id};
-use romevi_mods::{is_sha256, judge::names};
-use toml::de::{DeTable, DeValue};
+use romevi_mods::judge::names;
+use romevi_mods::listing::{Deliver, MAX_MODS, valid_id};
+use toml::Spanned;
+use toml::de::{DeString, DeTable, DeValue};
 
+use super::keys::{KEYS, MAX_TEXT, SERVER, TABLE, Takes, key};
 use super::places::plain;
 use super::source::Source;
 use super::web::file_address;
+use crate::config::{Document, Problems, closest};
 
 /// The owner's file, beside server.toml.
 pub(crate) use crate::config::MODS_FILE as FILE;
-const MAX_FILE: u64 = 256 * 1024;
-const MAX_TEXT: usize = 300;
-/// What `rights` may say: the owner made the mod, or its creator allowed them to pass it on.
-const RIGHTS: [&str; 2] = ["own", "permission"];
 
 /// One mod as its owner wrote it down.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Wanted {
     pub id: String,
+    /// The line of its `[mod.<id>]`.
+    pub line: usize,
     pub source: Source,
-    /// The version that counts whatever the lock file says.
+    /// Exactly this one; none: the one the lock file has, else the newest.
     pub version: Option<String>,
     /// Which file of a release, `{version}` standing for its version.
     pub file: Option<String>,
-    /// A copy in the server's folder: the file itself of `own`, a second place else.
+    /// A copy in the server's folder: the file itself of the owner's own mod.
     pub path: Option<String>,
-    pub sha256: Option<String>,
-    pub name: Option<String>,
-    pub creator: Option<String>,
-    pub license: Option<String>,
     /// The owner says that they may pass it on.
-    pub rights: bool,
+    pub permission: bool,
     pub deliver: Option<Deliver>,
-    /// Another address players may fetch it from, or `server`.
+    /// Another address players may fetch it from, or [`SERVER`].
     pub second: Option<String>,
     pub entry: Vec<String>,
     /// Mods its manifest needs that this server does without.
     pub without: Vec<String>,
-    pub order: i64,
 }
 
-impl Wanted {
-    /// A mod with nothing said but where it comes from.
-    pub(crate) fn new(id: &str, source: Source) -> Self {
-        Self {
-            id: id.to_owned(),
-            source,
+/// The mods of `folder`'s [`FILE`], in its order; none without the file.
+pub(crate) fn read(folder: &Path) -> anyhow::Result<Vec<Wanted>> {
+    let path = folder.join(FILE);
+    if !path.try_exists().unwrap_or(true) {
+        return Ok(Vec::new());
+    }
+    let document = Document::read(&path, FILE);
+    of(&document.map_err(|why| anyhow::anyhow!("{FILE}: {why}"))?)
+}
+
+/// The mods `text` names, in its order.
+pub(crate) fn parse(text: &str) -> anyhow::Result<Vec<Wanted>> {
+    of(&Document::of(FILE, text))
+}
+
+fn of(document: &Document) -> anyhow::Result<Vec<Wanted>> {
+    let mut problems = Problems::default();
+    let root = match document.parse() {
+        Ok(root) => root,
+        Err(errors) => {
+            for (spot, why) in &errors {
+                problems.add(spot, why);
+            }
+            return Err(problems.into());
+        }
+    };
+    let mut mods = Vec::new();
+    for (name, value) in by_place(root.get_ref()) {
+        let at = name.span().start;
+        let spot = document.spot(at);
+        let tables = match value.get_ref() {
+            DeValue::Table(tables) if name.get_ref() == TABLE => tables,
+            DeValue::Table(_) => {
+                problems.add(
+                    &spot,
+                    format!("there is no table [{}]; write [mod.benches], with a name of yours for benches", name.get_ref()),
+                );
+                continue;
+            }
+            _ => {
+                problems.add(
+                    &spot,
+                    format!(
+                        "{} belongs to a mod: write it below its [mod.benches] line",
+                        name.get_ref()
+                    ),
+                );
+                continue;
+            }
+        };
+        for (id, one) in by_place(tables) {
+            let at = id.span().start;
+            let mut reading = Reading {
+                document,
+                problems: &mut problems,
+                id: id.get_ref(),
+                at,
+            };
+            if let Some(wanted) = reading.one(one.get_ref()) {
+                mods.push(wanted);
+            }
+        }
+    }
+    if mods.len() > MAX_MODS {
+        problems.add(
+            &document.whole(),
+            format!("{} mods; a server has at most {MAX_MODS}", mods.len()),
+        );
+    }
+    if !problems.is_empty() {
+        return Err(problems.into());
+    }
+    Ok(mods)
+}
+
+type Entry<'a, 'text> = (&'a Spanned<DeString<'text>>, &'a Spanned<DeValue<'text>>);
+
+/// The entries of `table` as the file has them.
+fn by_place<'a, 'text>(table: &'a DeTable<'text>) -> Vec<Entry<'a, 'text>> {
+    let mut entries: Vec<_> = table.iter().collect();
+    entries.sort_by_key(|(name, _)| name.span().start);
+    entries
+}
+
+/// One mod being read, and where what is wrong with it goes.
+struct Reading<'a> {
+    document: &'a Document,
+    problems: &'a mut Problems,
+    id: &'a str,
+    /// Where its name is.
+    at: usize,
+}
+
+impl Reading<'_> {
+    fn wrong(&mut self, at: usize, why: impl std::fmt::Display) {
+        let line = format!("[mod.{}]: {why}", self.id);
+        self.problems.add(&self.document.spot(at), line);
+    }
+
+    /// The mod of table `value`; none when something is wrong with it.
+    fn one(&mut self, value: &DeValue<'_>) -> Option<Wanted> {
+        if !valid_id(self.id) {
+            self.wrong(
+                self.at,
+                "a mod's name has small letters, digits, - and _, at most 48, such as [mod.benches]",
+            );
+            return None;
+        }
+        let DeValue::Table(table) = value else {
+            let why = format!("write it as a table: [mod.{}], and its keys below", self.id);
+            self.wrong(self.at, why);
+            return None;
+        };
+        let mut wanted = Wanted {
+            id: self.id.to_owned(),
+            line: self.document.spot(self.at).at.map_or(1, |(line, _)| line),
+            source: Source::Own,
             version: None,
             file: None,
             path: None,
-            sha256: None,
-            name: None,
-            creator: None,
-            license: None,
-            rights: false,
+            permission: false,
             deliver: None,
             second: None,
             entry: Vec::new(),
             without: Vec::new(),
-            order: 0,
-        }
-    }
-}
-
-/// The mods of `folder`'s [`FILE`], in the order they load; none without the file.
-pub(crate) fn read(folder: &Path) -> anyhow::Result<Vec<Wanted>> {
-    let path = folder.join(FILE);
-    let length = match std::fs::metadata(&path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        other => other.with_context(|| format!("reading {FILE}"))?.len(),
-    };
-    if length > MAX_FILE {
-        bail!("{FILE} is over {} KiB", MAX_FILE / 1024);
-    }
-    let text = std::fs::read_to_string(&path).with_context(|| format!("reading {FILE}"))?;
-    parse(&text)
-}
-
-/// The mods `text` names, in the order they load.
-pub(crate) fn parse(text: &str) -> anyhow::Result<Vec<Wanted>> {
-    let line = |at: usize| text[..at.min(text.len())].matches('\n').count() + 1;
-    let (root, errors) = DeTable::parse_recoverable(text);
-    if let Some(error) = errors.first() {
-        let at = error.span().map_or(1, |span| line(span.start));
-        bail!("{FILE}:{at}: {}", error.message());
-    }
-    let mut mods = Vec::new();
-    for (key, value) in root.get_ref() {
-        let at = line(key.span().start);
-        let DeValue::Table(tables) = value.get_ref() else {
-            bail!("{FILE}:{at}: every mod is a table of its own: [mod.benches]");
         };
-        if key.get_ref() != "mod" {
-            bail!("{FILE}:{at}: only [mod.<id>] tables belong here");
-        }
-        for (id, one) in tables {
-            let at = line(id.span().start);
-            let read = one_mod(id.get_ref(), one.get_ref());
-            mods.push(read.map_err(|why| anyhow::anyhow!("{FILE}:{at}: {}: {why}", id.get_ref()))?);
-        }
-    }
-    if mods.len() > MAX_MODS {
-        bail!("{FILE}: a server has at most {MAX_MODS} mods");
-    }
-    mods.sort_by(|a: &Wanted, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
-    Ok(mods)
-}
-
-fn string(value: &DeValue<'_>) -> Result<String, String> {
-    match value {
-        DeValue::String(text) if text.chars().count() <= MAX_TEXT && !text.trim().is_empty() => {
-            Ok(text.trim().to_owned())
-        }
-        _ => Err("text in quotes, at most 300 characters".to_owned()),
-    }
-}
-
-fn strings(value: &DeValue<'_>) -> Result<Vec<String>, String> {
-    match value {
-        DeValue::Array(items) => items.iter().map(|item| string(item.get_ref())).collect(),
-        other => string(other).map(|one| vec![one]),
-    }
-}
-
-/// The table of mod `id`.
-fn one_mod(id: &str, value: &DeValue<'_>) -> Result<Wanted, String> {
-    if !valid_id(id) {
-        return Err("an id is small letters, digits, - and _, at most 48".to_owned());
-    }
-    let DeValue::Table(table) = value else {
-        return Err("a mod is a table".to_owned());
-    };
-    let mut wanted = Wanted::new(id, Source::Own);
-    let mut source = None;
-    for (key, value) in table {
-        let value = value.get_ref();
-        let key: &str = key.get_ref();
-        if key == "source" {
-            source = Some(string(value).and_then(|text| Source::parse(&text)));
-        } else {
-            one_key(&mut wanted, key, value).map_err(|why| format!("{key}: {why}"))?;
-        }
-    }
-    wanted.source = source.ok_or("it has no source")??;
-    if wanted.source == Source::Own && wanted.path.is_none() {
-        return Err("source = \"own\" needs path, a file in the server's folder".to_owned());
-    }
-    Ok(wanted)
-}
-
-fn one_key(wanted: &mut Wanted, key: &str, value: &DeValue<'_>) -> Result<(), String> {
-    let shown = |text: String| clean(&text, MAX_TEXT);
-    match key {
-        "version" => wanted.version = Some(plain(&string(value)?)),
-        "file" => wanted.file = Some(string(value)?),
-        "path" => wanted.path = Some(own_path(&string(value)?)?),
-        "sha256" => {
-            let hash = string(value)?.to_ascii_lowercase();
-            if !is_sha256(&hash) {
-                return Err("a SHA-256 has 64 hex digits".to_owned());
+        let mut good = true;
+        for (name, value) in by_place(table) {
+            let set = self::set(&mut wanted, name.get_ref(), value.get_ref());
+            if let Err(why) = set {
+                self.wrong(name.span().start, why);
+                good = false;
             }
-            wanted.sha256 = Some(hash);
         }
-        "name" => wanted.name = Some(shown(string(value)?)),
-        "creator" => wanted.creator = Some(shown(string(value)?)),
-        "license" => wanted.license = Some(shown(string(value)?)),
-        "rights" => {
-            if !RIGHTS.contains(&string(value)?.as_str()) {
-                return Err(
-                    "\"own\" (you made it) or \"permission\" (its creator allowed it)".into(),
-                );
-            }
-            wanted.rights = true;
+        if !good {
+            return None;
         }
-        "deliver" => {
-            wanted.deliver = Some(match string(value)?.as_str() {
-                "server" => Deliver::Server,
-                "source" => Deliver::Source,
-                _ => return Err("\"server\" or \"source\"".to_owned()),
-            });
+        if let Err((name, why)) = whole(&wanted, table) {
+            let at = table.iter().find(|(key, _)| key.get_ref() == name);
+            self.wrong(at.map_or(self.at, |(key, _)| key.span().start), why);
+            return None;
         }
-        "second" => {
-            let second = string(value)?;
-            if second != SERVER {
-                file_address(&second).map_err(|why| why.to_string())?;
-            }
-            wanted.second = Some(second);
-        }
-        "entry" => wanted.entry = strings(value)?,
-        "without" => wanted.without = strings(value)?,
-        "order" => {
-            let DeValue::Integer(number) = value else {
-                return Err("a whole number".to_owned());
-            };
-            let plain = number.as_str().parse::<i64>();
-            wanted.order = plain.map_err(|_| "a whole number".to_owned())?;
-        }
-        _ => return Err("this is no key of a mod".to_owned()),
+        Some(wanted)
+    }
+}
+
+/// Whether the keys of `wanted` go together: else the key to point at, and why not.
+fn whole(wanted: &Wanted, table: &DeTable<'_>) -> Result<(), (&'static str, String)> {
+    let has = |name: &str| table.iter().any(|(key, _)| key.get_ref() == name);
+    if has("source") {
+        return Ok(());
+    }
+    if !has("path") {
+        return Err((
+            "source",
+            "it says nowhere where the mod is: write source = \"github:someone/benches\", or for a file of your own path = \"my-mods/signs.zip\"".to_owned(),
+        ));
+    }
+    if let Some(name) = ["file", "deliver", "second"]
+        .into_iter()
+        .find(|name| has(name))
+    {
+        return Err((
+            name,
+            format!(
+                "{name} is for a mod with source; a file of your own (path) is always handed out by this server"
+            ),
+        ));
+    }
+    if !wanted.permission {
+        return Err((
+            "permission",
+            "your server hands this file to players: write permission = true if you made it or its creator allowed it".to_owned(),
+        ));
     }
     Ok(())
 }
 
-/// The second source that is this server.
-pub(crate) const SERVER: &str = "server";
+/// The value of a key as its [`Takes`] says.
+enum Given {
+    Text(String),
+    Yes(bool),
+    Texts(Vec<String>),
+}
+
+fn text(value: &DeValue<'_>) -> Option<String> {
+    let DeValue::String(text) = value else {
+        return None;
+    };
+    let text = text.trim();
+    let fine =
+        !text.is_empty() && text.chars().count() <= MAX_TEXT && !text.chars().any(char::is_control);
+    fine.then(|| text.to_owned())
+}
+
+fn given(takes: Takes, value: &DeValue<'_>) -> Option<Given> {
+    match (takes, value) {
+        (Takes::Text, _) => text(value).map(Given::Text),
+        (Takes::Word(words), _) => text(value)
+            .filter(|text| words.contains(&text.as_str()))
+            .map(Given::Text),
+        (Takes::Yes, DeValue::Boolean(yes)) => Some(Given::Yes(*yes)),
+        (Takes::Yes, _) => None,
+        (Takes::Texts, DeValue::Array(items)) => {
+            let texts: Option<Vec<String>> =
+                items.iter().map(|item| text(item.get_ref())).collect();
+            texts.map(Given::Texts)
+        }
+        (Takes::Texts, _) => text(value).map(|one| Given::Texts(vec![one])),
+    }
+}
+
+/// Puts `value` at key `name`, or says what to write instead.
+fn set(wanted: &mut Wanted, name: &str, value: &DeValue<'_>) -> Result<(), String> {
+    let Some(key) = key(name) else {
+        let names = || KEYS.iter().map(|key| key.name.to_owned());
+        return Err(match closest(name, names()) {
+            Some(near) => format!("there is no key {name}; did you mean {near}?"),
+            None => format!(
+                "there is no key {name}; a mod takes {}",
+                names().collect::<Vec<_>>().join(", ")
+            ),
+        });
+    };
+    let given = given(key.takes, value).ok_or_else(|| {
+        let takes = match key.takes {
+            Takes::Text => "text in quotes".to_owned(),
+            Takes::Word(words) => format!("\"{}\"", words.join("\" or \"")),
+            Takes::Yes => "true or false".to_owned(),
+            Takes::Texts => "texts in [ ]".to_owned(),
+        };
+        format!("{name} takes {takes}, such as {}", key.example)
+    })?;
+    match (name, given) {
+        ("source", Given::Text(text)) => wanted.source = Source::parse(&text)?,
+        ("version", Given::Text(text)) => wanted.version = Some(plain(&text)),
+        ("file", Given::Text(text)) => wanted.file = Some(text),
+        ("path", Given::Text(text)) => wanted.path = Some(own_path(&text)?),
+        ("permission", Given::Yes(yes)) => wanted.permission = yes,
+        ("deliver", Given::Text(text)) => {
+            wanted.deliver = Some(if text == SERVER {
+                Deliver::Server
+            } else {
+                Deliver::Source
+            });
+        }
+        ("second", Given::Text(text)) => {
+            if text != SERVER {
+                file_address(&text)
+                    .map_err(|why| format!("second takes an https address or \"server\": {why}"))?;
+            }
+            wanted.second = Some(text);
+        }
+        ("entry", Given::Texts(texts)) => wanted.entry = texts,
+        ("without", Given::Texts(texts)) => wanted.without = texts,
+        _ => return Err(format!("{name} cannot be read")),
+    }
+    Ok(())
+}
 
 /// A path below the server's folder.
 fn own_path(path: &str) -> Result<String, String> {
     let path = path.replace('\\', "/");
-    names::check(&path).map_err(|_| "a path below the server's folder".to_owned())?;
+    names::check(&path).map_err(|_| {
+        "path is a file in the server's folder, such as \"my-mods/our-signs.zip\"".to_owned()
+    })?;
     Ok(path)
-}
-
-/// `[mod.<id>]` as `mod add` writes it.
-pub(crate) fn written(wanted: &Wanted) -> String {
-    let mut text = format!("\n[mod.{}]\n", wanted.id);
-    let mut line = |key: &str, value: &str| {
-        // JSON's quotes are TOML's for text without control characters, and none is let in.
-        let quoted = serde_json::Value::from(clean(value, MAX_TEXT));
-        text.push_str(&format!("{key} = {quoted}\n"));
-    };
-    line("source", &wanted.source.to_string());
-    let deliver = wanted.deliver.map(|deliver| match deliver {
-        Deliver::Server => SERVER.to_owned(),
-        Deliver::Source => "source".to_owned(),
-    });
-    let rights = wanted.rights.then(|| "permission".to_owned());
-    for (key, value) in [
-        ("version", &wanted.version),
-        ("file", &wanted.file),
-        ("path", &wanted.path),
-        ("sha256", &wanted.sha256),
-        ("name", &wanted.name),
-        ("creator", &wanted.creator),
-        ("license", &wanted.license),
-        ("rights", &rights),
-        ("deliver", &deliver),
-        ("second", &wanted.second),
-    ] {
-        if let Some(value) = value {
-            line(key, value);
-        }
-    }
-    text
-}
-
-/// `text` without the table of mod `id`; none when it has none.
-pub(crate) fn removed(text: &str, id: &str) -> Option<String> {
-    let header =
-        |line: &str| line.split('#').next().unwrap_or_default().trim() == format!("[mod.{id}]");
-    let mut kept = Vec::new();
-    let (mut inside, mut found) = (false, false);
-    for line in text.split_inclusive('\n') {
-        if line.trim_start().starts_with('[') {
-            inside = header(line);
-            found |= inside;
-        }
-        if !inside {
-            kept.push(line);
-        }
-    }
-    found.then(|| kept.concat())
 }

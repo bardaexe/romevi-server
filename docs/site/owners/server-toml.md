@@ -1410,8 +1410,8 @@ channel = "release"
 restart_when_empty = true
 ```
 
-The server installs newer builds of its channel by itself; no setting turns that off. It looks for one at
-start and every six hours, downloads it, checks its signature and its files, has the new program read your
+The server installs newer builds of its channel by itself; no setting turns that off. It looks for one
+when it starts, and only then: a running server gets a newer build after its next restart. It downloads it, checks its signature and its files, has the new program read your
 `.toml` files, and restarts into it once nobody is playing or joining. A build that does not start is
 taken back by itself. Your `.toml` files, `resources` and `db` are never touched. In Docker, the image is
 updated instead. See [Updating](updating.md#automatic-updates). The key `automatic` of build 14 and older

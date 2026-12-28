@@ -5,7 +5,7 @@
 //! place: the server keeps running on the build it has.
 use std::{fs, sync::atomic::Ordering, time::Instant};
 
-use super::check::{CHECK_EVERY, RETRY_EVERY};
+use super::check::RETRY_EVERY;
 use super::state::State;
 use super::tests::*;
 use super::trial::RUNS_FOR;
@@ -115,7 +115,8 @@ fn a_build_that_does_not_start_goes_back_to_the_one_before_until_a_newer_one_is_
     assert_eq!(apply_staged(&updates, &program, Some(4)).unwrap(), None);
     // Build 6 is.
     fake.offer(6);
-    assert_eq!(run.tick(start + CHECK_EVERY, Some(0)), Step::Restart(6));
+    let mut next = updater(&fake, Options::default(), BUILD_4, &updates);
+    assert_eq!(next.tick(start, Some(0)), Step::Restart(6));
     assert_eq!(apply_staged(&updates, &program, Some(4)).unwrap(), Some(6));
     assert_eq!(begin(&updates, &program, Some(6)), Start::Trial);
 }
@@ -159,10 +160,8 @@ fn an_owner_who_went_back_by_hand_stays_until_a_newer_build_is_out() {
     assert_eq!(run.tick(Instant::now(), Some(0)), Step::Wait);
     assert_eq!(fake.downloads.load(Ordering::SeqCst), 0);
     fake.offer(6);
-    assert_eq!(
-        run.tick(Instant::now() + CHECK_EVERY, Some(0)),
-        Step::Restart(6)
-    );
+    let mut next = updater(&fake, Options::default(), BUILD_4, &updates);
+    assert_eq!(next.tick(Instant::now(), Some(0)), Step::Restart(6));
 }
 
 #[test]

@@ -11,14 +11,14 @@ use toml::{Spanned, de::DeTable};
 pub(crate) const MAX_FILE: u64 = 64 * 1024;
 
 /// A file's text and the name its problems carry.
-pub(super) struct Document {
+pub(crate) struct Document {
     shown: Rc<str>,
     text: String,
 }
 
 impl Document {
     /// The file at `path`, called `shown` in its problems; or why it cannot be read.
-    pub(super) fn read(path: &Path, shown: &str) -> Result<Self, String> {
+    pub(crate) fn read(path: &Path, shown: &str) -> Result<Self, String> {
         let too_large = || format!("it is over {} KiB", MAX_FILE / 1024);
         let unread = |error: std::io::Error| format!("it could not be read: {error}");
         if fs::metadata(path).map_err(unread)?.len() > MAX_FILE {
@@ -34,7 +34,7 @@ impl Document {
     }
 
     /// A file called `shown` with `text`.
-    pub(super) fn of(shown: &str, text: &str) -> Self {
+    pub(crate) fn of(shown: &str, text: &str) -> Self {
         Self {
             shown: shown.into(),
             text: text.to_owned(),
@@ -42,12 +42,12 @@ impl Document {
     }
 
     /// The whole file, for a problem with no place in it.
-    pub(super) fn whole(&self) -> Spot {
+    pub(crate) fn whole(&self) -> Spot {
         Spot::whole(&self.shown)
     }
 
     /// The place of byte `offset`.
-    pub(super) fn spot(&self, offset: usize) -> Spot {
+    pub(crate) fn spot(&self, offset: usize) -> Spot {
         let mut end = offset.min(self.text.len());
         while !self.text.is_char_boundary(end) {
             end -= 1;
@@ -64,7 +64,7 @@ impl Document {
 
     /// The file's root table; or every place it is not TOML, with the parser's words for it
     /// (which never quote the file).
-    pub(super) fn parse(&self) -> Result<Spanned<DeTable<'_>>, Vec<(Spot, String)>> {
+    pub(crate) fn parse(&self) -> Result<Spanned<DeTable<'_>>, Vec<(Spot, String)>> {
         let (table, errors) = DeTable::parse_recoverable(&self.text);
         if errors.is_empty() {
             return Ok(table);

@@ -14,9 +14,13 @@ use std::{
     env,
     path::{Path, PathBuf},
     process::exit,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, RecvTimeoutError, channel},
+    },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use zeroize::Zeroizing;
 
@@ -26,6 +30,11 @@ pub(crate) const RESTART_CODE: i32 = 75;
 /// How long a build on trial may take from its lease to being ready before it is taken back: a
 /// server with many and large resources needs minutes.
 const READY_WITHIN: Duration = Duration::from_secs(20 * 60);
+
+/// How long a start waits for the portal to name the newest build, and for a newer one to be
+/// downloaded and checked. After that the server starts, and the look goes on beside it.
+const ANSWER_WITHIN: Duration = Duration::from_secs(5);
+const DOWNLOAD_WITHIN: Duration = Duration::from_secs(60);
 
 /// The program of this run, before any setting is read.
 #[derive(Clone)]
@@ -161,11 +170,13 @@ pub(crate) struct Updates {
     license_key: Option<Zeroizing<String>>,
     /// The server is up.
     ready: AtomicBool,
+    /// The updater comes from here once the look that began with the start is over.
+    looking: Mutex<Option<Receiver<Updater>>>,
 }
 
 impl Updates {
     /// Read once server.toml (`config`) is, before anything is opened or bound: puts a staged
-    /// build in place and runs it (this run then ends, unless that failed).
+    /// build in place and runs it, one found just now too (this run then ends, unless that failed).
     pub(crate) fn at_start(program: Program, settings: &Settings, config: &Path) -> Result<Self> {
         let options = Options::from_variables(&settings.convars).context("server.toml")?;
         let license_key = settings
@@ -179,12 +190,62 @@ impl Updates {
             config: config.to_path_buf(),
             license_key,
             ready: false.into(),
+            looking: Mutex::default(),
         };
         updates.say_how();
         if !updates.program.this.image && updates.staged_fits() {
             updates.take_over();
         }
+        if updates.look_first() && updates.staged_fits() {
+            updates.take_over();
+        }
         Ok(updates)
+    }
+
+    /// Looks for a newer build before anything is opened, so that it runs before the first
+    /// players come; true when one is staged. The start waits only a little for it. A build on
+    /// trial shows first that it runs, and one that cannot install anything looks later.
+    fn look_first(&self) -> bool {
+        let this = self.program.this;
+        if this.build.is_none() || this.image || self.program.on_trial() {
+            return false;
+        }
+        let mut updater = self.fresh_updater();
+        let downloading = updater.downloading();
+        let (done, looked) = channel();
+        let started = thread::Builder::new()
+            .name("romevi-update-start".into())
+            .spawn(move || {
+                updater.tick(Instant::now(), None);
+                // Nobody waits any more only when the server is closing.
+                let _ = done.send(updater);
+            });
+        if started.is_err() {
+            return false;
+        }
+        let mut answer = looked.recv_timeout(ANSWER_WITHIN);
+        if matches!(answer, Err(RecvTimeoutError::Timeout)) && downloading.load(Ordering::Acquire) {
+            answer = looked.recv_timeout(DOWNLOAD_WITHIN);
+        }
+        let (staged, looking) = match answer {
+            // The running server goes on with it. After a take-over that failed it looks anew.
+            Ok(updater) if updater.staged().is_none() => {
+                let (again, looked) = channel();
+                let _ = again.send(updater);
+                (false, Some(looked))
+            }
+            Ok(_) => (true, None),
+            Err(RecvTimeoutError::Timeout) => {
+                info!(
+                    "update",
+                    "the look for a newer build takes long: the server starts meanwhile"
+                );
+                (false, Some(looked))
+            }
+            Err(RecvTimeoutError::Disconnected) => (false, None),
+        };
+        *self.looking.lock().unwrap_or_else(|e| e.into_inner()) = looking;
+        staged
     }
 
     /// Whether a build is staged that can read this server's files; one that cannot stays there,
@@ -225,8 +286,19 @@ impl Updates {
         put_back(&self.program, build, &format!("{error:#}"));
     }
 
-    /// The updater for this run, asking the portal (with the license key for Dev).
+    /// The updater for this run; waits for the look that began with the start.
     pub(crate) fn updater(&self) -> Updater {
+        let looking = self
+            .looking
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        let looked = looking.and_then(|looking| looking.recv().ok());
+        looked.unwrap_or_else(|| self.fresh_updater())
+    }
+
+    /// An updater that has not looked yet, asking the portal (with the license key for Dev).
+    fn fresh_updater(&self) -> Updater {
         let license_key = self.license_key.as_deref().map(String::as_str);
         Updater::new(
             Box::new(PortalDownloads::new(DEFAULT_PORTAL, license_key)),

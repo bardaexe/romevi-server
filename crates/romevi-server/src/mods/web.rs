@@ -7,6 +7,7 @@
 use std::time::Duration;
 
 use anyhow::{Context, anyhow, bail};
+use romevi_mods::judge::MAX_PACKAGE;
 
 /// Where a mod's file may lie, for the server and for launchers alike.
 const FILE_HOSTS: [&str; 5] = [
@@ -28,6 +29,9 @@ const HTTPS_PORT: &str = "443";
 const MAX_REDIRECTS: usize = 5;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const TIMEOUT: Duration = Duration::from_secs(5 * 60);
+/// How long an answer and a mod's file may take while the server only looks for newer versions.
+const QUICK_ANSWER: Duration = Duration::from_secs(20);
+const QUICK_FILE: Duration = Duration::from_secs(2 * 60);
 const OK: u16 = 200;
 const REDIRECT: std::ops::Range<u16> = 300..400;
 
@@ -64,15 +68,26 @@ pub(crate) trait Web: Send + Sync {
 /// The internet.
 pub(crate) struct Internet {
     agent: ureq::Agent,
+    /// How long an answer may take, and a mod's file.
+    answer: Duration,
+    file: Duration,
     /// The portal's origin, where the block list lies.
     portal: String,
 }
 
 impl Internet {
     pub(crate) fn new(portal: &str) -> Self {
+        Self::within(portal, TIMEOUT, TIMEOUT)
+    }
+
+    /// One that waits only a little: nothing hangs on its answers.
+    pub(crate) fn quick(portal: &str) -> Self {
+        Self::within(portal, QUICK_ANSWER, QUICK_FILE)
+    }
+
+    fn within(portal: &str, answer: Duration, file: Duration) -> Self {
         let agent = ureq::Agent::config_builder()
             .timeout_connect(Some(CONNECT_TIMEOUT))
-            .timeout_global(Some(TIMEOUT))
             .http_status_as_error(false)
             // Followed here, each step checked.
             .max_redirects(0)
@@ -81,6 +96,8 @@ impl Internet {
             .into();
         Self {
             agent,
+            answer,
+            file,
             portal: portal.trim_end_matches('/').to_owned(),
         }
     }
@@ -104,12 +121,20 @@ impl Internet {
 impl Web for Internet {
     fn read(&self, address: &str, most: u64) -> anyhow::Result<Vec<u8>> {
         let mut address = address.to_owned();
+        let limit = if most == MAX_PACKAGE {
+            self.file
+        } else {
+            self.answer
+        };
         for _ in 0..=MAX_REDIRECTS {
             self.check(&address)?;
             let host = host_of(&address).unwrap_or_else(|_| "the portal".to_owned());
             let mut response = self
                 .agent
                 .get(&address)
+                .config()
+                .timeout_global(Some(limit))
+                .build()
                 .call()
                 .map_err(|error| anyhow!("{host} cannot be reached: {error}"))?;
             let status = response.status().as_u16();

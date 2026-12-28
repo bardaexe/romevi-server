@@ -40,7 +40,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
     .with_context(|| format!("starting the development server on UDP {listen}"))?;
     server.develop()?;
     server.set_accounts(profiles);
-    configure(
+    let newer_mods = configure(
         &server,
         &mut settings,
         &hostname,
@@ -58,7 +58,7 @@ pub(crate) fn serve_development(mut settings: Settings) -> Result<()> {
     );
     server.report_socket_buffers();
     server.start_relays(&relays)?;
-    run_until_stopped(server, Outside::default(), &db, None)
+    run_until_stopped(server, Outside::default(), newer_mods, &db, None)
 }
 
 /// The address a development server listens on: on this PC, and never with a license key.

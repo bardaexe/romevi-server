@@ -74,6 +74,13 @@
           "relay.example.toml"
         ],
         "url": "https://docs.romevi.net/schema/relay.json"
+      },
+      {
+        "fileMatch": [
+          "mods.toml",
+          "mods.example.toml"
+        ],
+        "url": "https://docs.romevi.net/schema/mods.json"
       }
     ],
     "snippets": [

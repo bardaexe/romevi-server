@@ -102,13 +102,13 @@ test('a server\'s files are told from other TOML', () => {
 
 test('the schemas the extension names are those the starters name', () => {
   const contributed = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8')).contributes.tomlValidation as { url: string }[];
-  for (const starter of ['server.example.toml', 'relay.example.toml']) {
+  for (const starter of ['server.example.toml', 'relay.example.toml', 'mods.example.toml']) {
     const [first] = fs.readFileSync(path.join(REPO, starter), 'utf8').split(/\r?\n/);
     const url = first!.replace('#:schema ', '');
     assert.ok(contributed.some((rule) => rule.url === url), url);
   }
-  for (const [name, schema] of [['server', 'server.schema.json'], ['relay', 'relay.schema.json']]) {
-    const { $id } = JSON.parse(fs.readFileSync(path.join(EXT, 'data', 'api', schema!), 'utf8'));
+  for (const name of ['server', 'relay', 'mods']) {
+    const { $id } = JSON.parse(fs.readFileSync(path.join(EXT, 'data', 'api', `${name}.schema.json`), 'utf8'));
     assert.equal($id, `https://docs.romevi.net/schema/${name}.json`);
   }
 });

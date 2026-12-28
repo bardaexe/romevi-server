@@ -59,11 +59,6 @@ pub(crate) enum Command {
     /// Check streamed assets: a resource against the server's rules, or a folder of game files
     #[command(subcommand)]
     Asset(AssetCommand),
-    /// Pick the mods every player of this server has, in mods.toml: files for the game, or
-    /// programs. Mods come from GitHub, GitLab, Codeberg, a Keystone mod.json, PortWatch, Vice
-    /// Mods, or this server's own folder
-    #[command(subcommand)]
-    Mod(ModCommand),
     /// List who is on a running server, without taking a seat
     Inspect {
         /// The server's address
@@ -209,62 +204,6 @@ pub(crate) enum AssetCommand {
         #[arg(long = "set", required = true)]
         set: Vec<String>,
     },
-}
-
-#[derive(Debug, Subcommand)]
-pub(crate) enum ModCommand {
-    /// Read where a mod is published, fetch and check it, and enter it in mods.toml with the
-    /// version it has now
-    Add(AddOptions),
-    /// Check every mod as a start of the server does, and look for newer versions
-    Check(ServeOptions),
-    /// Take a mod's newest version, or the one named; without an id, every mod's newest
-    Update {
-        /// The mod's id in mods.toml
-        id: Option<String>,
-        /// The version to take
-        #[arg(long, requires = "id")]
-        version: Option<String>,
-        #[command(flatten)]
-        options: ServeOptions,
-    },
-    /// Take a mod out of mods.toml
-    Remove {
-        /// The mod's id in mods.toml
-        id: String,
-        #[command(flatten)]
-        options: ServeOptions,
-    },
-}
-
-#[derive(Args, Debug)]
-pub(crate) struct AddOptions {
-    /// Where it is: github:owner/name, gitlab:, codeberg:, keystone:, portwatch:id,
-    /// vicemods:owner/name, a page's address, or own
-    pub(crate) address: String,
-    /// Its name in mods.toml; made from the address without it
-    #[arg(long)]
-    pub(crate) id: Option<String>,
-    /// The version to take instead of the newest
-    #[arg(long)]
-    pub(crate) version: Option<String>,
-    /// Which file of the release, when it has several
-    #[arg(long)]
-    pub(crate) file: Option<String>,
-    /// A copy in this server's folder (for own, and for what the server cannot fetch itself)
-    #[arg(long)]
-    pub(crate) path: Option<String>,
-    /// Another https address players may fetch it from, or server
-    #[arg(long)]
-    pub(crate) second: Option<String>,
-    /// Its licence, when its page does not tell
-    #[arg(long)]
-    pub(crate) license: Option<String>,
-    /// You made it, or its creator allowed you to hand it on
-    #[arg(long)]
-    pub(crate) permission: bool,
-    #[command(flatten)]
-    pub(crate) options: ServeOptions,
 }
 
 #[derive(Args, Debug, Default)]

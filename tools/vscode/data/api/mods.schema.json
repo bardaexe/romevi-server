@@ -1,0 +1,100 @@
+{
+  "$id": "https://docs.romevi.net/schema/mods.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "mod": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "source"
+            ]
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ],
+        "description": "A mod every player of this server has. The name after \"mod.\" is yours to choose.",
+        "properties": {
+          "deliver": {
+            "description": "Who hands the mod to players: \"server\", this server, or \"source\", the place where it is published. Without it this server does where the licence or permission lets it, else the source.\n\ndeliver = \"source\"",
+            "enum": [
+              "server",
+              "source"
+            ],
+            "type": "string"
+          },
+          "entry": {
+            "description": "The .dll and .asi files of a program that are loaded. Without it every .asi, else its only .dll.\n\nentry = [\"menu.asi\"]",
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "string"
+            ]
+          },
+          "file": {
+            "description": "Which file of a release, when it has several; {version} stands for its version.\n\nfile = \"benches-{version}.zip\"",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "path": {
+            "description": "A file in the server's folder: a mod of your own, or, beside source, your copy of that mod's file.\n\npath = \"my-mods/our-signs.zip\"",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "permission": {
+            "description": "You made the mod, or its creator allowed you to hand it on. A file of your own needs it; so does a mod whose licence does not let your server hand it out.\n\npermission = true",
+            "type": "boolean"
+          },
+          "second": {
+            "description": "Where players get it when the first way fails: an https address on GitHub, GitLab or Codeberg, or \"server\".\n\nsecond = \"server\"",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source": {
+            "description": "Where the mod is published: github:owner/name, gitlab:, codeberg:, keystone:, portwatch:id, vicemods:owner/name, or the address of its page there. Left out for a file of your own (path).\n\nsource = \"github:someone/benches\"",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "description": "Exactly this version. Without it the newest one at the first start, and that one stays until you write another.\n\nversion = \"1.4.0\"",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "without": {
+            "description": "Mods it asks for that this server does without.\n\nwithout = [\"core\"]",
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "propertyNames": {
+        "pattern": "^[a-z0-9_-]{1,48}$"
+      },
+      "type": "object"
+    }
+  },
+  "title": "ROME VI server mods: mods.toml",
+  "type": "object"
+}

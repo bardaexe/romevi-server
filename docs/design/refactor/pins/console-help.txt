@@ -40,12 +40,6 @@ Server
   reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
   relays                              The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused
 
-Mods
-  mods                                The server's mods: version, creator, whether it is a program, who hands it out, and newer versions found
-  mod_update <mod> [version]          Take a mod's newest version, or the one named; counts once nobody is on the server, or with mods_apply now
-  mod_back <mod>                      Take the version a mod had before the last update
-  mods_apply [now]                    Read mods.toml again; with now, change the mods at once: every player is disconnected and has to join again
-
 Settings
   sv_hostname [name...]               The server's name, or change it
   sv_maxclients [slots]               Player slots, or change them
@@ -224,26 +218,6 @@ reach
 relays
   The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused
 
-# help mods
-mods
-  The server's mods: version, creator, whether it is a program, who hands it out, and newer versions found
-
-# help mod_update
-mod_update <mod> [version]
-  Take a mod's newest version, or the one named; counts once nobody is on the server, or with mods_apply now
-  mod           The mod's id in mods.toml, or all
-  version       The version to take; the newest without it
-
-# help mod_back
-mod_back <mod>
-  Take the version a mod had before the last update
-  mod           The mod's id in mods.toml
-
-# help mods_apply
-mods_apply [now]
-  Read mods.toml again; with now, change the mods at once: every player is disconnected and has to join again
-  when          now to change them at once (now)
-
 # help sv_hostname
 sv_hostname [name...]
   The server's name, or change it
@@ -342,10 +316,6 @@ ensure | Resources |  | forwarded
 refresh | Resources |  | forwarded
 reach | Server |  | here
 relays | Server |  | here
-mods | Mods |  | here
-mod_update | Mods |  | here
-mod_back | Mods |  | here
-mods_apply | Mods |  | here
 sv_hostname | Settings |  | here
 sv_maxclients | Settings |  | here
 set | Settings | setr sets | here
