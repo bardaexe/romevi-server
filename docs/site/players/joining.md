@@ -100,8 +100,7 @@ there is one answer for all: **you join with all of them or not at all**. **Canc
   versions come by themselves, without a question.
 - **A program among them**: the button says **Allow all and join (Risky)**, and **Cancel** is chosen first.
 
-> [!WARNING]
-> A program runs on your PC with all your rights: it can read, change or send your files, passwords and
+> **A program is a real danger.** It runs on your PC with all your rights: it can read, change or send your files, passwords and
 > accounts. ROME VI cannot check that one is safe. Say yes only when you trust the server and the mod's maker.
 
 A program never starts before your yes, and a new version of it always asks again. It is only in the game while you

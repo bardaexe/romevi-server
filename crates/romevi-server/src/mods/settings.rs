@@ -201,7 +201,7 @@ fn one_key(wanted: &mut Wanted, key: &str, value: &DeValue<'_>) -> Result<(), St
             let DeValue::Integer(number) = value else {
                 return Err("a whole number".to_owned());
             };
-            let plain = number.as_str().parse();
+            let plain = number.as_str().parse::<i64>();
             wanted.order = plain.map_err(|_| "a whole number".to_owned())?;
         }
         _ => return Err("this is no key of a mod".to_owned()),

@@ -31,7 +31,7 @@ The server reads where the mod is published, fetches its newest version, looks i
 | `keystone:...` and `portwatch:id` | The project those lists lead to. ROME VI loads the mod itself: Keystone's own loader is never used |
 | `vicemods:owner/name` | Vice Mods: see [below](#vice-mods) |
 | The address of a page on one of these sites | The same |
-| `own` with `--path my-mods/signs.zip` | Your own file in the server's folder |
+| `own` with `--path my-mods/signs.zip --permission` | Your own file in the server's folder |
 
 | Command | What it does |
 | --- | --- |
@@ -62,9 +62,8 @@ At most 64 mods, 8 of them programs. A package has at most 256 MB, 4,096 files a
 
 ## What a program can do
 
-> [!WARNING]
-> A program runs with all the rights of the player: it can read, change or send their files, passwords and
-> accounts. Nobody can prove that one is harmless, and neither ROME VI nor you can see it from the outside.
+> **A program is a real danger to your players.** It runs with all the rights of the player: it can read,
+> change or send their files, passwords and accounts. Nobody can prove that one is harmless, and neither ROME VI nor you can see it from the outside.
 > Add a program only when you trust its maker, and prefer mods that are only files.
 
 What ROME VI does about it:
