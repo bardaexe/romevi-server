@@ -349,7 +349,11 @@ pub mod state;
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
 /// the codec from its first part.
-pub const VERSION: &str = "42";
+/// Protocol 50: a game says that the game's own Repair at a gas station mended a shared vehicle
+/// (`vehicle.repaired`). The server mends it for every game when it counts (the views' repair
+/// count, [`condition::VehicleCondition::repairs`]), or says nothing.
+/// Only a game and a server that are both 50 talk.
+pub const VERSION: &str = "50";
 pub mod capture;
 pub mod condition;
 pub mod datagram;

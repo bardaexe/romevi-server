@@ -13,6 +13,7 @@ use crate::world::buckets::{
 use crate::world::checks::Check;
 use crate::world::entities::known_models::{self, ModelRules};
 use crate::world::entities::{self, ReportRules, bounds, limits::Limits};
+use crate::world::features;
 use crate::world::fights::bounds::{
     FROM_GAME, HEALTH_CHECK, MAX_HEALTH, REGEN, SHOT_CHECK, from_game_check,
 };
@@ -20,6 +21,7 @@ use crate::world::fights::{self, HealthRules, ShotRules};
 use crate::world::motion::SILENT_TRAVEL;
 use crate::world::rules::blasts::Timing;
 use crate::world::rules::peds::ResourceLimits;
+use crate::world::rules::vehicles::repair_service::StationRepair;
 use crate::world::sight;
 use crate::world::streets::{
     DEFAULT_CELL_PARKED, DEFAULT_CELL_PEDS, DEFAULT_CELL_VEHICLES, DEFAULT_PLAYER_PARKED,
@@ -187,6 +189,7 @@ impl Hub {
             },
             silence: check(SILENT_TRAVEL),
             health: health_rules(&convars),
+            stations: StationRepair::of(|name| features::switch_in(&convars, name)),
         }
     }
 

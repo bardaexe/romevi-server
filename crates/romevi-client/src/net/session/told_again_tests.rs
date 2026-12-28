@@ -38,6 +38,7 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         | ToServer::Dirt { .. }
         | ToServer::Fuel { .. }
         | ToServer::FilledUp { .. }
+        | ToServer::Repaired { .. }
         | ToServer::Plate { .. }
         | ToServer::Condition { .. }
         | ToServer::Alarm { .. }

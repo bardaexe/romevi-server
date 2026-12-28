@@ -15,6 +15,7 @@ use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Take
 use crate::app::{Hub, Requester};
 use crate::world::entities::{Entity, Orphan, Refusal};
 use crate::world::rules::vehicles::fuel::Reading;
+use crate::world::rules::vehicles::repair_service::StationRepair;
 
 impl Hub {
     /// Read an entity.
@@ -132,6 +133,18 @@ impl Hub {
         self.decide(|world| world.repair_vehicle(id))?;
         self.observe_entity(id, effect::VEHICLE, None);
         Ok(())
+    }
+
+    /// `vehicle.repaired`: `member`'s game says the game's own Repair at a gas station mended
+    /// `entity`. Mended for every game when it counts (`gas_stations` and
+    /// `vehicle_repair_service` on for that player, the car at a station beside them); otherwise
+    /// nothing is said. Its price is the game's own, booked as any other change of its money.
+    pub(crate) fn repaired(&self, member: &Requester, entity: u32) {
+        let features = self.features_for(member.id);
+        let open = StationRepair::of(|name| features.switch(name)).open();
+        let now = self.moment().now;
+        let decisions = self.world(|world| world.judge_repair_service(member, entity, open, now));
+        self.dispatch(decisions);
     }
 
     /// `vehicle:SetDirt`: vehicle `id`'s dirt for every game; the views carry it.

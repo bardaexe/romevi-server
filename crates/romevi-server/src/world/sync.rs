@@ -21,6 +21,7 @@ use crate::world::fights::bounds::HEALTH_CHECK;
 use crate::world::fights::{Death, HealthRules, within_health};
 use crate::world::respawns::Place;
 use crate::world::rules::told;
+use crate::world::rules::vehicles::repair_service::StationRepair;
 use crate::world::sight::pairs::Lens;
 use crate::world::sight::points::Eye;
 use crate::world::sight::{self, Marks, Scene, Subject};
@@ -58,6 +59,9 @@ pub(crate) struct SyncRules {
     pub(crate) silence: Check,
     /// Of the player's health.
     pub(crate) health: HealthRules,
+    /// The switches of the game's own Repair at its gas stations: a health rise there is not
+    /// said as a game's own repair.
+    pub(crate) stations: StationRepair,
 }
 
 /// What a player's view is made of, taken under the world's lock and made after it.
@@ -178,7 +182,7 @@ impl<L> World<L> {
         let (mut happenings, death) =
             self.take_motion(id, (sync, came), (seeing && !far, moment), health)?;
         if seeing {
-            let reports = (sync, rules.entities);
+            let reports = (sync, (rules.entities, rules.stations));
             happenings.extend(self.take_reports(id, reports, moment, &mut decisions));
         }
         let mut read = None;
@@ -336,7 +340,7 @@ impl<L> World<L> {
     fn take_reports(
         &mut self,
         id: PlayerId,
-        (sync, rules): (&Sync, ReportRules),
+        (sync, (rules, stations)): (&Sync, (ReportRules, StationRepair)),
         moment: Moment,
         decisions: &mut Decisions,
     ) -> Vec<Happening> {
@@ -350,6 +354,7 @@ impl<L> World<L> {
             let was = self.entities.destroyed(report.id);
             let from = (id, sync.sequence);
             let reported = self.entities.report_within(from, report, &receipt);
+            let reported = self.quiet_station_repair(id, (report.id, reported), stations);
             self.say_report(id, (report.id, &reported), &receipt, decisions);
             if reported.hand_over {
                 let ambient = self.entities.get(report.id).is_some_and(|e| e.ambient());
@@ -382,6 +387,23 @@ impl<L> World<L> {
             });
         }
         happenings
+    }
+
+    /// `reported` of vehicle `entity` from `id`'s game without its health rise when that may be
+    /// a repair bought at a gas station, which its own word mends for everyone.
+    fn quiet_station_repair(
+        &self,
+        id: PlayerId,
+        (entity, reported): (EntityId, Reported),
+        stations: StationRepair,
+    ) -> Reported {
+        if reported.repair.is_some() && self.repair_at_station_likely(id, entity, stations) {
+            return Reported {
+                repair: None,
+                ..reported
+            };
+        }
+        reported
     }
 
     /// What the owner's rules found in a report of `entity` from `id`'s game, said in `decisions`.

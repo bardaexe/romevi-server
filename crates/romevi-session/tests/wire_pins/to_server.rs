@@ -95,6 +95,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             entity: 1_048_577,
             level: 1.0,
         },
+        ToServer::Repaired { entity: 1_048_577 },
         ToServer::Fuel {
             entity: 1_048_577,
             level: 0.25,
@@ -392,6 +393,7 @@ pub(crate) fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Condition { .. } => "condition",
         ToServer::Alarm { .. } => "alarm",
         ToServer::FilledUp { .. } => "filled_up",
+        ToServer::Repaired { .. } => "repaired",
         ToServer::Fuel { .. } => "fuel",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",

@@ -287,6 +287,7 @@ impl Hub {
             | ToServer::Condition { .. }
             | ToServer::Alarm { .. }
             | ToServer::FilledUp { .. }
+            | ToServer::Repaired { .. }
             | ToServer::Fuel { .. }
             | ToServer::Dirt { .. }) => self.vehicle_packet(member, packet),
             ToServer::Leave { entity } => self.decide(|world| world.left_vehicle(member, entity)),

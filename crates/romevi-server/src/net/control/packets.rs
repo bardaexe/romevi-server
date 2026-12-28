@@ -172,6 +172,10 @@ impl Hub {
                 self.filled_up(member, (entity, level));
                 Ok(())
             }
+            ToServer::Repaired { entity } => {
+                self.repaired(member, entity);
+                Ok(())
+            }
             ToServer::Dirt { entity, dirt } => {
                 let now = self.moment().now;
                 self.decide(|world| world.read_dirt(member, (entity, dirt), now))
