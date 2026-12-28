@@ -526,7 +526,7 @@ params = [
   { name = "look", type = "Vector3", optional = true, doc = "What the camera looks at, with a place only." },
 ]
 returns = [{ type = "boolean" }, { type = "reason?" }]
-reasons = ["gone", "not-spawned", "bucket", "not-yours", "refused"]
+reasons = ["gone", "not-spawned", "bucket", "not-yours", "above", "refused"]
 
 [[class.method]]
 name = "StopSpectating"

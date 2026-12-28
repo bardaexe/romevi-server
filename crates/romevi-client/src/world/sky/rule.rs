@@ -7,6 +7,8 @@
 
 use std::time::{Duration, Instant};
 
+use romevi_session::sky;
+
 /// How long the camera may take to its place in the sky before the loading screen goes up all the same.
 const RISE_LIMIT: Duration = Duration::from_secs(6);
 /// The same where the game ends soon and the launcher waits for the word that the screen is covered.
@@ -14,13 +16,13 @@ const SHORT_RISE: Duration = Duration::from_millis(2_000);
 /// How long after it was asked the camera must be on its way; it is left out else.
 const STARTS_WITHIN: Duration = Duration::from_millis(700);
 /// How long the loading screen may take to be up before the plain cover stands in for it.
-const SCREEN_LIMIT: Duration = Duration::from_secs(4);
+pub(super) const SCREEN_LIMIT: Duration = Duration::from_secs(4);
 /// How long the camera may take over the place below, and that place to load, once the player stands
 /// there, before the way down is cut short; and how long the way down itself may take.
 pub(super) const LOAD_LIMIT: Duration = Duration::from_secs(30);
 const DOWN_LIMIT: Duration = Duration::from_secs(15);
 /// How long the picture may take to come back once the loading screen was let go.
-const PICTURE_LIMIT: Duration = Duration::from_secs(3);
+pub(super) const PICTURE_LIMIT: Duration = Duration::from_secs(3);
 
 /// What the game says, in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -146,6 +148,32 @@ impl Rule {
             self.shown = true;
         }
         covered
+    }
+
+    /// A resource ended the loading screen while the place below still loads: it goes, and the camera
+    /// comes down once that is there.
+    pub(crate) fn uncover(&mut self, now: Instant) -> Vec<Act> {
+        if self.stage != Stage::Covered || self.landing.is_none() {
+            return Vec::new();
+        }
+        self.enter(Stage::Open, now);
+        self.shown = true;
+        vec![Act::Lower, Act::Show]
+    }
+
+    /// Whether the loading screen is up for the way itself, or on its way up.
+    pub(crate) fn wants_the_screen(&self) -> bool {
+        self.stage == Stage::Covered
+    }
+
+    /// Where its camera is, as the server is told.
+    pub(crate) fn told(&self, facts: &Facts) -> sky::Stage {
+        match self.stage {
+            Stage::Rising if self.seen => sky::Stage::Rising,
+            Stage::Covered | Stage::Open | Stage::Clearing if facts.camera => sky::Stage::Up,
+            Stage::Falling => sky::Stage::Landing,
+            _ => sky::Stage::Down,
+        }
     }
 
     /// Whether it is in use.

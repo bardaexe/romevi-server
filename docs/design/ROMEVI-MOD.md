@@ -458,6 +458,30 @@ the camera comes down.
 A failure before the stage `story` brings the camera down onto the player where they were, and they read
 why. For a leave the camera and the loading screen come first; then the game starts anew.
 
+**In a resource's hands** (`LoadingScreen`, `SkyCamera`; `docs/design/SCRIPT-API.md`, 3.51). The loading screen
+and the camera are held apart from each other and from the spawn. The loading screen is the same fade. The camera
+is a script camera of ours, made when a resource first asks; it starts from what is on the screen, so it takes
+over from the switch camera or from the player's own, and ends in an ease to the player's own. While it is
+up the player is parked. A page with the focus shows over it once the loading screen is gone. What a resource
+holds ends with the session and with the next way over the sky.
+
+**Still to be seen in the game**, none of it was yet. With a small test resource, and `framework.log` open
+(every step is a `sky: ...` line):
+
+1. A join with no resource that asks: exactly as before.
+2. On joining, `player.SkyCamera:Rise` with a place, then `player.LoadingScreen:Hide`: the loading screen goes, the camera is
+   above that place without a jump or a black frame, a page with the focus takes the mouse. After
+   half a minute `player:Spawn` somewhere else: the camera moves there, comes down once the ground is there, and
+   ends in the player's view. The first start of the game and a join from single player, both.
+3. In play: `Rise`, `MoveTo` 3 km away, `Land` at a place. The picture is upright at 90 degrees, heading 90 has
+   west at the top, the map below is loaded, and height and angle look as asked.
+4. A second player watches: the first is gone while above, unhurt, and back at the landing. In a car: out of it.
+5. `player.LoadingScreen:Show` with a text, a teleport, `Hide`: the pictures, the line, no page over it.
+6. The resource stopped while it holds both, and a `limit` of 5 seconds: the player is back in play each time,
+   with a line on the console.
+7. A leave and a switch of servers while it is up: nothing of it stays (frozen, invisible, a line).
+8. An older mod on the same server: joins as before, and the calls reject with `unsupported`.
+
 ## Leaving a server
 
 The launcher's answer to the `switch` poll may be `leave`. With `way: restart` the cover goes up

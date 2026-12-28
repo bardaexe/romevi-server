@@ -45,6 +45,7 @@ pub(crate) mod service;
 mod settings;
 pub(crate) mod sight;
 pub(crate) mod sits;
+pub(crate) mod sky;
 pub(crate) mod spectators;
 pub(crate) mod streets;
 pub(crate) mod sync;

@@ -384,6 +384,7 @@ pub mod push;
 pub mod radio;
 pub mod screen;
 pub mod sit;
+pub mod sky;
 pub mod voice_effect;
 pub use push::Pushed;
 mod wire;

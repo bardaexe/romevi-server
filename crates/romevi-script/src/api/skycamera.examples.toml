@@ -1,0 +1,128 @@
+# Examples of the entries skycamera.api.toml describes, keyed by id: `ref:class/<Class>`,
+# `ref:function/<Class>.<Name>`, `ref:method/<Class>:<Name>`, `ref:property/<Class>.<Name>`,
+# `ref:hook/<Class>.<Name>` (`@ingame` after an in-game entry's id). Each is one table of a
+# `title` and the `lua` of a server script (and for a page example the page's JavaScript,
+# `page`), written as the examples brief says (section 10 of the scripting API's spec):
+#
+#     [["ref:function/Thread.Wait"]]
+#     title = "Print a line every second"
+#     lua = '''
+#     ...the server script...
+#     '''
+#
+# `cargo run -p romevi-api -- --examples <this file>` checks this file alone.
+
+[["ref:class/PlayerSkyCamera"]]
+title = "Look at a place from above, and come back"
+lua = '''
+Command.Register('look', function(player)
+    if not player then
+        return
+    end
+    player.SkyCamera:Rise({ position = Vector3(-990.0, -2700.0, 20.0), height = 300 }):Await()
+    Thread.Wait(5000)
+    player.SkyCamera:Land()
+end)
+'''
+
+[["ref:method/PlayerSkyCamera:Rise"]]
+title = "Hold the camera at a slant over the player"
+lua = '''
+Command.Register('above', function(player)
+    if not player then
+        return
+    end
+    player.SkyCamera:Rise({ height = 250, angle = 50, heading = 90, seconds = 4, limit = 30 })
+end)
+'''
+
+[["ref:method/PlayerSkyCamera:MoveTo"]]
+title = "Show two places from above"
+lua = '''
+Command.Register('tour', function(player)
+    if not player then
+        return
+    end
+    player.SkyCamera:Rise({ height = 500 }):Await()
+    player.SkyCamera:MoveTo(Vector3(-990.0, -2700.0, 20.0), { seconds = 6 }):Await()
+    player.SkyCamera:MoveTo(Vector3(1200.0, 300.0, 15.0), { height = 200 }):Await()
+    player.SkyCamera:Land()
+end)
+'''
+
+[["ref:method/PlayerSkyCamera:Land"]]
+title = "Travel over the map to a place"
+lua = '''
+Command.Register('travel', function(player)
+    if not player then
+        return
+    end
+    player.SkyCamera:Rise():Await()
+    player.SkyCamera:Land(Vector3(-990.0, -2700.0, 20.0), { seconds = 5 }):Await()
+    print(player.Name, 'has arrived')
+end)
+'''
+
+[["ref:method/PlayerSkyCamera:GetState"]]
+title = "Print where a player's camera is"
+lua = '''
+Command.Register('camera', function(player)
+    if not player then
+        return
+    end
+    print(player.Name, player.SkyCamera:GetState())
+end)
+'''
+
+[["ref:method/PlayerSkyCamera:Release"]]
+title = "Let the camera go on by itself"
+lua = '''
+Command.Register('peek', function(player)
+    if not player then
+        return
+    end
+    player.SkyCamera:Rise({ height = 200 }):Await()
+    player.SkyCamera:Release()
+end)
+'''
+
+[["ref:method/PlayerSkyCamera:IsSupported"]]
+title = "Move a player without the camera when their game has none"
+lua = '''
+Command.Register('pier', function(player)
+    if not player then
+        return
+    end
+    local pier = Vector3(-990.0, -2700.0, 20.0)
+    if player.SkyCamera:IsSupported() then
+        player.SkyCamera:Rise():Await()
+        player.SkyCamera:Land(pier)
+    else
+        player:SetPosition(pier)
+    end
+end)
+'''
+
+[["ref:hook/SkyCamera.OnUp"]]
+title = "Log when a camera is up"
+lua = '''
+SkyCamera.OnUp(function(player)
+    print(player.Name, 'looks down on the map')
+end)
+'''
+
+[["ref:hook/SkyCamera.OnLanded"]]
+title = "Log when a player is back on the ground"
+lua = '''
+SkyCamera.OnLanded(function(player)
+    print(player.Name, 'is on the ground')
+end)
+'''
+
+[["ref:class/SkyCamera"]]
+title = "Greet a player who came down"
+lua = '''
+SkyCamera.OnLanded(function(player)
+    player:Notify('Down again.')
+end)
+'''

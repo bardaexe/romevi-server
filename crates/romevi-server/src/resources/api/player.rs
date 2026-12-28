@@ -93,6 +93,9 @@ mod scenery;
 #[cfg(test)]
 mod scenery_tests;
 pub(in crate::resources) mod screens;
+pub(in crate::resources) mod sky;
+#[cfg(test)]
+mod sky_tests;
 use health::{set_armour, set_health};
 pub(in crate::resources) use money::{money_asked, money_changed};
 #[cfg(test)]
@@ -161,6 +164,8 @@ pub(in crate::resources) struct Book {
     /// The character attribute ranks resources set (`attributes`).
     attributes: attributes::Ranks,
     screens: crate::world::screens::Screens,
+    /// Whose loading screen and camera over the sky resources hold (`sky`).
+    skies: crate::world::sky::Skies,
 }
 
 pub(in crate::resources) type Players = Arc<Mutex<Book>>;
@@ -362,6 +367,7 @@ fn primitives(
     unlocks::unlocks(name, lua, &primitives, world.as_ref())?;
     spectate::primitives(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
+    sky::primitives(name, lua, &primitives, players, world.as_ref())?;
     let server = world.clone();
     primitives.set(
         "setPlayerHealth",

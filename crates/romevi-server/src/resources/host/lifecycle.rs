@@ -438,6 +438,9 @@ impl Host {
         crate::resources::api::phone::lock(&self.phones).stopped(name);
         player::stopped(&self.book, name);
         player::screens::stopped(&self.book, name);
+        player::sky::with_skies_and_spawned(&self.book, |skies, spawned| {
+            skies.stopped(name, spawned, std::time::Instant::now());
+        });
         crate::resources::gameui::lock(&self.ui)
             .registry
             .stopped(name);

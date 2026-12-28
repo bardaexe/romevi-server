@@ -389,7 +389,9 @@ the running game is `attach/parts.rs`, the one list a start uses too.
 
 Both are covered by the way over the sky (`world/sky/`, a rule tested without the game): the game's switch
 camera pulls out, its own loading screen is up while the stages go on, and the camera comes down at the
-spawn. It has a tick of its own before the stages', as it outlives them.
+spawn. It has a tick of its own before the stages', as it outlives them. What the server's resources take over
+of it (`LoadingScreen`, `SkyCamera`) stands beside that rule: `kept.rs` for the loading screen, `held.rs` for
+the camera, by the server's last wish in `platform/sky.rs`. The server's side is `world/sky/`.
 
 `frame/switch/statics.tsv` names every static of the in-game crates (the statics pin) with what
 a switch does with it: `server` and the part that puts it back, `run` (kept for the game run)

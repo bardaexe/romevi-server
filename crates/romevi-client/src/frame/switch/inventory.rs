@@ -32,6 +32,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: world::spawn::holds,
     },
     Part {
+        name: "sky camera",
+        leave: world::sky::leave,
+        holds: world::sky::holds,
+    },
+    Part {
         name: "look",
         leave: world::look::leave,
         holds: world::look::holds,

@@ -98,6 +98,22 @@ fn a_held_spawn_is_waited_for_in_the_sky_with_the_page_shown() {
 }
 
 #[test]
+fn a_loading_screen_ended_early_leaves_the_camera_up_until_the_place_is_there() {
+    let (mut rule, up) = covered();
+    assert_eq!(rule.uncover(up), [], "the join is not done");
+    rule.aim();
+    rule.land(up);
+    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
+    assert_eq!(rule.uncover(up), [Act::Lower, Act::Show]);
+    assert!(rule.is_open() && !rule.wants_the_screen());
+    let ready = Facts {
+        ready: true,
+        ..RISING
+    };
+    assert_eq!(rule.step(&ready, up), [Act::Descend]);
+}
+
+#[test]
 fn the_server_s_own_camera_ends_ours() {
     let (mut rule, up) = covered();
     rule.open(up);

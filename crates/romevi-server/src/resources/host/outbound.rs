@@ -29,6 +29,7 @@ impl Host {
             let entity_data = entity::data::changes(&self.entity_data);
             let phoned = self.phone_outgoing();
             let screened = self.screens_outgoing();
+            let skied = self.sky_outgoing();
             if drained.is_empty()
                 && orders.is_empty()
                 && changes.is_empty()
@@ -36,6 +37,7 @@ impl Host {
                 && entity_data.is_empty()
                 && !phoned
                 && !screened
+                && !skied
             {
                 break;
             }

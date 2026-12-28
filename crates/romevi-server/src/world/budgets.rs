@@ -127,8 +127,11 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::VoiceRecordable { .. } => budget("voice.recordable", 1.0, 10.0),
         // An open screen says so every five seconds.
         ToServer::ScreenUsed { .. } => budget("screen.used", 1.0, 10.0),
+        // Each step of the loading screen and of the camera over the sky, as it comes.
+        ToServer::SkyTold(_) => budget("sky.told", 4.0, 40.0),
         // Once a session each.
         ToServer::UiSupport(_)
+        | ToServer::SkySupport { .. }
         | ToServer::PhoneSupport(_)
         | ToServer::Check { .. }
         | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
@@ -160,6 +163,8 @@ pub(crate) fn for_resources(packet: &ToServer) -> bool {
             | ToServer::PhoneSupport(_)
             | ToServer::PhoneState { .. }
             | ToServer::PhoneEvent(_)
+            | ToServer::SkySupport { .. }
+            | ToServer::SkyTold(_)
             | ToServer::Spawned(_)
             | ToServer::LookMade { .. }
             | ToServer::AssetsState(_)

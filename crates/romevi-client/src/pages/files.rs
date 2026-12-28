@@ -490,6 +490,7 @@ pub fn deliver(packets: Vec<ToClient>) {
                 args,
                 resource,
             } => crate::natives::request(id, name, args, resource),
+            ToClient::Sky(wish) => crate::platform::sky::wished(wish),
             ToClient::GuardAsk { data } => crate::platform::guard::asked(&data),
             packet @ (ToClient::Define { .. }
             | ToClient::Forget { .. }

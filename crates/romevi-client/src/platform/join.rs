@@ -16,6 +16,9 @@ static LOADING: AtomicBool = AtomicBool::new(false);
 /// Whether a switch's cover is up: the framework's UI is hidden as under the loading screen.
 static COVERED: AtomicBool = AtomicBool::new(false);
 
+/// Whether a resource has the loading screen up (`player.LoadingScreen:Show`): the UI is hidden the same way.
+static KEPT: AtomicBool = AtomicBool::new(false);
+
 /// What is drawn of the framework's own over a cover ([`cover`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Cover {
@@ -65,9 +68,21 @@ pub(crate) fn enabled() -> bool {
 }
 
 /// Whether the framework's UI is hidden and takes no input: the join's loading screen is up,
-/// or a switch's cover.
+/// or a switch's cover, or a resource's loading screen.
 pub(crate) fn hides_ui() -> bool {
-    LOADING.load(Ordering::Acquire) || COVERED.load(Ordering::Acquire)
+    [&LOADING, &COVERED, &KEPT]
+        .into_iter()
+        .any(|hidden| hidden.load(Ordering::Acquire))
+}
+
+/// A resource's loading screen went up (`true`) or is gone.
+pub(crate) fn set_kept(kept: bool) {
+    KEPT.store(kept, Ordering::Release);
+}
+
+/// Whether a resource has the loading screen up.
+pub(crate) fn kept() -> bool {
+    KEPT.load(Ordering::Acquire)
 }
 
 /// A switch's cover went up (`true`) or came down.

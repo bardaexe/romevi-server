@@ -1,0 +1,107 @@
+[[reason]]
+name = "replaced"
+summary = "A newer call of the same part took its place, or the hold was released."
+
+[[class]]
+name = "LoadingScreen"
+kind = "group"
+sides = ["server"]
+summary = "The hooks of the players' loading screens."
+description = """
+Each player's is `player.LoadingScreen` (`PlayerLoadingScreen`). These hooks tell every resource of
+every player, whichever resource asked for it, and of a join's own too.
+"""
+see = ["ref:class/PlayerLoadingScreen"]
+
+[[class.hook]]
+name = "OnShown"
+summary = "The loading screen hides the world from a player: a join's, or one a resource shows."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnHidden"
+summary = "The loading screen is gone, and the player sees the world."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class]]
+name = "PlayerLoadingScreen"
+kind = "class"
+sides = ["server"]
+summary = "One player's loading screen, `player.LoadingScreen`: keep it up, end it early, show it again, set its line."
+description = """
+The loading screen hides the world while a player joins, and ends by itself. A resource may take it
+over for one player: keep it up longer, end it before the spawn, or show it again later, for example
+around a teleport of its own. It is separate from the camera over the map (`SkyCamera`) and from the
+spawn: ending the loading screen spawns nobody.
+
+One resource holds it at a time; another one's calls are refused (`not-yours`). A hold ends with
+`Release`, when the resource stops, when the player leaves, and at its limit (2 minutes unless
+`Show` gives another): the screen then goes on as it would have by itself, and the console says so
+where that was not asked for. A resource that never calls this changes nothing.
+
+A game older than this answers nothing: what waited for it ends as `unsupported` 15 seconds after
+the join began, and later calls at once. The join goes on as it does there.
+"""
+see = ["ref:class/LoadingScreen", "ref:class/PlayerSkyCamera", "ref:method/Player:SetSpawnHold"]
+
+[[class.property]]
+name = "Player"
+type = "Player"
+summary = "Whose loading screen it is."
+
+[[class.method]]
+name = "Show"
+summary = "Shows a player's loading screen, or keeps up the one that shows."
+description = """
+Options: `text`, the line over it (`player.LoadingScreen:SetText`); `limit`, the most seconds it is held, 1 to
+900 (120 when left out). Raises on an option that is not one, and on one out of its bounds.
+
+The player goes on in the world behind it. Hold them still yourself where that matters.
+"""
+params = [
+  { name = "options", type = "table", optional = true, doc = "`{ text = string?, limit = number? }`." },
+]
+returns = [{ type = "Promise", doc = "Resolves when it hides the world; rejects with `'gone'`, `'not-yours'`, `'unsupported'`, `'replaced'` or `'limit'`." }]
+
+[[class.method]]
+name = "Hide"
+summary = "Ends a player's loading screen now, also before their spawn."
+description = """
+Before the spawn the player then sees what is behind it: the map from above, where the join holds
+them (`SkyCamera`). The screen does not come back by itself in this join.
+"""
+returns = [{ type = "Promise", doc = "Resolves when the player sees the world; rejects as `Show` does." }]
+
+[[class.method]]
+name = "SetText"
+summary = "Sets the small line over the loading screen, or gives it back with nil."
+description = """
+Works on the loading screen of a join too, without holding it. The line goes with the screen. The
+framework's own warnings, such as a lost connection, show before it.
+"""
+params = [
+  { name = "text", type = "string", optional = true, doc = "At most 120 bytes; nil for the framework's own line." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-yours", "unsupported", "not-shown"]
+
+[[class.method]]
+name = "IsShown"
+summary = "Whether the loading screen hides the world from a player."
+returns = [{ type = "boolean?", doc = "Nil before their game said, for a game that does not support it, and for a player who left." }]
+
+[[class.method]]
+name = "Release"
+summary = "Lets a player's loading screen and its line go on by themselves again."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-yours", "unsupported"]
+
+[[extend]]
+class = "Player"
+
+[[extend.property]]
+name = "LoadingScreen"
+type = "PlayerLoadingScreen"
+summary = "The player's loading screen: show it, end it, set its line."

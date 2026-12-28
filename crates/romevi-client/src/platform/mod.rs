@@ -25,6 +25,7 @@ pub(crate) mod server_watch;
 pub mod session;
 pub mod settings;
 pub(crate) mod shared_world;
+pub(crate) mod sky;
 pub mod storage;
 pub(crate) mod target;
 pub(crate) mod telemetry;

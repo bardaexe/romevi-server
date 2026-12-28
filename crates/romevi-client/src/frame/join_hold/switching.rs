@@ -37,7 +37,7 @@ pub(super) fn lowered(
     waited: Duration,
     missing: Option<&[&'static str]>,
 ) {
-    if facts.spawn_held {
+    if facts.spawn_held || facts.ended && !facts.spawn_landed {
         crate::frame::switch::open(game);
     } else {
         crate::frame::switch::lower(game);

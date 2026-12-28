@@ -8,7 +8,7 @@
 //!
 //! - `P.spectate(id, feed)`: `feed` is `{ point = {x, y, z}, look = {x, y, z}? }`,
 //!   `{ player = id }` or `{ entity = id }`. `true`, or `false` and why: `gone`, `not-spawned`,
-//!   `bucket`, `not-yours` or `refused`.
+//!   `bucket`, `not-yours`, `above` or `refused`.
 //! - `P.stopSpectating(id)`: `true` (also for one who is no spectator), or `false` and why.
 //! - `P.playerSpectating(id)`: whether they are a spectator now.
 use crate::app::Hub;
@@ -33,6 +33,7 @@ fn reason(refused: Refused) -> &'static str {
         Refused::NotSpawned => "not-spawned",
         Refused::Bucket => "bucket",
         Refused::Unwatchable => "refused",
+        Refused::Above => "above",
     }
 }
 
@@ -113,7 +114,7 @@ pub(super) fn primitives(
         lua.create_function(move |_, id: i64| {
             Ok(player(id)
                 .zip(hub.upgrade())
-                .is_some_and(|(id, shared)| shared.world(|world| world.spectating(id))))
+                .is_some_and(|(id, shared)| shared.world(|world| world.watches(id))))
         })?,
     )?;
     Ok(())

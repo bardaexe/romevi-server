@@ -110,6 +110,12 @@ fn lower() -> (&'static NamedNative, Vec<Value>) {
     )
 }
 
+/// The loading screen goes, whatever is drawn over it.
+pub(super) fn let_the_screen_go(game: &Game) {
+    let (native, args) = lower();
+    game.run(native, &args);
+}
+
 pub(super) fn act(game: &Game, what: Act, to: Option<([f32; 3], f32)>) {
     let (native, args) = match what {
         Act::Raise => raise(),

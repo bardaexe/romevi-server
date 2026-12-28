@@ -337,14 +337,25 @@ pub(crate) fn uncover() {
 }
 
 /// The cover's words and their place, while there are any: those of a resource of the next server while
-/// it holds the join.
-fn covered() -> Option<Shown> {
+/// it holds the join, or the line one of this server set over the loading screen.
+fn covered(now: Instant) -> Option<Shown> {
     let place = match crate::platform::join::cover() {
         Cover::Line => Place::Line,
         Cover::Plain => Place::Whole,
         Cover::Gone => return None,
     };
-    let lines = WORDS.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    if let Some(line) = crate::platform::sky::line() {
+        // The framework's own warnings come before a resource's line.
+        let warned = held().or_else(|| until().and_then(|_| notice(now)));
+        return Some(Shown {
+            lines: warned.unwrap_or([line, String::new()]),
+            place,
+        });
+    }
+    let words = WORDS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // The plain cover stands in for a resource's loading screen too, which may say nothing.
+    let bare = place == Place::Whole && crate::platform::join::kept();
+    let lines = words.or_else(|| bare.then(Default::default))?;
     Some(Shown {
         lines: held().unwrap_or(lines),
         place,
@@ -380,7 +391,7 @@ pub(crate) struct Shown {
 
 /// The cover while it is up, else the notice at `now`, else the player's own overlay's.
 pub(crate) fn shown(now: Instant) -> Option<Shown> {
-    covered()
+    covered(now)
         .or_else(|| {
             notice(now).map(|lines| Shown {
                 lines,

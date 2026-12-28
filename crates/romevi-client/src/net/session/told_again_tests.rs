@@ -20,6 +20,7 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         ToServer::UiSupport(_) => Some("gameui"),
         ToServer::PhoneSupport(_) | ToServer::PhoneState { .. } => Some("world::phone"),
         ToServer::AssetsState(_) => Some("assets"),
+        ToServer::SkySupport { .. } | ToServer::SkyTold(_) => Some("platform::sky"),
         ToServer::EventReport(_) => Some("world::events, whether this game can host"),
         ToServer::VoiceRecordable { .. } => Some("capture"),
         ToServer::ScreenUsed { .. } => Some("world::model_screens, every few seconds"),

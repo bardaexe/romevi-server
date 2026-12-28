@@ -86,6 +86,7 @@ pub(super) fn end(game: &Game, why: &str) {
         return;
     };
     tracing::info!("teleport: the trip under way ends ({why}); let go where it is");
+    crate::world::sky::stopped();
     run(game, &trip::release(), &going.body);
     if let Some(arrival) = going.arrival {
         arrival::ended(game, arrival);
@@ -200,6 +201,7 @@ pub(super) fn tick(game: &Game, in_world: bool) {
     drop(held);
     if !in_world {
         tracing::info!("teleport: out of the server's world during a trip; let go");
+        crate::world::sky::stopped();
         run(game, &trip::release(), &going.body);
         if let Some(arrival) = going.arrival {
             arrival::ended(game, arrival);
@@ -209,6 +211,7 @@ pub(super) fn tick(game: &Game, in_world: bool) {
     let alive = guid(&going.body).is_some_and(|guid| game.valid(guid));
     if !alive {
         tracing::info!("teleport: the body of the trip is gone; the trip ends");
+        crate::world::sky::stopped();
         game.run(native!("CLEAR_FOCUS"), &[]);
         if let Some(arrival) = going.arrival {
             arrival::ended(game, arrival);

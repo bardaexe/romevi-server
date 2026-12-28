@@ -238,6 +238,12 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             page: 4,
             reason: gameui::Closed::Back,
         },
+        ToServer::SkySupport { camera: true },
+        ToServer::SkyTold(romevi_session::sky::Told {
+            serial: 6,
+            screen: false,
+            camera: romevi_session::sky::Stage::Rising,
+        }),
         ToServer::Spawned(order::Spawned {
             token: "ab".repeat(16),
         }),

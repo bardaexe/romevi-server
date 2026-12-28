@@ -1,0 +1,139 @@
+[[reason]]
+name = "not-up"
+summary = "The camera is not up in this resource's hands (`player.SkyCamera:Rise`)."
+
+[[reason]]
+name = "above"
+summary = "A resource holds the player's camera over the map (`SkyCamera`)."
+
+[[reason]]
+name = "spectating"
+summary = "The player is a spectator (`player:Spectate`)."
+
+[[class]]
+name = "SkyCamera"
+kind = "group"
+sides = ["server"]
+summary = "The hooks of the players' cameras over the map."
+description = """
+Each player's is `player.SkyCamera` (`PlayerSkyCamera`). These hooks tell every resource of
+every player, whichever resource asked for it, and of a join's own too.
+"""
+see = ["ref:class/PlayerSkyCamera"]
+
+[[class.hook]]
+name = "OnUp"
+summary = "A player's camera is up: a join's own, or one a resource holds."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class.hook]]
+name = "OnLanded"
+summary = "A player's camera came down, and they see through their own again."
+asks = false
+args = [{ name = "player", type = "Player" }]
+
+[[class]]
+name = "PlayerSkyCamera"
+kind = "class"
+sides = ["server"]
+summary = "One player's camera over the map, `player.SkyCamera`: hold it up, move it, bring it down."
+description = """
+When a player joins, their game looks down on the map and comes down where they spawn. A resource may
+take that camera over for one player, in a join or in the middle of play: `Rise` holds it above a
+place, `MoveTo` takes it on to another, `Land` brings it down onto the player. In a join the player's
+spawn (`player:Spawn`) brings it down where they spawn.
+
+While it is above, the player's body is out of the world: hidden, frozen, out of harm and in no
+vehicle, and their game sends no position. What they are sent of the world is what is near the place
+the camera looks at. Nobody can make them a spectator meanwhile (`above`).
+
+A page with focus works over it. The loading screen is another part (`LoadingScreen`): in a join,
+end it (`player.LoadingScreen:Hide`) to show the map.
+
+One resource holds it at a time; another one's calls are refused (`not-yours`). A hold ends with
+`Land`, `Release` or a spawn, when the resource stops, when the player leaves, and at its limit
+(2 minutes unless `Rise` gives another). Unless the player left, the camera then comes down onto a
+player who is in the world, and waits above for the spawn of one who is not.
+
+Games older than this do not have it: `player.SkyCamera:IsSupported` is false there, and calls end as
+`unsupported`.
+"""
+see = ["ref:class/SkyCamera", "ref:class/PlayerLoadingScreen", "ref:method/Player:Spawn", "ref:method/Player:Spectate"]
+
+[[class.property]]
+name = "Player"
+type = "Player"
+summary = "Whose camera over the map it is."
+
+[[class.method]]
+name = "Rise"
+summary = "Takes a player's camera up from where they see now, and holds it there."
+description = """
+Options, each with what holds without it:
+
+- `position`: the place it looks at (the player's own).
+- `height`: metres over that place, 50 to 1500 (400).
+- `angle`: degrees it looks down, 30 to 90 (90, straight down). With less it stands back from the
+  place, which stays in the middle of the picture.
+- `heading`: the degrees that are up in the picture, -360 to 360 (0, north).
+- `seconds`: how long the way takes, 0.5 to 30 (3).
+- `limit`: the most seconds it is held, 1 to 900 (120).
+
+Raises on an option that is not one, and on one out of its bounds.
+"""
+params = [
+  { name = "options", type = "table", optional = true, doc = "`{ position, height, angle, heading, seconds, limit }`, each optional." },
+]
+returns = [{ type = "Promise", doc = "Resolves when it is up; rejects with `'gone'`, `'not-yours'`, `'unsupported'`, `'spectating'`, `'replaced'`, `'limit'` or `'timeout'`." }]
+
+[[class.method]]
+name = "MoveTo"
+summary = "Moves a player's camera above another place while it is up."
+description = """
+The body stays where it is. What the options leave out stays as it was; the limit is still that of
+`Rise`. Another call before it is there goes on from where the camera is then.
+"""
+params = [
+  { name = "position", type = "Vector3", doc = "The place to look at." },
+  { name = "options", type = "table", optional = true, doc = "`{ height, angle, heading, seconds }`, as in `Rise`." },
+]
+returns = [{ type = "Promise", doc = "Resolves when it is there; rejects as `Rise` does, and with `'not-up'`." }]
+
+[[class.method]]
+name = "Land"
+summary = "Brings a player's camera down onto them, at a place or where they are."
+description = """
+With a position the player is moved there first (`player:SetPosition`). The camera comes down once
+the ground around them has loaded, or after 30 seconds. For a player who is not in the world
+yet it is refused (`not-spawned`): `player:Spawn` brings the camera down at the spawn.
+"""
+params = [
+  { name = "position", type = "Vector3", optional = true, doc = "Where to land; where they are when left out." },
+  { name = "options", type = "table", optional = true, doc = "`{ seconds = number? }`: how long the way down takes, 0.5 to 30 (3)." },
+]
+returns = [{ type = "Promise", doc = "Resolves when the player sees through their own camera again; rejects as `MoveTo` does, and with `'not-spawned'`." }]
+
+[[class.method]]
+name = "GetState"
+summary = "Where a player's camera over the map is, a join's own included."
+returns = [{ type = "'down'|'rising'|'up'|'moving'|'landing'|nil", doc = "`'down'`: not in use. Nil before their game said, for a game that does not support it, and for a player who left." }]
+
+[[class.method]]
+name = "Release"
+summary = "Lets a player's camera go on by itself: down onto a player in the world, else above until their spawn."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "not-yours", "unsupported"]
+
+[[class.method]]
+name = "IsSupported"
+summary = "Whether a player's game has this camera."
+returns = [{ type = "boolean?", doc = "Nil until their game answered, a moment into the join, and for a player who left." }]
+
+[[extend]]
+class = "Player"
+
+[[extend.property]]
+name = "SkyCamera"
+type = "PlayerSkyCamera"
+summary = "The player's camera over the map: hold it up, move it, bring it down."

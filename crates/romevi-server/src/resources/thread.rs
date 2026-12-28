@@ -103,6 +103,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
 fn finish(server: &Hub, host: &mut host::Host) {
     host.ui_maintain(Instant::now());
     host.look_maintain(Instant::now());
+    host.sky_maintain(Instant::now());
     host.marks_maintain(Instant::now());
     host.particles_maintain(Instant::now());
     host.sight_maintain(Instant::now());

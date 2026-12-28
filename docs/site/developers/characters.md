@@ -367,6 +367,9 @@ city from high above, unless you show a camera of your own. Their person is out 
 be hurt until you place them. When every resource let go, the camera comes down onto them at the spawn
 instead of the black fade.
 
+To say yourself when the loading screen goes, and where the camera waits meanwhile, see
+[The loading screen and the sky camera](join-camera.md).
+
 A player whose skin is kept for their account waits up to 20 seconds for their game to make it
 before their spawn goes out, so nobody sees the game's own character first.
 

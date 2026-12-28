@@ -94,6 +94,8 @@ end)
 A player who comes from single player or from another server without a restart sees the camera pull out
 into the sky, the game's loading screen, and the camera come down at the spawn. Until your server places
 them they are nowhere for it: `player:GetPosition()` gives no place of the world they came from.
+Your resources can take over the loading screen and the camera:
+[The loading screen and the sky camera](join-camera.md).
 
 A game that has not reached free roam within 5 minutes of joining is removed and its slot freed.
 The player is told `Your game did not leave the story for free roam. Restart it from the launcher.`

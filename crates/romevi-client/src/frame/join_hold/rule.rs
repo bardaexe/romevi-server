@@ -59,6 +59,8 @@ pub(crate) struct Facts {
     pub spawn_held: bool,
     /// What a resource has for the player to see before the spawn, if anything.
     pub shows: Option<Shows>,
+    /// A resource ended the loading screen (`player.LoadingScreen:Hide`): the spawn is not awaited.
+    pub ended: bool,
 }
 
 /// Where the join's loading screen is.
@@ -101,7 +103,7 @@ pub(crate) struct Rule {
 
 /// What is still awaited, in the words of the log: the server (not joined yet), the story, the look, the
 /// spawn (not placed) or the ground (placed, not landed). A held spawn awaits no spawn, but the
-/// screen of the resource that holds it.
+/// screen of the resource that holds it; nothing of either once a resource ended the screen.
 pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
     let mut missing = Vec::new();
     if !facts.joined {
@@ -112,6 +114,9 @@ pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
     }
     if facts.look_busy {
         missing.push("the look");
+    }
+    if facts.ended {
+        return missing;
     }
     if facts.spawn_held {
         if facts.shows.is_none() {
@@ -128,6 +133,7 @@ pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
 /// What ended the wait, in the words of the log, once nothing is awaited any more.
 pub(crate) fn ended_by(facts: &Facts) -> &'static str {
     match facts.shows {
+        _ if facts.ended => "a resource that ended the loading screen",
         _ if !facts.spawn_held => "the spawn",
         Some(Shows::Page) => "a page that took the focus",
         Some(Shows::Camera) => "a resource's camera",
@@ -326,6 +332,27 @@ mod tests {
             assert_eq!(rule.step(shown, start + waited), Step::Release { waited });
             assert_eq!(ended_by(&shown), by);
         }
+    }
+
+    #[test]
+    fn a_resource_ends_it_before_the_spawn_but_not_before_the_story_is_over() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let early = Facts {
+            isolated: false,
+            spawn_placed: false,
+            spawn_landed: false,
+            ended: true,
+            ..ready()
+        };
+        assert_eq!(rule.step(early, start), Step::Wait);
+        assert_eq!(missing(&early), ["the story"]);
+        let over = Facts {
+            isolated: true,
+            ..early
+        };
+        assert!(matches!(rule.step(over, start), Step::Release { .. }));
+        assert_eq!(ended_by(&over), "a resource that ended the loading screen");
     }
 
     #[test]

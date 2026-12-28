@@ -86,6 +86,7 @@ fn facts(game: &Game, isolated: bool, joined: bool, switching: bool) -> Facts {
         spawn_landed: crate::world::spawn::landed(),
         spawn_held: crate::world::spawn::held(),
         shows: shows::now(),
+        ended: crate::platform::sky::ends_the_screen(),
     }
 }
 

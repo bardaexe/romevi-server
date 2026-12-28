@@ -114,6 +114,7 @@ pub(crate) fn clear() {
     crate::combat::blasts::clear();
     crate::platform::shared_world::clear();
     crate::platform::features::clear();
+    crate::platform::sky::clear();
     places::clear();
     systems::clear();
     talking::clear();

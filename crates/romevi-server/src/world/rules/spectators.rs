@@ -97,7 +97,39 @@ impl<L> World<L> {
         }
     }
 
-    /// Whether player `id` is a spectator now.
+    /// Player `id` is held above by the camera over the sky, which looks at `at` (none: at their own
+    /// place), or no longer (`above` false): out of the world as a spectator is, out of their vehicle
+    /// first.
+    pub(crate) fn held_above(
+        &mut self,
+        id: PlayerId,
+        above: bool,
+        at: Option<[f32; 3]>,
+    ) -> Decisions {
+        let mut decisions = Decisions::default();
+        if !above {
+            self.spectators.lower(id);
+            return decisions;
+        }
+        if !self.seats.contains_key(&id) {
+            return decisions;
+        }
+        let fresh = self.spectators.lift(id, at);
+        if fresh && let Some((vehicle, _)) = self.entities.seat_of(id) {
+            decisions.extend(
+                self.take_out_of_vehicle(id, vehicle, false)
+                    .unwrap_or_default(),
+            );
+        }
+        decisions
+    }
+
+    /// Whether a resource made player `id` a spectator (`player:IsSpectating`).
+    pub(crate) fn watches(&self, id: PlayerId) -> bool {
+        self.spectators.get(id).is_some()
+    }
+
+    /// Whether player `id` is out of the world: a spectator now, or held above.
     pub(crate) fn spectating(&self, id: PlayerId) -> bool {
         self.spectators.is(id)
     }
@@ -106,6 +138,9 @@ impl<L> World<L> {
     /// player or entity is, or where it was last found once it is gone. None for one who is no
     /// spectator.
     pub(crate) fn feed_at(&self, id: PlayerId) -> Option<[f32; 3]> {
+        if let Some(at) = self.spectators.above(id) {
+            return at.or_else(|| self.pose(id).map(|pose| pose.position()));
+        }
         let spectator = self.spectators.get(id)?;
         let now = match spectator.feed {
             Feed::Point { at, .. } => Some(at),

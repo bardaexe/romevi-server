@@ -8,6 +8,7 @@ parked::hides
 publish
 free_roam
 world::tick
+sky::may_be_held
 world::environment
 places::tick
 systems::tick

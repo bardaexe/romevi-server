@@ -1,6 +1,6 @@
 [[reason]]
 name = "not-shown"
-summary = "No entry that player sees has the page."
+summary = "No entry that player sees has the page, or no loading screen shows."
 
 [[class]]
 name = "PausePage"
