@@ -26,7 +26,8 @@ see = ["ref:class/PlayerPhone", "ref:class/PhoneApp"]
 name = "DefineApp"
 summary = "An app's design, made once for everybody: `player.Phone:AddApp` then gives it to a player."
 description = """
-It is on no phone by itself. `entries` are put in every list app made of it. Its `id` is needed.
+It is on no phone by itself. `entries` are put in every list app made of it (the `data` of each is
+one table for all players: keep what differs by player elsewhere). Its `id` is needed.
 Raises when an option is not what it should be.
 """
 params = [{ name = "options", type = "PhoneAppOptions" }]

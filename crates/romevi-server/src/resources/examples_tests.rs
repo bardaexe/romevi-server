@@ -77,6 +77,7 @@ fn every_example_resource_starts_without_an_error_or_a_warning() {
             "hud-demo",
             "nui-demo",
             "pause-garage",
+            "phone-apps",
             "phone-demo",
             "textures",
             "valet",
@@ -206,6 +207,120 @@ fn the_chat_example_sends_lines_answers_commands_and_keeps_its_limits() {
     }
     assert_eq!(lines(&answered, "line"), 1, "{answered:?}");
     assert_eq!(lines(&heard(&mut host, 2), "line"), 0);
+    assert!(host.runtime.errors.is_empty(), "{:#?}", host.runtime.errors);
+    host.stop_all();
+    let _ = std::fs::remove_file(&database);
+}
+
+/// The phone-apps example: its two apps and what it puts in Contacts and Messages reach a game that
+/// shows them, a job is taken through the list as the game reports it, and the notes' page is
+/// answered and counted on its tile.
+#[test]
+fn the_phone_example_lists_jobs_answers_its_page_and_hears_the_player() {
+    use romevi_session::Order;
+    use romevi_session::packet::{ToClient, ToServer};
+    use romevi_session::phone::apps::{Act, Content, Done, View};
+    use romevi_session::phone::{Event, Kind, Support, Target};
+    let database = std::env::temp_dir().join(format!(
+        "romevi-phone-example-{}.sqlite",
+        std::process::id()
+    ));
+    let starts = vec!["phone-apps".into()];
+    let mut host = Host::with_starts(examples(), database.clone(), starts).unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    host.players(vec![player(1)]);
+    let say = |host: &mut Host, packet: ToServer| host.push(1, &packet.encode().unwrap()).unwrap();
+    say(&mut host, ToServer::PhoneSupport(Support::ALL));
+    say(&mut host, ToServer::PhoneAppsSupport { shows: true });
+    host.runtime
+        .fire("Player.OnSpawned", &[serde_json::json!(1)]);
+    let told = |host: &mut Host| -> Vec<ToClient> {
+        host.outgoing();
+        romevi_session::packet::lines(&host.pull(1))
+            .map(|line| ToClient::decode(line).unwrap())
+            .collect()
+    };
+    let first = told(&mut host);
+    let setup = first.iter().rev().find_map(|packet| match packet {
+        ToClient::Order(Order::Phone(setup)) => Some(setup.clone()),
+        _ => None,
+    });
+    let setup = setup.expect("the phone's apps");
+    let tile = |label: &str| {
+        let found = setup.apps.iter().find(|app| app.label == label);
+        found.unwrap_or_else(|| panic!("no {label}")).id
+    };
+    let shown = first.iter().rev().find_map(|packet| match packet {
+        ToClient::PhoneApps { apps } => Some(apps.clone()),
+        _ => None,
+    });
+    let shown = shown.expect("the apps that show their own");
+    let content = |id: u32| &shown.iter().find(|shown| shown.app == id).unwrap().content;
+    assert!(matches!(
+        content(tile("Notes")),
+        Content::Page { page, .. } if page == "ui/notes.html"
+    ));
+    for label in ["Jobs", "Contacts", "Messages"] {
+        assert_eq!(content(tile(label)), &Content::List, "{label}");
+    }
+
+    let jobs = tile("Jobs");
+    say(
+        &mut host,
+        ToServer::PhoneEvent(Event {
+            kind: Kind::Opened,
+            app: Target::App(jobs),
+            row: 0,
+            list: false,
+            album: None,
+        }),
+    );
+    let view = |host: &mut Host| -> View {
+        let views = told(host).into_iter().rev();
+        let mut views = views.filter_map(|packet| match packet {
+            ToClient::PhoneView(view) => Some(view),
+            _ => None,
+        });
+        views.next().expect("a view")
+    };
+    let labels =
+        |view: &View| -> Vec<String> { view.rows.iter().map(|row| row.label.clone()).collect() };
+    let list = view(&mut host);
+    assert_eq!(list.title, "Jobs near you");
+    assert_eq!(labels(&list), ["Delivery", "Tow truck"], "the first tab's");
+    let act = |view: &View, act: Act| {
+        ToServer::PhoneAct(Done {
+            app: jobs,
+            serial: view.serial,
+            act,
+        })
+    };
+    say(&mut host, act(&list, Act::Row(list.rows[0].key)));
+    let open = view(&mut host);
+    let offered = open.rows.iter().find(|row| row.label == "Take this job");
+    say(&mut host, act(&open, Act::Row(offered.unwrap().key)));
+    let after = view(&mut host);
+    assert!(
+        !labels(&after).contains(&"Take this job".to_owned()),
+        "a job that is taken is not offered again"
+    );
+
+    say(
+        &mut host,
+        ToServer::NuiCallback {
+            resource: "phone-apps".into(),
+            name: "add".into(),
+            id: 1,
+            body: serde_json::json!({ "text": "Buy water" }),
+        },
+    );
+    let badge = told(&mut host).into_iter().rev().find_map(|packet| {
+        let ToClient::Order(Order::Phone(setup)) = packet else {
+            return None;
+        };
+        setup.apps.into_iter().find(|app| app.label == "Notes (1)")
+    });
+    assert!(badge.is_some_and(|app| app.badge), "the note is counted");
     assert!(host.runtime.errors.is_empty(), "{:#?}", host.runtime.errors);
     host.stop_all();
     let _ = std::fs::remove_file(&database);

@@ -1,0 +1,20 @@
+/* Copyright (c) 2026 ROME VI and the ROME VI contributors. */
+/* SPDX-License-Identifier: MIT */
+
+/* The page fills the phone's screen; the top is left free for the phone's own clock. */
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100vh; padding: 72px 24px 48px; background: #fff7dd; color: #2b2620;
+       font: 28px/1.35 'Segoe UI', Arial, sans-serif; }
+h1 { margin-bottom: 20px; font-size: 44px; }
+form { display: flex; gap: 12px; margin-bottom: 24px; }
+input { flex: 1; min-width: 0; padding: 14px 18px; border: 3px solid #e4d3a0; border-radius: 16px;
+        background: #fff; color: inherit; font: inherit; }
+button { padding: 14px 20px; border: 3px solid transparent; border-radius: 16px;
+         background: #f0b429; color: #2b2620; font: inherit; font-weight: 600; }
+ul { padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px 12px 12px 18px;
+     border-radius: 16px; background: #fff; }
+li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+li button { background: #f3ead0; }
+/* What the phone's buttons are on must be seen without a mouse. */
+input:focus, button:focus { outline: none; border-color: #2b2620; }

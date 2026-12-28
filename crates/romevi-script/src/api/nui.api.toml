@@ -145,6 +145,18 @@ description = "A page listed in `dui_pages` can tell which DUI it is drawn into,
 see = ["ref:class/Dui", "ref:manifest/dui_pages"]
 
 [[page]]
+name = "phone"
+kind = "property"
+type = "{ home(): void; setFocus(focus: boolean, cursor?: boolean): void } | null"
+summary = "In an app on the game's phone (`phone:AddApp` with `page`): its way home, and the keyboard and mouse. Null in every other page."
+description = """
+`Nui.phone.home()` leaves the app for the phone's home screen. `Nui.phone.setFocus(true)` gives the
+page the keyboard, with a second `true` the mouse too, and `setFocus(false)` gives them back; a text
+field asks for the keyboard by itself.
+"""
+see = ["ref:method/PlayerPhone:AddApp", "ref:method/PhoneApp:SetFocus"]
+
+[[page]]
 name = "call"
 summary = "Calls the resource's server callback `name` (`Nui.OnCallback`) with `data`; a promise of the answer, already parsed."
 description = """

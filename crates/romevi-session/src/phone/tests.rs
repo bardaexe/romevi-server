@@ -236,3 +236,60 @@ fn phone_models_keep_only_the_game_s_phones_by_player() {
     assert!(MODELS.iter().all(|&model| is_model(model)));
     assert!(!is_model(0));
 }
+
+#[test]
+fn the_apps_packets_keep_their_words() {
+    use crate::packet::ToClient;
+    use crate::phone::apps::{Act, Content, Done, Owner, Row, Shown, Tell, View};
+    use serde_json::to_value;
+    let apps = ToClient::PhoneApps {
+        apps: vec![Shown {
+            app: 4,
+            content: Content::List,
+        }],
+    };
+    let view = ToClient::PhoneView(View {
+        app: 4,
+        serial: 2,
+        title: "Jobs".into(),
+        rows: vec![Row {
+            key: 9,
+            label: "Delivery".into(),
+            ..Row::default()
+        }],
+        ..View::default()
+    });
+    let owner = ToClient::PhoneOwner(Owner {
+        name: "Sam".into(),
+        picture: None,
+    });
+    let tell = ToClient::PhoneApp {
+        tell: Tell::Focus {
+            app: 4,
+            focus: true,
+            cursor: false,
+        },
+    };
+    for packet in [apps, view, owner, tell] {
+        let back: ToClient = serde_json::from_value(to_value(&packet).unwrap()).unwrap();
+        assert_eq!(back, packet);
+    }
+    let act = ToServer::PhoneAct(Done {
+        app: 4,
+        serial: 2,
+        act: Act::Text("hello".into()),
+    });
+    let back: ToServer = serde_json::from_value(to_value(&act).unwrap()).unwrap();
+    assert_eq!(back, act);
+}
+
+#[test]
+fn a_written_text_is_cut_and_cleaned() {
+    use crate::phone::apps::{Act, MAX_WRITTEN};
+    assert_eq!(Act::Text(" \n ".into()).checked(), None);
+    assert_eq!(Act::Back.checked(), Some(Act::Back));
+    let Some(Act::Text(long)) = Act::Text("x".repeat(MAX_WRITTEN * 2)).checked() else {
+        panic!("a long text is cut, not dropped");
+    };
+    assert!(long.len() <= MAX_WRITTEN);
+}

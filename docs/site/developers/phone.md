@@ -1,6 +1,6 @@
 ---
 title: The phone
-description: Put apps, pictures, contacts, calls, messages and news in the game's own phone from a resource, and hear what players do in it.
+description: Put entries in the apps of the game's own phone, make apps of your own with a page or a list, and hear what players do in them.
 audience: developers
 order: 32
 section: The shared world
@@ -29,11 +29,202 @@ Phone.OnRowSelected(function(player, app, row)
 end)
 ```
 
-## Apps of a resource
+## Entries in the phone's apps
 
-[`phone:AddApp`](ref:method/PlayerPhone:AddApp) puts a tile on the home screen with a label, an
-icon (a stock app's, such as `'camera'`, or a picture of the resource) and a dot. A tile opens one
-of the game's own screens with the resource's words:
+An **entry** is one thing in an app: a contact, a conversation, an article, a bill.
+[`phone:GetStockApp(app)`](ref:method/PlayerPhone:GetStockApp) gives one of the phone's own apps, and
+[`app:AddEntry`](ref:method/PhoneStockApp:AddEntry) puts an entry in it:
+
+```lua
+Player.OnSpawned(function(player)
+    player.Phone:GetStockApp('contacts'):AddEntry({
+        id = 'mechanic',
+        label = 'Mechanic',
+        number = '555-0100',
+        data = { garage = 2 },
+        onCall = function(who, app, entry)
+            who.Phone.Call:Start({ name = entry.label, status = 'Calling' })
+        end,
+    })
+end)
+```
+
+`messages`, `contacts`, `news`, `photos`, `payments`, `taxi`, `vehicles`, `realestate`, `weather`
+and `fitness` take entries. With the first one, a list of the server's stands in the app's place,
+under the app's own icon and in the look of the phone; when the last one goes, the app is as it was.
+The camera, the videos, the Gallery and the settings take none. The game's own content (its photos,
+its weather) is not in the list.
+
+| Function | What it does |
+| --- | --- |
+| [`AddEntry(entry)`](ref:method/PhoneApp:AddEntry) | Adds one and returns its `id`; `nil, 'exists'` when the app has one with that `id`. |
+| [`SetEntry(id, changes)`](ref:method/PhoneApp:SetEntry) | Changes the fields you give; `false` takes a field away. |
+| [`RemoveEntry(id)`](ref:method/PhoneApp:RemoveEntry), [`ClearEntries()`](ref:method/PhoneApp:ClearEntries) | Takes one out, or all of this resource's. |
+| [`GetEntry(id)`](ref:method/PhoneApp:GetEntry), [`GetEntries()`](ref:method/PhoneApp:GetEntries) | What you gave, `data` and all. |
+| [`AddMessage(id, message)`](ref:method/PhoneApp:AddMessage) | One more message in an entry's conversation. |
+
+What an entry shows and does is in its table. These are the fields used most; the reference has
+[all of them](ref:method/PhoneApp:AddEntry):
+
+| Field | What it is |
+| --- | --- |
+| `label`, `text`, `note`, `picture`, `unread` | Its row: the name, a line under it, a word at the right, a picture, the dot. |
+| `body`, `messages`, `options` | What it opens to: words, a conversation, choices. An entry without any of them (or `canWrite`, `canDelete`) opens nothing: it is only chosen. |
+| `button` | A button on the row: `onButton`. |
+| `canWrite`, `canDelete` | A line to write in, and a Delete row: `onWritten`, `onDelete`. |
+| `data` | Anything of yours. It stays on the server; the player's game never gets it. |
+| `canInteract` | `canInteract(player, app, entry)`: whether the player sees it. Asked when the app opens, when the entry changes, when the player chooses it, and at `app:Refresh()`. |
+| `action` | `action(player, app, entry)`: the player chose it. |
+
+An option is a table of `id`, `label`, `description`, `data`, `enabled`, `canInteract` and `action`;
+its functions get the option as a fourth argument.
+
+**What a player does is a wish.** A call, a text, a deletion only runs your function: nothing is
+sent, added or removed until your script does it. So a conversation that answers looks like this:
+
+```lua
+Player.OnSpawned(function(player)
+    player.Phone:GetStockApp('messages'):AddEntry({
+        id = 'office',
+        label = 'Office',
+        canWrite = true,
+        onWritten = function(who, app, entry, text)
+            app:AddMessage(entry.id, { text = text, mine = true })
+            app:AddMessage(entry.id, 'Thanks. We will look at it.')
+        end,
+    })
+end)
+```
+
+The same is heard for every entry of the resource by hooks, after the entry's own function:
+[`Phone.OnEntryPicked`](ref:hook/Phone.OnEntryPicked),
+[`Phone.OnOptionPicked`](ref:hook/Phone.OnOptionPicked),
+[`Phone.OnEntryButton`](ref:hook/Phone.OnEntryButton), [`Phone.OnCalled`](ref:hook/Phone.OnCalled),
+[`Phone.OnWritten`](ref:hook/Phone.OnWritten) and
+[`Phone.OnEntryDelete`](ref:hook/Phone.OnEntryDelete). An app that opens is
+[`Phone.OnAppOpened`](ref:hook/Phone.OnAppOpened).
+
+Several resources can fill one app: the player sees one list, by `order`, and each resource changes
+and hears only its own entries. They go when the resource stops.
+
+### Limits
+
+A resource has at most 100 entries in one app of a player and 300 on their phone. An entry has up to
+12 options and keeps its last 50 messages. A list shows 38 entries at a time, with a row that turns
+to the next ones. A player writes up to 500 bytes at once.
+
+### After a restart
+
+The server keeps nothing of a phone when it restarts, when the resource stops or when the player
+leaves. Save what should last and add it again when the player spawns, as with
+[`Storage`](storage.md):
+
+```lua
+local function load(player)
+    return player.Account and Storage.Get('contacts:' .. player.Account) or {}
+end
+
+Player.OnSpawned(function(player)
+    local contacts = player.Phone:GetStockApp('contacts')
+    for _, saved in ipairs(load(player)) do
+        contacts:AddEntry({ id = saved.id, label = saved.name })
+    end
+end)
+```
+
+A player spawns more than once: an `id` keeps an entry from being added twice.
+
+## Apps of your own
+
+[`phone:AddApp`](ref:method/PlayerPhone:AddApp) puts an app on this player's phone, among the game's
+own: a `label`, an `icon` (a stock app's, a picture's name, or a PNG file of the resource such as
+`'pictures/icon.png'`), a `badge` (a dot, or a number), an `order`, and an `id` that
+[`phone:FindApp`](ref:method/PlayerPhone:FindApp) finds it by. Only the players you give it to have
+it.
+
+An app most players get is made once with [`Phone.DefineApp`](ref:function/Phone.DefineApp), then
+given and taken:
+
+```lua
+local Jobs = Phone.DefineApp({
+    id = 'jobs',
+    label = 'Jobs',
+    icon = 'taxi',
+    list = { title = 'Jobs near you', tabs = { 'Driving', 'Repairs' } },
+    entries = {
+        { id = 'delivery', label = 'Delivery', note = '$200', tab = 1 },
+        { id = 'fence', label = 'Fence', note = '$150', tab = 2 },
+    },
+})
+
+Player.OnSpawned(function(player)
+    if not player.Phone:FindApp(Jobs) then player.Phone:AddApp(Jobs) end
+end)
+
+Phone.OnEntryPicked(function(player, app, entry)
+    if app == player.Phone:FindApp(Jobs) then
+        player:Notify(entry.label .. ' is yours.')
+        player.Phone:RemoveApp(Jobs)
+    end
+end)
+```
+
+[`app:Open()`](ref:method/PhoneApp:Open) opens it for the player, taking the phone out if need be, and
+[`app:Close()`](ref:method/PhoneApp:Close) closes it.
+
+### A list, without a page
+
+`list = true`, or a table with a `title`, up to 5 `tabs`, an `input` (a line to write in:
+`Phone.OnWritten` hears it, without an entry) and the words of an `empty` list. It holds entries, with
+the functions above, in the look of the phone's own apps.
+
+### A page
+
+`page` is one of the resource's [`dui_pages`](ref:manifest/dui_pages): HTML, CSS and JavaScript on the
+phone's screen, 512 by 1024 pixels, or 1024 by 512 with `sideways = true` for an app to read with the
+phone turned.
+
+```lua
+-- manifest.lua
+scripts { 'server.lua' }
+dui_page 'ui/notes.html'
+files { 'ui/notes.html', 'pictures/notes.png' }
+```
+
+```lua
+-- server.lua
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'notes', label = 'Notes', icon = 'pictures/notes.png', page = 'ui/notes.html' })
+end)
+
+Nui.OnCallback('notes', function(player)
+    return { 'Buy water' }
+end)
+```
+
+It is a page like any other (see [Pages](pages.md)): `Nui.call` asks the server,
+[`app:Send(data)`](ref:method/PhoneApp:Send) reaches `Nui.onMessage`, and it reaches sites on the web
+only when the player allowed it. It runs from the moment the player opens the app until they leave
+it, so what should last belongs on the server.
+
+- **The phone's buttons** reach the page as key presses: the arrows, Enter and Escape. What the page
+  does not handle is done for it: the arrows move from one button, link or field to the next, accept
+  clicks it, back leaves a field, then the app. A page made of plain buttons and fields needs
+  nothing more; give `:focus` a look the player can see.
+- **Text**: a field that has the focus gets the keyboard by itself, and gives it back when it loses
+  the focus.
+- **The mouse**: `cursor = true`, [`app:SetFocus(true, true)`](ref:method/PhoneApp:SetFocus) or
+  `Nui.phone.setFocus(true, true)` in the page.
+- **Back always works.** A page may use back for itself (`event.preventDefault()` on Escape), but a
+  second press before it answered, or back held for a moment, goes home whatever the page does. So
+  does a page that stops answering, and putting the phone away.
+- `Nui.phone.home()` leaves the app.
+
+The package's example resources include both kinds as `phone-apps`.
+
+### One of the game's screens
+
+An app with neither a page nor a list opens one of the game's own screens with the resource's words:
 
 | Method | What the app opens |
 | --- | --- |
@@ -93,19 +284,38 @@ On a server the phone belongs to the player, not to Lucia or Jason:
   are gone.
 - **Settings** offers the wallpapers that show colors, patterns and landscapes, none of a
   character. A home screen that had one of those shows the first of the others.
-- **Settings and Fitness** show no character's name or face at their top.
+- **Settings and Fitness** show the player's own name and character at their top (below).
 
 This needs no setting. It holds on servers only: in the story the phone is as it was, and nothing
 of the player's photos, saves or story settings is changed. A game older than this keeps the
 story's pictures, wallpapers and names, but has the three apps of the first line.
+
+## Whose phone it is
+
+At the top of Settings and Fitness the phone shows its owner: the player's name on the server, and a
+portrait of their character as it looks now, which the player's own game makes. After a change of
+clothes or face the portrait follows once the look has stayed the same for a few seconds. Until
+there is one, and when none can be made, the phone shows a neutral picture.
+[`phone:SetOwner`](ref:method/PlayerPhone:SetOwner) sets another name, picture or both, and without an
+argument takes them back:
+
+```lua
+Player.OnSpawned(function(player)
+    player.Phone:SetOwner({ name = 'Sam Reyes' })
+end)
+```
+
+These two apps are where the phone shows its owner. Other places with a face show somebody else: the
+person a conversation is with, or the account whose pictures are looked at.
 
 ## The server's Contacts, calls, Messages, News and Gallery
 
 The parts below stand in a stock app's place on the home screen. Contacts, Messages and News are
 there from the start and say that they are empty until a resource fills them; the Gallery is the
 game's own until then. They are shown on the game's own list screen (the Gallery on its gallery
-screen), a page of 11 rows at a time with `More` to turn the page. They are lists of words: the
-stock screens of these apps, with portraits and their own look, are not used yet.
+screen), a page of 11 rows at a time with `More` to turn the page. They are lists of words; for
+pictures, conversations with typing, buttons and data of your own, use entries (above). Both can be
+used at once: what these parts hold then stands in the same list as the entries, with its own hooks.
 
 | Part | What the resource gives | What it hears |
 | --- | --- | --- |
@@ -179,6 +389,12 @@ resource's apps: `false, 'off'` while the `phone` game system is off for them (s
 [Game systems per player and bucket](game-systems.md)), `false, 'unsupported'` when their game's build does
 not have what the phone needs. Then the phone is the game's own, and the methods answer the same
 words. What a resource asked for stays, and shows again when the phone is on.
+
+**A player with an older ROME VI** has the same apps with less in them. Entries and list apps are
+shown on the game's own list screen: names, notes and options, without pictures, buttons, tabs and
+writing. An app with a page says "This app needs a newer ROME VI", and `app:Open`, `app:Close`,
+`app:Send` and `app:SetFocus` answer `false, 'unsupported'`. The owner's name and picture are not
+shown.
 
 Every report from a game names only ids the server gave that player; any other is dropped, and a
 game sends at most 20 a second.

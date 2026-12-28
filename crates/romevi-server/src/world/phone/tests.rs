@@ -10,7 +10,9 @@ use romevi_session::phone::{
 
 use super::*;
 
+mod apps;
 mod empty;
+mod entries;
 mod models;
 mod parts;
 
