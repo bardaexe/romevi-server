@@ -7,11 +7,14 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'above' # A resource holds the player's camera over the map (`SkyCamera`).
 ---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
+---| 'empty' # The player has no characters to choose from.
 ---| 'engine-locked' # The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
+---| 'exists' # There is one with that id already.
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'hidden' # The player does not see it now.
@@ -19,15 +22,21 @@
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
+---| 'many-out' # The owner has as many personal vehicles in the world as one may have.
 ---| 'no-account' # The player joined without a portal account, so the server keeps no money and saves no data for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-png' # The bytes are not a PNG picture.
----| 'not-shown' # No entry that player sees has the page.
+---| 'not-shown' # No entry that player sees has the page, or no loading screen shows.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
+---| 'not-up' # The camera is not up in this resource's hands (`player.SkyCamera:Rise`).
 ---| 'not-yours' # Another resource made it, and only that one may change it.
 ---| 'off' # The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`).
+---| 'out' # The personal vehicle is in the world already.
 ---| 'protected' # Nobody may change it.
 ---| 'refused' # A handler of a hook that asks refused it.
+---| 'replaced' # A newer call of the same part took its place, or the hold was released.
+---| 'spectating' # The player is a spectator (`player:Spectate`).
+---| 'street' # The vehicle belongs to the streets: nobody took it yet.
 ---| 'taken' # Someone or something already has it: a seat, a name.
 ---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
@@ -35,7 +44,7 @@
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
 ---| 'unknown-item' # The name or hash is no item the game locks.
----| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
+---| 'unsupported' # The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
 ---@class AmmoChange
@@ -47,9 +56,9 @@
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.
----@field flags? integer The game's animation flags, passed as they are.
----@field aiFlags? integer The game's flags for the animation task, passed as they are.
----@field ikFlags? integer The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out.
+---@field flags? integer The game's animation flags, passed as they are. [The list](https://docs.romevi.net/natives/values/anim-flags).
+---@field aiFlags? integer The game's flags for the animation task, passed as they are. [The list](https://docs.romevi.net/natives/values/anim-ai-flags).
+---@field ikFlags? integer The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags).
 ---@field blendInDuration? integer How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most.
 ---@field blendOutDuration? integer How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out.
 
@@ -216,17 +225,28 @@
 ---@field headers table<string, string|string[]> The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list.
 ---@field error? string Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects.
 
----What `Interaction.Create` takes about an interaction.
----@class InteractionOptions
+---One thing a player can do at an interaction.
+---@class InteractionOption
+---@field id? string|integer Its name in your code, once in an interaction. Made up if left out.
 ---@field label string Its words: 1 to 60 bytes of text, no key names, no colour codes.
+---@field description? string Why it is greyed, shown after its label while `enabled` is false; up to 120 bytes. The label and it together show at most 60 bytes.
+---@field canInteract? fun(player: Player, interaction: Interaction, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area|nil): boolean Whether this player may use it: only `true` is a yes. Asked when they come near, each second while they are near, and right before `action`. It cannot wait. One that fails or takes too long is a no, and the log says so once.
+---@field action? fun(player: Player, interaction: Interaction, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area) Runs on the server when a player uses it. It may wait.
+---@field data? table Whatever you want to keep with it. It stays on the server. An empty table if left out.
 ---@field hold? integer 0 (a press) or 200 to 10000 milliseconds held. 0 if left out.
----@field radius? number How near a player must be: 0.5 to 10 metres. 1.5 if left out.
+---@field radius? number How near a player must be: 0.5 to 10 metres. 1.5 if left out, 3 on every vehicle.
+---@field enabled? boolean False shows it greyed with its `description`, and it cannot be used. True if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
+
+---What counts for a whole interaction: the third argument of `Interaction.Create`.
+---@class InteractionSettings
+---@field label? string What it is called as a whole when it has several options: the name shown in the focus on a person. None if left out.
+---@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
+---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule. In an area always false.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 ---@field enabled? boolean True if left out.
 ---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
----@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
----@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
----@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
----@field onFoot? boolean Hidden from players in a vehicle. True if left out.
 
 ---One of a resource's lasting fires (`World.GetFires`).
 ---@class LastingFire
@@ -447,6 +467,63 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `PersonalVehicle.AddFrom` takes besides the vehicle.
+---@class PersonalVehicleFromOptions
+---@field name? string 1 to 64 bytes.
+---@field data? table Values of your own, by key.
+---@field persist? boolean As for `Add`.
+
+---The icon `personal:ShowOnMap` shows.
+---@class PersonalVehicleIcon
+---@field sprite? string|integer A blip texture of the game's, such as `blip_boat`, `blip_motorcycle` or `blip_van`. Left out: `blip_car`.
+---@field colour? string A colour, as `Blip.Create` takes it.
+---@field label? string Left out: the vehicle's name.
+
+---Everything about a personal vehicle.
+---@class PersonalVehicleInfo
+---@field id integer
+---@field model integer
+---@field account? string Its owner's portal account.
+---@field name? string
+---@field plate? string
+---@field parts? VehicleParts
+---@field data table
+---@field persist boolean Whether the server keeps it over restarts.
+---@field access 'everyone'|'owner'|table
+---@field state PersonalVehicleState
+---@field position? Vector3 Where it was last seen.
+---@field heading? number
+
+---What `PersonalVehicle.Add` takes.
+---@class PersonalVehicleOptions
+---@field model string|integer The model's name or its key.
+---@field name? string 1 to 64 bytes.
+---@field plate? string Left out: the game makes one, which stays.
+---@field parts? VehicleParts Its version, colours, liveries and other parts.
+---@field data? table Values of your own, by key, as `SetData` keeps them.
+---@field state? PersonalVehicleState Left out: undamaged and unlocked.
+---@field persist? boolean `false`: the server does not keep it, and it goes when its owner leaves. For a resource with its own database. `true` when left out.
+
+---What `personal:SetOwner` takes besides the owner.
+---@class PersonalVehicleOwnerOptions
+---@field persist? boolean Whether the server keeps it from now on. Left out: as before.
+
+---What `personal:Remove` takes.
+---@class PersonalVehicleRemoveOptions
+---@field keepVehicle? boolean `true`: its vehicle stays in the world as anybody's.
+
+---How a vehicle stands.
+---@class PersonalVehicleState
+---@field engineHealth? number -4000 to 1000.
+---@field bodyHealth? number 0 to 1000.
+---@field fuel? number 0 to 1; nil while the server does not know it.
+---@field dirt? number 0 to 1; nil while the server does not know it.
+---@field locked? boolean
+---@field destroyed? boolean It is a wreck.
+---@field doorsOff? integer[] Doors that are off, as in `vehicle:GetCondition`.
+---@field tyresBurst? integer[]
+---@field windowsGone? integer[]
+
 ---An action of a contact, with its own label.
 ---@class PhoneAction
 ---@field id string What `Phone.OnContactAction` hears, 1 to 64 bytes.
@@ -460,8 +537,16 @@
 ---What `phone:AddApp` takes.
 ---@class PhoneAppOptions
 ---@field label string The word under its tile, 1 to 32 bytes.
----@field icon? string A stock app's icon, or a picture's name.
----@field badge? boolean The dot of something new.
+---@field id? string The resource's own name for it, 1 to 64 bytes: `phone:FindApp` finds it.
+---@field icon? string A stock app's icon, a picture's name, or a PNG file of the resource (`'pictures/icon.png'`).
+---@field badge? boolean|integer The dot of something new, or a number from 0 to 999.
+---@field order? integer Lower stands before the resources' other apps. 0 if left out.
+---@field page? string A page of the resource's `dui_pages`: the app is that page, 512 by 1024 pixels.
+---@field sideways? boolean With `page`: the phone is read turned, 1024 by 512 pixels.
+---@field keyboard? boolean With `page`: the page has the keyboard as soon as it opens. A text field asks for it by itself.
+---@field cursor? boolean With `page`: the page has the mouse and the keyboard as soon as it opens.
+---@field list? boolean|PhoneListOptions True or a table: the app is a list of entries.
+---@field entries? PhoneEntryOptions[] With `list`: the entries it starts with.
 
 ---One article of `player.Phone.News`.
 ---@class PhoneArticle
@@ -481,16 +566,113 @@
 ---@field name string 1 to 120 bytes.
 ---@field actions? (string|PhoneAction)[] Up to 8: `'call'` (shown `Call`), `'message'` (`Message`), any other word as it is, or an id with a label.
 
+---An entry as functions and hooks get it: what you gave, with its options and messages filled in.
+---@class PhoneEntry
+---@field id string|integer
+---@field label string
+---@field text? string Under its label, at most 1000 bytes; the last message if left out.
+---@field note? string Small, at its right: a time, a price. At most 32 bytes.
+---@field body? string What an opened entry says, at most 1000 bytes.
+---@field number? string A contact's number, under the name when there is no `text`. At most 32 bytes.
+---@field button? string A button at its right, at most 32 bytes: `onButton`.
+---@field picture? string A picture's name (`phone:SetPicture`), or a picture file of the resource's `files` (`'pictures/car.png'`).
+---@field unread? boolean The dot of something new; it goes when the player opens the entry.
+---@field enabled? boolean False greys it out: it cannot be chosen. True if left out.
+---@field canWrite? boolean The opened entry has a line to write in: `onWritten`.
+---@field canDelete? boolean The opened entry offers Delete: `onDelete`. The entry stays until you remove it.
+---@field tab? integer The tab it is under, from 1; every tab if left out.
+---@field order? integer Lower stands first, -1000 to 1000. 0 if left out.
+---@field options? PhoneEntryOption[] Up to 12 choices in the opened entry. An entry of Contacts without any has Call and Message (`onCall`, `onMessage`).
+---@field messages? PhoneEntryMessage[] The conversation, oldest first: the last 50 are kept.
+---@field data table Yours: it stays on the server and is in the entry every function and hook gets.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry): boolean Whether the player sees the entry. Only true is a yes.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The player chose the entry.
+---@field onButton? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+---@field onCall? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onMessage? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onWritten? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, text: string)
+---@field onDelete? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+
+---One message of an entry.
+---@class PhoneEntryMessage
+---@field text string 1 to 1000 bytes.
+---@field mine? boolean The player's own, at the right. False if left out.
+---@field time? string Beside it, at most 32 bytes.
+
+---A choice in an opened entry, as functions and hooks get it.
+---@class PhoneEntryOption
+---@field id string|integer
+---@field label string 1 to 120 bytes.
+---@field description? string Under its label, at most 120 bytes.
+---@field enabled? boolean False greys it out.
+---@field data table Yours; it stays on the server.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption): boolean Whether the player sees it. Only true is a yes; it is asked again when they choose it.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption) The player chose it.
+
+---A choice in an opened entry.
+---@class PhoneEntryOptionSpec
+---@field id? string|integer `option1`, `option2`... if left out.
+---@field label string 1 to 120 bytes.
+---@field description? string Under its label, at most 120 bytes.
+---@field enabled? boolean False greys it out.
+---@field data? table Yours; it stays on the server.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption): boolean Whether the player sees it. Only true is a yes; it is asked again when they choose it.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption) The player chose it.
+
+---An entry for `app:AddEntry`, and what `app:SetEntry` changes.
+---@class PhoneEntryOptions
+---@field id? string|integer Yours, one of a kind in the app; made for you if left out.
+---@field label? string 1 to 120 bytes. Needed for a new entry.
+---@field text? string Under its label, at most 1000 bytes; the last message if left out.
+---@field note? string Small, at its right: a time, a price. At most 32 bytes.
+---@field body? string What an opened entry says, at most 1000 bytes.
+---@field number? string A contact's number, under the name when there is no `text`. At most 32 bytes.
+---@field button? string A button at its right, at most 32 bytes: `onButton`.
+---@field picture? string A picture's name (`phone:SetPicture`), or a picture file of the resource's `files` (`'pictures/car.png'`).
+---@field unread? boolean The dot of something new; it goes when the player opens the entry.
+---@field enabled? boolean False greys it out: it cannot be chosen. True if left out.
+---@field canWrite? boolean The opened entry has a line to write in: `onWritten`.
+---@field canDelete? boolean The opened entry offers Delete: `onDelete`. The entry stays until you remove it.
+---@field tab? integer The tab it is under, from 1; every tab if left out.
+---@field order? integer Lower stands first, -1000 to 1000. 0 if left out.
+---@field options? PhoneEntryOptionSpec[] Up to 12 choices in the opened entry. An entry of Contacts without any has Call and Message (`onCall`, `onMessage`).
+---@field messages? PhoneEntryMessage[] The conversation, oldest first: the last 50 are kept.
+---@field data? table Yours: it stays on the server and is in the entry every function and hook gets.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry): boolean Whether the player sees the entry. Only true is a yes.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The player chose the entry.
+---@field onButton? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+---@field onCall? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onMessage? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onWritten? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, text: string)
+---@field onDelete? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+
 ---One album of `player.Phone.Gallery`.
 ---@class PhoneGalleryAlbum
 ---@field id string 1 to 64 bytes.
 ---@field title string 1 to 120 bytes.
 ---@field pictures? string[] Up to 19 pictures' names.
 
+---The line to write in under a list app's entries.
+---@class PhoneListInput
+---@field hint? string In the empty line, at most 32 bytes. `Write here` if left out.
+---@field button? string The button beside it, at most 32 bytes. `Send` if left out.
+
+---What a list app shows around its entries.
+---@class PhoneListOptions
+---@field title? string Over the list, at most 120 bytes; the app's label if left out.
+---@field tabs? string[] Up to 5 tabs of at most 32 bytes; an entry's `tab` says which it is under.
+---@field input? PhoneListInput A line to write in under the list: `Phone.OnWritten` hears it, without an entry.
+---@field empty? string What an empty list says, at most 120 bytes. `Nothing here yet` if left out.
+
 ---One message of a thread.
 ---@class PhoneMessage
 ---@field from 'me'|'them'
 ---@field text string 1 to 200 bytes.
+
+---Whose phone it is, for `phone:SetOwner`.
+---@class PhoneOwner
+---@field name? string 1 to 40 bytes.
+---@field picture? string A picture's name, or a PNG file of the resource.
 
 ---What `app:ShowRows` takes. Every text is at most 120 bytes.
 ---@class PhoneRows
@@ -524,9 +706,9 @@
 ---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
 ---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
 ---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
----@field flags? integer The game's own animation flags, as they are. 0 if left out.
----@field aiFlags? integer The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out.
----@field ikFlags? integer The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-flags).
+---@field aiFlags? integer The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ai-flags).
+---@field ikFlags? integer The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags).
 ---@field blendInDuration? integer How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most.
 ---@field blendOutDuration? integer How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out.
 
@@ -639,6 +821,25 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
+---A character in a player's switcher.
+---@class SwitcherCharacter
+---@field id string|integer Yours, unique among this resource's for the player. A string has 1 to 64 bytes.
+---@field name string 1 to 40 bytes.
+---@field line? string A second line under the name, at most 60 bytes.
+---@field skin? Skin Who the portrait shows: what `player:SetSkin` takes and `player:GetSkin` gives. The player's game makes the portrait of it once and keeps it. With neither a skin nor a picture an outline is shown.
+---@field picture? string The bytes of a PNG file (`Files.Read`), shown instead of the portrait: at most 160 KB and 512 pixels a side, best square.
+---@field locked? string|boolean It is shown greyed and cannot be chosen. A string says why, in place of the second line: at most 60 bytes.
+---@field current? boolean The character the player is now.
+
+---What `switcher:Change` changes of a character. What is left out stays.
+---@class SwitcherCharacterChanges
+---@field name? string
+---@field line? string|boolean False takes it off.
+---@field skin? Skin|boolean False takes it off.
+---@field picture? string|boolean False takes it off: the portrait is shown again.
+---@field locked? string|boolean False opens it again.
+---@field current? boolean
+
 ---A colour laid over a particle effect.
 ---@class Tint
 ---@field r integer Red, 0 to 255.
@@ -724,6 +925,17 @@
 ---The options of `Wardrobe.GetPieces`.
 ---@class WardrobePieceOptions
 ---@field own? boolean The model's own pieces only, without the styles of other people.
+
+---One entry of `bucket:GetWeatherForecast`.
+---@class WeatherOutlook
+---@field weather integer The weather's hash.
+---@field startsIn number In how many game hours it starts: 0 for the weather now.
+---@field hours? number For how many game hours it lasts; nil for a weather that stays.
+
+---One step of `bucket:SetWeatherPlan`.
+---@class WeatherPlanStep
+---@field weather string|integer The weather's name (`'CLEAR'`) or its hash, as for `SetWeather`.
+---@field hours number How many game hours it lasts, above 0.
 
 ---One event `WorldEvent.GetNames` lists.
 ---@class WorldEventName
@@ -2161,6 +2373,62 @@ function Bucket_methods:GetWeather() end
 ---@return boolean # True.
 function Bucket_methods:SetWeather(weather, seconds) end
 
+---Gives it a plan of weathers, one after another, on its own clock.
+---
+---Each step is a weather and how many game hours it lasts. The first starts now; each next one starts
+---when the one before has had its hours on this bucket's clock; the last stays once its hours are
+---over. Each change comes in as `SetWeather` with `seconds` left out does (the server's
+---`weather_change_seconds`).
+---
+---The plan follows the bucket's clock: a frozen clock holds it, a faster one runs it faster
+---(`SetTimeSpeed`), and `SetTime` skips none of it. `SetWeather` on the bucket ends its plan, as do
+---`nil` or an empty list, which keep the weather it has; so does the bucket closing, and bucket 0
+---going back to the server's weather. A plan stays when the resource that set it stops, and ends
+---when the server restarts.
+---
+---At most 48 steps and 168 game hours in all. On bucket 0 only when the owner turned
+---`resources_set_weather_time` on: without it, it raises.
+---
+---**A game day in bucket 5: clear, a weather of your choice, clear again**
+---```lua
+----- The other weather is given as its hash: /weatherplan 123456
+---Command.Register('weatherplan', function(player, args)
+---    Bucket.Get(5):SetWeatherPlan({
+---        { weather = 'CLEAR', hours = 8 },
+---        { weather = args[1], hours = 8 },
+---        { weather = 'CLEAR', hours = 8 },
+---    })
+---end, { restricted = true, params = { { name = 'hash', type = 'integer' } } })
+---
+---Command.Register('weatherplanend', function()
+---    Bucket.Get(5):SetWeatherPlan(nil)
+---end, { restricted = true })
+---```
+---@param steps? WeatherPlanStep[] The steps in order. Nil or empty ends the plan.
+---@return boolean # True.
+function Bucket_methods:SetWeatherPlan(steps) end
+
+---What comes in its weather: now, then its plan.
+---
+---A list in order. The first entry is the weather now (`startsIn` 0); with a plan, its `hours` is
+---what is left of that step, and each step after it follows with when it starts and how long it
+---lasts. Without a plan, one entry without `hours`: the weather stays. Empty while the game chooses
+---its own weather (`GetWeather` nil). Every number is in game hours on this bucket's clock: at the
+---server's own speed, a game hour is two real minutes.
+---
+---**Print bucket 5's weather for the next 12 game hours**
+---```lua
+---Command.Register('forecast', function()
+---    for _, entry in ipairs(Bucket.Get(5):GetWeatherForecast(12)) do
+---        local lasts = entry.hours and ('%.1f h'):format(entry.hours) or 'from then on'
+---        print(('in %.1f h: weather %d, %s'):format(entry.startsIn, entry.weather, lasts))
+---    end
+---end)
+---```
+---@param hours? number How far ahead, in game hours: the steps that start later are left out. The whole plan if left out.
+---@return WeatherOutlook[]
+function Bucket_methods:GetWeatherForecast(hours) end
+
 ---Its time of day: the hour and the minute.
 ---
 ---For bucket 0, the server's unless a resource set it.
@@ -2402,6 +2670,60 @@ function Bucket.All() end
 ---@param fn fun(bucket: Bucket) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Bucket.OnClosed(fn) end
+
+---What players did in their character switcher.
+---
+---Each player's switcher is `player.CharacterSwitcher` (`PlayerCharacterSwitcher`): the characters
+---resources gave that player are added and changed there. These hooks say what a player did in it.
+---
+---**Two characters to switch between**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.CharacterSwitcher:Add({ id = 'maya', name = 'Maya', skin = player:GetSkin(), current = true })
+---    player.CharacterSwitcher:Add({ id = 'leo', name = 'Leo', line = 'Mechanic' })
+---end)
+---
+---CharacterSwitcher.OnChosen(function(player, id)
+---    player.CharacterSwitcher:SetCurrent(id)
+---    print(player.Name, 'is', id, 'now')
+---end)
+---```
+---
+---See: ref:class/PlayerCharacterSwitcher
+---@class CharacterSwitcher
+CharacterSwitcher = {}
+
+---A player chose one of this resource's characters.
+---
+---Never one that is locked or current. The switcher has closed by then.
+---
+---**Become the character**
+---```lua
+---local characters = {} -- id -> its skin
+---
+---CharacterSwitcher.OnChosen(function(player, id)
+---    local skin = characters[id]
+---    if skin then player:SetSkin(skin):Await() end
+---    player.CharacterSwitcher:SetCurrent(id)
+---end)
+---```
+---@param fn fun(player: Player, id: string|integer) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function CharacterSwitcher.OnChosen(fn) end
+
+---A player's switcher closed, and why.
+---
+---**Ask again until they choose**
+---```lua
+---CharacterSwitcher.OnClosed(function(player, reason)
+---    if reason == 'player' and not player.CharacterSwitcher:GetCurrent() then
+---        player.CharacterSwitcher:Open()
+---    end
+---end)
+---```
+---@param fn fun(player: Player, reason: 'chosen'|'player'|'script'|'empty'|'dead'|'game'|'left') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function CharacterSwitcher.OnClosed(fn) end
 
 ---Commands the console and players run.
 ---
@@ -4222,49 +4544,64 @@ InGameFunction = {}
 ---@return boolean
 function InGameFunction.Is(value) end
 
----A prompt of the game's own at a place, on an entity, a player or every object of a model, that players press or hold.
+---A prompt of the game's own at a place, on an entity, a player, an area or everything of a kind, with one option or several.
 ---
----Players near it see the game's own prompt with your words and the key they use for the game's
----"use" action (their own binding, or their pad's button). When one presses it, or holds it for
----`hold` milliseconds, `Interaction.OnUsed` runs. The game only reports the use: the server
----raises the hook only when the interaction is there, enabled and shown to that player, the
----player is spawned, alive and within `radius` + 2 m of it by the server's own place for them,
----and long enough has passed since their last use of it (`hold`, at least 250 ms). Decide what a
----use does in the hook, on the server.
+---Players near it see the game's own prompts with your words. An interaction has a list of options
+---(`InteractionOption`), and each stands there with a button of its own, as the game does it: on a
+---person while the player holds the game's focus button (L2 or LT on a pad), on a thing or at a place
+---directly. The player presses a button to choose, or holds it for `hold` milliseconds. The game shows
+---the buttons of the device in use and the player's own keys. It has four buttons on a person and
+---three on a thing; with more options than that the last button says "More" and turns the page.
+---
+---While a person has options of yours, the game's own for them (greet, threaten, rob) are off.
+---A game with a mod from before this shows one prompt for several options, and its press opens a list.
+---
+---The option's `action` runs on the server when a player uses it, and `Interaction.OnUsed` after it.
+---The game only reports the use: the server counts it only when the interaction is there, enabled
+---and shown to that player, the option's `canInteract` says yes, the player is spawned, alive and
+---within the option's `radius` + 2 m of it by the server's own place for them, and long enough has
+---passed since their last use of it (`hold`, at least 250 ms).
 ---
 ---An interaction belongs to the resource that made it: another resource's are not in `Get` or
----`All`, and its hook hears only its own. It goes when its entity or player goes, and when its
+---`All`, and its hook hears only its own. It goes when its entity, player or area goes, and when its
 ---resource stops. A server has at most 2,048 interactions and a resource 256, unless the owner set
 ---`interaction_limit` and `interaction_resource_limit`. A game is sent the 64 nearest within 60 m,
 ---and beside them the first 64 made on models. A game that cannot show the game's prompts is sent none.
 ---
----**Sell a coffee to whoever presses the counter's prompt**
+---**A counter that sells coffee, and that only some players can rob**
 ---```lua
----local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
----
----Interaction.OnUsed(function(interaction, player)
----    if interaction == counter then
----        player:Notify('Enjoy your coffee.')
----    end
----end)
+---Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---    {
+---        id = 'buy_coffee', label = 'Buy a coffee', data = { price = 4 },
+---        action = function(player, interaction, option)
+---            if player:RemoveCash(option.data.price) then player:Notify('Enjoy your coffee.') end
+---        end,
+---    }, {
+---        id = 'rob', label = 'Rob the till', hold = 2000,
+---        canInteract = function(player) return player:GetWeapon() ~= nil end,
+---        action = function(player) print(player.Name, 'robs the till') end,
+---    },
+---})
 ---```
 ---
----See: ref:shape/InteractionOptions, ref:hook/Interaction.OnUsed
+---See: ref:shape/InteractionOption, ref:shape/InteractionSettings, ref:hook/Interaction.OnUsed
 ---@class Interaction
 ---@field Id integer The server's id for it.
 local Interaction_methods = {}
 
----What it was made on: the place (a `Vector3`), the entity or player, or the model's key.
+---What it was made on: the place (a `Vector3`), the entity, player or area, the model's key, or the kind.
 ---
 ---**Print what an interaction was made on**
 ---```lua
 ---Command.Register('prompthere', function(player)
 ---    if not player then return end
----    local interaction = Interaction.Create(player, { label = 'Say hello', offset = Vector3(0.0, 0.0, 1.0) })
+---    local interaction = Interaction.Create(player, {
+---        { id = 'hello', label = 'Say hello' },
+---    }, { offset = Vector3(0.0, 0.0, 1.0) })
 ---    print(interaction:GetTarget())
 ---end)
 ---```
----@return Vector3|Vehicle|Ped|Object|Player|integer
+---@return Vector3|Vehicle|Ped|Object|Player|Area|integer|string
 function Interaction_methods:GetTarget() end
 
 ---Where it is now.
@@ -4273,20 +4610,20 @@ function Interaction_methods:GetTarget() end
 ---```lua
 ---Command.Register('where', function(player)
 ---    if not player then return end
----    local interaction = Interaction.Create(player, { label = 'Say hello' })
+---    local interaction = Interaction.Create(player, { { id = 'hello', label = 'Say hello' } })
 ---    print(interaction:GetPosition())
 ---end)
 ---```
----@return Vector3? # Nil when it is gone, when its entity or player is not in the world, and for one on a model.
+---@return Vector3? # Nil when it is gone, when its entity or player is not in the world, and for one on a model or on every one of a kind; for an area, a place in it.
 function Interaction_methods:GetPosition() end
 
 ---Moves an interaction made at a place.
 ---
----Raises for one made on an entity, a player or a model: it follows them.
+---Raises for one made on anything else: it follows that.
 ---
 ---**Move a prompt to where the player stands**
 ---```lua
----local stall = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Browse the stall' })
+---local stall = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'browse', label = 'Browse the stall' } })
 ---
 ---Command.Register('movestall', function(player)
 ---    if not player then return end
@@ -4297,23 +4634,129 @@ function Interaction_methods:GetPosition() end
 ---@return boolean # False when it is gone.
 function Interaction_methods:SetPosition(position) end
 
----Its words.
+---Its options, in their order.
+---
+---**Print every option of a counter**
+---```lua
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---    { id = 'buy_coffee', label = 'Buy a coffee' },
+---    { id = 'talk', label = 'Talk' },
+---})
+---for _, option in ipairs(counter:GetOptions()) do print(option.id, option.label) end
+---```
+---
+---See: ref:method/Interaction:GetOption
+---@return InteractionOption[]
+function Interaction_methods:GetOptions() end
+
+---The option with this id.
+---
+---The same table each time, which `canInteract`, `action` and the hook are given too. Its `data`,
+---`canInteract` and `action` may be changed in place; for everything else, and to give an option a
+---`canInteract` it did not have, use `SetOption`.
+---
+---**Change the price an option carries**
+---```lua
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---    { id = 'buy_coffee', label = 'Buy a coffee', data = { price = 4 } },
+---})
+---counter:GetOption('buy_coffee').data.price = 5
+---print(counter:GetOption('buy_coffee').data.price)
+---```
+---@param id string|integer
+---@return InteractionOption? # Nil when it has none with this id.
+function Interaction_methods:GetOption(id) end
+
+---Adds an option, last in the list.
+---
+---Raises when an option has this id already.
+---
+---**Sell tea too**
+---```lua
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---    { id = 'buy_coffee', label = 'Buy a coffee' },
+---})
+---counter:AddOption({
+---    id = 'buy_tea', label = 'Buy a tea',
+---    action = function(player) player:Notify('Enjoy your tea.') end,
+---})
+---```
+---@param option InteractionOption
+---@return InteractionOption? # The option; nil when the interaction is gone.
+function Interaction_methods:AddOption(option) end
+
+---Changes an option: only what is given.
+---
+---Every key of an option but its id. `false` for `canInteract`, `action` or `visibleTo` takes it away.
+---Raises when the interaction has no option with this id, and changes nothing when a value is not what
+---it should be.
+---
+---**Change an option's words and how long it is held**
+---```lua
+---local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), {
+---    { id = 'open', label = 'Open the safe' },
+---})
+---safe:SetOption('open', { label = 'Crack the safe', hold = 3000 })
+---```
+---@param id string|integer
+---@param changes table Some keys of an `InteractionOption`.
+---@return boolean # False when the interaction is gone.
+function Interaction_methods:SetOption(id, changes) end
+
+---Takes an option away.
+---
+---**Sell the last coffee**
+---```lua
+---Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---    { id = 'buy_coffee', label = 'Buy the last coffee', action = function(player, interaction, option)
+---        interaction:RemoveOption(option.id)
+---    end },
+---    { id = 'talk', label = 'Talk' },
+---})
+---```
+---@param id string|integer
+---@return boolean # False when it had none with this id, or is gone.
+function Interaction_methods:RemoveOption(id) end
+
+---Asks the options' `canInteract` again at once, not only at the next second.
+---
+---Call it when something your `canInteract` looks at changed and players near should see it right away.
+---
+---**Show an option at once when the shop opens**
+---```lua
+---local open = false
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---    { id = 'buy_coffee', label = 'Buy a coffee', canInteract = function() return open end },
+---})
+---
+---Command.Register('openshop', function()
+---    open = true
+---    counter:Refresh()
+---end)
+---```
+---@param player? Player About this player only; nil: about everyone near.
+---@return boolean # False when it is gone.
+function Interaction_methods:Refresh(player) end
+
+---The words of its one option, or with several what it is called as a whole.
 ---
 ---**Print an interaction's words**
 ---```lua
 ---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
----    label = 'Buy a coffee',
+---    { id = 'buy_coffee', label = 'Buy a coffee' },
 ---})
 ---print(counter:GetLabel())
 ---```
 ---@return string
 function Interaction_methods:GetLabel() end
 
----Changes its words; the games that show it follow.
+---Changes the words of its one option, or what several are called; the games that show it follow.
+---
+---With several options it is the name shown in the focus on a person: for an option's own words, `SetOption`.
 ---
 ---**Change a prompt's words when the shop closes**
 ---```lua
----local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'buy_coffee', label = 'Buy a coffee' } })
 ---
 ---Command.Register('closeshop', function()
 ---    counter:SetLabel('Closed')
@@ -4329,7 +4772,7 @@ function Interaction_methods:SetLabel(label) end
 ---
 ---**Show each player their own price**
 ---```lua
----local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Coffee: $4' })
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'coffee', label = 'Coffee: $4' } })
 ---
 ---Command.Register('member', function(player)
 ---    if player then counter:SetLabelFor(player, 'Coffee: $3') end
@@ -4340,23 +4783,23 @@ function Interaction_methods:SetLabel(label) end
 ---@return boolean # False when it is gone.
 function Interaction_methods:SetLabelFor(player, label) end
 
----How long it is held, in milliseconds; 0 for a press.
+---How long its first option is held, in milliseconds; 0 for a press.
 ---
 ---**Print how long a prompt is held**
 ---```lua
 ---local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), {
----    label = 'Crack the safe', hold = 3000,
+---    { id = 'crack', label = 'Crack the safe', hold = 3000 },
 ---})
 ---print(safe:GetHold())
 ---```
 ---@return integer
 function Interaction_methods:GetHold() end
 
----Makes it a press (0) or a hold.
+---Makes every option a press (0) or a hold.
 ---
 ---**Make a prompt a press instead of a hold**
 ---```lua
----local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), { label = 'Open the safe', hold = 3000 })
+---local safe = Interaction.Create(Vector3(-988.0, -2702.0, 20.0), { { id = 'open', label = 'Open the safe', hold = 3000 } })
 ---
 ---Command.Register('easysafe', function()
 ---    safe:SetHold(0)
@@ -4366,23 +4809,23 @@ function Interaction_methods:GetHold() end
 ---@return boolean # False when it is gone.
 function Interaction_methods:SetHold(hold) end
 
----How near a player must be, in metres.
+---How near a player must be to use its first option, in metres.
 ---
 ---**Print how near players must be to a prompt**
 ---```lua
 ---local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), {
----    label = 'Look down the well', radius = 3.0,
+---    { id = 'look', label = 'Look down the well', radius = 3.0 },
 ---})
 ---print(well:GetRadius())
 ---```
 ---@return number
 function Interaction_methods:GetRadius() end
 
----Changes how near a player must be.
+---Changes how near a player must be, for every option.
 ---
 ---**Let players use a prompt from further away**
 ---```lua
----local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), { label = 'Look down the well' })
+---local well = Interaction.Create(Vector3(-992.0, -2698.0, 20.0), { { id = 'look', label = 'Look down the well' } })
 ---
 ---Command.Register('widewell', function()
 ---    well:SetRadius(5.0)
@@ -4397,8 +4840,8 @@ function Interaction_methods:SetRadius(radius) end
 ---**Print whether a prompt is shown**
 ---```lua
 ---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
----    label = 'Buy a coffee', enabled = false,
----})
+---    { id = 'buy_coffee', label = 'Buy a coffee' },
+---}, { enabled = false })
 ---print(counter:IsEnabled())
 ---```
 ---@return boolean
@@ -4408,7 +4851,7 @@ function Interaction_methods:IsEnabled() end
 ---
 ---**Hide or show a prompt with a command**
 ---```lua
----local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+---local counter = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'buy_coffee', label = 'Buy a coffee' } })
 ---
 ---Command.Register('counter', function(player, args)
 ---    counter:SetEnabled(args[1] == 'on')
@@ -4422,7 +4865,7 @@ function Interaction_methods:SetEnabled(enabled) end
 ---
 ---**Hide a prompt from a player once they used it**
 ---```lua
----local gift = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Take a gift' })
+---local gift = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'gift', label = 'Take a gift' } })
 ---
 ---Interaction.OnUsed(function(interaction, player)
 ---    if interaction == gift then
@@ -4441,7 +4884,9 @@ function Interaction_methods:SetEnabledFor(player, enabled) end
 ---```lua
 ---Command.Register('secret', function(player)
 ---    if not player then return end
----    local secret = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Search', visibleTo = player })
+---    local secret = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
+---        { id = 'search', label = 'Search' },
+---    }, { visibleTo = player })
 ---    for _, who in ipairs(secret:GetVisibleTo()) do
 ---        print(who.Name)
 ---    end
@@ -4454,7 +4899,7 @@ function Interaction_methods:GetVisibleTo() end
 ---
 ---**Show a prompt only to the player who asked**
 ---```lua
----local locker = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Open your locker' })
+---local locker = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'locker', label = 'Open your locker' } })
 ---
 ---Command.Register('mylocker', function(player)
 ---    if not player then return end
@@ -4470,8 +4915,8 @@ function Interaction_methods:SetVisibleTo(players) end
 ---**Print which routing bucket a prompt is shown in**
 ---```lua
 ---local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
----    label = 'Enter the arena', bucket = 1,
----})
+---    { id = 'enter', label = 'Enter the arena' },
+---}, { bucket = 1 })
 ---print(prompt:GetBucket())
 ---```
 ---@return integer? # Nil when it is shown in every bucket.
@@ -4484,7 +4929,7 @@ function Interaction_methods:GetBucket() end
 ---**Show a prompt only in routing bucket 2**
 ---```lua
 ---local prompt = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), {
----    label = 'Enter the arena',
+---    { id = 'enter', label = 'Enter the arena' },
 ---})
 ---prompt:SetBucket(2)
 ---```
@@ -4496,7 +4941,7 @@ function Interaction_methods:SetBucket(bucket) end
 ---
 ---**Take a prompt away after its first use**
 ---```lua
----local prize = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Claim the prize' })
+---local prize = Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'claim', label = 'Claim the prize' } })
 ---
 ---Interaction.OnUsed(function(interaction, player)
 ---    if interaction == prize then
@@ -4508,7 +4953,7 @@ function Interaction_methods:SetBucket(bucket) end
 ---@return boolean # False when it was gone already.
 function Interaction_methods:Delete() end
 
----A prompt of the game's own at a place, on an entity, a player or every object of a model, that players press or hold.
+---A prompt of the game's own at a place, on an entity, a player, an area or everything of a kind, with one option or several.
 ---@class romevi.class.Interaction
 Interaction = {}
 
@@ -4517,7 +4962,7 @@ Interaction = {}
 ---**Check whether a value is an interaction**
 ---```lua
 ---local sign = Interaction.Create(Vector3(-990.0, -2695.0, 20.0), {
----    label = 'Read the sign',
+---    { id = 'read', label = 'Read the sign' },
 ---})
 ---print(Interaction.Is(sign), Interaction.Is('sign'))
 ---```
@@ -4525,36 +4970,40 @@ Interaction = {}
 ---@return boolean
 function Interaction.Is(value) end
 
----A new interaction at a place, on an entity or on a player.
+---A new interaction at a place, on an entity, on a player or in an area.
 ---
----On an entity or a player it follows them. Raises when the server or the resource is at its
+---On an entity or a player it follows them. In an `Area` it is shown wherever in it the player is. Raises when the server or the resource is at its
 ---interaction limit, or an option is not what it should be.
 ---
 ---**Put a prompt that must be held for a second at a place**
 ---```lua
 ---local door = Interaction.Create(Vector3(-985.0, -2700.0, 20.0), {
----    label = 'Knock', hold = 1000, radius = 2.0,
+---    { id = 'knock', label = 'Knock', hold = 1000, radius = 2.0 },
 ---})
 ---print('Made interaction', door.Id)
 ---```
----@param target Vector3|Vector4|Vehicle|Ped|Object|Player|table A place, or what it is on.
----@param options InteractionOptions
+---@param target Vector3|Vector4|Vehicle|Ped|Object|Player|Area|table A place, or what it is on.
+---@param options InteractionOption[] Its options, in the order they are shown: at most 32.
+---@param settings? InteractionSettings What counts for the whole interaction.
 ---@return Interaction
-function Interaction.Create(target, options) end
+function Interaction.Create(target, options, settings) end
 
 ---A new interaction on every object of a model: every cash machine, every bin.
 ---
----Each player sees it on the nearest object of that model in reach, the map's own or a resource's. The
+---Each player sees it on the nearest object of that model in reach, the map's own or a resource's, and
+---on shared vehicles and peds of that model. The
 ---game finds the objects; the server does not know the map's. So the place `Interaction.OnUsed` gives is
 ---what the player's game says, checked only to be where the player is: when it matters that there is a
 ---cash machine, compare it with places you know. Make one interaction for each model.
 ---
+---The server does not know who is near such an object, so `canInteract` is asked about every player,
+---every five seconds and with no target, and once more with the place when it is used.
+---
 ---**Put a prompt on every barrier of a model**
 ---```lua
 ---Interaction.CreateOnModel('prop_am_barrier_rope_01c', {
----    label = 'Move the barrier',
----    offset = Vector3(0.0, 0.3, 1.0),
----})
+---    { id = 'move', label = 'Move the barrier' },
+---}, { offset = Vector3(0.0, 0.3, 1.0) })
 ---
 ---Interaction.OnUsed(function(interaction, player, position)
 ---    if interaction:GetTarget() == Hash.Model('prop_am_barrier_rope_01c') then
@@ -4565,9 +5014,38 @@ function Interaction.Create(target, options) end
 ---
 ---See: ref:hook/Interaction.OnUsed
 ---@param model string|integer The model's name or its 64-bit key (`Hash.Model`).
----@param options InteractionOptions
+---@param options InteractionOption[] Its options, in the order they are shown: at most 32.
+---@param settings? InteractionSettings What counts for the whole interaction.
 ---@return Interaction
-function Interaction.CreateOnModel(model, options) end
+function Interaction.CreateOnModel(model, options, settings) end
+
+---A new interaction on every vehicle, ped, object or player.
+---
+---Each player sees it on the four nearest they can reach; on players, never on themselves. Only what the
+---server shares counts: for the map's own objects use `Interaction.CreateOnModel`. `canInteract` and
+---`action` are given which one it is as `target`, and it is asked for each.
+---
+---**Let players lock every vehicle that is theirs**
+---```lua
+---Interaction.CreateOnEvery('Vehicle', {
+---    {
+---        id = 'lock', label = 'Lock or unlock',
+---        canInteract = function(player, interaction, option, vehicle)
+---            return vehicle:GetData('owner') == player.Id
+---        end,
+---        action = function(player, interaction, option, vehicle)
+---            vehicle:SetLocked(not vehicle:IsLocked())
+---        end,
+---    },
+---})
+---```
+---
+---See: ref:function/Interaction.CreateOnModel
+---@param kind 'Vehicle'|'Ped'|'Object'|'Player'
+---@param options InteractionOption[] Its options, in the order they are shown: at most 32.
+---@param settings? InteractionSettings What counts for the whole interaction.
+---@return Interaction
+function Interaction.CreateOnEvery(kind, options, settings) end
 
 ---This resource's interaction with this id.
 ---
@@ -4590,7 +5068,7 @@ function Interaction.Get(id) end
 ---
 ---**Print every interaction of this resource**
 ---```lua
----Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Buy a coffee' })
+---Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'buy_coffee', label = 'Buy a coffee' } })
 ---
 ---Command.Register('interactions', function()
 ---    for _, interaction in ipairs(Interaction.All()) do
@@ -4601,17 +5079,17 @@ function Interaction.Get(id) end
 ---@return Interaction[]
 function Interaction.All() end
 
----A player pressed one of this resource's interactions, or held it its time, and the server agreed.
+---A player used an option of one of this resource's interactions, and the server agreed. Its `action` ran before.
 ---
 ---**Tell a player they used a prompt**
 ---```lua
----Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { label = 'Ring the bell' })
+---Interaction.Create(Vector3(-990.0, -2700.0, 20.0), { { id = 'ring', label = 'Ring the bell' } })
 ---
----Interaction.OnUsed(function(interaction, player)
----    print(player.Name, 'used', interaction:GetLabel())
+---Interaction.OnUsed(function(interaction, player, position, option)
+---    print(player.Name, 'used', option.id, 'at', position)
 ---end)
 ---```
----@param fn fun(interaction: Interaction, player: Player, position: Vector3) The handler.
+---@param fn fun(interaction: Interaction, player: Player, position: Vector3, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Interaction.OnUsed(fn) end
 
@@ -4799,6 +5277,46 @@ function Key.OnPressed(key, fn) end
 ---@param fn fun(player: Player) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Key.OnReleased(key, fn) end
+
+---The hooks of the players' loading screens.
+---
+---Each player's is `player.LoadingScreen` (`PlayerLoadingScreen`). These hooks tell every resource of
+---every player, whichever resource asked for it, and of a join's own too.
+---
+---**Print who sees the world**
+---```lua
+---LoadingScreen.OnHidden(function(player)
+---    print(player.Name .. ' sees the world now')
+---end)
+---```
+---
+---See: ref:class/PlayerLoadingScreen
+---@class LoadingScreen
+LoadingScreen = {}
+
+---The loading screen hides the world from a player: a join's, or one a resource shows.
+---
+---**Log when the loading screen comes up**
+---```lua
+---LoadingScreen.OnShown(function(player)
+---    print(player.Name, 'sees the loading screen')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function LoadingScreen.OnShown(fn) end
+
+---The loading screen is gone, and the player sees the world.
+---
+---**Log when a player sees the world**
+---```lua
+---LoadingScreen.OnHidden(function(player)
+---    print(player.Name, 'sees the world')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function LoadingScreen.OnHidden(fn) end
 
 ---Placements from the resource's map files, and the game's own map parts and scenery objects, shown or hidden for every player.
 ---
@@ -8500,6 +9018,667 @@ Permission = {}
 ---@return boolean
 function Permission.IsAllowed(principal, object) end
 
+---A vehicle a player owns: in the world or put away, kept by the server.
+---
+---The server holds every one of them and keeps them by portal account over restarts, so a resource needs no
+---database for them. One that is out in the world is an ordinary [`Vehicle`](ref:class/Vehicle): `GetVehicle` gives it,
+---and its fuel, damage and dirt are the vehicle's. Once a second the server writes down how it
+---stands, and it comes back that way the next time.
+---
+---Every resource sees the same vehicles. An owner is a `Player` or a portal account
+---(`player.Account`), so an owner who is offline works too. One owner has at most 100 vehicles, 10 of them out at once. The
+---vehicles of a player without an account last until they leave.
+---
+---The game's own personal vehicles are something else: they belong to the story, and
+---`game.personal_vehicles` switches them. This class works whatever that setting says.
+---
+---**Give a player a car, and bring it to them**
+---```lua
+---Command.Register('givecar', function(player)
+---    PersonalVehicle.Add(player, { model = 'airbus', name = 'My bus' })
+---end)
+---Command.Register('mycar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if personal then personal:Call() end
+---end)
+---```
+---@class PersonalVehicle
+---@field Id integer Its number. It stays the same over restarts, and no other persisted vehicle ever gets it.
+---@field Model integer Its model's key.
+local PersonalVehicle_methods = {}
+
+---Whether somebody still owns it.
+---
+---**See that a removed vehicle is gone**
+---```lua
+---Command.Register('scrapcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:Remove()
+---    print(personal:Exists())
+---end)
+---```
+---@return boolean # False once it was removed.
+function PersonalVehicle_methods:Exists() end
+
+---Whether the server keeps it over restarts.
+---
+---**Say whether a car is kept over restarts**
+---```lua
+---Command.Register('iskept', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:IsPersisted())
+---end)
+---```
+---@return boolean
+function PersonalVehicle_methods:IsPersisted() end
+
+---Everything about it in one table.
+---
+---**Print the fuel and the plate of a car**
+---```lua
+---Command.Register('describe', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local info = personal:GetInfo()
+---    print(info.name, info.plate, info.state.fuel)
+---end)
+---```
+---@return PersonalVehicleInfo? # Nil once it was removed.
+function PersonalVehicle_methods:GetInfo() end
+
+---Its owner's portal account.
+---
+---**Print the account a car belongs to**
+---```lua
+---Command.Register('caraccount', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:GetAccount())
+---end)
+---```
+---@return string? # Nil for an owner without one.
+function PersonalVehicle_methods:GetAccount() end
+
+---Its owner, while they are on the server.
+---
+---**Tell the owner that their car was wrecked**
+---```lua
+---PersonalVehicle.OnDestroyed(function(personal)
+---    local owner = personal:GetOwner()
+---    if owner then owner:Notify('Your car is a wreck.') end
+---end)
+---```
+---@return Player?
+function PersonalVehicle_methods:GetOwner() end
+
+---Gives it to somebody else.
+---
+---**Give a car to another player**
+---```lua
+---Command.Register('givecarto', function(player, args)
+---    local other = Player.Get(math.tointeger(tonumber(args[1])) or 0)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if other and personal then personal:SetOwner(other) end
+---end)
+---```
+---@param owner Player|string A player, or a portal account.
+---@param options PersonalVehicleOwnerOptions?
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetOwner(owner, options) end
+
+---The name a resource gave it.
+---
+---**Print the name of a car**
+---```lua
+---Command.Register('carname', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:GetName())
+---end)
+---```
+---@return string?
+function PersonalVehicle_methods:GetName() end
+
+---Names it.
+---
+---**Name a car**
+---```lua
+---Command.Register('namecar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:SetName('Weekend car')
+---end)
+---```
+---@param name string? 1 to 64 bytes; nil for no name.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetName(name) end
+
+---The text on its number plate.
+---
+---**Print the plate of a car**
+---```lua
+---Command.Register('plate', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:GetPlate())
+---end)
+---```
+---@return string? # Nil until one was given or the game made one.
+function PersonalVehicle_methods:GetPlate() end
+
+---Changes its number plate, in the world too.
+---
+---**Give a car a new plate**
+---```lua
+---Command.Register('newplate', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:SetPlate('SUNSHINE')
+---end)
+---```
+---@param text string 1 to 8 printable ASCII characters.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetPlate(text) end
+
+---Its version, colours, liveries and other parts.
+---
+---**Print how many parts a car has**
+---```lua
+---Command.Register('parts', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local fitted = personal:GetParts()
+---    print(fitted and #fitted.parts or 0)
+---end)
+---```
+---@return VehicleParts? # Nil when it has none. Names come back as their hashes.
+function PersonalVehicle_methods:GetParts() end
+
+---Gives it a version, colours, liveries and other parts, in the world too.
+---
+---As [`vehicle:SetParts`](ref:method/Vehicle:SetParts) takes them. A new list replaces the old one.
+---
+---**Give a car the best engine the game has for it**
+---```lua
+---Command.Register('tune', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local engine = Vehicle.GetUpgrades(personal.Model).engine
+---    if engine then personal:SetParts({ parts = { engine[#engine] } }) end
+---end)
+---```
+---@param parts VehicleParts? Nil takes them away.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetParts(parts) end
+
+---How it was when the server last saw it: health, fuel, dirt, lock and what is broken.
+---
+---**Ask a price for the repair**
+---```lua
+---Command.Register('repairprice', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local state = personal:GetState()
+---    print('repair:', math.floor(1000 - state.bodyHealth), 'dollars')
+---end)
+---```
+---@return PersonalVehicleState? # Nil once it was removed.
+function PersonalVehicle_methods:GetState() end
+
+---Changes its health, fuel, dirt, lock or broken parts, in the world too.
+---
+---**Fill and wash a car while it is put away**
+---```lua
+---Command.Register('service', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:SetState({ fuel = 1, dirt = 0 })
+---end)
+---```
+---@param state PersonalVehicleState What you leave out stays as it is.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetState(state) end
+
+---Makes it whole again, in the world too. A wreck can be taken out again after this.
+---
+---Its fuel, dirt and lock stay as they are.
+---
+---**Repair a wreck and bring it back**
+---```lua
+---Command.Register('fixcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:Repair()
+---    personal:Call()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:Repair() end
+
+---One of the values resources keep with it.
+---
+---**Read what a car cost**
+---```lua
+---Command.Register('carprice', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:GetData('price') or 'never sold')
+---end)
+---```
+---@param key string
+---@return any # Nil when there is none.
+function PersonalVehicle_methods:GetData(key) end
+
+---Every value resources keep with it, by key.
+---
+---**Print everything kept with a car**
+---```lua
+---Command.Register('cardata', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    for key, value in pairs(personal:GetAllData()) do print(key, value) end
+---end)
+---```
+---@return table? # Nil once it was removed.
+function PersonalVehicle_methods:GetAllData() end
+
+---Keeps a value with it, such as its price, its insurance or what is in its trunk.
+---
+---Every resource reads it. All values of one vehicle together are at most 16,384 bytes as JSON.
+---
+---**Keep what is in the trunk with the car**
+---```lua
+---Command.Register('loadtrunk', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:SetData('trunk', { water = 2, tools = 1 })
+---end)
+---```
+---@param key string 1 to 64 bytes.
+---@param value any Anything JSON holds; nil takes it away.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetData(key, value) end
+
+---Who may take a seat.
+---
+---**Print who may enter a car**
+---```lua
+---Command.Register('whomayenter', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:GetAccess() == 'everyone' and 'everyone' or 'not everyone')
+---end)
+---```
+---@return 'everyone'|'owner'|table|nil # A list holds accounts, and players who have none.
+function PersonalVehicle_methods:GetAccess() end
+
+---Says who may take a seat. The owner always may.
+---
+---The server refuses everyone else. Who sits in it already stays. `Vehicle.OnEntering` can still refuse anyone.
+---
+---**Keep everybody but the owner out of a car**
+---```lua
+---Command.Register('justme', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:SetAccess('owner')
+---end)
+---```
+---@param who 'everyone'|'owner'|table Or a list of players and portal accounts, at most 64.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:SetAccess(who) end
+
+---Whether it is in the world.
+---
+---**Say whether a car is out**
+---```lua
+---Command.Register('isout', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:IsOut())
+---end)
+---```
+---@return boolean
+function PersonalVehicle_methods:IsOut() end
+
+---Its vehicle in the world.
+---
+---**Start the engine of a car that is out**
+---```lua
+---Command.Register('startcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local vehicle = personal:GetVehicle()
+---    if vehicle then vehicle:SetEngineOn(true) end
+---end)
+---```
+---@return Vehicle? # Nil while it is put away.
+function PersonalVehicle_methods:GetVehicle() end
+
+---Where it was last seen, and its heading. Kept while it is put away.
+---
+---**Say where a car was last seen**
+---```lua
+---Command.Register('wherecar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(personal:GetPosition())
+---end)
+---```
+---@return Vector3? # Nil when it was never out.
+---@return number?
+function PersonalVehicle_methods:GetPosition() end
+
+---Takes it out at a place, at once. No resource is asked.
+---
+---**Take a car out at a parking space**
+---```lua
+---Command.Register('parkcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local vehicle, why = personal:Spawn(Vector4(-1005.0, -2715.0, 20.0, 90.0))
+---    print(vehicle or why)
+---end)
+---```
+---@param position Vector3|Vector4 A `Vector4` gives the heading too.
+---@param heading number? Degrees.
+---@param bucket Bucket|integer|nil Left out: the bucket its owner is in.
+---@return Vehicle?
+---@return reason?
+function PersonalVehicle_methods:Spawn(position, heading, bucket) end
+
+---Brings it to its owner: beside them, facing as they do.
+---
+---Every resource is asked first (`PersonalVehicle.OnCalling`). An empty one that stands somewhere else is moved; one
+---that is put away is taken out. The place is four metres to their right and is not checked for walls: give a
+---place with `Deliver` where that matters.
+---
+---**Bring a car to its owner**
+---```lua
+---Command.Register('callcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    local vehicle, why = personal:Call():Await()
+---    if not vehicle then player:Notify('Your car cannot come: ' .. why) end
+---end)
+---```
+---@return Promise # Resolves with the `Vehicle`, or with nil and a reason: `gone`, `refused`, `not-spawned`, `occupied`, `many-out` or `destroyed`.
+function PersonalVehicle_methods:Call() end
+
+---Brings it to a place. Every resource is asked first, as for `Call`.
+---
+---**Have a car delivered to a parking space**
+---```lua
+---Command.Register('deliver', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:Deliver(Vector3(-1005.0, -2715.0, 20.0), 90.0):Then(function(vehicle)
+---        if vehicle then player:Notify('Your car is there.') end
+---    end)
+---end)
+---```
+---@param position Vector3|Vector4 A `Vector4` gives the heading too.
+---@param heading number? Degrees.
+---@param bucket Bucket|integer|nil Left out: the bucket its owner is in.
+---@return Promise # Resolves as `Call` does.
+function PersonalVehicle_methods:Deliver(position, heading, bucket) end
+
+---Puts it away as it stands now. Whoever sits in it stands on the street.
+---
+---**Put a car away**
+---```lua
+---Command.Register('storecar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    if personal:Store() then player:Notify('Your car is in the garage.') end
+---end)
+---```
+---@return boolean # False when it was not out.
+---@return reason?
+function PersonalVehicle_methods:Store() end
+
+---Shows it on its owner's map while it is out.
+---
+---The icon follows it, and comes back each time it is taken out, until your resource stops.
+---
+---**Show a car on the map of its owner**
+---```lua
+---Command.Register('findcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    personal:ShowOnMap({ label = 'My car' })
+---end)
+---```
+---@param options PersonalVehicleIcon|boolean|nil `false` takes the icon away.
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:ShowOnMap(options) end
+
+---Takes it from its owner for good. Out in the world, it disappears.
+---
+---**Sell a car for good**
+---```lua
+---Command.Register('sellcar', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    if personal:Remove() then player:AddCash(500) end
+---end)
+---```
+---@param options PersonalVehicleRemoveOptions?
+---@return boolean
+---@return reason?
+function PersonalVehicle_methods:Remove(options) end
+
+---A vehicle a player owns: in the world or put away, kept by the server.
+---@class romevi.class.PersonalVehicle
+PersonalVehicle = {}
+
+---Whether a value is a `PersonalVehicle`.
+---
+---**Tell a personal vehicle from a vehicle**
+---```lua
+---Command.Register('isowned', function(player)
+---    local personal = PersonalVehicle.GetOf(player)[1]
+---    if not personal then return end
+---    print(PersonalVehicle.Is(personal), PersonalVehicle.Is(personal:GetVehicle()))
+---end)
+---```
+---@param value any Anything.
+---@return boolean
+function PersonalVehicle.Is(value) end
+
+---Gives an owner a new vehicle. It starts put away.
+---
+---**Sell a player a car with its own plate and price**
+---```lua
+---Command.Register('buybus', function(player)
+---    local personal, why = PersonalVehicle.Add(player, {
+---        model = 'airbus', name = 'Tour bus', plate = 'TOUR 1', data = { price = 25000 },
+---    })
+---    player:Notify(personal and 'The bus is yours.' or 'No room for it: ' .. why)
+---end)
+---```
+---@param owner Player|string A player, or a portal account.
+---@param options PersonalVehicleOptions
+---@return PersonalVehicle?
+---@return reason?
+function PersonalVehicle.Add(owner, options) end
+
+---Makes a vehicle that stands in the world somebody's. It stays where it is, and is out.
+---
+---Its model, plate, parts and state are read from it. A car of the streets that nobody took yet is refused (`street`).
+---
+---**Let a player keep the car they sit in**
+---```lua
+---Command.Register('keepcar', function(player)
+---    local vehicle = player:GetVehicle()
+---    if not vehicle then return end
+---    local personal, why = PersonalVehicle.AddFrom(player, vehicle)
+---    player:Notify(personal and 'This car is yours now.' or 'Not possible: ' .. why)
+---end)
+---```
+---@param owner Player|string A player, or a portal account.
+---@param vehicle Vehicle
+---@param options PersonalVehicleFromOptions?
+---@return PersonalVehicle?
+---@return reason?
+function PersonalVehicle.AddFrom(owner, vehicle, options) end
+
+---The vehicle with this id.
+---
+---**Find a personal vehicle by its id**
+---```lua
+---Command.Register('carinfo', function(player, args)
+---    local personal = PersonalVehicle.Get(math.tointeger(tonumber(args[1])) or 0)
+---    print(personal and personal:GetName() or 'no such vehicle')
+---end)
+---```
+---@param id integer
+---@return PersonalVehicle? # Nil when there is none.
+function PersonalVehicle.Get(id) end
+
+---Every vehicle of every owner, online or not.
+---
+---**Count the vehicles everybody owns**
+---```lua
+---Command.Register('countcars', function(player)
+---    print(#PersonalVehicle.All(), 'vehicles are owned')
+---end)
+---```
+---@return PersonalVehicle[]
+function PersonalVehicle.All() end
+
+---An owner's vehicles, the oldest first.
+---
+---**List what a player owns**
+---```lua
+---Command.Register('mycars', function(player)
+---    for _, personal in ipairs(PersonalVehicle.GetOf(player)) do
+---        print(personal.Id, personal:GetName() or 'unnamed', personal:IsOut() and 'out' or 'put away')
+---    end
+---end)
+---```
+---@param owner Player|string A player, or a portal account.
+---@return PersonalVehicle[]
+function PersonalVehicle.GetOf(owner) end
+
+---Whose vehicle is this: the personal vehicle a vehicle in the world is.
+---
+---**Say whose car a player sits in**
+---```lua
+---Command.Register('whosecar', function(player)
+---    local vehicle = player:GetVehicle()
+---    local personal = vehicle and PersonalVehicle.FromVehicle(vehicle)
+---    local owner = personal and personal:GetOwner()
+---    player:Notify(owner and owner.Name or 'Nobody here owns it.')
+---end)
+---```
+---@param vehicle Vehicle
+---@return PersonalVehicle? # Nil when it is nobody's.
+function PersonalVehicle.FromVehicle(vehicle) end
+
+---Somebody has a new vehicle.
+---
+---**Welcome a new car**
+---```lua
+---PersonalVehicle.OnAdded(function(personal)
+---    local owner = personal:GetOwner()
+---    if owner then owner:Notify('You have a new car.') end
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnAdded(fn) end
+
+---A vehicle was taken from its owner.
+---
+---A vehicle that is not persisted goes when its owner leaves: this is the moment to write `info` to your own database.
+---
+---**Write down what became of a car**
+---```lua
+---PersonalVehicle.OnRemoved(function(personal, info, reason)
+---    print(personal.Id, reason, info.plate, info.state.bodyHealth)
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle, info: PersonalVehicleInfo, reason: 'removed'|'owner-left') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnRemoved(fn) end
+
+---Something about a vehicle changed.
+---
+---Not fired for the wear of driving: read `GetState` for that.
+---
+---**Say what changed**
+---```lua
+---PersonalVehicle.OnChanged(function(personal, what)
+---    print('vehicle', personal.Id, 'has another', what)
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle, what: 'name'|'plate'|'parts'|'data'|'access'|'state'|'owner') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnChanged(fn) end
+
+---A vehicle is about to be called or delivered; return `false` to refuse.
+---
+---One refusal is enough; every handler still runs. A handler that waits before it returns has allowed.
+---
+---**Charge 50 dollars for bringing a car**
+---```lua
+---PersonalVehicle.OnCalling(function(personal, how)
+---    local owner = personal:GetOwner()
+---    if not owner or not owner:RemoveCash(50) then return false end
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle, how: 'call'|'deliver'): boolean? The handler: return false to refuse.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnCalling(fn) end
+
+---A vehicle was brought to its owner or to a place.
+---
+---**Start the engine of a car that was brought**
+---```lua
+---PersonalVehicle.OnCalled(function(personal, vehicle, how)
+---    vehicle:SetEngineOn(true)
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle, vehicle: Vehicle, how: 'call'|'deliver') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnCalled(fn) end
+
+---A vehicle was put away.
+---
+---**Say why a car was put away**
+---```lua
+---PersonalVehicle.OnStored(function(personal, reason)
+---    print('vehicle', personal.Id, 'was put away:', reason)
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle, reason: 'stored'|'owner-left'|'gone') The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnStored(fn) end
+
+---A vehicle was wrecked. It is no longer out, and needs `Repair` before it is again.
+---
+---**Repair every wreck for free**
+---```lua
+---PersonalVehicle.OnDestroyed(function(personal)
+---    personal:Repair()
+---end)
+---```
+---@param fn fun(personal: PersonalVehicle) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function PersonalVehicle.OnDestroyed(fn) end
+
 ---The hooks of the game's own phone: what players do in it.
 ---
 ---Each player's phone is `player.Phone` (`PlayerPhone`). These hooks say what a player did in it,
@@ -8516,6 +9695,31 @@ function Permission.IsAllowed(principal, object) end
 ---See: ref:class/PlayerPhone, ref:class/PhoneApp
 ---@class Phone
 Phone = {}
+
+---An app's design, made once for everybody: `player.Phone:AddApp` then gives it to a player.
+---
+---It is on no phone by itself. `entries` are put in every list app made of it (the `data` of each is
+---one table for all players: keep what differs by player elsewhere). Its `id` is needed.
+---Raises when an option is not what it should be.
+---
+---**One design, given to every player**
+---```lua
+---local Jobs = Phone.DefineApp({
+---    id = 'jobs',
+---    label = 'Jobs',
+---    list = true,
+---    entries = { { id = 'delivery', label = 'Delivery' } },
+---})
+---
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp(Jobs)
+---end)
+---```
+---
+---See: ref:method/PlayerPhone:AddApp, ref:method/PlayerPhone:RemoveApp
+---@param options PhoneAppOptions
+---@return PhoneAppDesign
+function Phone.DefineApp(options) end
 
 ---The phones the game gives players, by their model keys: what `phone:SetModel` takes.
 ---
@@ -8701,6 +9905,119 @@ function Phone.OnAlbumOpened(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Phone.OnPhotoSelected(fn) end
 
+---A player chose an entry of this resource.
+---
+---What the player sees is checked first: an entry that is greyed out, hidden or gone is never here.
+---The entry's own `action` has run by then.
+---
+---**Print every entry a player chooses**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+---    if jobs then jobs:AddEntry({ label = 'Delivery' }) end
+---end)
+---
+---Phone.OnEntryPicked(function(player, app, entry)
+---    print(player.Name .. ' chose ' .. entry.label)
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnEntryPicked(fn) end
+
+---A player chose an option of an entry of this resource.
+---
+---**Answer an option by its id**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+---    if jobs then jobs:AddEntry({ label = 'Delivery', options = { { id = 'take', label = 'Take it' } } }) end
+---end)
+---
+---Phone.OnOptionPicked(function(player, app, entry, option)
+---    if option.id == 'take' then
+---        player:Notify(entry.label .. ' is yours.')
+---    end
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnOptionPicked(fn) end
+
+---A player pressed the button of an entry of this resource.
+---
+---**A button on every row**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+---    if jobs then jobs:AddEntry({ label = 'Delivery', button = 'Info' }) end
+---end)
+---
+---Phone.OnEntryButton(function(player, app, entry)
+---    player:Notify('About ' .. entry.label)
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnEntryButton(fn) end
+
+---A player called an entry of this resource: its option with the id `call`, as Contacts gives every entry.
+---
+---No call starts by itself: `player.Phone.Call:Start` shows one.
+---
+---**Show a call when a contact is called**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:GetStockApp('contacts'):AddEntry({ label = 'Mechanic' })
+---end)
+---
+---Phone.OnCalled(function(player, app, entry)
+---    player.Phone.Call:Start({ name = entry.label, status = 'Calling' })
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnCalled(fn) end
+
+---A player wrote in an entry of this resource, or in the line under one of its list apps.
+---
+---Nothing is added by itself: `app:AddMessage` shows what they wrote.
+---
+---**Add what a player writes to a list**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ label = 'Notes', list = { input = { hint = 'New note', button = 'Add' } } })
+---end)
+---
+---Phone.OnWritten(function(player, app, entry, text)
+---    if entry == nil and #text <= 120 then
+---        app:AddEntry({ label = text, canDelete = true })
+---    end
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry?, text: string) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnWritten(fn) end
+
+---A player asks to delete an entry of this resource.
+---
+---The entry stays until the resource takes it away with `app:RemoveEntry`.
+---
+---**Let players delete their notes**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+---    if jobs then jobs:AddEntry({ label = 'Buy water', canDelete = true }) end
+---end)
+---
+---Phone.OnEntryDelete(function(player, app, entry)
+---    app:RemoveEntry(entry.id)
+---end)
+---```
+---@param fn fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Phone.OnEntryDelete(fn) end
+
 ---A player chose one of the server's contacts.
 ---
 ---**Print which contact a player chose**
@@ -8809,9 +10126,10 @@ function Phone.OnGalleryPictureSelected(fn) end
 
 ---An app of this resource on one player's phone.
 ---
----A tile on the home screen with a label, an icon and a dot, and the screen it opens: rows on the
----game's own list screen (`ShowRows`), albums of pictures (`ShowGallery`), or nothing (the resource
----answers `Phone.OnAppOpened` itself). Its words and pictures are the resource's alone.
+---A tile on the home screen with a label, an icon and a badge, and what it opens: a page of the
+---resource, a list of entries, rows on the game's own list screen (`ShowRows`), albums of pictures
+---(`ShowGallery`), or nothing (the resource answers `Phone.OnAppOpened` itself). Its words and
+---pictures are the resource's alone.
 ---
 ---**Add an app whose rows a player chooses**
 ---```lua
@@ -8831,6 +10149,7 @@ function Phone.OnGalleryPictureSelected(fn) end
 ---@class PhoneApp
 ---@field Id integer The server's id for it.
 ---@field Player Player? Whose phone it is on; nil once they left.
+---@field Key string? The `id` the resource gave it; nil when it gave none.
 local PhoneApp_methods = {}
 
 ---Changes the word under its tile.
@@ -8852,7 +10171,7 @@ local PhoneApp_methods = {}
 ---@return reason?
 function PhoneApp_methods:SetLabel(label) end
 
----Changes its icon: a stock app's, or a picture of this resource; nil for the default.
+---Changes its icon: a stock app's, a picture's name or a PNG file of this resource; nil for the default.
 ---
 ---**Give an app the weather's icon**
 ---```lua
@@ -8868,7 +10187,7 @@ function PhoneApp_methods:SetLabel(label) end
 ---@return reason?
 function PhoneApp_methods:SetIcon(icon) end
 
----The dot of something new on its tile.
+---The dot of something new on its tile, and a number beside its name.
 ---
 ---**Take an app's dot away once it is opened**
 ---```lua
@@ -8882,10 +10201,40 @@ function PhoneApp_methods:SetIcon(icon) end
 ---    end
 ---end)
 ---```
----@param on boolean
+---@param badge boolean|integer True or false for the dot; 0 to 999 for the dot and the number, shown as `9+` past 9.
 ---@return boolean
 ---@return reason?
-function PhoneApp_methods:SetBadge(on) end
+function PhoneApp_methods:SetBadge(badge) end
+
+---Its place among the resources' apps: lower stands first.
+---
+---**Put an app before the others**
+---```lua
+---Player.OnSpawned(function(player)
+---    local bank = player.Phone:AddApp({ label = 'Bank' })
+---    if bank then bank:SetOrder(-10) end
+---end)
+---```
+---@param order integer -1000 to 1000; 0 until set.
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetOrder(order) end
+
+---Changes a list app's title, tabs, input and the words it shows when it is empty.
+---
+---Replaces all four; its entries stay. Raises for an app made without `list`.
+---
+---**Change a list's title**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+---    if jobs then jobs:SetList({ title = 'Jobs near you', empty = 'No jobs near you' }) end
+---end)
+---```
+---@param options PhoneListOptions
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetList(options) end
 
 ---Opens the game's own list screen with these words.
 ---
@@ -8959,6 +10308,255 @@ function PhoneApp_methods:ShowNothing() end
 ---```
 ---@return boolean # False when it was removed already.
 function PhoneApp_methods:Remove() end
+
+---A new entry in this app.
+---
+---`'exists'` when this resource has one with that `id` in this app. Players see it at once, also with
+---the app open. A resource has at most 100 entries in one app of a player and 300 on their phone.
+---Raises when a field is not what it should be.
+---
+---**A list of jobs, each with its own pay kept on the server**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:AddEntry({
+---        id = 'delivery', label = 'Delivery', note = '$200',
+---        data = { pay = 200 },
+---        action = function(who, app, entry)
+---            who:Notify('This job pays $' .. entry.data.pay)
+---        end,
+---    })
+---end)
+---```
+---@param entry PhoneEntryOptions
+---@return string|integer|nil # Its id: yours, or `entry1`, `entry2`... when you gave none.
+---@return reason?
+function PhoneApp_methods:AddEntry(entry) end
+
+---Changes an entry: only the fields you give; false takes a field away.
+---
+---**Mark a job as taken**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:AddEntry({ id = 'delivery', label = 'Delivery', note = 'Open' })
+---    jobs:SetEntry('delivery', { note = 'Taken', enabled = false })
+---end)
+---```
+---@param id string|integer
+---@param changes PhoneEntryOptions Its `id` stays.
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetEntry(id, changes) end
+
+---Takes an entry out of this app.
+---
+---**Take a job off the list after a minute**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:AddEntry({ id = 'delivery', label = 'Delivery' })
+---    Thread.Wait(60000)
+---    jobs:RemoveEntry('delivery')
+---end)
+---```
+---@param id string|integer
+---@return boolean # False when there was none.
+function PhoneApp_methods:RemoveEntry(id) end
+
+---Takes every entry of this resource out of this app.
+---
+---**Fill a list anew**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:ClearEntries()
+---    for _, name in ipairs({ 'Delivery', 'Repair' }) do
+---        jobs:AddEntry({ label = name })
+---    end
+---end)
+---```
+---@return integer # How many there were.
+function PhoneApp_methods:ClearEntries() end
+
+---One more message in an entry, under the ones it has.
+---
+---An entry keeps its last 50. One from the other side also marks the entry as `unread`.
+---
+---**Answer in an entry of an own app**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:AddEntry({ id = 'office', label = 'Office', canWrite = true })
+---    jobs:AddMessage('office', 'Welcome. Write to us here.')
+---end)
+---```
+---@param id string|integer
+---@param message string|PhoneEntryMessage A string is a message from the other side.
+---@return boolean
+---@return reason?
+function PhoneApp_methods:AddMessage(id, message) end
+
+---An entry with everything you gave it, its `data` too.
+---
+---The table is the entry itself: its `data` may be changed in place, the other fields with `app:SetEntry`.
+---
+---**Read what an entry keeps**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:AddEntry({ id = 'delivery', label = 'Delivery', data = { pay = 200 } })
+---    print(jobs:GetEntry('delivery').data.pay)
+---end)
+---```
+---@param id string|integer
+---@return PhoneEntry?
+function PhoneApp_methods:GetEntry(id) end
+
+---This resource's entries in this app, in the order they were added.
+---
+---**Print the jobs of a list**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    jobs:AddEntry({ label = 'Delivery' })
+---    for _, entry in ipairs(jobs:GetEntries()) do
+---        print(entry.id, entry.label)
+---    end
+---end)
+---```
+---@return PhoneEntry[]
+function PhoneApp_methods:GetEntries() end
+
+---Asks every `canInteract` again, if the player has the app open.
+---
+---They are asked each time the app opens and an entry changes; call this when what they look at changed.
+---
+---**Open the jobs a minute after the player came**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ id = 'jobs', label = 'Jobs', icon = 'taxi', list = true })
+---    if not jobs then return end
+---    local open = false
+---    jobs:AddEntry({ label = 'Delivery', canInteract = function() return open end })
+---    Thread.Wait(60000)
+---    open = true
+---    jobs:Refresh()
+---end)
+---```
+function PhoneApp_methods:Refresh() end
+
+---Opens this app on the player's phone, or as soon as they take the phone out.
+---
+---The phone does not come out by itself. `Phone.OnAppOpened` hears it when the app is open.
+---
+---**A command that opens an app**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ id = 'jobs', label = 'Jobs', list = true })
+---end)
+---
+---Command.Register('jobs', function(player)
+---    if not player then return end
+---    local jobs = player.Phone:FindApp('jobs')
+---    if jobs then jobs:Open() end
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneApp_methods:Open() end
+
+---Closes this app if the player has it open: the phone's home screen shows.
+---
+---**Close the app once a job is chosen**
+---```lua
+---Player.OnSpawned(function(player)
+---    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+---    if jobs then jobs:AddEntry({ label = 'Delivery' }) end
+---end)
+---
+---Phone.OnEntryPicked(function(player, app, entry)
+---    app:Close()
+---    player:Notify('Job: ' .. entry.label)
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneApp_methods:Close() end
+
+---Sends data to the page of an app made with `page`; its `Nui.onMessage` gets it.
+---
+---The page must be open: what is sent before is not kept. The data is at most 64 KiB as JSON. The
+---page calls the resource with `Nui.call`, which `Nui.OnCallback` answers. Raises for an app without
+---a page.
+---
+---**Send the page its notes when it opens**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ id = 'notes', label = 'Notes', page = 'ui/notes.html' })
+---end)
+---
+---Phone.OnAppOpened(function(player, app)
+---    if type(app) ~= 'string' and app.Key == 'notes' then
+---        app:Send({ notes = { 'Buy water' } })
+---    end
+---end)
+---```
+---@param data any
+---@return boolean
+---@return reason?
+function PhoneApp_methods:Send(data) end
+
+---Gives the open page the keyboard, and the mouse with `cursor`; false gives them back to the game.
+---
+---Not needed for the phone's own buttons, which always reach the page, nor for a text field, which
+---asks for the keyboard by itself. Back and home keep working. Raises for an app without a page.
+---
+---**Give a page the mouse while it is open**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ id = 'notes', label = 'Notes', page = 'ui/notes.html' })
+---end)
+---
+---Phone.OnAppOpened(function(player, app)
+---    if type(app) ~= 'string' and app.Key == 'notes' then
+---        app:SetFocus(true, true)
+---    end
+---end)
+---```
+---@param focus boolean
+---@param cursor? boolean
+---@return boolean
+---@return reason?
+function PhoneApp_methods:SetFocus(focus, cursor) end
+
+---An app's design, made once with `Phone.DefineApp` and given to players with `player.Phone:AddApp`.
+---
+---**Give an app of one design with another name to some**
+---```lua
+---local Jobs = Phone.DefineApp({
+---    id = 'jobs',
+---    label = 'Jobs',
+---    list = true,
+---    entries = { { id = 'delivery', label = 'Delivery' } },
+---})
+---
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp(Jobs, { label = 'Work' })
+---end)
+---```
+---
+---See: ref:function/Phone.DefineApp
+---@class PhoneAppDesign
+---@field Key string The `id` its apps have on every phone.
+local PhoneAppDesign_methods = {}
 
 ---One call on a player's phone.
 ---
@@ -9116,8 +10714,8 @@ function PhoneCamera_methods:IsAllowed() end
 
 ---The server's Contacts on one player's phone: `player.Phone.Contacts`.
 ---
----With contacts, a Contacts app of the server's takes the stock app's place: the game's own list
----screen with the first contact, then every contact a page of 11 at a time (`More` turns the page).
+---A Contacts app of the server's stands in the stock app's place and says that it is empty until it
+---has contacts. With contacts it is the game's own list screen with the first contact, then every contact a page of 11 at a time (`More` turns the page).
 ---A contact with actions opens them (`Call`, `Message` or the resource's own) when chosen. It is a
 ---list of names: the stock Contacts screen, with portraits, is not used yet. `Phone.OnContactSelected`
 ---and `Phone.OnContactAction` hear the player; nothing else happens by itself (a call is the
@@ -9203,7 +10801,7 @@ function PhoneContacts_methods:Remove(id) end
 
 ---Removes every contact: the stock app's place is given back (a call stays).
 ---
----**Give the stock Contacts tile its place back**
+---**Empty the server's Contacts**
 ---```lua
 ---Command.Register('nocontacts', function(player)
 ---    if not player then return end
@@ -9374,8 +10972,8 @@ function PhoneMessages_methods:Clear() end
 
 ---The server's News on one player's phone: `player.Phone.News`.
 ---
----With articles, a News app of the server's takes the stock app's place, on the game's own list
----screen: the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
+---A News app of the server's stands in the stock app's place, on the game's own list screen, and
+---says that it is empty until it has articles. With articles it shows the headlines, and an article's byline and first 120 bytes of text. At most 32 articles.
 ---
 ---**Show the server's news to every player**
 ---```lua
@@ -9417,6 +11015,215 @@ function PhoneNews_methods:Set(articles, title) end
 ---@return boolean
 ---@return reason?
 function PhoneNews_methods:Clear() end
+
+---One of a phone's stock apps, holding entries of resources: `player.Phone:GetStockApp(app)`.
+---
+---Its entries are this resource's; the player sees them in one list with those of other resources,
+---and with what `player.Phone.Contacts`, `Messages` or `News` hold.
+---
+---**A bill in Payments**
+---```lua
+---Player.OnSpawned(function(player)
+---    local payments = player.Phone:GetStockApp('payments')
+---    payments:AddEntry({
+---        id = 'rent', label = 'Rent', note = '$500',
+---        options = { { id = 'pay', label = 'Pay', action = function(who, app, entry)
+---            app:RemoveEntry(entry.id)
+---            who:Notify('Paid.')
+---        end } },
+---    })
+---end)
+---```
+---
+---See: ref:method/PlayerPhone:GetStockApp, ref:hook/Phone.OnEntryPicked
+---@class PhoneStockApp
+---@field Name string Its word: `'contacts'`, `'messages'`...
+---@field Player Player? Whose phone it is on; nil once they left.
+local PhoneStockApp_methods = {}
+
+---The app's name while the server's list stands in its place; nil for its own.
+---
+---**Call the contacts People**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({ label = 'Mechanic' })
+---    contacts:SetTitle('People')
+---end)
+---```
+---@param title? string 1 to 32 bytes.
+---@return boolean
+---@return reason?
+function PhoneStockApp_methods:SetTitle(title) end
+
+---A new entry in this app.
+---
+---`'exists'` when this resource has one with that `id` in this app. Players see it at once, also with
+---the app open. A resource has at most 100 entries in one app of a player and 300 on their phone.
+---Raises when a field is not what it should be.
+---
+---**Give every player a mechanic to call**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({
+---        id = 'mechanic',
+---        label = 'Mechanic',
+---        number = '555-0100',
+---        onCall = function(who, app, entry)
+---            who.Phone.Call:Start({ name = entry.label, status = 'Calling' })
+---        end,
+---    })
+---end)
+---```
+---@param entry PhoneEntryOptions
+---@return string|integer|nil # Its id: yours, or `entry1`, `entry2`... when you gave none.
+---@return reason?
+function PhoneStockApp_methods:AddEntry(entry) end
+
+---Changes an entry: only the fields you give; false takes a field away.
+---
+---**Say that a contact is not there**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({ id = 'mechanic', label = 'Mechanic' })
+---    contacts:SetEntry('mechanic', { text = 'Closed today' })
+---end)
+---```
+---@param id string|integer
+---@param changes PhoneEntryOptions Its `id` stays.
+---@return boolean
+---@return reason?
+function PhoneStockApp_methods:SetEntry(id, changes) end
+
+---Takes an entry out of this app.
+---
+---**Take a contact away after a minute**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({ id = 'mechanic', label = 'Mechanic' })
+---    Thread.Wait(60000)
+---    contacts:RemoveEntry('mechanic')
+---end)
+---```
+---@param id string|integer
+---@return boolean # False when there was none.
+function PhoneStockApp_methods:RemoveEntry(id) end
+
+---Takes every entry of this resource out of this app.
+---
+---**Take every contact of this resource away**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({ label = 'Mechanic' })
+---    print(contacts:ClearEntries() .. ' contacts taken away')
+---end)
+---```
+---@return integer # How many there were.
+function PhoneStockApp_methods:ClearEntries() end
+
+---One more message in an entry, under the ones it has.
+---
+---An entry keeps its last 50. One from the other side also marks the entry as `unread`.
+---
+---**Send a player a message with a time beside it**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    local messages = player.Phone:GetStockApp('messages')
+---    messages:AddEntry({ id = 'office', label = 'Office' })
+---    messages:AddMessage('office', { text = 'Welcome.', time = 'Now' })
+---end)
+---```
+---@param id string|integer
+---@param message string|PhoneEntryMessage A string is a message from the other side.
+---@return boolean
+---@return reason?
+function PhoneStockApp_methods:AddMessage(id, message) end
+
+---An entry with everything you gave it, its `data` too.
+---
+---The table is the entry itself: its `data` may be changed in place, the other fields with `app:SetEntry`.
+---
+---**Read what a contact keeps**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({ id = 'mechanic', label = 'Mechanic', data = { garage = 2 } })
+---    print(contacts:GetEntry('mechanic').data.garage)
+---end)
+---```
+---@param id string|integer
+---@return PhoneEntry?
+function PhoneStockApp_methods:GetEntry(id) end
+
+---This resource's entries in this app, in the order they were added.
+---
+---**Count this resource's contacts**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    contacts:AddEntry({ label = 'Mechanic' })
+---    print(#contacts:GetEntries())
+---end)
+---```
+---@return PhoneEntry[]
+function PhoneStockApp_methods:GetEntries() end
+
+---Asks every `canInteract` again, if the player has the app open.
+---
+---They are asked each time the app opens and an entry changes; call this when what they look at changed.
+---
+---**Show a contact a minute after the player came**
+---```lua
+---Player.OnSpawned(function(player)
+---    local contacts = player.Phone:GetStockApp('contacts')
+---    local open = false
+---    contacts:AddEntry({ label = 'Mechanic', canInteract = function() return open end })
+---    Thread.Wait(60000)
+---    open = true
+---    contacts:Refresh()
+---end)
+---```
+function PhoneStockApp_methods:Refresh() end
+
+---Opens this app on the player's phone, or as soon as they take the phone out.
+---
+---The phone does not come out by itself. `Phone.OnAppOpened` hears it when the app is open.
+---
+---**Open the contacts with a command**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:GetStockApp('contacts'):AddEntry({ label = 'Mechanic' })
+---end)
+---
+---Command.Register('contacts', function(player)
+---    if not player then return end
+---    player.Phone:GetStockApp('contacts'):Open()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneStockApp_methods:Open() end
+
+---Closes this app if the player has it open: the phone's home screen shows.
+---
+---**Close the contacts once one is called**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:GetStockApp('contacts'):AddEntry({ label = 'Mechanic' })
+---end)
+---
+---Phone.OnCalled(function(player, app)
+---    app:Close()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PhoneStockApp_methods:Close() end
 
 ---An object a player takes by walking into it.
 ---
@@ -9582,8 +11389,11 @@ function Pickup.OnRespawned(fn) end
 ---@field Id integer The server's id for this player.
 ---@field Name string Their name.
 ---@field Account string? Their portal account (`account:3f2a-77`): the same id on every server and across name changes; what a server keeps under it is that server's own.
+---@field CharacterSwitcher PlayerCharacterSwitcher The player's character switcher: the characters resources give them to switch to.
+---@field LoadingScreen PlayerLoadingScreen The player's loading screen: show it, end it, set its line.
 ---@field Native romevi.native.Player The natives, run in this player's game: `player.Native.<Domain>.<NAME>(...)`.
 ---@field Phone PlayerPhone The player's phone: the apps, pictures and parts the server puts in it.
+---@field SkyCamera PlayerSkyCamera The player's camera over the map: hold it up, move it, bring it down.
 local Player_methods = {}
 
 ---Whether they are still on the server.
@@ -10658,6 +12468,28 @@ function Player_methods:GetAimPosition() end
 ---@return Player|Ped|Vehicle|Object? # Nil for nothing, the map, or something only their game has.
 function Player_methods:GetAimTarget() end
 
+---The weapon in their hand, as their game last reported it.
+---
+---Their game reports it in every movement sample; this is its word, as a shot's weapon is, not
+---the weapon the server gave (`player:GetWeapon`). The game's own value for bare hands comes back
+---as it is. To make them hold a weapon, call the game's native in their game yourself
+---(`player.Native.Weapon.SET_CURRENT_PED_WEAPON`).
+---
+---**Say which weapon a player holds**
+---```lua
+---Command.Register('holding', function(player)
+---    if not player then return end
+---    local weapon = player:GetHeldWeapon()
+---    if weapon then
+---        print(player.Name .. ' holds weapon ' .. string.format('0x%08X', weapon))
+---    else
+---        print(player.Name .. ' holds nothing')
+---    end
+---end)
+---```
+---@return integer? # The weapon's 32-bit hash; nil before their game reported one since their spawn, when it reported none, while they spectate, and once they left or are out of the world.
+function Player_methods:GetHeldWeapon() end
+
 ---Turns one game system or place type on or off in this player's game only.
 ---
 ---`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,
@@ -10666,7 +12498,7 @@ function Player_methods:GetAimTarget() end
 ---`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
 ---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
----`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `story_door_locks`, `talking_faces`, `arrest_release`, the unlocks such as
+---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
 ---and over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this
@@ -11069,8 +12901,10 @@ function Player_methods:PreviewSkin(skin, position, heading) end
 ---While any resource holds a player, a spawn ordered for them (`player:Spawn`) waits, and goes out
 ---once every resource let go: a screen of its own before the player enters the world. A hold goes
 ---by itself when the resource stops, when the player leaves and when their game reconnects. Their
----game is told: a joining player's loading screen comes down for the resource's screen instead of
----waiting for the spawn, and the spawn after it arrives under a short black fade.
+---game is told: a joining player's loading screen comes down once a page has the focus (`Nui.SetFocus`) or a
+---camera of the resource shows, 15 seconds later at the latest, instead of waiting for the spawn, and the spawn after it arrives under a short black fade. A player who came without
+---a restart (from single player or another server) sees the page over the city from the sky, out of sight
+---themselves, and the camera comes down onto them at the spawn.
 ---
 ---**Hold a new player's spawn for a welcome screen of your own**
 ---```lua
@@ -12063,6 +13897,23 @@ function Player.OnShot(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnAimingAt(fn) end
 
+---The weapon in a player's hand changed.
+---
+---Their game's word (`player:GetHeldWeapon`). The first report after a spawn is the starting point
+---and is not told; a seat taken back after a dropped connection keeps it. A game that changes
+---weapons faster than 4 times a second is not told change by change: the newest is told once
+---there is room. Does not ask. Not heard from a spectator or a player out of the world.
+---
+---**Tell a weapon wheel page which weapon the player holds**
+---```lua
+---Player.OnHeldWeaponChanged(function(player, weapon, previous)
+---    Nui.Send(player, { action = 'held', weapon = weapon, previous = previous })
+---end)
+---```
+---@param fn fun(player: Player, weapon: integer?, previous: integer?) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Player.OnHeldWeaponChanged(fn) end
+
 ---A key of a player's shared data changed.
 ---
 ---Heard by every resource, shortly after the `player:SetData` or `player:ClearData` that changed
@@ -12247,6 +14098,335 @@ function Player.OnSightGained(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Player.OnSightLost(fn) end
 
+---The characters one player may switch to: `player.CharacterSwitcher`.
+---
+---The switcher is on the key the story uses for its own switch.
+---
+---Every character in a player's switcher is one a resource added for that player. There is no
+---setting: a player with no characters has no switcher, and its key does nothing; with the first one
+---it is there. The story's own characters are never in it.
+---
+---Choosing changes nothing by itself: `CharacterSwitcher.OnChosen` tells the resource whose
+---character it is, and the resource changes the skin, the place, the money, whatever a character is
+---on its server. The game shows each character with a portrait it makes of the character's skin, on
+---the player's own PC, or with a picture the resource gives.
+---
+---A character belongs to the resource that added it, under an id of its own. It goes when the
+---resource stops and when the player leaves. A player has at most eight, every resource's together,
+---in the order they were added.
+---
+---**Offer a character while the player has none**
+---```lua
+---Player.OnSpawned(function(player)
+---    local switcher = player.CharacterSwitcher
+---    if #switcher:All() == 0 then
+---        switcher:Add({ id = 'maya', name = 'Maya', skin = player:GetSkin(), current = true })
+---    end
+---end)
+---```
+---
+---See: ref:hook/CharacterSwitcher.OnChosen, ref:method/Player:SetSkin, ref:method/Player:SetSpawnHold
+---@class PlayerCharacterSwitcher
+---@field Player Player Whose switcher it is.
+local PlayerCharacterSwitcher_methods = {}
+
+---Gives the player one more character to switch to.
+---
+---`'exists'` when this resource has one with that id for them (change it with
+---`switcher:Change`), `'limit'` when they have eight, or when their game was sent sixteen
+---pictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with
+---`'not-png'` or `'too-large'`, and the character is not added. Raises when an option is not what it
+---should be.
+---
+---**Add a character with a picture of your own**
+---```lua
+---local photo = Files.Read('photos/maya.png')
+---
+---Player.OnSpawned(function(player)
+---    local added, why = player.CharacterSwitcher:Add({
+---        id = 'maya',
+---        name = 'Maya',
+---        line = 'Police, Vice City',
+---        picture = photo,
+---    })
+---    if not added then print('not added:', why) end
+---end)
+---```
+---@param character SwitcherCharacter
+---@return boolean
+---@return reason?
+function PlayerCharacterSwitcher_methods:Add(character) end
+
+---Changes a character of the player's: only what you give, also while the switcher is open.
+---
+---**Lock a character for a while**
+---```lua
+---Command.Register('jail', function(player)
+---    player.CharacterSwitcher:Change('leo', { locked = 'In prison' })
+---    Thread.Wait(60000)
+---    player.CharacterSwitcher:Change('leo', { locked = false })
+---end)
+---```
+---@param id string|integer
+---@param changes SwitcherCharacterChanges
+---@return boolean
+---@return reason?
+function PlayerCharacterSwitcher_methods:Change(id, changes) end
+
+---Takes a character away. With the last one the switcher closes and is off.
+---
+---**Delete a character**
+---```lua
+---Command.Register('forgetleo', function(player)
+---    if player.CharacterSwitcher:Remove('leo') then
+---        print(player.Name, 'has no Leo any more')
+---    end
+---end)
+---```
+---@param id string|integer
+---@return boolean # Whether it was there.
+function PlayerCharacterSwitcher_methods:Remove(id) end
+
+---Takes every character of this resource away.
+---
+---**Turn a player's switcher off**
+---```lua
+---Command.Register('nocharacters', function(player)
+---    player.CharacterSwitcher:Clear()
+---end)
+---```
+---@return boolean # Whether there was one.
+function PlayerCharacterSwitcher_methods:Clear() end
+
+---A character as it is offered now.
+---
+---**Say whether a character is locked**
+---```lua
+---Command.Register('leo', function(player)
+---    local leo = player.CharacterSwitcher:Get('leo')
+---    if leo then print(leo.name, leo.locked and 'is locked' or 'is free') end
+---end)
+---```
+---@param id string|integer
+---@return SwitcherCharacter? # Without its picture. Nil when there is none.
+function PlayerCharacterSwitcher_methods:Get(id) end
+
+---This resource's characters for the player, in the order they were added.
+---
+---**List a player's characters**
+---```lua
+---Command.Register('characters', function(player)
+---    for _, character in ipairs(player.CharacterSwitcher:All()) do
+---        print(character.id, character.name)
+---    end
+---end)
+---```
+---@return SwitcherCharacter[] # Without their pictures.
+function PlayerCharacterSwitcher_methods:All() end
+
+---Marks the character the player is now. It is shown as theirs and cannot be chosen.
+---
+---One character is current at most: marking one takes the mark off the other.
+---
+---**Mark who the player is**
+---```lua
+---CharacterSwitcher.OnChosen(function(player, id)
+---    player.CharacterSwitcher:SetCurrent(id)
+---end)
+---```
+---@param id? string|integer Nil: none of this resource's.
+---@return boolean
+---@return reason?
+function PlayerCharacterSwitcher_methods:SetCurrent(id) end
+
+---The character of this resource's that is marked as the player's now.
+---
+---**Say who a player is**
+---```lua
+---Command.Register('whoami', function(player)
+---    print(player.Name, 'is', player.CharacterSwitcher:GetCurrent() or 'nobody yet')
+---end)
+---```
+---@return string|integer|nil # Its id.
+function PlayerCharacterSwitcher_methods:GetCurrent() end
+
+---Shows the player the switcher, as if they had pressed its key.
+---
+---It stays until they choose, close it, or `switcher:Close`. It also works while a resource
+---holds their spawn, to choose a character before they enter the world. `'empty'` when they have no
+---characters, `'dead'` while they are, `'unsupported'` when their game has no such switcher, or has
+---not said yet that it has (it does as it joins). The game keeps it back while its own menu is up.
+---
+---**Open the switcher with a command**
+---```lua
+---Command.Register('switch', function(player)
+---    local opened, why = player.CharacterSwitcher:Open()
+---    if not opened then print('not opened:', why) end
+---end)
+---```
+---@return boolean
+---@return reason?
+function PlayerCharacterSwitcher_methods:Open() end
+
+---Takes the switcher down.
+---
+---**Close it after ten seconds**
+---```lua
+---Command.Register('quick', function(player)
+---    player.CharacterSwitcher:Open()
+---    Thread.Wait(10000)
+---    player.CharacterSwitcher:Close()
+---end)
+---```
+---@return boolean # Whether it was open.
+function PlayerCharacterSwitcher_methods:Close() end
+
+---Whether the player has it open.
+---
+---**Do nothing while it is open**
+---```lua
+---Command.Register('dance', function(player)
+---    if player.CharacterSwitcher:IsOpen() then return end
+---    print(player.Name, 'dances')
+---end)
+---```
+---@return boolean
+function PlayerCharacterSwitcher_methods:IsOpen() end
+
+---Whether the player's game can show the switcher.
+---
+---False until their game has said so, which it does as it joins, and for good with an older version of ROME VI.
+---
+---**Fall back to a command**
+---```lua
+---Player.OnSpawned(function(player)
+---    Thread.Wait(5000)
+---    if not player.CharacterSwitcher:IsSupported() then
+---        print(player.Name, 'uses /switch instead')
+---    end
+---end)
+---```
+---@return boolean
+function PlayerCharacterSwitcher_methods:IsSupported() end
+
+---One player's loading screen, `player.LoadingScreen`: keep it up, end it early, show it again, set its line.
+---
+---The loading screen hides the world while a player joins, and ends by itself. A resource may take it
+---over for one player: keep it up longer, end it before the spawn, or show it again later, for example
+---around a teleport of its own. It is separate from the camera over the map (`SkyCamera`) and from the
+---spawn: ending the loading screen spawns nobody.
+---
+---One resource holds it at a time; another one's calls are refused (`not-yours`). A hold ends with
+---`Release`, when the resource stops, when the player leaves, and at its limit (2 minutes unless
+---`Show` gives another): the screen then goes on as it would have by itself, and the console says so
+---where that was not asked for. A resource that never calls this changes nothing.
+---
+---A game older than this answers nothing: what waited for it ends as `unsupported` 15 seconds after
+---the join began, and later calls at once. The join goes on as it does there.
+---
+---**Hide the world while a vehicle is made for the player**
+---```lua
+---Command.Register('bring', function(player)
+---    if not player then
+---        return
+---    end
+---    player.LoadingScreen:Show({ text = 'Bringing your car', limit = 20 }):Await()
+---    Vehicle.Create('airbus', player:GetPosition())
+---    player.LoadingScreen:Hide()
+---end)
+---```
+---
+---See: ref:class/LoadingScreen, ref:class/PlayerSkyCamera, ref:method/Player:SetSpawnHold
+---@class PlayerLoadingScreen
+---@field Player Player Whose loading screen it is.
+local PlayerLoadingScreen_methods = {}
+
+---Shows a player's loading screen, or keeps up the one that shows.
+---
+---Options: `text`, the line over it (`player.LoadingScreen:SetText`); `limit`, the most seconds it is held, 1 to
+---900 (120 when left out). Raises on an option that is not one, and on one out of its bounds.
+---
+---The player goes on in the world behind it. Hold them still yourself where that matters.
+---
+---**Show the loading screen around a teleport**
+---```lua
+---Command.Register('pier', function(player)
+---    if not player then
+---        return
+---    end
+---    player.LoadingScreen:Show({ text = 'On the way to the pier', limit = 15 }):Await()
+---    player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+---    Thread.Wait(3000)
+---    player.LoadingScreen:Hide()
+---end)
+---```
+---@param options? table `{ text = string?, limit = number? }`.
+---@return Promise # Resolves when it hides the world; rejects with `'gone'`, `'not-yours'`, `'unsupported'`, `'replaced'` or `'limit'`.
+function PlayerLoadingScreen_methods:Show(options) end
+
+---Ends a player's loading screen now, also before their spawn.
+---
+---Before the spawn the player then sees what is behind it: the map from above, where the join holds
+---them (`SkyCamera`). The screen does not come back by itself in this join.
+---
+---**End the loading screen of a join as soon as the game can**
+---```lua
+---Player.OnJoining(function(player)
+---    player.LoadingScreen:Hide():Then(function()
+---        print(player.Name, 'sees the map from above')
+---    end)
+---end)
+---```
+---@return Promise # Resolves when the player sees the world; rejects as `Show` does.
+function PlayerLoadingScreen_methods:Hide() end
+
+---Sets the small line over the loading screen, or gives it back with nil.
+---
+---Works on the loading screen of a join too, without holding it. The line goes with the screen. The
+---framework's own warnings, such as a lost connection, show before it.
+---
+---**Say what the player waits for**
+---```lua
+---Player.OnJoining(function(player)
+---    local set, why = player.LoadingScreen:SetText('Getting your character')
+---    if not set then
+---        print('The line was not set:', why)
+---    end
+---end)
+---```
+---@param text? string At most 120 bytes; nil for the framework's own line.
+---@return boolean
+---@return reason?
+function PlayerLoadingScreen_methods:SetText(text) end
+
+---Whether the loading screen hides the world from a player.
+---
+---**Print whether a player still sees the loading screen**
+---```lua
+---Command.Register('screen', function(player)
+---    if not player then
+---        return
+---    end
+---    print(player.Name, player.LoadingScreen:IsShown())
+---end)
+---```
+---@return boolean # False too before their game said, for a game that does not support it, and for a player who left.
+function PlayerLoadingScreen_methods:IsShown() end
+
+---Lets a player's loading screen and its line go on by themselves again.
+---
+---**Let the loading screen go on by itself**
+---```lua
+---Player.OnJoining(function(player)
+---    player.LoadingScreen:Show({ text = 'One moment', limit = 30 })
+---    Thread.Wait(5000)
+---    player.LoadingScreen:Release()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PlayerLoadingScreen_methods:Release() end
+
 ---One player's phone: `player.Phone`.
 ---
 ---What the server puts in a player's phone: apps of resources (`PhoneApp`), pictures, the stock apps
@@ -12255,9 +14435,10 @@ function Player.OnSightLost(fn) end
 ---A resource's apps and changes go when it stops. With the `phone` game system off for the player,
 ---the phone is the game's own and new apps get `false, 'off'`.
 ---
----The stock Contacts app is never shown as the game has it (it can end the game in free roam): it is
----taken unless the server's `phone_contacts` hides it, and a resource can give players a Contacts of
----its own with `player.Phone.Contacts`.
+---The stock Contacts app is never shown as the game has it: it holds the people of the story. The
+---server's own Contacts, Messages and News stand in the stock apps' places and say that they are
+---empty until a resource fills them (`player.Phone.Contacts`, `Messages`, `News`), unless the server's
+---switches hide them or `phone:SetApp` says otherwise.
 ---
 ---**Put an app on every player's phone**
 ---```lua
@@ -12333,9 +14514,12 @@ function PlayerPhone_methods:GetOpenApp() end
 
 ---A new app of this resource on the home screen of this player's phone.
 ---
----It opens nothing until it is given a screen (`app:ShowRows`, `app:ShowGallery`); `Phone.OnAppOpened`
----hears it open. A phone has at most 12 apps, every resource's and the server's parts together.
----Raises when an option is not what it should be.
+---With `page` it shows a page of the resource on the phone's screen, with `list` a list of entries in
+---the look of the phone's own apps (`app:AddEntry`). Without either it opens nothing until it is
+---given one of the game's screens (`app:ShowRows`, `app:ShowGallery`). `Phone.OnAppOpened` hears it
+---open. Only this player has it. A phone has at most 12 apps, every resource's and the server's parts
+---together; `'exists'` when this resource has one with that `id` on this phone. Raises when an option
+---is not what it should be.
 ---
 ---**Add an app with a stock icon and a dot**
 ---```lua
@@ -12344,10 +14528,64 @@ function PlayerPhone_methods:GetOpenApp() end
 ---    print(app, why)
 ---end)
 ---```
----@param options PhoneAppOptions
+---@param app PhoneAppOptions|PhoneAppDesign What it is, or a design of `Phone.DefineApp`.
+---@param changes? table With a design: the options that differ for this player.
 ---@return PhoneApp?
 ---@return reason?
-function PlayerPhone_methods:AddApp(options) end
+function PlayerPhone_methods:AddApp(app, changes) end
+
+---This resource's app with this id, or of this design, on this phone.
+---
+---**Find an app again by its id**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp({ id = 'jobs', label = 'Jobs', list = true })
+---    print(player.Phone:FindApp('jobs').Id)
+---end)
+---```
+---@param app string|PhoneAppDesign
+---@return PhoneApp?
+function PlayerPhone_methods:FindApp(app) end
+
+---Takes the app with this id, or of this design, off this phone, with its entries.
+---
+---**Take an app away with a command**
+---```lua
+---local Jobs = Phone.DefineApp({
+---    id = 'jobs',
+---    label = 'Jobs',
+---    list = true,
+---})
+---
+---Player.OnSpawned(function(player)
+---    player.Phone:AddApp(Jobs)
+---end)
+---
+---Command.Register('quit', function(player)
+---    if not player then return end
+---    player.Phone:RemoveApp(Jobs)
+---end)
+---```
+---@param app string|PhoneAppDesign
+---@return boolean # False when it was not there.
+function PlayerPhone_methods:RemoveApp(app) end
+
+---The name and the picture the phone shows as its owner's, at the top of Settings and Fitness.
+---
+---Without it they are the player's name on the server and a portrait of their character's look, which
+---the player's game makes itself. Give a name, a picture or both; what is left out stays the player's
+---own. Nil takes both back, and so does the end of the resource. Raises when neither is given.
+---
+---**Show a character's name on the phone**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:SetOwner({ name = 'Sam Reyes' })
+---end)
+---```
+---@param owner? PhoneOwner
+---@return boolean
+---@return reason?
+function PlayerPhone_methods:SetOwner(owner) end
 
 ---This resource's apps on this phone, in the order they were added.
 ---
@@ -12386,7 +14624,8 @@ function PlayerPhone_methods:SetPicture(name, png) end
 ---Shows, takes or hides a stock app on this phone; nil gives it back to the server's switch.
 ---
 ---The server's switches (`phone_contacts`, `phone_app_news` and the others) hide an app when off.
----`'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
+---`'shown'` is the game's own app: for Messages and News it takes the place of the server's empty
+---one. `'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
 ---cannot be `'shown'` (`false, 'unsupported'`).
 ---
 ---**Hide the news and take the camera**
@@ -12476,6 +14715,185 @@ function PlayerPhone_methods:SetModel(model) end
 ---```
 ---@return integer?
 function PlayerPhone_methods:GetModel() end
+
+---One of the phone's stock apps, to put entries in.
+---
+---With the first entry, a list of the server's in the look of the phone stands in the stock app's
+---place, under its icon; it holds the entries of every resource. Without one the stock app is as it
+---was. Raises for an app that takes no entries: the camera, the videos, the Gallery and the settings.
+---
+---**Put an article in News**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.Phone:GetStockApp('news'):AddEntry({
+---        label = 'The bridge is open again',
+---        body = 'Traffic runs both ways since this morning.',
+---    })
+---end)
+---```
+---@param app 'messages'|'contacts'|'news'|'photos'|'payments'|'taxi'|'vehicles'|'realestate'|'weather'|'fitness'
+---@return PhoneStockApp
+function PlayerPhone_methods:GetStockApp(app) end
+
+---One player's camera over the map, `player.SkyCamera`: hold it up, move it, bring it down.
+---
+---When a player joins, their game looks down on the map and comes down where they spawn. A resource may
+---take that camera over for one player, in a join or in the middle of play: `Rise` holds it above a
+---place, `MoveTo` takes it on to another, `Land` brings it down onto the player. In a join the player's
+---spawn (`player:Spawn`) brings it down where they spawn.
+---
+---While it is above, the player's body is out of the world: hidden, frozen, out of harm and in no
+---vehicle, and their game sends no position. What they are sent of the world is what is near the place
+---the camera looks at. Nobody can make them a spectator meanwhile (`above`).
+---
+---A page with focus works over it. The loading screen is another part (`LoadingScreen`): in a join,
+---end it (`player.LoadingScreen:Hide`) to show the map.
+---
+---One resource holds it at a time; another one's calls are refused (`not-yours`). A hold ends with
+---`Land`, `Release` or a spawn, when the resource stops, when the player leaves, and at its limit
+---(2 minutes unless `Rise` gives another). Unless the player left, the camera then comes down onto a
+---player who is in the world, and waits above for the spawn of one who is not.
+---
+---Games older than this do not have it: `player.SkyCamera:IsSupported` is false there, and calls end as
+---`unsupported`.
+---
+---**Look at a place from above, and come back**
+---```lua
+---Command.Register('look', function(player)
+---    if not player then
+---        return
+---    end
+---    player.SkyCamera:Rise({ position = Vector3(-990.0, -2700.0, 20.0), height = 300 }):Await()
+---    Thread.Wait(5000)
+---    player.SkyCamera:Land()
+---end)
+---```
+---
+---See: ref:class/SkyCamera, ref:class/PlayerLoadingScreen, ref:method/Player:Spawn, ref:method/Player:Spectate
+---@class PlayerSkyCamera
+---@field Player Player Whose camera over the map it is.
+local PlayerSkyCamera_methods = {}
+
+---Takes a player's camera up from where they see now, and holds it there.
+---
+---Options, each with what holds without it:
+---
+---- `position`: the place it looks at (the player's own).
+---- `height`: metres over that place, 50 to 1500 (400).
+---- `angle`: degrees it looks down, 30 to 90 (90, straight down). With less it stands back from the
+---  place, which stays in the middle of the picture.
+---- `heading`: the degrees that are up in the picture, -360 to 360 (0, north).
+---- `seconds`: how long the way takes, 0.5 to 30 (3).
+---- `limit`: the most seconds it is held, 1 to 900 (120).
+---
+---Raises on an option that is not one, and on one out of its bounds.
+---
+---**Hold the camera at a slant over the player**
+---```lua
+---Command.Register('above', function(player)
+---    if not player then
+---        return
+---    end
+---    player.SkyCamera:Rise({ height = 250, angle = 50, heading = 90, seconds = 4, limit = 30 })
+---end)
+---```
+---@param options? table `{ position, height, angle, heading, seconds, limit }`, each optional.
+---@return Promise # Resolves when it is up; rejects with `'gone'`, `'not-yours'`, `'unsupported'`, `'spectating'`, `'replaced'`, `'limit'` or `'timeout'`.
+function PlayerSkyCamera_methods:Rise(options) end
+
+---Moves a player's camera above another place while it is up.
+---
+---The body stays where it is. What the options leave out stays as it was; the limit is still that of
+---`Rise`. Another call before it is there goes on from where the camera is then.
+---
+---**Show two places from above**
+---```lua
+---Command.Register('tour', function(player)
+---    if not player then
+---        return
+---    end
+---    player.SkyCamera:Rise({ height = 500 }):Await()
+---    player.SkyCamera:MoveTo(Vector3(-990.0, -2700.0, 20.0), { seconds = 6 }):Await()
+---    player.SkyCamera:MoveTo(Vector3(-965.0, -2700.0, 20.0), { height = 200 }):Await()
+---    player.SkyCamera:Land()
+---end)
+---```
+---@param position Vector3 The place to look at.
+---@param options? table `{ height, angle, heading, seconds }`, as in `Rise`.
+---@return Promise # Resolves when it is there; rejects as `Rise` does, and with `'not-up'`.
+function PlayerSkyCamera_methods:MoveTo(position, options) end
+
+---Brings a player's camera down onto them, at a place or where they are.
+---
+---With a position the player is moved there first (`player:SetPosition`). The camera comes down once
+---the ground around them has loaded, or after 30 seconds. For a player who is not in the world
+---yet it is refused (`not-spawned`): `player:Spawn` brings the camera down at the spawn.
+---
+---**Travel over the map to a place**
+---```lua
+---Command.Register('travel', function(player)
+---    if not player then
+---        return
+---    end
+---    player.SkyCamera:Rise():Await()
+---    player.SkyCamera:Land(Vector3(-990.0, -2700.0, 20.0), { seconds = 5 }):Await()
+---    print(player.Name, 'has arrived')
+---end)
+---```
+---@param position? Vector3 Where to land; where they are when left out.
+---@param options? table `{ seconds = number? }`: how long the way down takes, 0.5 to 30 (3).
+---@return Promise # Resolves when the player sees through their own camera again; rejects as `MoveTo` does, and with `'not-spawned'`.
+function PlayerSkyCamera_methods:Land(position, options) end
+
+---Where a player's camera over the map is, a join's own included.
+---
+---**Print where a player's camera is**
+---```lua
+---Command.Register('camera', function(player)
+---    if not player then
+---        return
+---    end
+---    print(player.Name, player.SkyCamera:GetState())
+---end)
+---```
+---@return 'down'|'rising'|'up'|'moving'|'landing'|nil # `'down'`: not in use. Nil before their game said, for a game that does not support it, and for a player who left.
+function PlayerSkyCamera_methods:GetState() end
+
+---Lets a player's camera go on by itself: down onto a player in the world, else above until their spawn.
+---
+---**Let the camera go on by itself**
+---```lua
+---Command.Register('peek', function(player)
+---    if not player then
+---        return
+---    end
+---    player.SkyCamera:Rise({ height = 200 }):Await()
+---    player.SkyCamera:Release()
+---end)
+---```
+---@return boolean
+---@return reason?
+function PlayerSkyCamera_methods:Release() end
+
+---Whether a player's game has this camera.
+---
+---**Move a player without the camera when their game has none**
+---```lua
+---Command.Register('pier', function(player)
+---    if not player then
+---        return
+---    end
+---    local pier = Vector3(-990.0, -2700.0, 20.0)
+---    if player.SkyCamera:IsSupported() then
+---        player.SkyCamera:Rise():Await()
+---        player.SkyCamera:Land(pier)
+---    else
+---        player:SetPosition(pier)
+---    end
+---end)
+---```
+---@return boolean # False too until their game answered, a moment into the join, and for a player who left. The calls wait for that answer.
+function PlayerSkyCamera_methods:IsSupported() end
 
 ---A value that arrives later.
 ---
@@ -13165,6 +15583,46 @@ function Server.RandomToken(bytes) end
 ---@param fn fun(elapsedMs: integer) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Server.OnTick(fn) end
+
+---The hooks of the players' cameras over the map.
+---
+---Each player's is `player.SkyCamera` (`PlayerSkyCamera`). These hooks tell every resource of
+---every player, whichever resource asked for it, and of a join's own too.
+---
+---**Greet a player who came down**
+---```lua
+---SkyCamera.OnLanded(function(player)
+---    player:Notify('Down again.')
+---end)
+---```
+---
+---See: ref:class/PlayerSkyCamera
+---@class SkyCamera
+SkyCamera = {}
+
+---A player's camera is up: a join's own, or one a resource holds.
+---
+---**Log when a camera is up**
+---```lua
+---SkyCamera.OnUp(function(player)
+---    print(player.Name, 'looks down on the map')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function SkyCamera.OnUp(fn) end
+
+---A player's camera came down, and they see through their own again.
+---
+---**Log when a player is back on the ground**
+---```lua
+---SkyCamera.OnLanded(function(player)
+---    print(player.Name, 'is on the ground')
+---end)
+---```
+---@param fn fun(player: Player) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function SkyCamera.OnLanded(fn) end
 
 ---A resource's own small values, kept across restarts.
 ---
@@ -16439,7 +18897,7 @@ World = {}
 ---end)
 ---```
 ---@param position Vector3|Vector4|table Where, on the map.
----@param type integer The explosion type, 0 to 1023.
+---@param type integer The explosion type, 0 to 1023: the number the [game catalog](https://docs.romevi.net/catalog/explosions) gives each.
 ---@param options? ExplosionOptions
 ---@return boolean
 function World.CreateExplosion(position, type, options) end
@@ -16543,8 +19001,8 @@ function World.SetExplosionAllowed(type, allowed) end
 ---end)
 ---```
 ---@param type integer An explosion type.
----@param damage? number 0 to 1000 points of a 100-point health bar; nil goes back to the server's own table.
----@param radius? number 0.5 to 100 metres, where the damage falls to nothing.
+---@param damage? number 0 to 1000 points of a 100-point health bar; nil goes back to the game's own damage for the type.
+---@param radius? number 0.5 to 100 metres, where the damage falls to nothing; the type's own radius when left out. All of the damage is done within a quarter of it.
 ---@return boolean
 function World.SetExplosionDamage(type, damage, radius) end
 

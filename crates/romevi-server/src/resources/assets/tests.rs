@@ -4,7 +4,7 @@
 use super::hash_cache::HashCache;
 use super::problems::ScanProblem;
 use super::scan::Scan;
-use super::{Published, Rules};
+use super::{Extra, Published, Rules};
 use romevi_script::manifest::Manifest;
 use romevi_session::assets::Kind;
 use romevi_session::assets::header::RSC8_MAGIC;

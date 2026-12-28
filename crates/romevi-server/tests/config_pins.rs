@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Pins of the starter configuration (refactor stage S0): `server.example.toml`,
-//! `permissions.example.toml` and `secrets.example.toml`, as `romevi-server init` writes them and the server reads them at
-//! start, in `docs/design/refactor/pins/config.txt`. What the server makes of the owner's
+//! `permissions.example.toml`, `secrets.example.toml` and `mods.example.toml`, as
+//! `romevi-server init` writes them and the server reads them at start, in `docs/design/refactor/pins/config.txt`. What the server makes of the owner's
 //! files must not change while its code moves. When a change is meant, write the file again
 //! and commit it with the change:
 //!
@@ -27,10 +27,11 @@ const WRITE: &str = "ROMEVI_PIN_WRITE=1 cargo test -p romevi-server --test confi
 /// The repository's folder, where the starters are.
 const REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 /// Each starter as it is written, and the file it comes from.
-const STARTERS: [(&str, &str); 3] = [
+const STARTERS: [(&str, &str); 4] = [
     ("server.toml", "server.example.toml"),
     ("permissions.toml", "permissions.example.toml"),
     ("secrets.toml", "secrets.example.toml"),
+    ("mods.toml", "mods.example.toml"),
 ];
 
 /// Compare with the golden file, or write it when `ROMEVI_PIN_WRITE=1`.

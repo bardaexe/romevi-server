@@ -12,6 +12,9 @@ In the story, one key switches between its characters. On a server that key show
 **your resources** give the player, with a portrait of each. The story's own two are never there.
 
 ```lua
+local mayaSkin = { model = 's_f_x_aa_hankswafflesstaff_00' }
+local leoSkin = { model = 's_m_x_aa_securityguard_00' }
+
 Player.OnJoining(function(player)
     player.CharacterSwitcher:Add({ id = 'maya', name = 'Maya', line = 'Police', skin = mayaSkin })
     player.CharacterSwitcher:Add({ id = 'leo', name = 'Leo', line = 'Mechanic', skin = leoSkin })
@@ -61,8 +64,9 @@ A player has at most eight, every resource's together, in the order you add them
 open; what you leave out stays, and `false` takes a field off:
 
 ```lua
-player.CharacterSwitcher:Change('leo', { locked = 'In prison until noon' })
-player.CharacterSwitcher:Change('leo', { locked = false })
+local function setPrison(player, inside)
+    player.CharacterSwitcher:Change('leo', { locked = inside and 'In prison until noon' or false })
+end
 ```
 
 A character goes with [`player.CharacterSwitcher:Remove`](ref:method/PlayerCharacterSwitcher:Remove), when
@@ -79,7 +83,9 @@ Give a `picture` when you want your own instead. It is a PNG of at most 160 KB a
 side; a square one is not stretched:
 
 ```lua
-player.CharacterSwitcher:Add({ id = 'rex', name = 'Rex', picture = Files.Read('rex.png') })
+Player.OnJoining(function(player)
+    player.CharacterSwitcher:Add({ id = 'rex', name = 'Rex', picture = Files.Read('rex.png') })
+end)
 ```
 
 ## Choosing
@@ -101,7 +107,8 @@ screen stays up until you end it, and the switcher cannot open behind it:
 ```lua
 Player.OnJoining(function(player)
     player:SetSpawnHold(true)
-    addCharacters(player)
+    player.CharacterSwitcher:Add({ id = 'maya', name = 'Maya' })
+    player.CharacterSwitcher:Add({ id = 'leo', name = 'Leo' })
     player.SkyCamera:Rise({ limit = 300 })
     player.LoadingScreen:Hide()
     -- The player's game says it has a switcher as it joins.
@@ -109,7 +116,7 @@ Player.OnJoining(function(player)
 end)
 
 CharacterSwitcher.OnChosen(function(player, id)
-    become(player, id)
+    player.CharacterSwitcher:SetCurrent(id)     -- and the skin, money and inventory of yours
     player:SetSpawnHold(false)
 end)
 ```

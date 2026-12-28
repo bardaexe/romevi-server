@@ -36,7 +36,7 @@ mod downloads;
 mod fits;
 mod options;
 mod release;
-mod signature;
+pub(crate) mod signature;
 mod stage;
 mod state;
 mod trial;

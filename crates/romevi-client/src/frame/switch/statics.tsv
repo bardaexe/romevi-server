@@ -625,3 +625,6 @@ run	the one photo under way, given up by its own time limits	romevi-client: stat
 run	the picture kept over a photo, let go with it	romevi-client: static KEPT: Mutex<Option<Kept>> = Mutex::new(None)
 run	read anew each frame from the vehicle the player sits in, off on foot	romevi-client: static SAT: AtomicBool = AtomicBool::new(false)
 run	set once for the game run	romevi-game: static GEARBOX: OnceLock<bool> = OnceLock::new()
+run	the server's mods, the same until the game ends	romevi-client: static HELD: Mutex<Vec<(PathBuf, File)>> = Mutex::new(Vec::new())
+run	the server's mods, the same until the game ends	romevi-client: static LOADED: Mutex<Loaded> = Mutex::new(Loaded { hashes: Vec::new(), files: Vec::new(), failed: None, })
+run	the server's mods, the same until the game ends	romevi-client: static TRYING: OnceLock<PathBuf> = OnceLock::new()

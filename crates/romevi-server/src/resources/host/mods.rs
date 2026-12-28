@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use std::time::Instant;
 
 use romevi_mods::listing::{Deliver, resource_of};
 use romevi_session::assets::AssetFile;
@@ -22,6 +23,9 @@ use crate::resources::assets::{Extra, Served};
 
 /// Why a game has to be started for a server with programs among its mods.
 pub(super) const NEEDS_START: &str = "server-mods";
+/// What a player reads whose game never had the mods' files.
+const TOO_SLOW: &str =
+    "This server needs its mods, and your game did not get them ready in time. Join again.";
 
 /// A mod's file as the asset index lists one. Its owner chose the mod, so it may stand in for a
 /// file of the game's.
@@ -90,15 +94,36 @@ impl Host {
         shared.map(|shared| shared.mods.set()).unwrap_or_default()
     }
 
+    /// Whether players need files of the server's mods.
+    fn mods_have_files(&self) -> bool {
+        let set = self.server_mods();
+        set.mods.iter().any(|one| !one.files.is_empty())
+    }
+
+    /// Lets go of the players whose games do not get any further with the mods' files: they would
+    /// stay without what everyone else has. A development server's bots say nothing and stay.
+    pub fn mods_maintain(&mut self, now: Instant) {
+        if !self.mods_have_files() {
+            return;
+        }
+        let Some(shared) = self.world.as_ref().and_then(std::sync::Weak::upgrade) else {
+            return;
+        };
+        let here = self.connections.iter().filter(|(_, held)| **held != 0);
+        let players: Vec<u64> = here.map(|(player, _)| *player).collect();
+        let stuck = match shared.asset_states.lock() {
+            Ok(mut states) => states.stuck(&players, shared.requires_launcher(), now),
+            Err(_) => return,
+        };
+        for player in stuck {
+            self.drop_player(player, TOO_SLOW);
+        }
+    }
+
     /// `source`'s game cannot take the streamed files. With files of a server mod among them the
     /// player would play without what everyone else has: they leave, and read why.
     pub(super) fn mods_failed(&mut self, source: u64, failure: Failure) {
-        if self
-            .server_mods()
-            .mods
-            .iter()
-            .all(|one| one.files.is_empty())
-        {
+        if !self.mods_have_files() {
             return;
         }
         let why = match failure {

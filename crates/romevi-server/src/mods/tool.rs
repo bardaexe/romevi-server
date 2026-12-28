@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use anyhow::{Context, bail};
+use romevi_mods::blocked::VICE_MODS;
 use romevi_mods::listing::{Deliver, MAX_ID, Row, valid_id};
 
 use super::blocklist::Keeper;
@@ -68,6 +69,12 @@ impl<'a> Tool<'a> {
             keeper,
             notes,
         }
+    }
+
+    /// The list of blocked mods is `list`, as if the portal had said so.
+    #[cfg(test)]
+    pub(super) fn hears(&mut self, list: romevi_mods::blocked::Blocked) {
+        self.keeper.put(list);
     }
 
     fn desk(&self) -> Desk<'_> {
@@ -189,6 +196,12 @@ impl<'a> Tool<'a> {
         }
     }
 
+    /// Whether players cannot fetch from Vice Mods now, as the portal's list says.
+    fn vice_mods_is_off(&self) -> bool {
+        let list = self.keeper.list();
+        list.is_none_or(|list| list.off(VICE_MODS).is_some())
+    }
+
     /// What the owner has to know of `rows`.
     fn said(&self, rows: Vec<Row>) -> String {
         let mut said = String::new();
@@ -206,7 +219,7 @@ impl<'a> Tool<'a> {
                 Deliver::Server => "  players get it from this server\n",
                 Deliver::Source => "  players fetch it where it is published\n",
             });
-            if row.vicemods.is_some() && row.deliver == Deliver::Source {
+            if row.vicemods.is_some() && row.deliver == Deliver::Source && self.vice_mods_is_off() {
                 said.push_str(
                     "  Players cannot fetch from Vice Mods yet: they get it from the second place\n",
                 );
@@ -222,6 +235,11 @@ impl<'a> Tool<'a> {
         }
         said
     }
+}
+
+/// Whether a server takes `text` as its `mods.toml`: the guides check what they show so.
+pub fn check_text(text: &str) -> anyhow::Result<()> {
+    settings::parse(text).map(drop)
 }
 
 /// Reads `mods.toml` in `folder` without looking at any mod: how many there are.

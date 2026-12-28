@@ -55,8 +55,10 @@ bytes; nil gives the framework's own back), and [`player.LoadingScreen:IsShown`]
 tells whether it is up:
 
 ```lua
-if player.LoadingScreen:IsShown() then
-    player.LoadingScreen:SetText('Loading your house')
+local function loadingHouse(player)
+    if player.LoadingScreen:IsShown() then
+        player.LoadingScreen:SetText('Loading your house')
+    end
 end
 ```
 
@@ -80,16 +82,20 @@ Without a `position` it stands over the player.
 out stays as it was:
 
 ```lua
-player.SkyCamera:MoveTo(Vector3(900, -650, 20), { seconds = 5, angle = 60 }):Await()
+local function lookAtHarbour(player)
+    player.SkyCamera:MoveTo(Vector3(900, -650, 20), { seconds = 5, angle = 60 }):Await()
+end
 ```
 
 [`player.SkyCamera:Land`](ref:method/PlayerSkyCamera:Land) brings it down onto a player who is spawned. With a place, the
 player is moved there first:
 
 ```lua
-player.SkyCamera:Land(Vector3(900, -650, 20)):Then(function()
-    player:Notify('Welcome back')
-end)
+local function landAtHarbour(player)
+    player.SkyCamera:Land(Vector3(900, -650, 20)):Then(function()
+        player:Notify('Welcome back')
+    end)
+end
 ```
 
 [`player.SkyCamera:GetState`](ref:method/PlayerSkyCamera:GetState) is `'down'`, `'rising'`, `'up'`, `'moving'` or
@@ -127,8 +133,10 @@ A player whose ROME VI is older than this joins as before. The calls reject with
 [`'unsupported'`](ref:reason/unsupported), so go on without the camera:
 
 ```lua
-player.SkyCamera:Rise():Then(nil, function(reason)
-    if reason == 'unsupported' then player:Spawn(Vector3(-120, 340, 30)) end
+Player.OnJoining(function(player)
+    player.SkyCamera:Rise():Then(nil, function(reason)
+        if reason == 'unsupported' then player:Spawn(Vector3(-120, 340, 30)) end
+    end)
 end)
 ```
 

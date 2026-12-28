@@ -72,7 +72,7 @@ impl Table {
         let release = json!({
             "tag_name": format!("v{version}"),
             "assets": [{
-                "name": format!("benches-{version}.ztd"),
+                "name": "benches.ztd",
                 "size": file.len(),
                 "browser_download_url": address,
                 "digest": format!("sha256:{}", sha256(file)),
@@ -145,7 +145,7 @@ fn a_new_mod_takes_the_newest_version_and_stays_there() {
         (row.deliver, row.source.as_str()),
         (Deliver::Server, "github")
     );
-    assert_eq!(first.mods[0].files[0].leaf, "benches-1.0.0.ztd");
+    assert_eq!(first.mods[0].files[0].leaf, "benches.ztd");
 
     web.release("1.1.0", "someone", &texture(2));
     let second = desk(&folder, &web, None).prepare().unwrap().set;
@@ -352,6 +352,19 @@ fn a_mod_of_vice_mods_needs_another_way_to_the_players() {
     let on = list(json!({"format": 1, "serial": 1, "issued": 0, "sources_on": ["vicemods"]}));
     assert!(desk(&folder, &web, Some(&on)).prepare().is_ok());
     assert!(desk(&folder, &web, None).prepare().is_err());
+    // Nor to enter it, and nothing warns of a source that is on.
+    std::fs::remove_file(folder.0.join(settings::FILE)).unwrap();
+    let mut tool = Tool::with_web(&folder.0, "https://portal.example", Box::new(web.clone()));
+    tool.hears(on);
+    let said = tool
+        .add(Add {
+            address: "vicemods:other/menu".into(),
+            ..Add::default()
+        })
+        .unwrap();
+    assert!(!said.contains("cannot fetch"), "{said}");
+    let set = tool.check().unwrap();
+    assert!(set.contains("where it is published"), "{set}");
 }
 
 #[test]

@@ -16,9 +16,10 @@ are the same there.
 
 ## 1. Download the server
 
-1. Sign in to the portal at `https://portal.romevi.net`.
-2. Open **Downloads** (under Play in the portal's sidebar).
-3. Under **Dedicated server**, download the build for your system: Windows or Linux. Server
+1. Open **Downloads** on the portal: `https://portal.romevi.net/downloads`. You need no account to download;
+   to play you need one.
+2. Look for **Dedicated server** there.
+3. Download the build for your system: Windows or Linux. Server
    builds are numbered: Build 1, Build 2, and so on.
 4. Unpack it into a folder of its own, for example `C:\romevi-server` or
    `/home/romevi/server`.

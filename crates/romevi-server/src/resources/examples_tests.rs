@@ -237,9 +237,16 @@ fn the_phone_example_lists_jobs_answers_its_page_and_hears_the_player() {
         .fire("Player.OnSpawned", &[serde_json::json!(1)]);
     let told = |host: &mut Host| -> Vec<ToClient> {
         host.outgoing();
-        romevi_session::packet::lines(&host.pull(1))
-            .map(|line| ToClient::decode(line).unwrap())
-            .collect()
+        let orders = std::mem::take(host.queues.get_mut(&1).unwrap());
+        let mut packets: Vec<ToClient> = orders.into_iter().map(ToClient::Order).collect();
+        loop {
+            let answer = host.pull(1);
+            if answer.is_empty() {
+                return packets;
+            }
+            let lines = romevi_session::packet::lines(&answer);
+            packets.extend(lines.map(|line| ToClient::decode(line).unwrap()));
+        }
     };
     let first = told(&mut host);
     assert!(host.runtime.errors.is_empty(), "{:#?}", host.runtime.errors);

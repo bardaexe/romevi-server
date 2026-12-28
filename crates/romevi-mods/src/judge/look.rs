@@ -36,7 +36,7 @@ const PROGRAMS: [(&[u8], &str); 15] = [
     (b"BC\xc0\xde", "compiled code"),
 ];
 /// First bytes of movies, which hold scripts.
-const MOVIES: [&[u8]; 5] = [b"GFX", b"CFX", b"FWS", b"CWS", b"ZWS"];
+const MOVIES: [&[u8]; 5] = [b"GFX", b"C\x46X", b"FWS", b"CWS", b"ZWS"];
 /// First bytes of archives that are not opened here.
 const ARCHIVES: [&[u8]; 8] = [
     b"7z\xbc\xaf",

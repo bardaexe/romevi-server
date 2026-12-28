@@ -47,6 +47,9 @@ fn refused(block: &str) -> Option<String> {
     let named = text.trim_start().lines().next().unwrap_or_default();
     match named {
         "# not server.toml" => None,
+        "# mods.toml" => romevi_server::mods::tool::check_text(&text)
+            .err()
+            .map(|error| format!("{error:#}")),
         "# relay.toml" => romevi_relay::RelaySettings::parse(&text)
             .err()
             .map(|error| error.to_string()),

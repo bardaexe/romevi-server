@@ -117,6 +117,7 @@ than the version you pinned, or when the games of several players closed right a
 ## mods.toml
 
 ```toml
+# mods.toml
 [mod.benches]
 source = "github:someone/benches"
 
@@ -148,13 +149,27 @@ taken off when its owner complains.
 
 ## Vice Mods
 
-The server reads a mod's name, creator, version and hash there without an account. **Players cannot
-download from Vice Mods through ROME VI yet.** `mod add vicemods:owner/name` says so and needs one of these:
+The server reads a mod's name, creator, version and hash there without an account. Each player downloads
+it with their own account at Vice Mods. ROME VI can switch this off for every server. While it is off,
+`mod add vicemods:owner/name` says so and needs one of these:
 
 - `--second <https address>`: the same file somewhere else;
 - `--path <file>` and a licence that allows handing it on, or `--permission`: your server hands it out.
 
-Without one of them the mod is not added. Never give the server an account of yours: it needs none.
+Without one of them the mod is not added then. They are worth it at other times too: they save players the
+step below, and your server's mods still arrive when Vice Mods cannot be reached.
+
+Players without a token are asked for one before they join:
+
+1. They sign in at Vice Mods and open **Settings**, then **Creator tools**.
+2. They create a token with only `projects:read` ticked. Vice Mods may ask them to accept its terms first.
+3. They paste it into ROME VI's window.
+
+When it expires, they are asked again. For a mod with mature content, the player has to allow such content
+in their account there.
+
+> **The server never gets a player's token.** Never ask players for one, and never give the server an account
+> of yours: it needs none.
 
 ## When it does not work
 
@@ -162,5 +177,6 @@ Without one of them the mod is not added. Never give the server an account of yo
 | --- | --- |
 | The server does not start and names a mod | Its file is missing, changed, blocked, or holds a part ROME VI cannot use yet. `romevi-server mod check` says it again without starting |
 | A player reads "The game has to be started again for this server's mods" | Another set of programs is in their game. Joining from the launcher starts it anew |
+| A player reads that their game did not get the mods ready in time | For five minutes it got no further with the mods' files, and it left so that everyone has the same. They join again |
 | A player reads that a mod could not be loaded | The reason follows: a missing library, a game run as administrator, or a close right after loading it the last time |
 | A resource needs one of your mods | It names it with [`needs_mods`](ref:manifest/needs_mods) and does not start without it |

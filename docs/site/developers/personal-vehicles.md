@@ -83,6 +83,7 @@ or not. Paint, liveries and wheels are parts.
 the game's own trunk, so a trunk is such a value too:
 
 ```lua
+local personal = PersonalVehicle.All()[1]
 personal:SetData('trunk', { water = 2, tools = 1 })
 local trunk = personal:GetData('trunk')
 ```
@@ -99,10 +100,13 @@ Give `persist = false` and the server does not keep the vehicle. It goes when it
 [`PersonalVehicle.OnRemoved`](ref:hook/PersonalVehicle.OnRemoved) hands you everything about it:
 
 ```lua
+local function loadCars(account) return {} end      -- your own query
+local function saveCar(id, info) end                -- your own query
+
 Player.OnJoining(function(player)
     -- Heard again when their game reconnects: their vehicles are still here then.
     if #PersonalVehicle.GetOf(player) > 0 then return end
-    for _, row in ipairs(loadCars(player.Account)) do       -- your own query
+    for _, row in ipairs(loadCars(player.Account)) do
         PersonalVehicle.Add(player, {
             model = row.model, plate = row.plate, state = row.state, data = { row = row.id }, persist = false,
         })
@@ -110,7 +114,7 @@ Player.OnJoining(function(player)
 end)
 
 PersonalVehicle.OnRemoved(function(personal, info, reason)
-    if not info.persist then saveCar(info.data.row, info) end   -- your own query
+    if not info.persist then saveCar(info.data.row, info) end
 end)
 ```
 

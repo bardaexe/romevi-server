@@ -7,11 +7,14 @@
 
 ---What a method gives with `false` when the world says no.
 ---@alias reason
+---| 'above' # A resource holds the player's camera over the map (`SkyCamera`).
 ---| 'alive' # The ped is not dead, so there is nothing to bring back.
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
+---| 'empty' # The player has no characters to choose from.
 ---| 'engine-locked' # The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
+---| 'exists' # There is one with that id already.
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
 ---| 'hidden' # The player does not see it now.
@@ -19,15 +22,21 @@
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
 ---| 'limit' # Too much or too many: a balance would pass its most (2,147,483,647), or a rate or a count was reached; nothing changed.
 ---| 'locked' # It is locked.
+---| 'many-out' # The owner has as many personal vehicles in the world as one may have.
 ---| 'no-account' # The player joined without a portal account, so the server keeps no money and saves no data for them.
 ---| 'not-enough' # They have less money than it takes; nothing was taken.
 ---| 'not-png' # The bytes are not a PNG picture.
----| 'not-shown' # No entry that player sees has the page.
+---| 'not-shown' # No entry that player sees has the page, or no loading screen shows.
 ---| 'not-spawned' # The player is not in the world yet, or no longer.
+---| 'not-up' # The camera is not up in this resource's hands (`player.SkyCamera:Rise`).
 ---| 'not-yours' # Another resource made it, and only that one may change it.
 ---| 'off' # The `phone` game system is off for this player (`set phone off`, or `player:SetGameSystem('phone', false)`).
+---| 'out' # The personal vehicle is in the world already.
 ---| 'protected' # Nobody may change it.
 ---| 'refused' # A handler of a hook that asks refused it.
+---| 'replaced' # A newer call of the same part took its place, or the hold was released.
+---| 'spectating' # The player is a spectator (`player:Spectate`).
+---| 'street' # The vehicle belongs to the streets: nobody took it yet.
 ---| 'taken' # Someone or something already has it: a seat, a name.
 ---| 'timeout' # The player's game did not answer in time.
 ---| 'too-far' # It is too far away.
@@ -35,7 +44,7 @@
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
 ---| 'unknown-item' # The name or hash is no item the game locks.
----| 'unsupported' # The player's game cannot show this part of the game's own interface, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
+---| 'unsupported' # The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
 ---@class AmmoChange
@@ -47,9 +56,9 @@
 ---How `ped:PlayAnimation` plays a clip.
 ---@class AnimationOptions
 ---@field duration? integer Milliseconds; as long as the clip lasts if left out.
----@field flags? integer The game's animation flags, passed as they are.
----@field aiFlags? integer The game's flags for the animation task, passed as they are.
----@field ikFlags? integer The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out.
+---@field flags? integer The game's animation flags, passed as they are. [The list](https://docs.romevi.net/natives/values/anim-flags).
+---@field aiFlags? integer The game's flags for the animation task, passed as they are. [The list](https://docs.romevi.net/natives/values/anim-ai-flags).
+---@field ikFlags? integer The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags).
 ---@field blendInDuration? integer How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most.
 ---@field blendOutDuration? integer How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out.
 
@@ -216,17 +225,28 @@
 ---@field headers table<string, string|string[]> The answer's headers by lower-case name; reading them in any case works (`headers['Content-Type']`). A header sent more than once is a list.
 ---@field error? string Why there was no answer: the host was not found, the connection was refused, it timed out, the answer was too large, or there were too many redirects.
 
----What `Interaction.Create` takes about an interaction.
----@class InteractionOptions
+---One thing a player can do at an interaction.
+---@class InteractionOption
+---@field id? string|integer Its name in your code, once in an interaction. Made up if left out.
 ---@field label string Its words: 1 to 60 bytes of text, no key names, no colour codes.
+---@field description? string Why it is greyed, shown after its label while `enabled` is false; up to 120 bytes. The label and it together show at most 60 bytes.
+---@field canInteract? fun(player: Player, interaction: Interaction, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area|nil): boolean Whether this player may use it: only `true` is a yes. Asked when they come near, each second while they are near, and right before `action`. It cannot wait. One that fails or takes too long is a no, and the log says so once.
+---@field action? fun(player: Player, interaction: Interaction, option: InteractionOption, target: Vector3|Vehicle|Ped|Object|Player|Area) Runs on the server when a player uses it. It may wait.
+---@field data? table Whatever you want to keep with it. It stays on the server. An empty table if left out.
 ---@field hold? integer 0 (a press) or 200 to 10000 milliseconds held. 0 if left out.
----@field radius? number How near a player must be: 0.5 to 10 metres. 1.5 if left out.
+---@field radius? number How near a player must be: 0.5 to 10 metres. 1.5 if left out, 3 on every vehicle.
+---@field enabled? boolean False shows it greyed with its `description`, and it cannot be used. True if left out.
+---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
+---@field onFoot? boolean Hidden from players in a vehicle. True if left out.
+
+---What counts for a whole interaction: the third argument of `Interaction.Create`.
+---@class InteractionSettings
+---@field label? string What it is called as a whole when it has several options: the name shown in the focus on a person. None if left out.
+---@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
+---@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule. In an area always false.
+---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 ---@field enabled? boolean True if left out.
 ---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
----@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
----@field offset? Vector3|table On an entity, a player or a model's object: where on it, in metres to its right, its front and up. It turns with it.
----@field facing? boolean False shows it without the player turned to it. True if left out: the game's own rule.
----@field onFoot? boolean Hidden from players in a vehicle. True if left out.
 
 ---One of a resource's lasting fires (`World.GetFires`).
 ---@class LastingFire
@@ -447,6 +467,63 @@
 ---@field bone integer The game's tag of the bone hit (a hash of the bone's name); 0 unknown.
 ---@field part? 'head'|'neck'|'torso'|'pelvis'|'leftArm'|'rightArm'|'leftHand'|'rightHand'|'leftLeg'|'rightLeg'|'leftFoot'|'rightFoot' The body part of that bone; nil when unknown.
 
+---What `PersonalVehicle.AddFrom` takes besides the vehicle.
+---@class PersonalVehicleFromOptions
+---@field name? string 1 to 64 bytes.
+---@field data? table Values of your own, by key.
+---@field persist? boolean As for `Add`.
+
+---The icon `personal:ShowOnMap` shows.
+---@class PersonalVehicleIcon
+---@field sprite? string|integer A blip texture of the game's, such as `blip_boat`, `blip_motorcycle` or `blip_van`. Left out: `blip_car`.
+---@field colour? string A colour, as `Blip.Create` takes it.
+---@field label? string Left out: the vehicle's name.
+
+---Everything about a personal vehicle.
+---@class PersonalVehicleInfo
+---@field id integer
+---@field model integer
+---@field account? string Its owner's portal account.
+---@field name? string
+---@field plate? string
+---@field parts? VehicleParts
+---@field data table
+---@field persist boolean Whether the server keeps it over restarts.
+---@field access 'everyone'|'owner'|table
+---@field state PersonalVehicleState
+---@field position? Vector3 Where it was last seen.
+---@field heading? number
+
+---What `PersonalVehicle.Add` takes.
+---@class PersonalVehicleOptions
+---@field model string|integer The model's name or its key.
+---@field name? string 1 to 64 bytes.
+---@field plate? string Left out: the game makes one, which stays.
+---@field parts? VehicleParts Its version, colours, liveries and other parts.
+---@field data? table Values of your own, by key, as `SetData` keeps them.
+---@field state? PersonalVehicleState Left out: undamaged and unlocked.
+---@field persist? boolean `false`: the server does not keep it, and it goes when its owner leaves. For a resource with its own database. `true` when left out.
+
+---What `personal:SetOwner` takes besides the owner.
+---@class PersonalVehicleOwnerOptions
+---@field persist? boolean Whether the server keeps it from now on. Left out: as before.
+
+---What `personal:Remove` takes.
+---@class PersonalVehicleRemoveOptions
+---@field keepVehicle? boolean `true`: its vehicle stays in the world as anybody's.
+
+---How a vehicle stands.
+---@class PersonalVehicleState
+---@field engineHealth? number -4000 to 1000.
+---@field bodyHealth? number 0 to 1000.
+---@field fuel? number 0 to 1; nil while the server does not know it.
+---@field dirt? number 0 to 1; nil while the server does not know it.
+---@field locked? boolean
+---@field destroyed? boolean It is a wreck.
+---@field doorsOff? integer[] Doors that are off, as in `vehicle:GetCondition`.
+---@field tyresBurst? integer[]
+---@field windowsGone? integer[]
+
 ---An action of a contact, with its own label.
 ---@class PhoneAction
 ---@field id string What `Phone.OnContactAction` hears, 1 to 64 bytes.
@@ -460,8 +537,16 @@
 ---What `phone:AddApp` takes.
 ---@class PhoneAppOptions
 ---@field label string The word under its tile, 1 to 32 bytes.
----@field icon? string A stock app's icon, or a picture's name.
----@field badge? boolean The dot of something new.
+---@field id? string The resource's own name for it, 1 to 64 bytes: `phone:FindApp` finds it.
+---@field icon? string A stock app's icon, a picture's name, or a PNG file of the resource (`'pictures/icon.png'`).
+---@field badge? boolean|integer The dot of something new, or a number from 0 to 999.
+---@field order? integer Lower stands before the resources' other apps. 0 if left out.
+---@field page? string A page of the resource's `dui_pages`: the app is that page, 512 by 1024 pixels.
+---@field sideways? boolean With `page`: the phone is read turned, 1024 by 512 pixels.
+---@field keyboard? boolean With `page`: the page has the keyboard as soon as it opens. A text field asks for it by itself.
+---@field cursor? boolean With `page`: the page has the mouse and the keyboard as soon as it opens.
+---@field list? boolean|PhoneListOptions True or a table: the app is a list of entries.
+---@field entries? PhoneEntryOptions[] With `list`: the entries it starts with.
 
 ---One article of `player.Phone.News`.
 ---@class PhoneArticle
@@ -481,16 +566,113 @@
 ---@field name string 1 to 120 bytes.
 ---@field actions? (string|PhoneAction)[] Up to 8: `'call'` (shown `Call`), `'message'` (`Message`), any other word as it is, or an id with a label.
 
+---An entry as functions and hooks get it: what you gave, with its options and messages filled in.
+---@class PhoneEntry
+---@field id string|integer
+---@field label string
+---@field text? string Under its label, at most 1000 bytes; the last message if left out.
+---@field note? string Small, at its right: a time, a price. At most 32 bytes.
+---@field body? string What an opened entry says, at most 1000 bytes.
+---@field number? string A contact's number, under the name when there is no `text`. At most 32 bytes.
+---@field button? string A button at its right, at most 32 bytes: `onButton`.
+---@field picture? string A picture's name (`phone:SetPicture`), or a picture file of the resource's `files` (`'pictures/car.png'`).
+---@field unread? boolean The dot of something new; it goes when the player opens the entry.
+---@field enabled? boolean False greys it out: it cannot be chosen. True if left out.
+---@field canWrite? boolean The opened entry has a line to write in: `onWritten`.
+---@field canDelete? boolean The opened entry offers Delete: `onDelete`. The entry stays until you remove it.
+---@field tab? integer The tab it is under, from 1; every tab if left out.
+---@field order? integer Lower stands first, -1000 to 1000. 0 if left out.
+---@field options? PhoneEntryOption[] Up to 12 choices in the opened entry. An entry of Contacts without any has Call and Message (`onCall`, `onMessage`).
+---@field messages? PhoneEntryMessage[] The conversation, oldest first: the last 50 are kept.
+---@field data table Yours: it stays on the server and is in the entry every function and hook gets.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry): boolean Whether the player sees the entry. Only true is a yes.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The player chose the entry.
+---@field onButton? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+---@field onCall? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onMessage? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onWritten? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, text: string)
+---@field onDelete? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+
+---One message of an entry.
+---@class PhoneEntryMessage
+---@field text string 1 to 1000 bytes.
+---@field mine? boolean The player's own, at the right. False if left out.
+---@field time? string Beside it, at most 32 bytes.
+
+---A choice in an opened entry, as functions and hooks get it.
+---@class PhoneEntryOption
+---@field id string|integer
+---@field label string 1 to 120 bytes.
+---@field description? string Under its label, at most 120 bytes.
+---@field enabled? boolean False greys it out.
+---@field data table Yours; it stays on the server.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption): boolean Whether the player sees it. Only true is a yes; it is asked again when they choose it.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption) The player chose it.
+
+---A choice in an opened entry.
+---@class PhoneEntryOptionSpec
+---@field id? string|integer `option1`, `option2`... if left out.
+---@field label string 1 to 120 bytes.
+---@field description? string Under its label, at most 120 bytes.
+---@field enabled? boolean False greys it out.
+---@field data? table Yours; it stays on the server.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption): boolean Whether the player sees it. Only true is a yes; it is asked again when they choose it.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption) The player chose it.
+
+---An entry for `app:AddEntry`, and what `app:SetEntry` changes.
+---@class PhoneEntryOptions
+---@field id? string|integer Yours, one of a kind in the app; made for you if left out.
+---@field label? string 1 to 120 bytes. Needed for a new entry.
+---@field text? string Under its label, at most 1000 bytes; the last message if left out.
+---@field note? string Small, at its right: a time, a price. At most 32 bytes.
+---@field body? string What an opened entry says, at most 1000 bytes.
+---@field number? string A contact's number, under the name when there is no `text`. At most 32 bytes.
+---@field button? string A button at its right, at most 32 bytes: `onButton`.
+---@field picture? string A picture's name (`phone:SetPicture`), or a picture file of the resource's `files` (`'pictures/car.png'`).
+---@field unread? boolean The dot of something new; it goes when the player opens the entry.
+---@field enabled? boolean False greys it out: it cannot be chosen. True if left out.
+---@field canWrite? boolean The opened entry has a line to write in: `onWritten`.
+---@field canDelete? boolean The opened entry offers Delete: `onDelete`. The entry stays until you remove it.
+---@field tab? integer The tab it is under, from 1; every tab if left out.
+---@field order? integer Lower stands first, -1000 to 1000. 0 if left out.
+---@field options? PhoneEntryOptionSpec[] Up to 12 choices in the opened entry. An entry of Contacts without any has Call and Message (`onCall`, `onMessage`).
+---@field messages? PhoneEntryMessage[] The conversation, oldest first: the last 50 are kept.
+---@field data? table Yours: it stays on the server and is in the entry every function and hook gets.
+---@field canInteract? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry): boolean Whether the player sees the entry. Only true is a yes.
+---@field action? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) The player chose the entry.
+---@field onButton? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+---@field onCall? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onMessage? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry) In Contacts, for an entry without `options`.
+---@field onWritten? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, text: string)
+---@field onDelete? fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)
+
 ---One album of `player.Phone.Gallery`.
 ---@class PhoneGalleryAlbum
 ---@field id string 1 to 64 bytes.
 ---@field title string 1 to 120 bytes.
 ---@field pictures? string[] Up to 19 pictures' names.
 
+---The line to write in under a list app's entries.
+---@class PhoneListInput
+---@field hint? string In the empty line, at most 32 bytes. `Write here` if left out.
+---@field button? string The button beside it, at most 32 bytes. `Send` if left out.
+
+---What a list app shows around its entries.
+---@class PhoneListOptions
+---@field title? string Over the list, at most 120 bytes; the app's label if left out.
+---@field tabs? string[] Up to 5 tabs of at most 32 bytes; an entry's `tab` says which it is under.
+---@field input? PhoneListInput A line to write in under the list: `Phone.OnWritten` hears it, without an entry.
+---@field empty? string What an empty list says, at most 120 bytes. `Nothing here yet` if left out.
+
 ---One message of a thread.
 ---@class PhoneMessage
 ---@field from 'me'|'them'
 ---@field text string 1 to 200 bytes.
+
+---Whose phone it is, for `phone:SetOwner`.
+---@class PhoneOwner
+---@field name? string 1 to 40 bytes.
+---@field picture? string A picture's name, or a PNG file of the resource.
 
 ---What `app:ShowRows` takes. Every text is at most 120 bytes.
 ---@class PhoneRows
@@ -524,9 +706,9 @@
 ---@field duration? integer 1 to 3600000 milliseconds; the clip's own length (or until stopped, when it loops) if left out.
 ---@field rate? number How fast, -10 to 10 times the clip's own speed, not 0. 1 if left out.
 ---@field startPhase? number Where in the clip it starts, 0 to 1. 0 if left out.
----@field flags? integer The game's own animation flags, as they are. 0 if left out.
----@field aiFlags? integer The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out.
----@field ikFlags? integer The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out.
+---@field flags? integer The game's own animation flags, as they are. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-flags).
+---@field aiFlags? integer The game's animation task flags, as they are: 1 plays it beside what the player does (the legs keep moving). 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ai-flags).
+---@field ikFlags? integer The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags).
 ---@field blendInDuration? integer How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most.
 ---@field blendOutDuration? integer How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out.
 
@@ -639,6 +821,25 @@
 ---@field parked boolean? For a car: nobody in it, its engine off and at rest. Nil for a pedestrian.
 ---@field seat integer? For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car.
 
+---A character in a player's switcher.
+---@class SwitcherCharacter
+---@field id string|integer Yours, unique among this resource's for the player. A string has 1 to 64 bytes.
+---@field name string 1 to 40 bytes.
+---@field line? string A second line under the name, at most 60 bytes.
+---@field skin? Skin Who the portrait shows: what `player:SetSkin` takes and `player:GetSkin` gives. The player's game makes the portrait of it once and keeps it. With neither a skin nor a picture an outline is shown.
+---@field picture? string The bytes of a PNG file (`Files.Read`), shown instead of the portrait: at most 160 KB and 512 pixels a side, best square.
+---@field locked? string|boolean It is shown greyed and cannot be chosen. A string says why, in place of the second line: at most 60 bytes.
+---@field current? boolean The character the player is now.
+
+---What `switcher:Change` changes of a character. What is left out stays.
+---@class SwitcherCharacterChanges
+---@field name? string
+---@field line? string|boolean False takes it off.
+---@field skin? Skin|boolean False takes it off.
+---@field picture? string|boolean False takes it off: the portrait is shown again.
+---@field locked? string|boolean False opens it again.
+---@field current? boolean
+
 ---A colour laid over a particle effect.
 ---@class Tint
 ---@field r integer Red, 0 to 255.
@@ -724,6 +925,17 @@
 ---The options of `Wardrobe.GetPieces`.
 ---@class WardrobePieceOptions
 ---@field own? boolean The model's own pieces only, without the styles of other people.
+
+---One entry of `bucket:GetWeatherForecast`.
+---@class WeatherOutlook
+---@field weather integer The weather's hash.
+---@field startsIn number In how many game hours it starts: 0 for the weather now.
+---@field hours? number For how many game hours it lasts; nil for a weather that stays.
+
+---One step of `bucket:SetWeatherPlan`.
+---@class WeatherPlanStep
+---@field weather string|integer The weather's name (`'CLEAR'`) or its hash, as for `SetWeather`.
+---@field hours number How many game hours it lasts, above 0.
 
 ---One event `WorldEvent.GetNames` lists.
 ---@class WorldEventName

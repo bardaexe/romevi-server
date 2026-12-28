@@ -268,7 +268,7 @@
     },
     "natives": {
       "type": "object",
-      "required": ["source", "count", "callable", "fully_documented_rule", "fully_documented", "refused_names", "entries"],
+      "required": ["source", "count", "callable", "fully_documented_rule", "fully_documented", "refused_names", "value_lists", "entries"],
       "properties": {
         "source": { "type": "string" },
         "count": { "type": "integer" },
@@ -287,7 +287,35 @@
             "additionalProperties": false
           }
         },
+        "value_lists": { "type": "array", "description": "The lists of values and flags its parameters take.", "items": { "$ref": "#/$defs/valueList" } },
         "entries": { "type": "array", "items": { "$ref": "#/$defs/native" } }
+      },
+      "additionalProperties": false
+    },
+    "valueList": {
+      "type": "object",
+      "required": ["id", "title", "kind", "about", "values"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z-]+$" },
+        "title": { "type": "string" },
+        "kind": { "enum": ["values", "flags", "names"], "description": "values: a parameter takes one of the numbers. flags: the numbers are bits of a mask. names: it takes the name." },
+        "about": { "type": "string" },
+        "example": { "type": "string", "description": "A line of Lua, {value} for one of its values and {combined} for two flags together." },
+        "members": { "type": "array", "description": "The script API's members that take its values.", "items": { "$ref": "#/$defs/id" } },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["value"],
+            "properties": {
+              "value": { "type": "integer" },
+              "name": { "type": "string", "description": "The game's name for it; left out for one whose meaning is not known." },
+              "sure": { "enum": ["proven", "concluded"], "description": "How the name is known." },
+              "meaning": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": false
     },
@@ -307,7 +335,23 @@
             "required": ["name", "type"],
             "properties": {
               "name": { "type": "string" },
-              "type": { "type": "string", "description": "As the natives table writes it: `Ped`, `BOOL`, `Vector3*`." }
+              "type": { "type": "string", "description": "As the natives table writes it: `Ped`, `BOOL`, `Vector3*`." },
+              "buffer": { "type": "string", "description": "For a pointer to a struct: what to give, in a sentence." },
+              "guid": { "type": "boolean", "description": "It takes a handle as a GUID's address." },
+              "values": {
+                "type": "object",
+                "description": "The list its values or flags are in, by the list's id, and how that is known.",
+                "required": ["list", "sure"],
+                "properties": { "list": { "type": "string" }, "sure": { "enum": ["proven", "concluded"] } },
+                "additionalProperties": false
+              },
+              "seen": {
+                "type": "object",
+                "description": "The numbers the game's own scripts give it, the most used first, for one whose list is not known.",
+                "required": ["kind", "values"],
+                "properties": { "kind": { "enum": ["values", "flags"] }, "values": { "type": "array", "items": { "type": "integer" } } },
+                "additionalProperties": false
+              }
             },
             "additionalProperties": false
           }
@@ -323,6 +367,7 @@
           "type": "string",
           "description": "The least value a resource may give one of its parameters, in a sentence. Only natives with a limit have it."
         },
+        "structs": { "type": "array", "description": "The structs its parameters take, field by field.", "items": { "type": "object" } },
         "fully_documented": { "type": "boolean" },
         "docs_page": { "type": "string" },
         "examples": { "type": "array", "items": { "$ref": "#/$defs/example" } }

@@ -752,26 +752,6 @@
             }
           }
         },
-        "stamina": {
-          "default": true,
-          "description": "The game's own stamina in every player's game. Off: stamina never runs out and its bar leaves the HUD.\n\nConsole: `set stamina`.",
-          "type": "boolean",
-          "x-taplo": {
-            "links": {
-              "key": "https://docs.romevi.net/reference/setting/stamina"
-            }
-          }
-        },
-        "story_door_locks": {
-          "default": false,
-          "description": "The doors the game's story keeps locked. Off (the default): every game opens them, except the doors a resource locks with the `Door` class, which stay as the server says.\n\nConsole: `set story_door_locks`.",
-          "type": "boolean",
-          "x-taplo": {
-            "links": {
-              "key": "https://docs.romevi.net/reference/setting/story_door_locks"
-            }
-          }
-        },
         "stunt_jumps": {
           "default": true,
           "description": "The game's stunt jumps in every player's game. Off: a jump does not trigger, and their icons leave the map.\n\nConsole: `set stunt_jumps`.",
@@ -1005,6 +985,16 @@
           "x-taplo": {
             "links": {
               "key": "https://docs.romevi.net/reference/setting/sv_relay"
+            }
+          }
+        },
+        "server_list": {
+          "default": "https://portal.romevi.net",
+          "description": "The server list this server reports to: the portal's, another one's `https://` address, or empty for none.\n\nRead when the server starts.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/sv_server_list"
             }
           }
         },
@@ -2156,19 +2146,9 @@
     "updates": {
       "additionalProperties": false,
       "properties": {
-        "automatic": {
-          "default": false,
-          "description": "Whether the server installs newer builds of its channel by itself.\n\nRead when the server starts.",
-          "type": "boolean",
-          "x-taplo": {
-            "links": {
-              "key": "https://docs.romevi.net/reference/setting/sv_autoupdate"
-            }
-          }
-        },
         "channel": {
           "default": "release",
-          "description": "The channel whose builds the server looks for and installs.\n\nRead when the server starts.",
+          "description": "The channel whose builds the server installs.\n\nRead when the server starts.",
           "enum": [
             "release",
             "dev"
@@ -2181,8 +2161,8 @@
           }
         },
         "restart_when_empty": {
-          "default": false,
-          "description": "Whether the server restarts into a build it installed as soon as no player is on.\n\nRead when the server starts.",
+          "default": true,
+          "description": "Whether the server restarts into a newer build as soon as nobody plays or joins.\n\nRead when the server starts.",
           "type": "boolean",
           "x-taplo": {
             "links": {
