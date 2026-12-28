@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! A siren on a copy: what to tell the game when its driver's game switches the siren on or off,
-//! or its sound off or on with its lights left on (protocol 43, [`status::SIREN_MUTED`]). Pure:
+//! or its sound off or on with its lights left on ([`status::SIREN_MUTED`]). Pure:
 //! the steps come in order, and [`super::lights`] runs each as its native.
 //!
 //! A copy is driven by nobody of this game, so the siren is switched on with the game's two

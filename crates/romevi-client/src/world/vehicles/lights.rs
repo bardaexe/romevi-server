@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::game::Game;
 use crate::game::native;
+use crate::platform::settings;
 
 use super::shown::{Changes, HORN_SLICE_MS, Shown, describe};
 use super::siren::{self, Step};
@@ -151,13 +152,7 @@ pub(super) fn show(
     changes.doors &= doors_there;
     write(game, vehicle, flags, &changes);
     shown.not_written(open_doors(game, vehicle, doors, changes.doors));
-    let on_here = || {
-        game.bool(
-            native!("IS_VEHICLE_SIREN_ON"),
-            std::slice::from_ref(vehicle),
-        )
-    };
-    run_siren(game, vehicle, &siren::steps(written, flags, on_here));
+    show_siren(game, vehicle, written, flags, &changes);
     if changes.braked {
         track.braked();
     }
@@ -166,13 +161,33 @@ pub(super) fn show(
     }
 }
 
+/// Show a copy's siren: with the steps for a car nobody of this game drives
+/// ([`settings::copy_sirens`]), else with the game's plain switch.
+fn show_siren(game: &Game, vehicle: &Value, written: Option<u16>, flags: u16, changes: &Changes) {
+    if !settings::copy_sirens() {
+        if changes.flags & status::SIREN != 0 {
+            switch_siren(game, vehicle.clone(), flags & status::SIREN != 0);
+        }
+        return;
+    }
+    let on_here = || {
+        game.bool(
+            native!("IS_VEHICLE_SIREN_ON"),
+            std::slice::from_ref(vehicle),
+        )
+    };
+    run_siren(game, vehicle, &siren::steps(written, flags, on_here));
+}
+
 /// Stop a copy's horn and give back its siren's overrides ([`siren::taken_back`]): it is
 /// wrecked, this game drives it now, or this game keeps it.
 pub(super) fn silence(game: &Game, vehicle: &Value, shown: &mut Shown) {
     if shown.flags.is_some_and(|flags| flags & status::HORN != 0) {
         game.run(native!("_STOP_VEHICLE_HORN"), std::slice::from_ref(vehicle));
     }
-    run_siren(game, vehicle, &siren::taken_back(shown.flags));
+    if settings::copy_sirens() {
+        run_siren(game, vehicle, &siren::taken_back(shown.flags));
+    }
     *shown = Shown::default();
 }
 
@@ -210,10 +225,12 @@ fn run_siren(game: &Game, vehicle: &Value, steps: &[Step]) {
 /// Switch a car's siren on or off ([`Step::Switch`]): here and where a fitted part turned it off
 /// (`super::looks_game`).
 pub(super) fn switch_siren(game: &Game, vehicle: Value, on: bool) {
-    game.run(
-        native!("_SET_VEHICLE_SPECIAL_LIGHTS"),
-        &[vehicle, json!(on)],
-    );
+    let switch = if settings::copy_sirens() {
+        native!("_SET_VEHICLE_SPECIAL_LIGHTS")
+    } else {
+        native!("SET_VEHICLE_SIREN")
+    };
+    game.run(switch, &[vehicle, json!(on)]);
 }
 
 fn write(game: &Game, vehicle: &Value, flags: u16, changes: &Changes) {

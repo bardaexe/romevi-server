@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The other players in a copy of a shared vehicle: their stand-ins seated in it, or sent on the
-//! game's own way into the seat or out of it while their players are ([`super::ways`]).
+//! game's own way into the seat or out of it while their players are ([`super::ways`]),
+//! with the developer switch [`settings::seat_ways`] until that was seen in the game.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::game::native;
 use crate::game::{Game, entity as handle};
+use crate::platform::settings;
 use crate::world::registry;
 
 use super::ways::{ENTER_FOR, ENTER_NEAR, Look, STANDS_BELOW, Step, Ways};
@@ -57,6 +59,7 @@ pub(super) fn seat_riders(
             .others
             .iter()
             .find(|(id, _)| id == player)
+            .filter(|_| settings::seat_ways())
             .map_or(0, |(_, pose)| pose.action().flags);
         let mut look = Looked {
             game,

@@ -46,7 +46,8 @@
 //!   broken or repaired on every copy, the simulated car too, where it is; the game that
 //!   simulates the car says what broke. See `condition`.
 //! - **Sirens.** A siren on in its driver's game shows its lights and sounds on every copy; one
-//!   with its sound off is silent there too (protocol 43). See `siren`.
+//!   with its sound off is silent there too: with the developer switch `ROMEVI_COPY_SIRENS`,
+//!   until it was seen in the game. See `siren`.
 //! - **Natives.** A resource's native call naming a shared vehicle reaches this game's copy
 //!   (`crate::world::registry::vehicle`), so `_SET_ENTITY_GHOSTED` and the like work on it.
 

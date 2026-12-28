@@ -262,6 +262,27 @@ pub fn vehicle_placement() -> bool {
     *ON.get_or_init(|| switch(VEHICLE_PLACEMENT))
 }
 
+/// The developer switch of the ways into and out of a vehicle's seat, not seen in the game yet.
+pub const SEAT_WAYS: &str = "ROMEVI_SEAT_WAYS";
+
+/// Whether other players' stand-ins get into and out of a vehicle with the game's own animation
+/// (`ROMEVI_SEAT_WAYS=1`) instead of being put in the seat. Read once.
+pub fn seat_ways() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| switch(SEAT_WAYS))
+}
+
+/// The developer switch of the sirens on copies, not seen in the game yet.
+pub const COPY_SIRENS: &str = "ROMEVI_COPY_SIRENS";
+
+/// Whether a copy's siren is switched on with the steps for a car nobody of this game drives
+/// (`ROMEVI_COPY_SIRENS=1`, `crate::world::vehicles`' `siren`) instead of the game's plain
+/// siren switch. Read once.
+pub fn copy_sirens() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| switch(COPY_SIRENS))
+}
+
 /// The developer switch of the population refused where the game makes it
 /// (`romevi_game::hooks::population`): unset or `0`, nothing is patched.
 pub const POPULATION_AT_SOURCE: &str = "ROMEVI_POPULATION_AT_SOURCE";
