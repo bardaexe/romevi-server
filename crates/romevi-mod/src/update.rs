@@ -21,7 +21,8 @@ use crate::{install, log, manifest, notice, os};
 
 /// What ROME VI's own program is told to put the home right.
 const REPAIR: &str = "social --repair";
-/// Waits before the next try, when the connection failed. Progress begins them anew.
+/// Waits before the next try, when the connection failed; the last one stays for as long as the game
+/// runs. Progress begins them anew.
 const WAITS: [Duration; 4] = [
     Duration::from_secs(5),
     Duration::from_secs(15),
@@ -89,7 +90,8 @@ fn repaired(versions: &[(Version, PathBuf)]) -> bool {
     matches!(ended, Ok(0))
 }
 
-/// The portal's version, tried again while the connection fails. `shown`: the player sees how far it is.
+/// The portal's version, tried again for as long as the connection fails. `shown`: the player sees how
+/// far it is, and for a while that there is no connection.
 fn bring(home: &Path, shown: bool) -> Result<Brought, Why> {
     let portal = Portal::new().ok_or(Why::Offline("Windows' own HTTP is not there".into()))?;
     os::let_the_game_first();
@@ -114,15 +116,14 @@ fn bring(home: &Path, shown: bool) -> Result<Brought, Why> {
         if furthest.get() > before {
             (failed, before) = (0, furthest.get());
         }
-        let Some(wait) = WAITS.get(failed) else {
-            return Err(why);
-        };
         log::line(&format!("{why}: trying again"));
-        if shown {
+        // A game played without a connection is not told of it over and over.
+        let last = WAITS.len() - 1;
+        if shown && failed <= last {
             told.set(None);
-            notice::show(words::waiting(), None);
+            notice::show(words::waiting(), (failed == last).then_some(FAILED_STAYS));
         }
-        std::thread::sleep(*wait);
+        std::thread::sleep(WAITS[failed.min(last)]);
         failed += 1;
     }
 }

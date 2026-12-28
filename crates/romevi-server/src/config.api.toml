@@ -327,6 +327,21 @@ example = "on"
 see = ["ref:setting/sv_stun"]
 
 [[setting]]
+name = "sv_server_list"
+summary = "The server list this server reports to: the portal's, another one's `https://` address, or empty for none."
+description = """
+With the portal's address (the default) the server is in the portal's list. With another address,
+or an empty one, the portal's list leaves it out; players still join by address. The other list gets
+a small JSON `POST` with the server's public facts (name, address, port, server key, protocol,
+players and slots) as often as the portal gets its heartbeat, and one when the server closes: the
+guide to server.toml describes it field by field. It never gets the license key, a token or anything
+about a player. `http://` is taken only for this PC and private addresses. Redirects are not
+followed. The license, sign-in and bans stay with the portal. Read at start.
+"""
+example = "https://list.example.com/servers"
+see = ["ref:setting/sv_relay"]
+
+[[setting]]
 name = "sv_stun"
 summary = "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port."
 description = """
@@ -1490,44 +1505,31 @@ example = "16"
 see = ["ref:class/PausePage"]
 
 [[setting]]
-name = "sv_autoupdate"
-summary = "Whether the server installs newer builds of its channel by itself."
-description = """
-Off (the default): the server looks for a newer build at start and every six hours, and only
-says so in its log. On: it also downloads a newer build, checks it against the SHA-256 the
-portal lists and against the package's own list of files, and keeps it ready in the `updates`
-folder beside the program; the next start puts it in place before anything else runs. The
-program and the files that ship with it are replaced, the old ones kept in `updates/previous`;
-the `.toml` files you wrote, `resources` and `db` are never touched. Read at start. In the
-container image the server only says a new build is out: pull the new image instead.
-"""
-example = "on"
-see = ["ref:setting/sv_updatechannel", "ref:setting/sv_autoupdate_restart"]
-
-[[setting]]
 name = "sv_updatechannel"
-summary = "The channel whose builds the server looks for and installs."
+summary = "The channel whose builds the server installs."
 description = """
-Read at start. Dev builds are for developers: with `dev` the server asks the portal with its
+Every server installs newer builds of its channel by itself. Read at start. Dev builds are for developers: with `dev` the server asks the portal with its
 license key (in a header, over https), and the portal lists Dev builds only when the account
 that owns the key has the developer role. Any other server set to `dev` says once in its log that
 the key's owner is not a developer and follows `release`, so it still gets fixes; each later
 check asks for Dev again.
 """
 example = "dev"
-see = ["ref:setting/sv_autoupdate"]
+see = ["ref:setting/sv_autoupdate_restart"]
 
 [[setting]]
 name = "sv_autoupdate_restart"
-summary = "Whether the server restarts into a build it installed as soon as no player is on."
+summary = "Whether the server restarts into a newer build as soon as nobody plays or joins."
 description = """
-Off (the default): an installed build takes over at the next start. On: once a newer build is
-ready and no player is on, the server stops as `quit` does (its resources stop, its license is
-released) and starts again on the new build. It never restarts while a player is on. Needs
-`sv_autoupdate` on. Read at start.
+On (the default): once a newer build is downloaded and checked, and the new program says it can read
+this server's files, the server waits until nobody plays, is joining or may still come back after a
+lost connection. Then it stops as `quit` does (its resources stop, its license is released) and
+starts again on the new build. It never restarts while a player is on. Off: the new build takes over
+at the next start. A new build that does not start is taken back, and the one before runs again.
+Read at start.
 """
-example = "on"
-see = ["ref:setting/sv_autoupdate"]
+example = "off"
+see = ["ref:setting/sv_updatechannel"]
 
 [[setting]]
 name = "assets"

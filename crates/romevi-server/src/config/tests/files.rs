@@ -213,3 +213,40 @@ fn a_file_has_a_largest_size() {
     folder.write(CONFIG_FILE, "#".repeat(largest + 1));
     assert_eq!(folder.problems(), ["server.toml: it is over 64 KiB"]);
 }
+
+/// Every way a published server's files may name a key that is gone: the server starts, and the
+/// log says of each line once that it counts for nothing.
+#[test]
+fn a_key_that_is_gone_is_said_and_stops_nothing() {
+    let text = "directory_endpoint = \"203.0.113.5:4000\"\n\
+        [updates]\nautomatic = false\nsv_autoupdate = \"sometimes\"\n\
+        [network]\ndirectory_endpoint = \"\"\n\
+        [variables]\nsv_autoupdate = true\nmine = 1\n";
+    let folder = Scratch::with(&[(CONFIG_FILE, text)]);
+    let settings = folder.load().unwrap();
+    assert_eq!(settings.convars, [("mine".to_owned(), "1".to_owned())]);
+    let reading = files::read(&REGISTRY, &folder.0, &folder.0.join(CONFIG_FILE), true);
+    let places: Vec<&str> = reading
+        .notes
+        .iter()
+        .filter_map(|note| note.split(' ').next())
+        .collect();
+    assert_eq!(
+        places,
+        [
+            "server.toml:1:1:",
+            "server.toml:3:1:",
+            "server.toml:4:1:",
+            "server.toml:6:1:",
+            "server.toml:8:1:"
+        ]
+    );
+    assert!(reading.notes[1].contains("always installs newer builds"));
+    assert!(reading.notes[3].contains("server_list under [network]"));
+}
+
+/// `automatic` is gone from [updates] alone: elsewhere it is a mistake like any other.
+#[test]
+fn a_gone_key_in_another_table_is_unknown() {
+    assert_eq!(problems_of("[server]\nautomatic = true").len(), 1);
+}

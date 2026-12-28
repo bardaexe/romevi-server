@@ -12,7 +12,7 @@ use std::{
     collections::BTreeMap,
     fs,
     io::{Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, bail};
@@ -26,6 +26,8 @@ use super::release::Release;
 pub(crate) const DOWNLOAD: &str = "download";
 /// The folder of a checked build that the next start puts in place.
 pub(crate) const STAGED: &str = "staged";
+/// Where the rest of the newest package stays once it is in place.
+pub(crate) const PACKAGE: &str = "package";
 /// The file in the staged folder that says which build it is.
 pub(crate) const MARKER: &str = "update.json";
 /// The package's list of its files.
@@ -37,6 +39,35 @@ const MAX_UNPACKED: u64 = 1 << 30;
 /// The program's permissions once unpacked on Unix: read and run for all, write for the owner.
 #[cfg(unix)]
 const PROGRAM_MODE: u32 = 0o755;
+
+/// The build whose files wait in `folder/staged`, if any.
+pub(crate) fn staged_in(folder: &Path) -> Option<u64> {
+    marker(&folder.join(STAGED))?.get("build")?.as_u64()
+}
+
+/// The build whose files were put in place last, if its package is still in `folder`.
+pub(crate) fn in_place(folder: &Path) -> Option<u64> {
+    marker(&folder.join(PACKAGE))?.get("build")?.as_u64()
+}
+
+/// What the marker in the folder `at` says of the build there.
+pub(crate) fn marker(at: &Path) -> Option<Value> {
+    serde_json::from_slice(&fs::read(at.join(MARKER)).ok()?).ok()
+}
+
+/// The build staged in `folder` that is newer than `this` and may be installed, and its program.
+pub fn waiting(folder: &Path, this: Option<u64>) -> Option<(u64, PathBuf)> {
+    let build = staged_in(folder)?;
+    let newer = this.is_some_and(|this| build > this) && !super::apply::not_again(folder, build);
+    newer.then_some((build, staged_program(folder)?))
+}
+
+/// The program of the build staged in `folder`.
+pub(crate) fn staged_program(folder: &Path) -> Option<PathBuf> {
+    let staged = folder.join(STAGED);
+    let platform = marker(&staged)?.get("platform")?.as_str()?.to_owned();
+    Some(staged.join(program_name(&platform)))
+}
 
 /// Checks `zip`, the package of `release`, and unpacks it into `folder/staged`, in place of a
 /// build staged before.

@@ -50,8 +50,8 @@ You also need:
 5. When it says **ROME VI is installed**, restart the game once.
 6. Press **Home**: ROME VI opens over the game. Sign in, and pick a server.
 
-If the download stops, because you lost the connection or closed the game, the next start goes on
-with it.
+If you lose the connection, the download goes on by itself as soon as it is back. If you close the
+game, the next start goes on with it.
 
 ## What it downloads, and from where
 
@@ -92,7 +92,8 @@ changes, moves or deletes another mod's files.
 
 ## Updates
 
-New versions come by themselves while you play and are used the next time the game starts.
+New versions come by themselves while you play and are used the next time the game starts. If you close the
+game first, ROME VI's icon near the clock stays until the download is done, at most an hour.
 `romevi.dll` in your `mods` folder is renewed after the game has closed, when there is a newer one: you never
 have to replace it yourself. When a file of ROME VI's is missing or changed, it is downloaded again.
 
@@ -121,7 +122,7 @@ Your game is then as it was before. Your ROME VI account stays:
 
 | It says | What to do |
 | --- | --- |
-| No connection to romevi.net | It tries again a few times by itself. If it stays, check your internet connection, and that a firewall does not block the game, then start the game again |
+| No connection to romevi.net | It tries again by itself for as long as the game runs. If it stays, check your internet connection, and that a firewall does not block the game, then start the game again |
 | The connection was lost | Start the game again: the download goes on where it stopped |
 | The disk is full | Free some space on the drive Windows is on. ROME VI asks for about four times the size of the download |
 | The download was not right | Something on the way changed the download, so nothing of it was used. Start the game again |

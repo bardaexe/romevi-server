@@ -29,7 +29,10 @@ jobs:
         with:
           python-version: '3.13'
       # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      # What is compiled is kept when a check fails too, so the next push goes on from there.
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - name: Licenses of every source file
         run: python scripts/check-licenses.py
       - name: Layers

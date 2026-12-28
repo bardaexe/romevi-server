@@ -7,6 +7,7 @@ mod cli;
 mod development;
 mod inspect;
 mod keys;
+mod mind;
 mod occlusion;
 mod serve;
 mod tone;

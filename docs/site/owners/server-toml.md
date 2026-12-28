@@ -173,6 +173,8 @@ How players get in when your router forwards no port. Both are read at start.
 | [`network.upnp = true\|false`](ref:setting/sv_upnp) | Ask your router to forward the server's port (UPnP). `false` when not set | restart |
 | [`network.stun = ["host:port", "..."]`](ref:setting/sv_stun) | The STUN servers that tell the server its address outside your router. Two public ones when not set | restart |
 
+The server list the server reports to has [a section of its own](#the-server-list).
+
 ```toml
 [network]
 listen = "0.0.0.0:46060"
@@ -241,6 +243,122 @@ Your server learns a player's address only when that player joins it.
 
 `reach` on the console shows how the server is reached now, for example
 `home network on UDP 46070 · UPnP off · outside 203.0.113.7:46060 (punchable)`.
+
+## The server list
+
+| Key | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`network.server_list = "address"`](ref:setting/sv_server_list) | The server list this server reports to | `"https://portal.romevi.net"` | restart |
+
+As it is, the portal's list shows your server. Name another address and the server reports there, and the
+portal's list leaves it out. Leave it empty (`server_list = ""`) and no list shows it. Players can join by
+address either way ([Direct connect](../players/joining.md#direct-connect)). Everything else stays with the
+portal: the license, sign-in, bans and players' data.
+
+```toml
+[network]
+server_list = "https://list.example.com/servers"
+```
+
+The address begins with `https://`. `http://` is taken for this PC and for private addresses
+(`http://192.168.1.5:8080/servers`), to try a list out.
+
+**What the list gets.** An HTTP `POST` with this JSON at the server's start, every `next_seconds` after, and when
+a relay in front changes:
+
+```json
+{
+  "format": 1,
+  "state": "running",
+  "run": "5f0c1a7be2d94c3f8a6b0d1e2f3a4b5c",
+  "number": 12,
+  "next_seconds": 30,
+  "id": "0b9f6c1e-3a52-4d7c-9e0f-5a1b2c3d4e5f",
+  "name": "Night Shift",
+  "address": "203.0.113.7",
+  "port": 46060,
+  "relayed": false,
+  "key": "3b1f... (64 hex digits)",
+  "protocol": "42",
+  "build": 15,
+  "mode": "free-roam",
+  "players": 18,
+  "max_players": 64,
+  "password": false,
+  "sign_in": true,
+  "launcher": true,
+  "guard": "none"
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| `format` | The form of this report: 1 |
+| `state` | `"running"`, or `"closed"` when the server stops. A closed report has only `format`, `state`, `run` and `number` |
+| `run`, `number` | One run of the server, and the report's number in it from 1. A report with a lower number than the last one of its run came late: drop it |
+| `next_seconds` | When the next report comes. Drop a server that has been silent for three times as long: a crashed one says nothing |
+| `id` | The server's id on the portal; `null` until it is known |
+| `name`, `mode` | The server's name and kind |
+| `address`, `port` | Where games connect (UDP). `address` is `null` when the server does not know it: take the address the report came from, unless `relayed` is true |
+| `relayed` | The server is behind its owner's [relay](relay.md). Never show the address the report came from: the owner hides it. With `address` `null` no relay is up |
+| `key` | The server key, which a game checks when it joins |
+| `protocol`, `build` | The protocol the server speaks, and its build (`null` for one built by hand) |
+| `players`, `max_players` | Who is on, and the slots |
+| `password` | A join key is needed |
+| `sign_in`, `launcher` | Players sign in; the launcher stays open while they play |
+| `guard` | What the server asks of the anti-cheat: `"none"`, `"standard"` or `"strict"` |
+
+The report has no license key, no token, and no name, account or address of a player. The list hears the address the
+report comes from, as every website does; behind a relay that is your server's own.
+
+**What the list answers** counts only as a status: 200 to 299 means taken. A redirect is not followed. A list
+that is down, slow or answers something else never disturbs the server; the log says once that it stopped
+taking the reports and once that it takes them again.
+
+A list to start from, in Python, without anything to install:
+
+```python
+import json, time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+servers = {}  # run -> (the last report, when it came)
+
+class List(BaseHTTPRequestHandler):
+    def do_POST(self):
+        size = int(self.headers.get("content-length", 0))
+        if size > 16384:
+            return self.send_error(413)
+        try:
+            report = json.loads(self.rfile.read(size))
+            run, number = str(report["run"]), int(report["number"])
+        except (ValueError, KeyError, TypeError):
+            return self.send_error(400)
+        last = servers.get(run)
+        if last is None or last[0]["number"] < number:
+            if report.get("address") is None and not report.get("relayed"):
+                report["address"] = self.client_address[0]
+            servers[run] = (report, time.time())
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        now = time.time()
+        shown = [
+            report for report, came in servers.values()
+            if report.get("state") == "running" and now - came < 3 * report.get("next_seconds", 30)
+        ]
+        body = json.dumps(shown).encode()
+        self.send_response(200)
+        self.send_header("content-type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+HTTPServer(("127.0.0.1", 8080), List).serve_forever()
+```
+
+Anyone can send such a report. A public list should reach each server at its address before it shows it, limit
+how much one sender may post, and give each owner an address of their own (`?token=...`; the log never shows
+what follows the `?`).
 
 ## Relays
 
@@ -1216,22 +1334,21 @@ folder when moving the server.
 
 | Key | What it does | Default | Console |
 | --- | --- | --- | --- |
-| [`updates.automatic = true\|false`](ref:setting/sv_autoupdate) | Install newer builds by itself; off, only name them in the log | `false` | start only |
-| [`updates.channel = "name"`](ref:setting/sv_updatechannel) | The channel whose builds count: `release` or `dev` (Dev needs a license key whose owner has the developer role) | `"release"` | start only |
-| [`updates.restart_when_empty = true\|false`](ref:setting/sv_autoupdate_restart) | Restart into an installed build as soon as no player is on | `false` | start only |
+| [`updates.channel = "name"`](ref:setting/sv_updatechannel) | The channel whose builds are installed: `release` or `dev` (Dev needs a license key whose owner has the developer role) | `"release"` | start only |
+| [`updates.restart_when_empty = true\|false`](ref:setting/sv_autoupdate_restart) | Restart into a newer build as soon as nobody plays or joins; off, it waits for the next start | `true` | start only |
 
 ```toml
 [updates]
-automatic = true
+channel = "release"
 restart_when_empty = true
 ```
 
-The server looks for a newer build of its channel at start and every six hours. With
-`updates.automatic = false` it only says so in its log. With it on, it downloads the build, checks it
-and keeps it ready; the next start puts it in place, and with `updates.restart_when_empty = true` the
-server restarts into it by itself once nobody is playing. Your `.toml` files,
-`resources` and `db` are never touched. In Docker, the image is updated
-instead. See [Updating](updating.md#automatic-updates).
+The server installs newer builds of its channel by itself; no setting turns that off. It looks for one at
+start and every six hours, downloads it, checks its signature and its files, has the new program read your
+`.toml` files, and restarts into it once nobody is playing or joining. A build that does not start is
+taken back by itself. Your `.toml` files, `resources` and `db` are never touched. In Docker, the image is
+updated instead. See [Updating](updating.md#automatic-updates). The key `automatic` of build 14 and older
+counts for nothing any more; a file that still has it is read as ever.
 
 New server builds come out on Dev first and reach Release when the ROME VI team publishes them
 there. `updates.channel = "dev"` follows the Dev builds, which are for developers: the server asks
@@ -1333,8 +1450,7 @@ start = [
 ]
 
 [updates]
-automatic = true
-restart_when_empty = true
+channel = "release"
 ```
 
 ```toml

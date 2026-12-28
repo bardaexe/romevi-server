@@ -23,7 +23,8 @@ number and its channel, `latest` being the newest Release build: see
 
 ## Updating the server
 
-The server can update itself: see [Automatic updates](#automatic-updates). By hand:
+The server updates itself: see [Automatic updates](#automatic-updates). By hand, for a server that runs in
+Docker, was built by hand or may not write to its own folder, or for one of build 14 or older:
 
 1. Download the newest server build for your system from **Downloads**.
 2. Stop the server (`quit` on the console, or `sudo systemctl stop romevi`).
@@ -41,22 +42,30 @@ In Docker, pull the new image instead: see [Updating the image](docker.md#updati
 
 ## Automatic updates
 
-Every server looks for a newer build of its channel when it starts and every six hours after.
-Three keys under `[updates]` in `server.toml` say what it does with one; each is read when the server starts.
+Every server installs newer builds of its channel by itself. It looks for one when it starts and every
+six hours after, and soon again when the portal did not answer or a download failed. There is no
+setting that turns this off: players' launchers and games update by themselves too, and a server on
+an older protocol cannot be joined.
 
-| Key | What it does | Default |
+| Key under `[updates]` | What it does | Default |
 | --- | --- | --- |
-| [`automatic`](ref:setting/sv_autoupdate) | `false`: only say in the log that a newer build is out. `true`: download it, check it and install it at the next start | `false` |
 | [`channel`](ref:setting/sv_updatechannel) | Follow `"release"` or `"dev"` builds (`"dev"` needs a developer's license key: see [The Dev channel](#the-dev-channel)) | `"release"` |
-| [`restart_when_empty`](ref:setting/sv_autoupdate_restart) | `true`: restart into an installed build as soon as no player is on | `false` |
+| [`restart_when_empty`](ref:setting/sv_autoupdate_restart) | `true`: restart into a new build as soon as nobody plays or joins. `false`: the new build waits for the next start | `true` |
 
 The log tells you each step under the `update` topic:
 
 ```text
-14:02:11  update    build 41 · channel release · newer builds are installed, and taken up at the next start
+14:02:11  update    build 41 · channel release · newer builds are installed, and taken up once nobody plays or joins
 14:02:12  update    build 42 is out (this is build 41); downloading it
-14:02:19  update    build 42 is checked and ready: it takes over at the next start
+14:02:19  update    build 42 is checked and ready: it takes over as soon as nobody plays or joins, or at the next start
+16:40:03  update    nobody plays or joins: restarting into build 42
+16:40:52  update    build 42 runs; the update is done
 ```
+
+**From build 14 or older.** Those builds install nothing unless `automatic = true` is under `[updates]`.
+Put a newer build in once by hand, or write that line and restart the server; from then on it updates by
+itself. The line `automatic`, on or off, counts for nothing in newer builds: the log says so in one line,
+and you can delete it.
 
 ### What happens
 
@@ -65,30 +74,35 @@ The log tells you each step under the `update` topic:
    on `dev` it sends its license key, which the portal needs to know whether the key's owner is
    a developer (see [The Dev channel](#the-dev-channel)). If the portal cannot be reached, it
    says so and tries again at the next check.
-2. **Download and verify.** With `automatic = true`, it downloads the package and checks it
-   twice: against the size and SHA-256 the portal lists for it, and every file against the
-   package's own list (`manifest.json`: each file's size and SHA-256, and the system it is
-   for). A package that fails a check is thrown away. The checked files wait in the `updates`
-   folder beside the program (`updates/staged`).
-3. **Install at the next start.** When the server starts and finds a checked build newer than
-   itself, it puts it in place before it opens anything: the program and the files that ship
-   with it (the license texts, the starter `.example.toml` files, the package's notes) are replaced, and the files they replace are kept in `updates/previous`. Then it
-   starts the new program, which carries on with your `server.toml`.
-4. **Or restart when it is empty.** With `restart_when_empty = true`, the server does not wait
-   for you: as soon as a checked build is ready and no player is on, it stops as `quit` does
-   (resources stop, the license is released) and starts again on the new build. It checks
-   once a minute and never restarts while a player is on.
+2. **Download and verify.** It downloads the package and checks it three times: its signature,
+   which only ROME VI can make; the size and SHA-256 the portal lists for it; and every file against
+   the package's own list (`manifest.json`). A package that fails a check is thrown away. The checked
+   files wait in the `updates` folder beside the program (`updates/staged`).
+3. **Try your files.** The new program reads your `.toml` files as its `check` command does, without
+   opening anything. If it does not take them, the log says what is wrong, and your server stays on
+   its build. Correct the files; the server tries again every half hour and at the next start.
+4. **Take over.** As soon as nobody plays, is joining or may still come back after a lost connection,
+   the server stops as `quit` does (resources stop, the license is released), and the program and the
+   files that ship with it (the license texts, the starter `.example.toml` files, the package's
+   notes) are replaced. The files they replace are kept in `updates/previous`. Then the new build
+   starts. The server looks once a minute whether it is empty and never restarts while a player is
+   on. A stop and a start of yours do the same at once.
+5. **Go back if it does not start.** When the new build ends with an error before it has run for a
+   minute, or is not ready within 20 minutes, the files of the build before are put back and it runs again.
+   The log says why. That build is not installed again; the next newer one is.
+   A portal that does not answer is not held against a build: the server waits for it.
 
-The server never installs a build while it runs, never goes back to an older build, and never
-touches your `.toml` files, `resources` or `db`. The rest of the new package (its
-example resources and assistant skills) waits in `updates/package`; copy what you want from
-there.
+The server never installs a build while it runs, and never touches your `.toml` files, `resources`
+or `db`. The rest of the new package (its example resources and assistant skills) waits in
+`updates/package`; copy what you want from there.
 
-Builds of a new protocol install the same way. Players' launchers bring their games up to date
-by themselves, but a player whose game is older cannot join until it is (see
-[Which games can join which servers](#which-games-can-join-which-servers)). Read a build's
-notes on the Downloads page if you want to know first: then leave `automatic` at `false` and
-update by hand.
+A server that is never empty and never restarted stays on its build; the log says once a day that a
+newer one waits. A build of a new protocol installs the same way. Players' games follow it by
+themselves, and a server on the older protocol cannot be joined by them (see
+[Which games can join which servers](#which-games-can-join-which-servers)).
+
+A server that may not write to its own folder (a panel that keeps the program read-only, for example)
+says that a newer build is out and leaves it to you.
 
 ### The Dev channel
 
@@ -124,20 +138,23 @@ log as such, and no build is looked for until the key is fixed.
 
 ### Going back to the build before
 
-Stop the server and move the files from `updates/previous` back beside the program, then turn
-`automatic` back to `false` so the server does not install the newer build again at its next start.
+A build that does not start is taken back by itself. If one starts and something else is wrong with it,
+stop the server, move the files from `updates/previous` back beside the program and start it. The server
+stays on that build until one newer than the one you left is out.
 
 The same folder helps when the power fails in the very moment the server installs a build and the
 program is missing afterwards (Windows): move it back from `updates/previous` and start it.
 
 ### Running as a service
 
-With `restart_when_empty = true`, the server restarts in place: on Linux the new program takes
-over the same process, so systemd (see [Run it as a service on Linux](install.md#run-it-as-a-service-on-linux))
-sees no stop. On Windows the new program starts in the same console window and the old one
-exits. A service manager on Windows that restarts the server when its process ends should run
-it with `restart_when_empty = false`: then a restart, by you or by the service manager, installs
-the new build.
+The server restarts in place. On Linux the new program takes over the same process, so systemd (see
+[Run it as a service on Linux](install.md#run-it-as-a-service-on-linux)) sees no stop. On Windows the
+server is two processes of `romevi-server.exe`: the first one runs all the time, starts the server and
+puts new builds in place, so the console window, script or service that started it sees no stop either.
+Closing the first one closes the server.
+
+If the whole program crashes in its first start on Linux, nothing is left that could go back: a service with
+`Restart=on-failure` starts it again, and the third start brings the build before back.
 
 The `updates` folder must be writable by the user the server runs as. A server built by hand
 (not downloaded from the portal) has no build number: it names the newest build and installs
@@ -155,7 +172,7 @@ folder from before needs its settings written anew, once:
    the reference shows its key in the file and its name on the console, which has not changed.
 3. Run `romevi-server check` until it says the configuration is good, then start the server.
 
-With automatic updates on, a server that installs this build does not start until its `.toml` files are
+A server older than build 14 that installs this build by itself does not start until its `.toml` files are
 there. A relay reads `relay.toml` in the same way: run `romevi-relay init`, and put your secret in it.
 
 What works differently: nothing depends on the order of lines any more, a name the server does not

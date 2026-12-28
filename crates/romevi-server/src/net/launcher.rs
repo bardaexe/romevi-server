@@ -175,7 +175,8 @@ impl Hub {
             // The launcher found nothing in the way and starts the game for this server.
             Some("start") if stream.lease.is_some() => {
                 if stream.starting.is_none() {
-                    stream.starting = stream.name.as_deref().map(Starting::announced);
+                    let announced = |name| Starting::announced(name, &self.games_starting());
+                    stream.starting = stream.name.as_deref().map(announced);
                 }
                 json!({ "starting": true })
             }

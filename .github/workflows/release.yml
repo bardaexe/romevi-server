@@ -16,6 +16,12 @@ name: Server release
 # channel) and its commit. The programs carry their build number (ROMEVI_SERVER_BUILD), which
 # the server's updater compares with the portal's newest.
 # Pull requests only build and test (the image too, without pushing it).
+#
+# A run that failed is gone on with, by "Re-run failed jobs" or by a new run of the same commit: each
+# job that succeeded leaves its result as a part (scripts/part.py: an artifact that names its commit,
+# version and checksums), and a job whose part is there already takes it and skips its work. The
+# version stays the same as long as no other commit was published in between. Nothing is published
+# unless the tests passed for this very commit; publishing a second time changes nothing.
 
 on:
   push:
@@ -55,6 +61,7 @@ on:
       - scripts/last-tag.sh
       - scripts/release-notes.py
       - scripts/publish-to-portal.py
+      - scripts/part.py
       - .github/workflows/release.yml
       - deploy/server.Dockerfile
       - .dockerignore
@@ -83,6 +90,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # How long a finished part is kept for another run of its commit.
+  KEPT_DAYS: 14
 
 jobs:
   version:
@@ -136,82 +145,168 @@ jobs:
         with:
           name: server-notes
           path: notes.md
+          overwrite: true
+
+  test:
+    name: Tests
+    needs: version
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find romevi-server-tested part >> "$GITHUB_OUTPUT"
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      - name: Check formatting
+        if: steps.part.outputs.have != 'true'
+        run: cargo fmt --all --check
+      # What is compiled is kept when the tests fail too. Pull requests read these caches and write
+      # none, so they never push a release's out of the 10 GB GitHub keeps.
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Test the server
+        if: steps.part.outputs.have != 'true'
+        run: cargo test --locked -p romevi-server
+      - name: Note that this commit passed
+        if: steps.part.outputs.have != 'true'
+        run: python scripts/part.py pack romevi-server-tested part
+      - uses: actions/upload-artifact@v7
+        with:
+          name: romevi-server-tested
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
 
   windows:
     name: Windows server
     needs: version
     if: inputs.platforms == '' || inputs.platforms == 'all' || inputs.platforms == 'windows'
     runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
     defaults:
       run:
         shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      # rust-toolchain.toml pins the toolchain; rustup installs it on first use.
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find romevi-server-windows part --input "version=$VERSION" >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@v2
-      - name: Check formatting
-        run: cargo fmt --all --check
-      - name: Test the server
-        run: cargo test --locked -p romevi-server
+        if: steps.part.outputs.have != 'true'
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: Build
+        if: steps.part.outputs.have != 'true'
         env:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
-        run: cargo build --release -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
+        run: cargo build --release --locked -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
       # The package's THIRD-PARTY-LICENSES (scripts/Package-Server.ps1).
       - uses: taiki-e/install-action@v2
+        if: steps.part.outputs.have != 'true'
         with:
           tool: cargo-about
       - name: Package
+        if: steps.part.outputs.have != 'true'
         shell: pwsh
         run: |
           ./scripts/Package-Server.ps1 -Platform Windows -OutputDirectory "$env:RUNNER_TEMP/romevi-server-windows"
           Move-Item "$env:RUNNER_TEMP/romevi-server-windows.zip" romevi-server-windows.zip
+      - name: Start the package once
+        if: steps.part.outputs.have != 'true'
+        timeout-minutes: 5
+        run: |
+          python scripts/try-server.py romevi-server-windows.zip
+          python scripts/part.py pack romevi-server-windows part romevi-server-windows.zip --input "version=$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: romevi-server-windows
-          path: romevi-server-windows.zip
+          path: part/
           if-no-files-found: error
-      - name: Start the package once
-        timeout-minutes: 5
-        run: python scripts/try-server.py romevi-server-windows.zip
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
 
   linux:
     name: Linux server
     needs: version
     if: inputs.platforms == '' || inputs.platforms == 'all' || inputs.platforms == 'linux'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      # A static (musl) binary runs on any 64-bit Linux, whatever its glibc. Zig is its C and C++
-      # compiler and its linker (the script runtime is C++, which musl-tools cannot build).
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find romevi-server-linux part --input "version=$VERSION" >> "$GITHUB_OUTPUT"
+      # A static (musl) binary runs on any 64-bit Linux, whatever its glibc. Zig is its C and C++
+      # compiler and its linker (the script runtime is C++, which musl-tools cannot build).
       - name: Install Zig and cargo-zigbuild
+        if: steps.part.outputs.have != 'true'
         run: |
           pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
           rustup target add x86_64-unknown-linux-musl
       - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
       - name: Build
+        if: steps.part.outputs.have != 'true'
         env:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
-        run: cargo zigbuild --release --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
+        run: cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
       - uses: taiki-e/install-action@v2
+        if: steps.part.outputs.have != 'true'
         with:
           tool: cargo-about
       - name: Package
+        if: steps.part.outputs.have != 'true'
         shell: pwsh
         run: |
           ./scripts/Package-Server.ps1 -Platform Linux -OutputDirectory "$env:RUNNER_TEMP/romevi-server-linux"
           Move-Item "$env:RUNNER_TEMP/romevi-server-linux.zip" romevi-server-linux.zip
+      - name: Start the package once
+        if: steps.part.outputs.have != 'true'
+        timeout-minutes: 5
+        run: |
+          python scripts/try-server.py romevi-server-linux.zip
+          python scripts/part.py pack romevi-server-linux part romevi-server-linux.zip --input "version=$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: romevi-server-linux
-          path: romevi-server-linux.zip
+          path: part/
           if-no-files-found: error
-      - name: Start the package once
-        timeout-minutes: 5
-        run: python scripts/try-server.py romevi-server-linux.zip
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
 
   # The Linux server as a container image. The server ships for x86-64 only, so the image is
   # amd64 only. Pushed with this run's own token (packages: write), never on a pull request.
@@ -220,14 +315,29 @@ jobs:
     needs: version
     if: inputs.platforms == '' || inputs.platforms == 'all' || inputs.platforms == 'image'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       tags: ${{ steps.meta.outputs.tags }}
     env:
       IMAGE: ghcr.io/bardaexe/romevi-server
       PUBLISH: ${{ needs.version.outputs.publish }}
+      VERSION: ${{ needs.version.outputs.version }}
+      CHANNEL: ${{ needs.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      # The image carries its tags, the channel's among them.
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find romevi-server-image part --input "version=$VERSION" --input "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
+        if: steps.part.outputs.have != 'true'
       # Tags: the build's number, its channel, `latest` for the release channel, and the commit.
       - id: meta
         uses: docker/metadata-action@v6
@@ -246,6 +356,7 @@ jobs:
             org.opencontainers.image.licenses=LicenseRef-ROMEVI-1.0
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
       - name: Build
+        if: steps.part.outputs.have != 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -260,28 +371,29 @@ jobs:
           cache-from: type=gha,scope=server-image
           # Only runs that publish write the cache (a pull request's token may not).
           cache-to: ${{ env.PUBLISH == 'true' && 'type=gha,mode=max,scope=server-image' || '' }}
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
       - name: Start the image once
+        if: steps.part.outputs.have != 'true'
         timeout-minutes: 5
         run: |
           docker load --input "$RUNNER_TEMP/image.tar"
           python scripts/try-server.py --image "$IMAGE:sha-$GITHUB_SHA"
+          python scripts/part.py pack romevi-server-image part "$RUNNER_TEMP/image.tar" --input "version=$VERSION" --input "channel=$CHANNEL"
       - uses: actions/upload-artifact@v7
         if: env.PUBLISH == 'true'
         with:
           name: romevi-server-image
-          path: ${{ runner.temp }}/image.tar
-          retention-days: 1
+          path: part/
           if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
 
-  # Nothing goes out before every package of this run was built and has started once
-  # (scripts/try-server.py): when one fails, none is published, for no system.
+  # Nothing goes out before the tests passed for this commit and every package of this run was built
+  # and has started once (scripts/try-server.py): when one fails, none is published, for no system.
   publish:
     name: Publish
-    needs: [version, windows, linux, image]
-    if: ${{ !cancelled() && !failure() && needs.version.outputs.publish == 'true' }}
+    needs: [version, test, windows, linux, image]
+    if: ${{ !cancelled() && !failure() && needs.test.result == 'success' && needs.version.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -294,10 +406,23 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: romevi-server-*
+          path: parts
           merge-multiple: true
       - uses: actions/download-artifact@v8
         with:
           name: server-notes
+      - name: Check every part
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          MADE: >-
+            ${{ needs.windows.result == 'success' && 'romevi-server-windows' || '' }}
+            ${{ needs.linux.result == 'success' && 'romevi-server-linux' || '' }}
+            ${{ needs.image.result == 'success' && 'romevi-server-image' || '' }}
+        run: |
+          needed=(--part romevi-server-tested)
+          for name in $MADE; do needed+=(--part "$name"); done
+          python scripts/part.py open parts "${needed[@]}" --input "version=$VERSION" --input "channel=$CHANNEL"
       # A system the portal has this build for already is left out (a rerun).
       - name: Publish on the portal
         env:
@@ -307,7 +432,7 @@ jobs:
           HAVE: ${{ needs.version.outputs.have }}
         run: |
           for system in windows linux; do
-            package="romevi-server-$system.zip"
+            package="parts/romevi-server-$system.zip"
             case " $HAVE " in *" $system "*) continue ;; esac
             [ -f "$package" ] || continue
             python scripts/publish-to-portal.py server "$CHANNEL" "$system" "$VERSION" "$package" --notes notes.md --source "$GITHUB_SHA"
@@ -324,5 +449,5 @@ jobs:
         env:
           TAGS: ${{ needs.image.outputs.tags }}
         run: |
-          docker load --input image.tar
+          docker load --input parts/image.tar
           for tag in $TAGS; do docker push "$tag"; done

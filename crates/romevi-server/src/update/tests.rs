@@ -17,16 +17,16 @@ use std::{
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use super::check::CHECK_EVERY;
+use super::check::{CHECK_EVERY, RETRY_EVERY};
 use super::options::build_number;
 use super::release::newest_in;
 use super::*;
 
 /// A folder of its own, removed at the end of the test.
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut random = [0; 8];
         getrandom::fill(&mut random).unwrap();
         let path = std::env::temp_dir().join(format!(
@@ -86,13 +86,13 @@ fn linux_files(build: u64) -> Vec<(&'static str, Vec<u8>)> {
     ]
 }
 
-fn linux_package(build: u64) -> Vec<u8> {
+pub(super) fn linux_package(build: u64) -> Vec<u8> {
     let files = linux_files(build);
     let borrowed: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (*p, &b[..])).collect();
     package("linux", &borrowed)
 }
 
-fn release_of(build: u64, zip: &[u8]) -> Release {
+pub(super) fn release_of(build: u64, zip: &[u8]) -> Release {
     Release {
         id: format!("00000000-0000-4000-8000-{build:012}"),
         build,
@@ -120,10 +120,10 @@ fn build_numbers_are_the_release_workflows_plain_numbers() {
 }
 
 #[test]
-fn the_settings_default_to_naming_release_builds_only() {
+fn a_server_follows_release_and_restarts_when_empty_unless_told_otherwise() {
     let options = Options::from_variables(&[]).unwrap();
     assert_eq!(options, Options::default());
-    assert!(!options.install && !options.restart_when_empty);
+    assert!(options.restart_when_empty);
     assert_eq!(options.channel, "release");
     let set = |pairs: &[(&str, &str)]| {
         let owned: Vec<_> = pairs
@@ -132,22 +132,20 @@ fn the_settings_default_to_naming_release_builds_only() {
             .collect();
         Options::from_variables(&owned)
     };
-    let options = set(&[
-        ("sv_autoupdate", "on"),
-        ("sv_updatechannel", "Dev"),
-        ("sv_autoupdate_restart", "1"),
-    ])
-    .unwrap();
-    assert!(options.install && options.restart_when_empty);
+    let options = set(&[("sv_updatechannel", "Dev"), ("sv_autoupdate_restart", "0")]).unwrap();
+    assert!(!options.restart_when_empty);
     assert_eq!(options.channel, "dev");
     let error = set(&[("sv_updatechannel", "nightly")])
         .unwrap_err()
         .to_string();
     assert!(error.contains("release or dev"), "{error}");
-    let error = set(&[("sv_autoupdate", "sometimes")])
+    let error = set(&[("sv_autoupdate_restart", "sometimes")])
         .unwrap_err()
         .to_string();
-    assert!(error.contains("sv_autoupdate must be on or off"), "{error}");
+    assert!(
+        error.contains("sv_autoupdate_restart must be on or off"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -255,7 +253,7 @@ fn a_package_whose_files_differ_from_its_manifest_is_refused() {
 }
 
 /// A server's folder: the program and its files of build 4, and the owner's own.
-fn server_folder(scratch: &Scratch) -> PathBuf {
+pub(super) fn server_folder(scratch: &Scratch) -> PathBuf {
     let root = &scratch.0;
     for (path, text) in [
         ("romevi-server", "program 4"),
@@ -334,7 +332,7 @@ type Offered = Option<(Release, Vec<u8>)>;
 
 /// Builds offered by a test, and what the updater asked of it.
 #[derive(Clone, Default)]
-struct Fake {
+pub(super) struct Fake {
     newest: Arc<Mutex<Offered>>,
     fail: Arc<Mutex<bool>>,
     /// The portal refuses Dev: the license key's owner is not a developer.
@@ -342,11 +340,11 @@ struct Fake {
     asked: Arc<AtomicUsize>,
     /// The channels asked for, in order.
     channels: Arc<Mutex<Vec<String>>>,
-    downloads: Arc<AtomicUsize>,
+    pub(super) downloads: Arc<AtomicUsize>,
 }
 
 impl Fake {
-    fn offer(&self, build: u64) {
+    pub(super) fn offer(&self, build: u64) {
         self.offer_on("release", build);
     }
 
@@ -384,11 +382,44 @@ impl ReleaseSource for Fake {
     }
 }
 
-fn updater(fake: &Fake, options: Options, this: ThisBuild, folder: &Path) -> Updater {
-    Updater::new(Box::new(fake.clone()), options, this, folder.to_path_buf())
+/// Whether a new build can read the server's files, as a test says, and how often it was asked.
+#[derive(Clone, Default)]
+pub(super) struct Reads {
+    pub(super) wrong: Arc<Mutex<Option<String>>>,
+    pub(super) asked: Arc<AtomicUsize>,
 }
 
-const BUILD_4: ThisBuild = ThisBuild {
+impl Fits for Reads {
+    fn fits(&self, program: &Path) -> anyhow::Result<()> {
+        assert!(program.is_file(), "{}", program.display());
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        match &*self.wrong.lock().unwrap() {
+            Some(wrong) => anyhow::bail!("{wrong}"),
+            None => Ok(()),
+        }
+    }
+}
+
+pub(super) fn updater(fake: &Fake, options: Options, this: ThisBuild, folder: &Path) -> Updater {
+    updater_asking(fake, options, this, folder, Reads::default())
+}
+
+pub(super) fn updater_asking(
+    fake: &Fake,
+    options: Options,
+    this: ThisBuild,
+    folder: &Path,
+    reads: Reads,
+) -> Updater {
+    let server = Installed {
+        this,
+        folder: folder.to_path_buf(),
+        fits: Box::new(reads),
+    };
+    Updater::new(Box::new(fake.clone()), options, server)
+}
+
+pub(super) const BUILD_4: ThisBuild = ThisBuild {
     build: Some(4),
     platform: Some("linux"),
     image: false,
@@ -396,21 +427,16 @@ const BUILD_4: ThisBuild = ThisBuild {
 
 fn installing(restart_when_empty: bool) -> Options {
     Options {
-        install: true,
         restart_when_empty,
         ..Options::default()
     }
 }
 
 #[test]
-fn a_newer_build_is_only_named_unless_the_owner_turns_updates_on() {
+fn the_image_a_build_made_by_hand_and_a_folder_that_takes_no_file_only_name_a_newer_build() {
     let (scratch, fake) = (Scratch::new(), Fake::default());
     fake.offer(5);
     let now = Instant::now();
-    let mut named = updater(&fake, Options::default(), BUILD_4, &scratch.0);
-    assert_eq!(named.tick(now, Some(0)), Step::Wait);
-    assert_eq!(named.staged(), None);
-    // The image and a build made by hand never install, even when told to.
     let image = ThisBuild {
         image: true,
         ..BUILD_4
@@ -424,6 +450,11 @@ fn a_newer_build_is_only_named_unless_the_owner_turns_updates_on() {
         assert_eq!(told.tick(now, Some(0)), Step::Wait);
         assert_eq!(told.staged(), None);
     }
+    // A file where the folder should be: nothing can be written into it.
+    let closed = scratch.0.join("a-file");
+    fs::write(&closed, "").unwrap();
+    let mut told = updater(&fake, installing(true), BUILD_4, &closed);
+    assert_eq!(told.tick(now, Some(0)), Step::Wait);
     assert_eq!(fake.downloads.load(Ordering::SeqCst), 0);
     assert!(!scratch.0.join("staged").exists());
 }
@@ -475,16 +506,17 @@ fn an_unreachable_portal_or_a_bad_download_stages_nothing() {
     if let Some((release, _)) = fake.newest.lock().unwrap().as_mut() {
         release.sha256 = "00".repeat(32);
     }
-    assert_eq!(updates.tick(start + CHECK_EVERY, Some(0)), Step::Wait);
+    // Not six hours later: soon.
+    assert_eq!(updates.tick(start + RETRY_EVERY, Some(0)), Step::Wait);
+    assert_eq!(fake.downloads.load(Ordering::SeqCst), 1);
     assert_eq!(updates.staged(), None);
     assert!(!scratch.0.join("staged").exists());
 }
 
-/// Options that follow Dev, installing when `install`.
-fn on_dev(install: bool) -> Options {
+/// Options that follow Dev.
+fn on_dev() -> Options {
     Options {
         channel: "dev",
-        install,
         ..Options::default()
     }
 }
@@ -494,7 +526,7 @@ fn dev_without_a_developers_key_follows_release_until_the_owner_is_a_developer()
     let (scratch, fake) = (Scratch::new(), Fake::default());
     *fake.refuse_dev.lock().unwrap() = true;
     fake.offer(5);
-    let mut updates = updater(&fake, on_dev(false), BUILD_4, &scratch.0);
+    let mut updates = updater(&fake, on_dev(), BUILD_4, &scratch.0);
     let start = Instant::now();
     updates.tick(start, Some(3));
     assert_eq!(updates.following(), "release");
@@ -512,7 +544,7 @@ fn a_release_fix_is_staged_for_a_dev_server_whose_key_is_refused() {
     let (scratch, fake) = (Scratch::new(), Fake::default());
     *fake.refuse_dev.lock().unwrap() = true;
     fake.offer(5);
-    let mut updates = updater(&fake, on_dev(true), BUILD_4, &scratch.0);
+    let mut updates = updater(&fake, on_dev(), BUILD_4, &scratch.0);
     updates.tick(Instant::now(), Some(3));
     assert_eq!(updates.staged(), Some(5));
 }
@@ -521,7 +553,7 @@ fn a_release_fix_is_staged_for_a_dev_server_whose_key_is_refused() {
 fn a_developers_key_follows_dev() {
     let (scratch, fake) = (Scratch::new(), Fake::default());
     fake.offer_on("dev", 6);
-    let mut updates = updater(&fake, on_dev(true), BUILD_4, &scratch.0);
+    let mut updates = updater(&fake, on_dev(), BUILD_4, &scratch.0);
     updates.tick(Instant::now(), Some(3));
     assert_eq!(updates.following(), "dev");
     assert_eq!(updates.staged(), Some(6));
@@ -602,11 +634,14 @@ fn a_dev_build_is_fetched_from_the_portal_with_the_key() {
         ..release_of(6, &zip)
     };
     let file = format!("/api/v1/downloads/{}/file", release.id);
+    let (key, manifest) = signed(&release);
     let (origin, questions) = portal_answering(vec![
+        ("200 OK", manifest),
         ("200 OK", json!({ "url": file }).to_string().into_bytes()),
         ("200 OK", zip.clone()),
     ]);
     let fetched = PortalDownloads::new(&origin, Some(TEST_KEY))
+        .signed_with(key)
         .download(&release)
         .unwrap();
     assert_eq!(fetched, zip);
@@ -642,4 +677,55 @@ fn without_a_key_or_https_dev_is_not_asked_for() {
             "{origin}"
         );
     }
+}
+
+/// The portal's answer with the signed manifest of `release`, and the key it is signed with.
+fn signed(release: &Release) -> (String, Vec<u8>) {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use ed25519_dalek::{Signer, SigningKey};
+    let mut secret = [0; 32];
+    getrandom::fill(&mut secret).unwrap();
+    let key = SigningKey::from_bytes(&secret);
+    let public = key.verifying_key().to_bytes();
+    let part = |value: serde_json::Value| URL_SAFE_NO_PAD.encode(value.to_string());
+    let header = json!({"alg": "EdDSA", "kid": super::signature::key_id(&public),
+        "typ": "romevi-release-manifest+jws"});
+    let payload = json!({"format": 1, "product": "server", "channel": release.channel,
+        "platform": release.platform, "version": release.build.to_string(),
+        "package": {"name": "x.zip", "size": release.size, "sha256": release.sha256}});
+    let input = format!("{}.{}", part(header), part(payload));
+    let signature = URL_SAFE_NO_PAD.encode(key.sign(input.as_bytes()).to_bytes());
+    let answer = json!({ "manifest": format!("{input}.{signature}") });
+    (
+        URL_SAFE_NO_PAD.encode(public),
+        answer.to_string().into_bytes(),
+    )
+}
+
+#[test]
+fn a_build_without_our_signature_or_with_anothers_is_not_fetched() {
+    let zip = linux_package(6);
+    let release = release_of(6, &zip);
+    let (key, ours) = signed(&release);
+    let (_, strangers) = signed(&release);
+    let older = Release {
+        build: 5,
+        ..release.clone()
+    };
+    let refused = |release: &Release, answer: Vec<u8>, why: &str| {
+        // Only the signature is asked for: nothing would answer a question for the package.
+        let (origin, questions) = portal_answering(vec![("200 OK", answer)]);
+        let error = PortalDownloads::new(&origin, None)
+            .signed_with(key.clone())
+            .download(release)
+            .unwrap_err();
+        assert_eq!(questions.join().unwrap().len(), 1);
+        let error = format!("{error:#}");
+        assert!(error.contains(why), "{error}");
+    };
+    refused(&release, br#"{"manifest": null}"#.to_vec(), "no signature");
+    refused(&release, strangers, "a key this server does not know");
+    refused(&older, ours.clone(), "not the one its signature is for");
+    let broken = String::from_utf8(ours).unwrap().replace("\"}", "AA\"}");
+    refused(&release, broken.into_bytes(), "signature");
 }

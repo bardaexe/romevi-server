@@ -21,6 +21,11 @@ section: Help
 
 - **Nothing happens on Join.** Make sure a build is installed and selected: press **Play** on a
   channel, then **Join** a server.
+- **A download says it waits for the connection.** It goes on by itself where it stopped. **Stop** ends it;
+  what came already is kept for the next try.
+- **Launcher 3.0.0 does not update itself.** That version gives up when its own update takes longer
+  than 30 seconds. Download the newest launcher once from **Downloads** on the
+  [portal](https://portal.romevi.net/downloads) and start that one: from then on updates go on by themselves.
 - **A build behaves strangely after an update.** ⋮ › **Reinstall** downloads it again. Your saves
   stay.
 - **"The game is already running or still closing (a game process exists)."** A game from your
