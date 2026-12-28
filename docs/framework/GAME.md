@@ -289,6 +289,16 @@ places' step):
   the kill context (`+0x4196FA0`) is told it is not valid. The Settings screen's builder gets no
   row for the three settings (`romevi_game::ui::settings_rows`, the call at `+0x239DFFF`; settings
   are known by their field's name hash). No setting is read or written. Unchecked in the game.
+- **The gas stations' Repair row** (`frame/game_settings.rs`, `romevi_game::repair_service`): while
+  `vehicle_repair_service` is off on the server, the call of `_ITEMDATABASE_IS_KEY_VALID`'s handler
+  (`+0x3E8E030`) to the item database's check (`+0x20A0480`) answers "not valid" for the Repair's item
+  key `0xC0381474`, and the game's own answer for every other key. The call's place (`+0x3E8E056`)
+  and its bytes (`E8 25 24 21 FE`) are computed, not read from an image: the call is replaced only
+  when exactly those bytes are there. On another build nothing is patched, and while the switch is
+  off the stations' shop service is not started in that game (`gas_probe`), which `framework.log`
+  says once. Seeing the repair (`world/vehicles/condition_service.rs`): a copy at a station whose
+  Repair the player may have bought, shown whole or with its health jumped to full, is said
+  repaired (`vehicle.repaired`) and left whole for the server's answer. Unchecked in the game.
 - **Combat roll** (`world/roll/`, GPL, with the pose in `romevi_game::roll`): `combat_roll` on
   (off by default) makes Jump while aiming (`IS_PLAYER_FREE_AIMING`, `IS_CONTROL_JUST_PRESSED`
   of `INPUT_JUMP`) a one-second roll. The body glides along the way it moves (or faces), moved

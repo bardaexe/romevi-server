@@ -732,7 +732,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 737, unsafe fn 430, unsafe impl 0
+romevi-game: blocks 739, unsafe fn 431, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -994,6 +994,7 @@ romevi-game: SAFETY: set before the hook was in; the game's own arguments.
 romevi-game: SAFETY: set before the jump to this function was written; the function's ABI.
 romevi-game: SAFETY: set by the install to what runs the game's lookup, which has this signature.
 romevi-game: SAFETY: set to a function of this ABI before the jump was written.
+romevi-game: SAFETY: set to the game's check before the call was replaced; it gets the caller's own registers and gives its own answer back whole.
 romevi-game: SAFETY: set to the game's finder before a call was replaced; it gets the caller's own arguments.
 romevi-game: SAFETY: set to the game's function before a call was replaced; it gets the caller's own argument.
 romevi-game: SAFETY: set to the game's function before a call was replaced; the caller's argument.
@@ -1298,6 +1299,7 @@ romevi-game: SAFETY: the runtime checks each call at its site goes to its target
 romevi-game: SAFETY: the runtime checks the call at SITE goes to TARGET before patching it.
 romevi-game: SAFETY: the runtime checks the call at `site` goes to `target`; each replacement has the target's arguments and result and calls it unless the rule refuses.
 romevi-game: SAFETY: the runtime checks the call at `site` goes to the target; each replacement has the target's arguments and result and calls it unless the policy blocks.
+romevi-game: SAFETY: the runtime checks the call at the site goes to the check; the replacement takes the check's registers and gives its answer, or 0 (not valid) for the hidden key.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the finder; the replacement takes the finder's arguments and gives its pointer, or one to a byte of ours that lives as long as the framework and is only read.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the function; the replacement takes its argument and gives its result, or 0, which the builder takes as no row.
 romevi-game: SAFETY: the runtime checks the call at the site goes to the function; the replacement takes its argument and gives its result.
