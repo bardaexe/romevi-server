@@ -6,7 +6,8 @@
 
 use super::Host;
 use crate::resources::api::phone;
-use romevi_session::packet::ToServer;
+use romevi_session::packet::{ToClient, ToServer};
+use romevi_session::phone::apps::Content;
 use std::time::Instant;
 
 impl Host {
@@ -56,6 +57,7 @@ impl Host {
             self.enqueue(player, order);
         }
         for (player, packet) in packets {
+            self.missing_pages(&packet);
             if let Ok(target) = i64::try_from(player) {
                 self.send(target, &packet);
             }
@@ -65,5 +67,26 @@ impl Host {
             self.runtime.fire(hook, &args);
         }
         any
+    }
+
+    /// A warning for each app whose page its resource does not list: the games would show nothing.
+    fn missing_pages(&self, packet: &ToClient) {
+        let ToClient::PhoneApps { apps } = packet else {
+            return;
+        };
+        for shown in apps {
+            let Content::Page { resource, page, .. } = &shown.content else {
+                continue;
+            };
+            let listed = self.bundles.iter().any(|bundle| {
+                bundle.info.name == *resource && bundle.manifest.dui_pages.contains(page)
+            });
+            if !listed {
+                warn!(
+                    "resource",
+                    "{resource}: the phone app's page '{page}' is not one of its `dui_pages`, so no game shows it: add it to manifest.lua"
+                );
+            }
+        }
     }
 }

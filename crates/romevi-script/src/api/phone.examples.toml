@@ -377,3 +377,115 @@ Command.Register('myphone', function(player)
     player:Notify(model and string.format('Your phone: 0x%016x', model) or 'The game picks your phone.')
 end)
 '''
+
+[["ref:function/Phone.DefineApp"]]
+title = "One design, given to every player"
+lua = '''
+local Jobs = Phone.DefineApp({
+    id = 'jobs',
+    label = 'Jobs',
+    list = true,
+    entries = { { id = 'delivery', label = 'Delivery' } },
+})
+
+Player.OnSpawned(function(player)
+    player.Phone:AddApp(Jobs)
+end)
+'''
+
+[["ref:class/PhoneAppDesign"]]
+title = "Give an app of one design with another name to some"
+lua = '''
+local Jobs = Phone.DefineApp({
+    id = 'jobs',
+    label = 'Jobs',
+    list = true,
+    entries = { { id = 'delivery', label = 'Delivery' } },
+})
+
+Player.OnSpawned(function(player)
+    player.Phone:AddApp(Jobs, { label = 'Work' })
+end)
+'''
+
+[["ref:property/PhoneAppDesign.Key"]]
+title = "Print the id of a design"
+lua = '''
+local Jobs = Phone.DefineApp({
+    id = 'jobs',
+    label = 'Jobs',
+    list = true,
+    entries = { { id = 'delivery', label = 'Delivery' } },
+})
+
+print(Jobs.Key)
+'''
+
+[["ref:method/PlayerPhone:FindApp"]]
+title = "Find an app again by its id"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'jobs', label = 'Jobs', list = true })
+    print(player.Phone:FindApp('jobs').Id)
+end)
+'''
+
+[["ref:method/PlayerPhone:RemoveApp"]]
+title = "Take an app away with a command"
+lua = '''
+local Jobs = Phone.DefineApp({
+    id = 'jobs',
+    label = 'Jobs',
+    list = true,
+    entries = { { id = 'delivery', label = 'Delivery' } },
+})
+
+Player.OnSpawned(function(player)
+    player.Phone:AddApp(Jobs)
+end)
+
+Command.Register('quit', function(player)
+    if not player then return end
+    player.Phone:RemoveApp(Jobs)
+end)
+'''
+
+[["ref:method/PlayerPhone:SetOwner"]]
+title = "Show a character's name on the phone"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:SetOwner({ name = 'Sam Reyes' })
+end)
+'''
+
+[["ref:property/PhoneApp.Key"]]
+title = "Tell apps apart by their ids"
+lua = '''
+Player.OnSpawned(function(player)
+    player.Phone:AddApp({ id = 'jobs', label = 'Jobs' })
+end)
+
+Phone.OnAppOpened(function(player, app)
+    if type(app) ~= 'string' and app.Key == 'jobs' then
+        player:Notify('No jobs today.')
+    end
+end)
+'''
+
+[["ref:method/PhoneApp:SetOrder"]]
+title = "Put an app before the others"
+lua = '''
+Player.OnSpawned(function(player)
+    local bank = player.Phone:AddApp({ label = 'Bank' })
+    if bank then bank:SetOrder(-10) end
+end)
+'''
+
+[["ref:method/PhoneApp:SetList"]]
+title = "Change a list's title"
+lua = '''
+Player.OnSpawned(function(player)
+    local jobs = player.Phone:AddApp({ label = 'Jobs', list = true })
+    if jobs then jobs:SetList({ title = 'Jobs near you', empty = 'No jobs near you' }) end
+end)
+'''

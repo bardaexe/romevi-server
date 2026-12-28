@@ -19,6 +19,7 @@ local type, ipairs, pairs, tostring, mathtype, tointeger = type, ipairs, pairs, 
 local Phone = api.Group('Phone')
 local PlayerPhone = api.Class('PlayerPhone', { var = 'phone' })
 local PhoneApp = api.Class('PhoneApp', { var = 'app' })
+local PhoneAppDesign = api.Class('PhoneAppDesign', { var = 'design' })
 
 local STOCK = {
     'messages', 'vehicles', 'taxi', 'contacts', 'camera', 'payments', 'fitness', 'gallery', 'photos',
@@ -241,16 +242,12 @@ end
 
 local APP_OPTIONS = {
     id = true, label = true, icon = true, badge = true, order = true, page = true, sideways = true,
-    keyboard = true, cursor = true, list = true,
+    keyboard = true, cursor = true, list = true, entries = true,
 }
 
-PlayerPhone:Method('AddApp', function(self, options)
-    local where = 'phone:AddApp'
-    options = api.Arg(where, 1, options, 'table', 'options')
+-- What the server is given of the app `options` describe, but its icon, which is sent to a player.
+local function specOf(where, options)
     only('An app option', options, APP_OPTIONS)
-    local playerId = id(self)
-    local key = text(where, 'id', options.id, MAX_KEY, options.id ~= nil)
-    if key and byKey(playerId, key) then return nil, 'exists' end
     local spec = {
         label = text(where, 'label', options.label, MAX_LABEL, true),
         order = order(where, options.order),
@@ -258,7 +255,58 @@ PlayerPhone:Method('AddApp', function(self, options)
         list = listOf(where, options.list),
     }
     if spec.page and spec.list then api.Fail('%s: an app has a page or a list, not both', where) end
+    if options.entries ~= nil then
+        if type(options.entries) ~= 'table' or api.ClassOf(options.entries) then
+            api.Fail('%s: entries must be a list of tables', where)
+        end
+        api.WholeList(where, 'entries', options.entries)
+        if not spec.list then api.Fail('%s: entries are for an app made with `list`', where) end
+    end
     badge(where, spec, options.badge)
+    return spec
+end
+
+local function keyOf(where, value)
+    return text(where, 'id', value, MAX_KEY, value ~= nil)
+end
+
+-- An app's design, made once for everybody (`Phone.DefineApp`): { options }, checked.
+Phone:Function('DefineApp', function(options)
+    local where = 'Phone.DefineApp'
+    options = api.Arg(where, 1, options, 'table', 'options')
+    if options.id == nil then api.Fail('%s: an app for everybody needs an id', where) end
+    keyOf(where, options.id)
+    specOf(where, options)
+    local copy = {}
+    for name, value in pairs(options) do copy[name] = value end
+    return PhoneAppDesign:New({ options = copy })
+end)
+
+PhoneAppDesign:Property('Key', function(self) return api.Data(self).options.id end)
+PhoneAppDesign:ToString(function(self) return 'PhoneAppDesign ' .. api.Data(self).options.id end)
+
+-- The options of an app to add: a table's, or a design's with `changes` for this player.
+local function added(where, value, changes)
+    if api.ClassOf(value) ~= 'PhoneAppDesign' then
+        if changes ~= nil then api.Fail('%s: changes are for an app of Phone.DefineApp', where) end
+        return api.Arg(where, 1, value, 'table', 'options')
+    end
+    local options = {}
+    for name, one in pairs(api.Data(value).options) do options[name] = one end
+    for name, one in pairs(api.Arg(where, 2, changes, 'table?', 'changes') or {}) do
+        if name == 'id' then api.Fail('%s: the id of a design stays', where) end
+        options[name] = one
+    end
+    return options
+end
+
+PlayerPhone:Method('AddApp', function(self, value, changes)
+    local where = 'phone:AddApp'
+    local options = added(where, value, changes)
+    local spec = specOf(where, options)
+    local playerId = id(self)
+    local key = keyOf(where, options.id)
+    if key and byKey(playerId, key) then return nil, 'exists' end
     if options.icon ~= nil then
         local name, why = icon(where, options.icon, playerId)
         if not name then return nil, why end
@@ -269,11 +317,21 @@ PlayerPhone:Method('AddApp', function(self, options)
     appId = tointeger(appId)
     local app = PhoneApp:New({ id = appId, key = key, player = playerId, spec = spec, entries = {} })
     mine[appId] = app
+    for _, entry in ipairs(options.entries or {}) do app:AddEntry(entry) end
     return app
 end)
 
-PlayerPhone:Method('FindApp', function(self, key)
-    return byKey(id(self), api.Arg('phone:FindApp', 1, key, 'string', 'id'))
+-- The app with an id, or of a design, that this resource added.
+local function found(self, where, value)
+    if api.ClassOf(value) == 'PhoneAppDesign' then return byKey(id(self), value.Key) end
+    return byKey(id(self), api.Arg(where, 1, value, 'string', 'id'))
+end
+
+PlayerPhone:Method('FindApp', function(self, value) return found(self, 'phone:FindApp', value) end)
+
+PlayerPhone:Method('RemoveApp', function(self, value)
+    local app = found(self, 'phone:RemoveApp', value)
+    return app ~= nil and app:Remove()
 end)
 
 PlayerPhone:Method('GetApps', function(self)

@@ -1,0 +1,420 @@
+[[extend]]
+class = "PhoneApp"
+
+[[extend.method]]
+name = "AddEntry"
+summary = "A new entry in this app."
+description = """
+`'exists'` when this resource has one with that `id` in this app. Players see it at once, also with
+the app open. A resource has at most 100 entries in one app of a player and 300 on their phone.
+Raises when a field is not what it should be.
+"""
+params = [
+  { name = "entry", type = "PhoneEntryOptions" },
+]
+returns = [{ type = "string|integer|nil", doc = "Its id: yours, or `entry1`, `entry2`... when you gave none." }, { type = "reason?" }]
+reasons = ["gone", "off", "unsupported", "limit", "invalid", "exists"]
+
+[[extend.method]]
+name = "SetEntry"
+summary = "Changes an entry: only the fields you give; false takes a field away."
+params = [
+  { name = "id", type = "string|integer" },
+  { name = "changes", type = "PhoneEntryOptions", doc = "Its `id` stays." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[extend.method]]
+name = "RemoveEntry"
+summary = "Takes an entry out of this app."
+params = [
+  { name = "id", type = "string|integer" },
+]
+returns = [{ type = "boolean", doc = "False when there was none." }]
+
+[[extend.method]]
+name = "ClearEntries"
+summary = "Takes every entry of this resource out of this app."
+returns = [{ type = "integer", doc = "How many there were." }]
+
+[[extend.method]]
+name = "AddMessage"
+summary = "One more message in an entry, under the ones it has."
+description = """
+An entry keeps its last 50. One from the other side also marks the entry as `unread`.
+"""
+params = [
+  { name = "id", type = "string|integer" },
+  { name = "message", type = "string|PhoneEntryMessage", doc = "A string is a message from the other side." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[extend.method]]
+name = "GetEntry"
+summary = "An entry with everything you gave it, its `data` too."
+description = """
+The table is the entry itself: its `data` may be changed in place, the other fields with `app:SetEntry`.
+"""
+params = [
+  { name = "id", type = "string|integer" },
+]
+returns = [{ type = "PhoneEntry?" }]
+
+[[extend.method]]
+name = "GetEntries"
+summary = "This resource's entries in this app, in the order they were added."
+returns = [{ type = "PhoneEntry[]" }]
+
+[[extend.method]]
+name = "Refresh"
+summary = "Asks every `canInteract` again, if the player has the app open."
+description = """
+They are asked each time the app opens and an entry changes; call this when what they look at changed.
+"""
+
+[[extend.method]]
+name = "Open"
+summary = "Opens this app on the player's phone, taking the phone out if it is away."
+description = """
+The game may refuse, as when the player is in a vehicle or a scene; `Phone.OnAppOpened` hears it when it is open.
+"""
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[extend.method]]
+name = "Close"
+summary = "Closes this app if the player has it open: the phone's home screen shows."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[extend.method]]
+name = "Send"
+summary = "Sends data to the page of an app made with `page`; its `Nui.onMessage` gets it."
+description = """
+The page must be open: what is sent before is not kept. The data is at most 64 KiB as JSON. The
+page calls the resource with `Nui.call`, which `Nui.OnCallback` answers. Raises for an app without
+a page.
+"""
+params = [{ name = "data", type = "any" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported", "too-large"]
+
+[[extend.method]]
+name = "SetFocus"
+summary = "Gives the open page the keyboard, and the mouse with `cursor`; false gives them back to the game."
+description = """
+Not needed for the phone's own buttons, which always reach the page, nor for a text field, which
+asks for the keyboard by itself. Back and home keep working. Raises for an app without a page.
+"""
+params = [
+  { name = "focus", type = "boolean" },
+  { name = "cursor", type = "boolean", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[extend]]
+class = "PlayerPhone"
+
+[[extend.method]]
+name = "GetStockApp"
+summary = "One of the phone's stock apps, to put entries in."
+description = """
+With the first entry, a list of the server's in the look of the phone stands in the stock app's
+place, under its icon; it holds the entries of every resource. Without one the stock app is as it
+was. Raises for an app that takes no entries: the camera, the videos, the Gallery and the settings.
+"""
+params = [{ name = "app", type = "'messages'|'contacts'|'news'|'photos'|'payments'|'taxi'|'vehicles'|'realestate'|'weather'|'fitness'" }]
+returns = [{ type = "PhoneStockApp" }]
+
+[[class]]
+name = "PhoneStockApp"
+kind = "class"
+sides = ["server"]
+summary = "One of a phone's stock apps, holding entries of resources: `player.Phone:GetStockApp(app)`."
+description = """
+Its entries are this resource's; the player sees them in one list with those of other resources,
+and with what `player.Phone.Contacts`, `Messages` or `News` hold.
+"""
+see = ["ref:method/PlayerPhone:GetStockApp", "ref:hook/Phone.OnEntryPicked"]
+
+[[class.property]]
+name = "Name"
+type = "string"
+summary = "Its word: `'contacts'`, `'messages'`..."
+
+[[class.property]]
+name = "Player"
+type = "Player?"
+summary = "Whose phone it is on; nil once they left."
+
+[[class.method]]
+name = "SetTitle"
+summary = "The app's name while the server's list stands in its place; nil for its own."
+params = [{ name = "title", type = "string", optional = true, doc = "1 to 32 bytes." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "AddEntry"
+summary = "A new entry in this app."
+description = """
+`'exists'` when this resource has one with that `id` in this app. Players see it at once, also with
+the app open. A resource has at most 100 entries in one app of a player and 300 on their phone.
+Raises when a field is not what it should be.
+"""
+params = [
+  { name = "entry", type = "PhoneEntryOptions" },
+]
+returns = [{ type = "string|integer|nil", doc = "Its id: yours, or `entry1`, `entry2`... when you gave none." }, { type = "reason?" }]
+reasons = ["gone", "off", "unsupported", "limit", "invalid", "exists"]
+
+[[class.method]]
+name = "SetEntry"
+summary = "Changes an entry: only the fields you give; false takes a field away."
+params = [
+  { name = "id", type = "string|integer" },
+  { name = "changes", type = "PhoneEntryOptions", doc = "Its `id` stays." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit", "invalid"]
+
+[[class.method]]
+name = "RemoveEntry"
+summary = "Takes an entry out of this app."
+params = [
+  { name = "id", type = "string|integer" },
+]
+returns = [{ type = "boolean", doc = "False when there was none." }]
+
+[[class.method]]
+name = "ClearEntries"
+summary = "Takes every entry of this resource out of this app."
+returns = [{ type = "integer", doc = "How many there were." }]
+
+[[class.method]]
+name = "AddMessage"
+summary = "One more message in an entry, under the ones it has."
+description = """
+An entry keeps its last 50. One from the other side also marks the entry as `unread`.
+"""
+params = [
+  { name = "id", type = "string|integer" },
+  { name = "message", type = "string|PhoneEntryMessage", doc = "A string is a message from the other side." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "invalid"]
+
+[[class.method]]
+name = "GetEntry"
+summary = "An entry with everything you gave it, its `data` too."
+description = """
+The table is the entry itself: its `data` may be changed in place, the other fields with `app:SetEntry`.
+"""
+params = [
+  { name = "id", type = "string|integer" },
+]
+returns = [{ type = "PhoneEntry?" }]
+
+[[class.method]]
+name = "GetEntries"
+summary = "This resource's entries in this app, in the order they were added."
+returns = [{ type = "PhoneEntry[]" }]
+
+[[class.method]]
+name = "Refresh"
+summary = "Asks every `canInteract` again, if the player has the app open."
+description = """
+They are asked each time the app opens and an entry changes; call this when what they look at changed.
+"""
+
+[[class.method]]
+name = "Open"
+summary = "Opens this app on the player's phone, taking the phone out if it is away."
+description = """
+The game may refuse, as when the player is in a vehicle or a scene; `Phone.OnAppOpened` hears it when it is open.
+"""
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[class.method]]
+name = "Close"
+summary = "Closes this app if the player has it open: the phone's home screen shows."
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "unsupported"]
+
+[[extend]]
+class = "Phone"
+
+[[extend.hook]]
+name = "OnEntryPicked"
+summary = "A player chose an entry of this resource."
+description = """
+What the player sees is checked first: an entry that is greyed out, hidden or gone is never here.
+The entry's own `action` has run by then.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|PhoneStockApp" },
+  { name = "entry", type = "PhoneEntry" },
+]
+
+[[extend.hook]]
+name = "OnOptionPicked"
+summary = "A player chose an option of an entry of this resource."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|PhoneStockApp" },
+  { name = "entry", type = "PhoneEntry" },
+  { name = "option", type = "PhoneEntryOption" },
+]
+
+[[extend.hook]]
+name = "OnEntryButton"
+summary = "A player pressed the button of an entry of this resource."
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|PhoneStockApp" },
+  { name = "entry", type = "PhoneEntry" },
+]
+
+[[extend.hook]]
+name = "OnCalled"
+summary = "A player called an entry of this resource: its option with the id `call`, as Contacts gives every entry."
+description = """
+No call starts by itself: `player.Phone.Call:Start` shows one.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|PhoneStockApp" },
+  { name = "entry", type = "PhoneEntry" },
+  { name = "option", type = "PhoneEntryOption" },
+]
+
+[[extend.hook]]
+name = "OnWritten"
+summary = "A player wrote in an entry of this resource, or in the line under one of its list apps."
+description = """
+Nothing is added by itself: `app:AddMessage` shows what they wrote.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|PhoneStockApp" },
+  { name = "entry", type = "PhoneEntry?", doc = "Nil for the line under a list." },
+  { name = "text", type = "string", doc = "What they wrote, at most 500 bytes, without control characters." },
+]
+
+[[extend.hook]]
+name = "OnEntryDelete"
+summary = "A player asks to delete an entry of this resource."
+description = """
+The entry stays until the resource takes it away with `app:RemoveEntry`.
+"""
+asks = false
+args = [
+  { name = "player", type = "Player" },
+  { name = "app", type = "PhoneApp|PhoneStockApp" },
+  { name = "entry", type = "PhoneEntry" },
+]
+
+[[shape]]
+name = "PhoneEntryOptions"
+summary = "An entry for `app:AddEntry`, and what `app:SetEntry` changes."
+fields = [
+  { name = "id", type = "string|integer", optional = true, doc = "Yours, one of a kind in the app; made for you if left out." },
+  { name = "label", type = "string", optional = true, doc = "1 to 120 bytes. Needed for a new entry." },
+  { name = "text", type = "string", optional = true, doc = "Under its label, at most 1000 bytes; the last message if left out." },
+  { name = "note", type = "string", optional = true, doc = "Small, at its right: a time, a price. At most 32 bytes." },
+  { name = "body", type = "string", optional = true, doc = "What an opened entry says, at most 1000 bytes." },
+  { name = "number", type = "string", optional = true, doc = "A contact's number, under the name when there is no `text`. At most 32 bytes." },
+  { name = "button", type = "string", optional = true, doc = "A button at its right, at most 32 bytes: `onButton`." },
+  { name = "picture", type = "string", optional = true, doc = "A picture's name (`phone:SetPicture`), or a picture file of the resource's `files` (`'pictures/car.png'`)." },
+  { name = "unread", type = "boolean", optional = true, doc = "The dot of something new; it goes when the player opens the entry." },
+  { name = "enabled", type = "boolean", optional = true, doc = "False greys it out: it cannot be chosen. True if left out." },
+  { name = "canWrite", type = "boolean", optional = true, doc = "The opened entry has a line to write in: `onWritten`." },
+  { name = "canDelete", type = "boolean", optional = true, doc = "The opened entry offers Delete: `onDelete`. The entry stays until you remove it." },
+  { name = "tab", type = "integer", optional = true, doc = "The tab it is under, from 1; every tab if left out." },
+  { name = "order", type = "integer", optional = true, doc = "Lower stands first, -1000 to 1000. 0 if left out." },
+  { name = "options", type = "PhoneEntryOptionSpec[]", optional = true, doc = "Up to 12 choices in the opened entry. An entry of Contacts without any has Call and Message (`onCall`, `onMessage`)." },
+  { name = "messages", type = "PhoneEntryMessage[]", optional = true, doc = "The conversation, oldest first: the last 50 are kept." },
+  { name = "data", type = "table", optional = true, doc = "Yours: it stays on the server and is in the entry every function and hook gets." },
+  { name = "canInteract", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry): boolean", optional = true, doc = "Whether the player sees the entry. Only true is a yes." },
+  { name = "action", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true, doc = "The player chose the entry." },
+  { name = "onButton", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true },
+  { name = "onCall", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true, doc = "In Contacts, for an entry without `options`." },
+  { name = "onMessage", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true, doc = "In Contacts, for an entry without `options`." },
+  { name = "onWritten", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, text: string)", optional = true },
+  { name = "onDelete", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true },
+]
+
+[[shape]]
+name = "PhoneEntry"
+summary = "An entry as functions and hooks get it: what you gave, with its options and messages filled in."
+fields = [
+  { name = "id", type = "string|integer" },
+  { name = "label", type = "string" },
+  { name = "text", type = "string", optional = true, doc = "Under its label, at most 1000 bytes; the last message if left out." },
+  { name = "note", type = "string", optional = true, doc = "Small, at its right: a time, a price. At most 32 bytes." },
+  { name = "body", type = "string", optional = true, doc = "What an opened entry says, at most 1000 bytes." },
+  { name = "number", type = "string", optional = true, doc = "A contact's number, under the name when there is no `text`. At most 32 bytes." },
+  { name = "button", type = "string", optional = true, doc = "A button at its right, at most 32 bytes: `onButton`." },
+  { name = "picture", type = "string", optional = true, doc = "A picture's name (`phone:SetPicture`), or a picture file of the resource's `files` (`'pictures/car.png'`)." },
+  { name = "unread", type = "boolean", optional = true, doc = "The dot of something new; it goes when the player opens the entry." },
+  { name = "enabled", type = "boolean", optional = true, doc = "False greys it out: it cannot be chosen. True if left out." },
+  { name = "canWrite", type = "boolean", optional = true, doc = "The opened entry has a line to write in: `onWritten`." },
+  { name = "canDelete", type = "boolean", optional = true, doc = "The opened entry offers Delete: `onDelete`. The entry stays until you remove it." },
+  { name = "tab", type = "integer", optional = true, doc = "The tab it is under, from 1; every tab if left out." },
+  { name = "order", type = "integer", optional = true, doc = "Lower stands first, -1000 to 1000. 0 if left out." },
+  { name = "options", type = "PhoneEntryOption[]", optional = true, doc = "Up to 12 choices in the opened entry. An entry of Contacts without any has Call and Message (`onCall`, `onMessage`)." },
+  { name = "messages", type = "PhoneEntryMessage[]", optional = true, doc = "The conversation, oldest first: the last 50 are kept." },
+  { name = "data", type = "table", doc = "Yours: it stays on the server and is in the entry every function and hook gets." },
+  { name = "canInteract", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry): boolean", optional = true, doc = "Whether the player sees the entry. Only true is a yes." },
+  { name = "action", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true, doc = "The player chose the entry." },
+  { name = "onButton", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true },
+  { name = "onCall", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true, doc = "In Contacts, for an entry without `options`." },
+  { name = "onMessage", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true, doc = "In Contacts, for an entry without `options`." },
+  { name = "onWritten", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, text: string)", optional = true },
+  { name = "onDelete", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry)", optional = true },
+]
+
+[[shape]]
+name = "PhoneEntryOptionSpec"
+summary = "A choice in an opened entry."
+fields = [
+  { name = "id", type = "string|integer", optional = true, doc = "`option1`, `option2`... if left out." },
+  { name = "label", type = "string", doc = "1 to 120 bytes." },
+  { name = "description", type = "string", optional = true, doc = "Under its label, at most 120 bytes." },
+  { name = "enabled", type = "boolean", optional = true, doc = "False greys it out." },
+  { name = "data", type = "table", optional = true, doc = "Yours; it stays on the server." },
+  { name = "canInteract", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption): boolean", optional = true, doc = "Whether the player sees it. Only true is a yes; it is asked again when they choose it." },
+  { name = "action", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption)", optional = true, doc = "The player chose it." },
+]
+
+[[shape]]
+name = "PhoneEntryOption"
+summary = "A choice in an opened entry, as functions and hooks get it."
+fields = [
+  { name = "id", type = "string|integer" },
+  { name = "label", type = "string", doc = "1 to 120 bytes." },
+  { name = "description", type = "string", optional = true, doc = "Under its label, at most 120 bytes." },
+  { name = "enabled", type = "boolean", optional = true, doc = "False greys it out." },
+  { name = "data", type = "table", doc = "Yours; it stays on the server." },
+  { name = "canInteract", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption): boolean", optional = true, doc = "Whether the player sees it. Only true is a yes; it is asked again when they choose it." },
+  { name = "action", type = "fun(player: Player, app: PhoneApp|PhoneStockApp, entry: PhoneEntry, option: PhoneEntryOption)", optional = true, doc = "The player chose it." },
+]
+
+[[shape]]
+name = "PhoneEntryMessage"
+summary = "One message of an entry."
+fields = [
+  { name = "text", type = "string", doc = "1 to 1000 bytes." },
+  { name = "mine", type = "boolean", optional = true, doc = "The player's own, at the right. False if left out." },
+  { name = "time", type = "string", optional = true, doc = "Beside it, at most 32 bytes." },
+]

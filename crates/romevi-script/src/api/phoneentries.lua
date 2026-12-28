@@ -144,7 +144,7 @@ local FIELDS = {
     number = words('number', MAX_NOTE, false),
     button = words('button', MAX_NOTE, false),
     picture = words('picture', MAX_PATH, true),
-    new = yes('new'),
+    unread = yes('unread'),
     enabled = yes('enabled'),
     canWrite = yes('canWrite'),
     canDelete = yes('canDelete'),
@@ -162,7 +162,7 @@ local FIELDS = {
     onDelete = runs('onDelete'),
 }
 -- Where false is a value, not a field taken away.
-local SWITCHES = { new = true, enabled = true, canWrite = true, canDelete = true }
+local SWITCHES = { unread = true, enabled = true, canWrite = true, canDelete = true }
 local ENTRY_FIELDS = { id = true }
 for name in pairs(FIELDS) do ENTRY_FIELDS[name] = true end
 
@@ -213,7 +213,7 @@ local function wire(where, entry)
     return {
         label = view.label, text = view.text or view.number or '', note = view.note or '',
         body = view.body or '', picture = picture, file = file, button = view.button or '',
-        dot = view.new or false, disabled = view.enabled == false, asks = view.canInteract ~= nil,
+        dot = view.unread or false, disabled = view.enabled == false, asks = view.canInteract ~= nil,
         write = view.canWrite or false, delete = view.canDelete or false, tab = view.tab or 0,
         order = view.order or 0, options = chosen, messages = said,
     }
@@ -260,7 +260,7 @@ local function run(_, _, token, option, written, what)
     if entry == nil or not allowed(entry.view.canInteract, entry) then return end
     local view, who = entry.view, api.Player(entry.player)
     if who == nil then return end
-    if what == 'picked' then view.new = false end
+    if what == 'picked' then view.unread = false end
     if what == 'option' then
         local chosen = offered(entry)[tointeger(option)]
         if chosen and chosen.action and allowed(chosen.canInteract, entry, chosen) then
@@ -374,7 +374,7 @@ local function addMessage(app, id, value)
     insert(list, one)
     if #list > MAX_MESSAGES then remove(list, 1) end
     if not one.mine then
-        entry.view.new = true
+        entry.view.unread = true
         return send(entry, where)
     end
     return true

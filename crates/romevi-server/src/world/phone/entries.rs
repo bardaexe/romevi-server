@@ -175,7 +175,7 @@ impl Phone {
     pub(super) fn listed_words(&self) -> impl Iterator<Item = &'static str> + '_ {
         romevi_session::phone::STOCK_APPS
             .into_iter()
-            .filter(|word| self.listed(word))
+            .filter(move |word| self.listed(word))
     }
 
     /// How many of the phone's places for apps are taken: a part shown both ways has one.
