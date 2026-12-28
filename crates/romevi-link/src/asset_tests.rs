@@ -256,7 +256,7 @@ fn a_tampered_file_is_found_before_the_game_gets_it_and_old_files_go_first() {
 #[test]
 fn a_link_in_the_cache_is_never_written_through() {
     let root = home("link");
-    let mut cache = AssetCache::new(&root).unwrap();
+    let cache = AssetCache::new(&root).unwrap();
     let bytes = b"linked".to_vec();
     let name = hash(&bytes);
     let shard = root.join("assets/blobs").join(&name[..2]);

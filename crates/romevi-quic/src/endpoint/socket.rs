@@ -127,6 +127,8 @@ impl Shared {
             reading.received.clear();
             let result = self.link.recv(&mut reading.received, RECEIVE_BATCH);
             let now = Instant::now();
+            let count = reading.received.len() as u64;
+            self.heard.fetch_add(count, Ordering::Relaxed);
             if !reading.received.is_empty() {
                 let mut routing = self.routing.lock();
                 for datagram in reading.received.drain(..) {

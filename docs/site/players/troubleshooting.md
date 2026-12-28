@@ -118,6 +118,11 @@ only. When no server works for you, your network probably blocks UDP: some workp
 hotels and public Wi-Fi do, and some VPNs. Try another network (a phone's hotspot, say), or
 turn the VPN off. When only one server fails, its owner has not opened its port; tell them.
 
+Some network drivers, VPNs and routers lose the game's packets because of how it tunes its
+connection. When a first try hears nothing back, the game tries once more by itself in a simpler
+way, so a server that is down takes about twice as long to say so. Nothing is yours to set; the
+game's log says which way connected.
+
 If you are dropped as soon as you close the launcher: that is expected. **The launcher must stay
 open** while you play online.
 

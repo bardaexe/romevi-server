@@ -25,6 +25,7 @@
 //! - [`MemoryNetwork`] replaces the socket in tests with one that drops, reorders, duplicates and
 //!   delays; a [`MemorySocket`] on it sends and receives plain datagrams.
 
+mod batching;
 mod buffers;
 pub mod config;
 mod connection;
@@ -35,6 +36,7 @@ mod link;
 mod memory_socket;
 mod meter;
 mod network;
+mod plain_link;
 mod stream;
 pub mod stun;
 mod trust;

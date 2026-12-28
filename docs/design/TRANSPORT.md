@@ -83,6 +83,31 @@ connections. It has no timer when it serves nobody. A connection's timer is kept
 served it last; when it is due that lane says the connection is wanted, wherever it is served by
 then.
 
+## The socket's tuning, and plain UDP
+
+The usual socket (`link.rs`, `UdpLink`) is tuned: it sends several datagrams in one call
+(segmentation offload), marks packets for congestion (ECN), reads which address a packet came to
+(packet info) and keeps the network from fragmenting them, which lets QUIC find the path's MTU.
+Some drivers, VPN adapters and routers mishandle part of that, in two ways:
+
+- **The system refuses batched sends** with "invalid argument" (`WSAEINVAL` on Windows,
+  `EINVAL` on Unix). The link then sends that batch one datagram at a time and turns batching
+  off for good (`batching.rs`): `max_segments` is 1 from then on, so QUIC makes single
+  datagrams. If the socket has no room after the first datagram went out, the rest is lost as
+  UDP loses packets; a batch is never sent twice. The game's log says it once.
+- **The network loses the tuned socket's packets without an error.** A game's connection
+  (`romevi_link::connect`, `tries.rs`) is tried on the tuned socket first. When that runs out
+  of the connect timeout and the endpoint heard nothing at all (`Endpoint::heard`), it is tried
+  once more on a plain socket (`plain_link.rs`, `Endpoint::client_plain_for`); the log says
+  which one connected. Once the plain one was needed, later connections of the same game (a
+  resume) start there. A refusal, a wrong key, a version answer, any failure after a packet was
+  heard, and a server on this PC get no second try. A remote server that is really down so takes
+  two timeouts to say so. A connection through a server's router (`punch.rs`) stays on the one
+  socket that was punched.
+
+The plain socket gives up batching both ways, ECN and packet info, and path MTU discovery stays
+off (`may_fragment` is true), so its packets stay at QUIC's first size.
+
 ## Ending
 
 Closing the endpoint closes every connection with its code; the lanes send the last packets
@@ -104,4 +129,5 @@ they are in. Nobody waits for a lane to end, so a handler may drop the last hand
 | Timers | `a_moved_connections_timer_still_fires` |
 | Sleeping | `few_connections_wake_one_lane_and_a_panicking_handler_stops_nobody` |
 | Ending | `the_lanes_end_with_their_endpoint`, `closing_tells_every_connection_why` |
+| Tuning | `batching.rs` `a_refused_batch_goes_out_one_datagram_at_a_time_and_batching_stops`; `plain_link.rs`; `tests/plain.rs` `a_plain_client_connects_and_carries_a_stream_and_datagrams`; romevi-link's `tries.rs` |
 | Locks | every test: the order is checked at each lock; `a_handler_may_send_to_every_other_connection_at_once` |

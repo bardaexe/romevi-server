@@ -15,6 +15,7 @@ use std::{
 use bytes::BytesMut;
 use mio::{Interest, Registry, Token, Waker};
 
+use crate::batching::Batching;
 use crate::buffers::{ASKED_BUFFER, SocketBuffers};
 use crate::config::MAX_UDP_PAYLOAD;
 
@@ -79,6 +80,8 @@ pub(crate) struct UdpLink {
     /// Room for what one receive call takes.
     buffers: Mutex<Vec<u8>>,
     slot: usize,
+    /// Off once the system refused a batched send; kept when the socket is made anew.
+    batching: Batching,
 }
 
 /// The socket and what goes with it.
@@ -94,7 +97,7 @@ struct Bound {
 }
 
 /// What the socket is registered for.
-fn interest(writable: bool) -> Interest {
+pub(crate) fn interest(writable: bool) -> Interest {
     if writable {
         Interest::READABLE | Interest::WRITABLE
     } else {
@@ -103,7 +106,7 @@ fn interest(writable: bool) -> Interest {
 }
 
 /// The smallest receive slot: room for the largest datagram UDP can carry (64 KiB).
-const MIN_RECEIVE_SLOT: usize = 64 * 1024;
+pub(crate) const MIN_RECEIVE_SLOT: usize = 64 * 1024;
 /// The port after which a memory network hands out fresh ports.
 const FIRST_MEMORY_PORT: u16 = 40_000;
 /// The lowest port a memory network hands out once its ports wrap: the well-known ports
@@ -147,6 +150,7 @@ impl UdpLink {
             bound: RwLock::new(bound),
             buffers: Mutex::new(vec![0; slot * quinn_udp::BATCH_SIZE]),
             slot,
+            batching: Batching::default(),
         })
     }
 
@@ -167,16 +171,18 @@ impl Link for UdpLink {
     }
 
     fn send(&self, packet: &Packet<'_>) -> io::Result<()> {
-        let transmit = quinn_udp::Transmit {
-            destination: packet.destination,
-            ecn: packet.ecn.and_then(quinn_udp::EcnCodepoint::from_bits),
-            contents: packet.contents,
-            segment_size: packet.segment_size,
-            src_ip: packet.source,
-        };
         let bound = self.bound();
         let (socket, state) = (&bound.socket, &bound.state);
-        socket.try_io(|| state.try_send(socket.into(), &transmit))
+        self.batching.send(packet, |packet| {
+            let transmit = quinn_udp::Transmit {
+                destination: packet.destination,
+                ecn: packet.ecn.and_then(quinn_udp::EcnCodepoint::from_bits),
+                contents: packet.contents,
+                segment_size: packet.segment_size,
+                src_ip: packet.source,
+            };
+            socket.try_io(|| state.try_send(socket.into(), &transmit))
+        })
     }
 
     fn recv(&self, out: &mut Vec<Received>, limit: usize) -> io::Result<bool> {
@@ -218,7 +224,10 @@ impl Link for UdpLink {
     }
 
     fn max_segments(&self) -> usize {
-        self.bound().state.max_gso_segments().max(1)
+        match self.batching.is_off() {
+            true => 1,
+            false => self.bound().state.max_gso_segments().max(1),
+        }
     }
 
     fn may_fragment(&self) -> bool {

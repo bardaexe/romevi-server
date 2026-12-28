@@ -64,6 +64,8 @@ pub(crate) struct Shared {
     pub(super) tunnelled: AtomicBool,
     /// A client's network changed: its socket is to be made anew.
     pub(super) rebind_due: AtomicBool,
+    /// Datagrams taken off the socket since the endpoint started, whatever they were.
+    pub(super) heard: AtomicU64,
     pub(super) server: bool,
     /// The bytes of datagrams kept for a connection until a lane takes them.
     pub(super) datagram_receive_buffer: usize,
