@@ -33,6 +33,7 @@ on:
       - crates/romevi-link/**
       - crates/romevi-quic/**
       - crates/romevi-relay/**
+      - crates/romevi-mods/**
       - crates/romevi-script/**
       - crates/romevi-script-loader/**
       - crates/romevi-pluto/**
@@ -43,6 +44,7 @@ on:
       - rust-toolchain.toml
       - server.example.toml
       - permissions.example.toml
+      - mods.example.toml
       - secrets.example.toml
       - relay.example.toml
       - docs/HOSTING.md

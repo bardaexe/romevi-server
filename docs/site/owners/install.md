@@ -28,7 +28,7 @@ The folder then holds:
 | File or folder | What it is |
 | --- | --- |
 | `romevi-server.exe` (Windows) or `romevi-server` (Linux) | The server program |
-| `server.example.toml`, `permissions.example.toml`, `secrets.example.toml` | Starter configuration |
+| `server.example.toml`, `permissions.example.toml`, `secrets.example.toml`, `mods.example.toml` | Starter configuration |
 | `natives/` | The list of the game's natives |
 | `resources/[examples]/` | Example resources, not started unless you ask for them |
 | `server-mcp`, inside `tools` | A tool that lets an AI assistant drive a development server: see [Driving a dev server from an AI assistant](../developers/ai-dev-server.md) |

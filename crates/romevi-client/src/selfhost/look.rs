@@ -70,6 +70,10 @@ pub(super) fn look(family: &dyn Family, runtime: &Runtime) -> bool {
         runtime_dir: runtime_dir.to_string_lossy().into_owned(),
         framework_dir: framework_dir.to_string_lossy().into_owned(),
         windows_dir: os::windows_dir(),
+        ours: crate::mods::files()
+            .iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect(),
         wine: os::wine(),
     });
     let changed = self_check::found(report.clone());

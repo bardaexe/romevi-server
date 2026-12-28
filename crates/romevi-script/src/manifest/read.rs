@@ -55,6 +55,9 @@ pub struct Manifest {
     /// Map files: placements the server creates as static objects when the resource starts.
     #[serde(default)]
     pub maps: Vec<String>,
+    /// Server mods it does not start without, by their ids in `mods.toml`. It can never add one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub needs_mods: Vec<String>,
     /// Pluto's compatible mode for every script of the resource (`compatible_mode 'on'`).
     #[serde(default)]
     pub compatible_mode: bool,
@@ -113,7 +116,7 @@ impl Manifest {
                 (None, Vec::new(), reading.sites)
             }
         };
-        let [scripts, files, dependencies, replace, maps] =
+        let [scripts, files, dependencies, replace, maps, needs_mods] =
             LISTS_READ.map(|name| reading.lists.remove(name).unwrap_or_default());
         let files = scripts_own(files, ui_page.is_some() || !dui_pages.is_empty());
         if let Some(why) = super::streamed::too_many_replaced(replace.len()) {
@@ -145,6 +148,7 @@ impl Manifest {
             replace,
             data_files: reading.data_files,
             maps,
+            needs_mods,
             compatible_mode: reading.compatible.unwrap_or(false),
             notes: reading.notes,
         })
@@ -152,7 +156,14 @@ impl Manifest {
 }
 
 /// The lists a manifest gives, in the order [`Manifest::read`] takes them.
-const LISTS_READ: [&str; 5] = ["scripts", "files", "dependencies", "replace", "maps"];
+const LISTS_READ: [&str; 6] = [
+    "scripts",
+    "files",
+    "dependencies",
+    "replace",
+    "maps",
+    "needs_mods",
+];
 
 /// Of the `files` listed, those the scripts may read: in a resource with a page (`paged`) the
 /// pictures are the page's, which may have far more than a resource has scripts and data.

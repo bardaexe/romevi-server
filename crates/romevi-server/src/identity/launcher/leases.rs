@@ -28,6 +28,8 @@ pub(crate) struct Lease {
     pub(crate) bound: Option<PlayerId>,
     /// The account was banned since it opened.
     pub(crate) banned: bool,
+    /// The mark of the server's mods its launcher has ready.
+    pub(crate) mods: Option<String>,
 }
 
 impl Lease {
@@ -38,6 +40,7 @@ impl Lease {
             expires,
             bound: None,
             banned: false,
+            mods: None,
         }
     }
 
@@ -120,6 +123,19 @@ impl Registry {
             }
             _ => Err(Error::Launcher),
         }
+    }
+
+    /// The launcher of the lease has the mods of the set `mark` ready.
+    pub(crate) fn mods_ready(&self, token: &str, mark: &str) -> Result<(), Error> {
+        let mut leases = self.leases()?;
+        let lease = leases.get_mut(token).ok_or(Error::Launcher)?;
+        lease.mods = Some(mark.to_owned());
+        Ok(())
+    }
+
+    /// The mark of the mods the lease's launcher has ready, if it said one.
+    pub(crate) fn mods_of(&self, token: &str) -> Option<String> {
+        self.0.lock().ok()?.get(token)?.mods.clone()
     }
 
     /// Renew the lease `token` for another [`LIFE`].

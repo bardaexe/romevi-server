@@ -28,6 +28,8 @@ romevi-natives.workspace = true
 romevi-quic = { workspace = true, features = ["server"] }
 # The link to the relays the owner hosts (`sv_relay`) and the secret's derivations.
 romevi-relay.workspace = true
+# Server mods: what a package holds, the list told to launchers, the block list.
+romevi-mods.workspace = true
 romevi-script = { path = "../romevi-script" }
 romevi-voice = { path = "../romevi-voice" }
 # The interface to the anti-cheat, a separate library this server runs without.

@@ -29,6 +29,9 @@ pub struct Inputs {
     pub runtime_dir: String,
     pub framework_dir: String,
     pub windows_dir: String,
+    /// The libraries ROME VI itself loaded, each by its full path: the server's mods, which the
+    /// player allowed (`crate::mods`).
+    pub ours: Vec<String>,
     /// Under Wine or Proton DXVK's and vkd3d-proton's DLLs beside the program are the runtime's
     /// documented setup.
     pub wine: bool,
@@ -152,6 +155,7 @@ fn loaded(inputs: &Inputs, report: &mut Report) {
             .unwrap_or(path)
             .to_lowercase();
         if name == OWN_MOD
+            || inputs.ours.iter().any(|own| own.eq_ignore_ascii_case(path))
             || name.ends_with(".exe")
             || under(path, &inputs.windows_dir)
             || under(path, &inputs.framework_dir)
@@ -278,6 +282,7 @@ mod tests {
             runtime_dir: r"C:\Runtime".into(),
             framework_dir: r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\".into(),
             windows_dir: r"C:\WINDOWS".into(),
+            ours: Vec::new(),
             wine: false,
         }
     }
@@ -287,6 +292,19 @@ mod tests {
         let report = check(stock());
         assert_eq!(report, Report::default());
         assert!(report.clean() && report.refusal().is_none());
+    }
+
+    #[test]
+    fn a_servers_mod_counts_only_by_the_very_path_rome_vi_loaded() {
+        let own = r"C:\Users\p\AppData\Local\ROME VI\server-mods\running\7\0-ab\menu.asi";
+        let mut inputs = stock();
+        inputs.ours = names(&[own]);
+        inputs.modules.push(own.to_uppercase());
+        assert!(check(inputs).clean());
+        let mut inputs = stock();
+        inputs.ours = names(&[own]);
+        inputs.modules.push(r"C:\Games\menu.asi".into());
+        assert!(!check(inputs).clean());
     }
 
     #[test]

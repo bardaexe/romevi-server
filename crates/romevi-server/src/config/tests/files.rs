@@ -9,7 +9,8 @@ fn the_starter_files_load_as_written() {
     let folder = Scratch::new();
     let written = Settings::initialize(&folder.0).unwrap();
     let names = [CONFIG_FILE, PERMISSIONS_FILE, SECRETS_FILE];
-    assert_eq!(written, names.map(|name| folder.0.join(name)));
+    let all = [CONFIG_FILE, PERMISSIONS_FILE, SECRETS_FILE, MODS_FILE];
+    assert_eq!(written, all.map(|name| folder.0.join(name)));
     let settings = folder.load().unwrap();
     let root = folder.0.canonicalize().unwrap();
     assert_eq!(settings.hostname.as_deref(), Some("My ROME VI server"));
@@ -33,7 +34,7 @@ fn the_starter_files_load_as_written() {
 fn an_owner_s_files_are_never_replaced() {
     let own = "[server]\nname = \"Mine\"\n";
     let folder = Scratch::with(&[(CONFIG_FILE, own)]);
-    assert_eq!(Settings::initialize(&folder.0).unwrap().len(), 2);
+    assert_eq!(Settings::initialize(&folder.0).unwrap().len(), 3);
     assert!(Settings::initialize(&folder.0).unwrap().is_empty());
     assert_eq!(fs::read_to_string(folder.0.join(CONFIG_FILE)).unwrap(), own);
 }

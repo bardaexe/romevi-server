@@ -108,6 +108,7 @@ pub(super) fn names(
         other => {
             let example = match plural {
                 "dependencies" => "other",
+                "needs_mods" => "benches",
                 "dui_pages" => "ui/screen.html",
                 "gfx_movies" => "hud/speed.gfx",
                 _ => "file.lua",

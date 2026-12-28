@@ -29,6 +29,7 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-natives` | The natives table (`data/natives.tsv`), name search, argument checks, call layout; which arguments are whole numbers (`data/plain-numbers.tsv`, written by `tools/natives/plain_numbers.py`); which kind of item each of the game's unlock ids is (`data/unlock-kinds.bin`, `unlocks`) | `romevi-session` (the wire form of an entity or player argument, `native_args`) |
 | `romevi-link` | The protocol over QUIC: the game's connection, push stream, files stream, inspect, the in-memory pipe, the headless player (`headless/`: route, path, pilot, bot) | `romevi-session`, `romevi-quic` |
 | `romevi-voice` | Proximity voice | `romevi-session` (the `VOICE` datagram lane) |
+| `romevi-mods` | Server mods: what a package holds by its bytes (`judge/`), which of its files are loaded, the list told to launchers, the block list. The launcher carries `judge/` too | `romevi-session` (the kinds of the game's files) |
 | `romevi-prompts` | Key prompts (GPL) | none |
 | `romevi-game` | Knowledge of the game build | `romevi-abi` |
 | `romevi-nui` | The page host and what the game shares with it; `media/`: H.264 by Windows' decoder, Motion JPEG by our own (`media/jpeg/`), the Ogg demuxer's fix | `romevi-session` |
@@ -36,8 +37,8 @@ here run on every pull request (`.github/workflows/checks.yml`) and locally with
 | `romevi-script` | The script runtime (Pluto) and the API's classes | `romevi-session`, `romevi-natives`, `romevi-pluto` |
 | `romevi-script-loader` | Loads the Lua DLL | `romevi-session` |
 | `romevi-script-plugin` | The Lua DLL | `romevi-script`, `romevi-session`, `romevi-natives` |
-| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice, guard-api |
-| `romevi-server` | The dedicated server | natives, session, link, quic, relay, script, voice, guard-api |
+| `romevi-client` | The in-game framework | abi, game, prompts, natives, session, link, nui, script-loader, voice, mods, guard-api |
+| `romevi-server` | The dedicated server | natives, session, link, quic, relay, mods, script, voice, guard-api |
 | `romevi-api` | The reference | server, relay, script, session, natives |
 
 The release workflows of this repo and of the runtime repo build by crate name and output path:

@@ -383,6 +383,8 @@ pub(crate) fn configure(
             "no resource starts: list their names in start under [resources] in server.toml"
         );
     }
+    // Before the resources, which may need one of them (needs_mods).
+    server.set_mods(&settings.config_directory, DEFAULT_PORTAL)?;
     // Last: the scripts run now, and read all of the above from their first line.
     server.set_resources_with_assets(
         settings.resources.clone(),

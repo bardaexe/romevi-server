@@ -72,6 +72,7 @@ pub(super) fn kind(value: &mlua::Value) -> &'static str {
 pub(super) fn check(list: &str, value: &str) -> Result<(), String> {
     match list {
         "dependencies" => check_name(value).map_err(|why| format!("in `dependencies`, {why}")),
+        "needs_mods" => check_name(value).map_err(|why| format!("in `needs_mods`, {why}")),
         "replace" => super::streamed::check_replace(value),
         "maps" => super::streamed::check_map(value),
         _ => check_path(value).map_err(|why| format!("in `{list}`, {why}")),

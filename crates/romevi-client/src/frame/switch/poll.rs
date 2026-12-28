@@ -109,6 +109,8 @@ pub(crate) fn ability(switching: bool) -> (bool, Option<String>) {
     let why = if single_player() {
         let why = super::entering::why_not();
         why.or(switching.then_some(WHY_SWITCHING))
+    } else if crate::mods::any() {
+        Some(crate::mods::WHY)
     } else if !crate::platform::settings::switch_in_place() {
         Some(WHY_OFF)
     } else if crate::assets::gave_anything() {
@@ -119,6 +121,15 @@ pub(crate) fn ability(switching: bool) -> (bool, Option<String>) {
         None
     };
     (why.is_none(), why.map(str::to_owned))
+}
+
+/// Why the launcher restarts the game to leave the server.
+fn leave_why() -> &'static str {
+    if crate::mods::any() {
+        crate::mods::WHY
+    } else {
+        WHY_OFF
+    }
 }
 
 /// Whether the game takes `to` in place: the launcher asked for that and the game can now. A
@@ -199,7 +210,7 @@ fn run() {
             started_alone: crate::platform::host::started_alone(),
             // Until going back in the running game is proven, the launcher restarts it.
             leave_in_place: (!single_player()).then_some(false),
-            leave_why: (!single_player()).then(|| WHY_OFF.to_owned()),
+            leave_why: (!single_player()).then(|| leave_why().to_owned()),
             connection,
             seconds_left: seconds_left.flatten(),
         };

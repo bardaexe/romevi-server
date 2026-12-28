@@ -22,6 +22,7 @@ mod lifecycle;
 mod looks;
 mod marks;
 mod models;
+mod mods;
 mod outbound;
 mod packets;
 mod pages;

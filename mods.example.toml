@@ -1,0 +1,18 @@
+# The mods of this server. Every player on it has exactly these: ROME VI shows them before the
+# join, asks once, and fetches them by itself. Nobody joins without them.
+#
+# You do not have to write here yourself: `romevi-server mod add github:someone/benches` reads
+# where the mod is published, checks its file and enters it. The guide "Server mods" on
+# docs.romevi.net has every key.
+#
+# A mod stays at the version it has until you change it: `mod_update benches` on the server's
+# console, or `version` below. mods.lock.json beside this file remembers which one it is.
+#
+# [mod.benches]
+# source = "github:someone/benches"
+#
+# [mod.our-signs]                    # your own file, in the server's folder
+# source = "own"
+# path = "my-mods/our-signs.zip"
+# creator = "Our server"
+# rights = "own"                     # you made it, so the server may hand it to players

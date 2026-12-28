@@ -16,6 +16,7 @@ pub(crate) mod files;
 pub(crate) mod lan;
 mod launcher;
 pub(crate) mod load;
+mod mods;
 pub(crate) mod owner_relay;
 pub(crate) mod push;
 pub(crate) mod reach;

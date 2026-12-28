@@ -41,6 +41,9 @@ Object.Create('garage_shelf', Vector3(-995.0, -2705.0, 20.0))
 That is all: no manifest line lists the `stream/` folder. A streamed model is spawned by its
 name like one of the game's own.
 
+Ready mods that others publish need no resource of yours: the server's owner adds them in one place, see
+[Server mods](../owners/mods.md).
+
 ## The stream folder
 
 Every file under `stream/` (folders inside it too) is streamed. Each must be one of the game's

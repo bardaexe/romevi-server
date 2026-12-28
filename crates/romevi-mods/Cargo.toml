@@ -1,0 +1,21 @@
+[package]
+name = "romevi-mods"
+description = "Server mods: what a package holds, the list of a server's mods, and the block list"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "LicenseRef-ROMEVI-1.0"
+publish.workspace = true
+
+[dependencies]
+# The kinds of the game's files and their header checks.
+romevi-session.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# Unpacking a package's entries, bounded; the ZIP's own structure is read here (judge/zip.rs).
+flate2 = "1"
+
+[lints]
+workspace = true

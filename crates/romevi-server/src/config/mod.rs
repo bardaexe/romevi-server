@@ -56,6 +56,8 @@ pub(crate) use values::{
 pub const CONFIG_FILE: &str = "server.toml";
 /// The file the starter includes for who may do what.
 pub const PERMISSIONS_FILE: &str = "permissions.toml";
+/// The file that names the server's mods, read by `crate::mods` alone.
+pub(crate) const MODS_FILE: &str = "mods.toml";
 
 /// What the configuration sets up. Plain data: the program applies it.
 #[derive(Debug, Default)]

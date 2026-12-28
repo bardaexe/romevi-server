@@ -172,6 +172,14 @@ impl Hub {
                 }
             }
             Some("wishes") if stream.lease.is_some() => self.wishes_from(&request),
+            Some("mods") if stream.lease.is_some() => self.mods_from(&request),
+            Some("mods-ready") => {
+                let token = &stream.lease.as_ref().ok_or(Error::Launcher)?.token;
+                self.mods_ready(token, &request)?
+            }
+            Some("mods-crashed") if stream.lease.is_some() => {
+                self.mod_crashed(&request, stream.profile)
+            }
             // The launcher found nothing in the way and starts the game for this server.
             Some("start") if stream.lease.is_some() => {
                 if stream.starting.is_none() {
@@ -259,6 +267,7 @@ impl Hub {
             "protocol": VERSION.parse::<u64>().unwrap_or(0),
             "wishes": { "count": wishes.wishes.len(), "mark": wishes.mark },
             "needs_start": wishes.needs_start,
+            "mods": self.mods_summary(),
         }))
     }
 

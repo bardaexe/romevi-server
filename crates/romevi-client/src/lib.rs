@@ -15,6 +15,7 @@ mod game;
 mod gameui;
 mod gfx;
 mod ingame;
+mod mods;
 mod natives;
 mod net;
 mod pages;

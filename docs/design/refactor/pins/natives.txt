@@ -105,6 +105,7 @@ src/gameui/switcher/tiles.rs::around: _ANIMPOSTFX_PLAY_TAG FORCE_EXPOSURE_READBA
 src/ingame/screen_text/draw.rs::draw_sprite: _DRAW_SCRIPT_SPRITE_WITH_UV
 src/ingame/scripts.rs::take_back_fades: _REVOKE_SCREEN_FADE_OUT
 src/ingame/scripts.rs::give_back_own_ped: PLAYER_PED_ID
+src/mods/mod.rs::folder: LOCALAPPDATA
 src/net/telemetry/write.rs::batch: RVTM
 src/pages/dui/camera.rs::read: GET_FINAL_RENDERED_CAM_COORD/0 GET_FINAL_RENDERED_CAM_ROT/1 GET_FINAL_RENDERED_CAM_FOV/0
 src/pages/dui/camera.rs::settle: GET_SCREEN_COORD_FROM_WORLD_COORD/1

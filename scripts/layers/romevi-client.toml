@@ -4,13 +4,15 @@
 # Layers of romevi-client for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
 
 [crate]
-uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi-session", "romevi-link", "romevi-nui", "romevi-script-loader", "romevi-voice", "romevi-guard-api"]
+uses = ["romevi-abi", "romevi-game", "romevi-prompts", "romevi-natives", "romevi-session", "romevi-link", "romevi-nui", "romevi-script-loader", "romevi-voice", "romevi-mods", "romevi-guard-api"]
 
 [modules]
 # Exception: settings.rs lists every setting with its default, the game UI's
 # `gameui::POSITION_PROMPTS` among them; that name is defined in gameui/mod.rs, a GPL file that
 # may not be edited, so platform names it there.
 platform = ["gameui"]
+# The programs among a server's mods: asked of the launcher, checked and loaded.
+mods = ["platform"]
 # Streamed assets: the assets thread and what the main thread gives the game. The model requests
 # (game, world/objects, world/others) ask it whether a streamed model is live yet.
 assets = ["platform"]
@@ -100,13 +102,13 @@ voice = ["platform"]
 capture = ["platform", "pages", "voice"]
 # The session's inbox hands each order to the module it is for: the world's to `world::orders`,
 # the texture map to `assets::orders`.
-net = ["platform", "world!", "combat!", "pages!", "gameui!", "voice!", "assets!", "capture!"]
-frame = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice", "gfx", "capture"]
-attach = ["platform", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice", "gfx", "capture"]
+net = ["platform", "mods", "world!", "combat!", "pages!", "gameui!", "voice!", "assets!", "capture!"]
+frame = ["platform", "mods", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "voice", "gfx", "capture"]
+attach = ["platform", "mods", "assets", "game", "natives", "world", "combat", "ingame", "gameui", "prompts", "pages", "net", "frame", "voice", "gfx", "capture"]
 
 # The framework in another game runtime, as a mod: it does for itself what ROME VI's own game client
 # does through the entry points of `attach` and the pages' drawing and input.
-selfhost = ["platform", "pages", "attach"]
+selfhost = ["platform", "mods", "pages", "attach"]
 
 # Where today's modules go (plan section 2.4). An entry leaves when its module has moved.
 [plan]

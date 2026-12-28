@@ -10,7 +10,7 @@ Run after a release build of romevi-server (on Windows `cargo build --release`, 
 musl build, for example from scripts/Build-Linux.ps1). The package holds:
 
 - the program, the relay an owner can host (romevi-relay), and the starter files
-  server.example.toml, permissions.example.toml, secrets.example.toml and relay.example.toml;
+  server.example.toml, permissions.example.toml, secrets.example.toml, mods.example.toml and relay.example.toml;
 - LICENSE, NOTICE.md, ADDITIONAL-TERMS.md, the LICENSES folder and THIRD-PARTY-LICENSES.txt (made
   by cargo-about from Cargo.lock);
 - docs/HOSTING.md as README.md (the rest of the documentation lives on the docs site);
@@ -103,7 +103,7 @@ function Get-FilesBelow([string]$Folder) {
 # The programs, the starters and the license texts.
 Copy-PackageFile $program (Join-Path $package ([System.IO.Path]::GetFileName($program)))
 Copy-PackageFile $relay (Join-Path $package ([System.IO.Path]::GetFileName($relay)))
-foreach ($name in 'server.example.toml', 'permissions.example.toml', 'secrets.example.toml', 'relay.example.toml', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
+foreach ($name in 'server.example.toml', 'permissions.example.toml', 'secrets.example.toml', 'mods.example.toml', 'relay.example.toml', 'LICENSE', 'NOTICE.md', 'ADDITIONAL-TERMS.md') {
     Copy-PackageFile (Join-Path $repository $name) (Join-Path $package $name)
 }
 $licenses = Join-Path $repository 'LICENSES'

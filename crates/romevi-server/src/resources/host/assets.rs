@@ -52,14 +52,31 @@ impl Host {
     }
 
     /// Why `bundle` cannot start beside the running resources for its assets: a game name
-    /// another running resource streams with other content, or the server's totals.
+    /// another running resource or a server mod streams with other content, or the server's
+    /// totals. A server mod it needs and the server does not have is one too.
     pub(super) fn asset_clash(&self, bundle: &Bundle) -> Option<String> {
+        let mods = self.server_mods();
+        let missing = |id: &&String| !mods.mods.iter().any(|one| one.row.id == **id);
+        if let Some(id) = bundle.manifest.needs_mods.iter().find(missing) {
+            return Some(format!(
+                "it needs the server mod `{id}`, which is not in mods.toml (needs_mods)"
+            ));
+        }
         if bundle.streamed.is_empty() {
             return None;
         }
         let rules = self.asset_rules();
+        let streamed = super::mods::streamed(&mods);
         let mut claimed: BTreeMap<String, (&str, &str)> = BTreeMap::new();
         let (mut weight, mut count) = (0u64, 0usize);
+        for (owner, files) in &streamed {
+            for scanned in files {
+                let key = scanned.file.game_key();
+                claimed.insert(key, (owner.as_str(), scanned.file.hash.as_str()));
+                weight += scanned.file.size;
+                count += 1;
+            }
+        }
         for running in self
             .running_bundles()
             .filter(|b| b.info.name != bundle.info.name)
@@ -112,6 +129,11 @@ impl Host {
 
     /// What the running resources have that a game in single player cannot take in as it runs.
     fn needs_start(&self) -> Vec<&'static str> {
+        let mods = self.server_mods();
+        let of_mods = mods.mods.iter().flat_map(|one| &one.files);
+        let of_mods = of_mods
+            .filter(|file| file.leaf.to_lowercase().ends_with(TYPE_FILE))
+            .count();
         let type_files = self
             .running_bundles()
             .flat_map(|bundle| &bundle.streamed)
@@ -124,7 +146,11 @@ impl Host {
                 path.ends_with(romevi_script::manifest::SCRIPT_EXTENSION)
                     && bytes.windows(SCREEN_TEXT.len()).any(|at| at == SCREEN_TEXT)
             });
-        crate::world::wishes::needs_start(type_files, screen_text)
+        let mut whys = crate::world::wishes::needs_start(of_mods + type_files, screen_text);
+        if mods.programs() > 0 {
+            whys.push(super::mods::NEEDS_START);
+        }
+        whys
     }
 
     /// Tells the players' launchers what the running resources and the radio want of players, when
@@ -164,19 +190,27 @@ impl Host {
     /// Hands the running resources' assets to the connections (which serve `ASSETS` and
     /// `ASSET`) when they changed; every game says where it is again.
     pub(super) fn publish_assets(&mut self) {
-        let key: Vec<String> = self
+        let mods = self.server_mods();
+        let of_resources = self
             .running_bundles()
             .filter(|bundle| !bundle.streamed.is_empty())
-            .map(|bundle| bundle.info.version_hash.clone())
+            .map(|bundle| bundle.info.version_hash.clone());
+        let key: Vec<String> = std::iter::once(mods.mark.clone())
+            .chain(of_resources)
             .collect();
         if self.assets_published.as_ref() == Some(&key) {
             return;
         }
-        let running: Vec<(&str, &[_])> = self
+        // The mods first, in the order their owner gave them.
+        let streamed = super::mods::streamed(&mods);
+        let of_mods = streamed
+            .iter()
+            .map(|(name, files)| (name.as_str(), files.as_slice()));
+        let of_resources = self
             .running_bundles()
-            .map(|bundle| (bundle.info.name.as_str(), bundle.streamed.as_slice()))
-            .collect();
-        let published = match Published::build(running) {
+            .map(|bundle| (bundle.info.name.as_str(), bundle.streamed.as_slice()));
+        let running: Vec<(&str, &[_])> = of_mods.chain(of_resources).collect();
+        let published = match Published::build(running, super::mods::extra(&mods)) {
             Ok(published) => published,
             Err(error) => {
                 error!(
@@ -245,6 +279,7 @@ impl Host {
                     .fire("Assets.OnReady", &[serde_json::json!(source)]);
             }
             Some(Heard::Failed(failure)) => {
+                self.mods_failed(source, failure);
                 self.runtime.fire(
                     "Assets.OnFailed",
                     &[serde_json::json!(source), serde_json::json!(failure.word())],

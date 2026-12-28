@@ -4,7 +4,7 @@
 # Layers of romevi-server for scripts/check-layers.py (docs/design/ARCHITECTURE.md, "Layers").
 
 [crate]
-uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-relay", "romevi-script", "romevi-voice", "romevi-guard-api"]
+uses = ["romevi-natives", "romevi-session", "romevi-link", "romevi-quic", "romevi-relay", "romevi-mods", "romevi-script", "romevi-voice", "romevi-guard-api"]
 
 [modules]
 log = []
@@ -72,11 +72,13 @@ identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]
 # Newer server builds: found on the portal, checked, staged and put in place.
 update = ["log", "config"]
-resources = ["log", "config", "store", "world", "identity", "heard", "guard"]
-net = ["log", "config", "world", "identity", "resources/service", "heard"]
-"resources/service" = ["log", "config", "store", "world", "identity", "resources", "guard"]
-app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard", "guard"]
-console = ["log", "config", "app", "guard"]
+# The server's mods: where they come from, their checks, and what the threads share of them.
+mods = ["log", "config", "update"]
+resources = ["log", "config", "store", "world", "identity", "heard", "guard", "mods"]
+net = ["log", "config", "world", "identity", "resources/service", "heard", "mods"]
+"resources/service" = ["log", "config", "store", "world", "identity", "resources", "guard", "mods"]
+app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard", "guard", "mods"]
+console = ["log", "config", "app", "guard", "mods"]
 reference = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "app", "console"]
 
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.

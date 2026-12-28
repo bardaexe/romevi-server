@@ -26,6 +26,15 @@ pub(crate) struct Served {
     pub modified: SystemTime,
 }
 
+/// What the server's mods change about it.
+#[derive(Debug, Default)]
+pub(crate) struct Extra {
+    /// The hashes of files players fetch at their source and never here.
+    pub withheld: BTreeSet<String>,
+    /// Packages of programs, by hash: handed out, though no index lists them.
+    pub packages: Vec<(String, Served)>,
+}
+
 /// What `ASSETS` and `ASSET` answer from.
 #[derive(Debug, Default)]
 pub(crate) struct Published {
@@ -42,9 +51,10 @@ impl Published {
     /// The assets of the running resources, in start order.
     pub(crate) fn build<'a>(
         running: impl IntoIterator<Item = (&'a str, &'a [ScannedFile])>,
+        extra: Extra,
     ) -> Result<Self, Error> {
         let mut index = AssetIndex::default();
-        let mut files = BTreeMap::new();
+        let mut files: BTreeMap<String, Served> = extra.packages.into_iter().collect();
         for (name, scanned) in running {
             if scanned.is_empty() {
                 continue;
@@ -54,6 +64,9 @@ impl Published {
                 files: scanned.iter().map(|one| one.file.clone()).collect(),
             });
             for one in scanned {
+                if extra.withheld.contains(&one.file.hash) {
+                    continue;
+                }
                 files.insert(
                     one.file.hash.clone(),
                     Served {

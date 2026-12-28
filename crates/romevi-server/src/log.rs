@@ -86,7 +86,7 @@ impl Level {
 }
 
 /// The topics lines are filed under, with what they cover.
-pub const TOPICS: [(&str, &str); 13] = [
+pub const TOPICS: [(&str, &str); 14] = [
     ("server", "starting, stopping, the address and slots"),
     ("portal", "the license, heartbeats, assets"),
     (
@@ -96,6 +96,7 @@ pub const TOPICS: [(&str, &str); 13] = [
     ("player", "joins, leaves, sign-ins"),
     ("admin", "kicks, bans and who may run admin commands"),
     ("resource", "resources starting, stopping and failing"),
+    ("mods", "the server's mods: chosen, changed, blocked"),
     ("script", "what resources print, and their errors"),
     (
         "hook",

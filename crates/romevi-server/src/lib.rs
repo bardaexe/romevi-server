@@ -26,6 +26,7 @@ pub mod console;
 pub mod guard;
 #[cfg(test)]
 mod heard;
+pub mod mods;
 mod net;
 mod resources;
 pub use resources::{Assets, asset_tools};

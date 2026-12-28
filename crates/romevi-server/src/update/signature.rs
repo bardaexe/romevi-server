@@ -25,7 +25,7 @@ const KEY_ID_BYTES: usize = 8;
 
 /// Checks that `manifest` is signed with one of `keys` and names exactly `release`.
 pub(crate) fn check(manifest: &str, release: &Release, keys: &[String]) -> anyhow::Result<()> {
-    let payload = signed(manifest, keys).context("the build's signature")?;
+    let payload = signed(manifest, MANIFEST_TYPE, keys).context("the build's signature")?;
     let text = |path: &str| payload.pointer(path).and_then(Value::as_str);
     let same = payload.get("format").and_then(Value::as_u64) == Some(MANIFEST_FORMAT)
         && text("/product") == Some(PRODUCT)
@@ -40,8 +40,8 @@ pub(crate) fn check(manifest: &str, release: &Release, keys: &[String]) -> anyho
     Ok(())
 }
 
-/// What `manifest` says, once its signature is checked.
-fn signed(manifest: &str, keys: &[String]) -> anyhow::Result<Value> {
+/// What the signed text `manifest` of the type `kind` says, once its signature is checked.
+pub(crate) fn signed(manifest: &str, kind: &str, keys: &[String]) -> anyhow::Result<Value> {
     let decode = |text: &str| {
         URL_SAFE_NO_PAD
             .decode(text)
@@ -54,7 +54,7 @@ fn signed(manifest: &str, keys: &[String]) -> anyhow::Result<Value> {
     let (header, payload) = input.split_once('.').context("not a signed manifest")?;
     let header: Value = serde_json::from_slice(&decode(header)?)?;
     let said = |key: &str| header.get(key).and_then(Value::as_str);
-    if said("alg") != Some("EdDSA") || said("typ") != Some(MANIFEST_TYPE) {
+    if said("alg") != Some("EdDSA") || said("typ") != Some(kind) {
         bail!("not a signed manifest");
     }
     let key = keys
