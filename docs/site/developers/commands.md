@@ -73,6 +73,9 @@ The third argument is a table, a [`CommandOptions`](ref:shape/CommandOptions):
 | `params` | Its arguments, in order: a list of [`CommandParam`](ref:shape/CommandParam). |
 | `options` | Its `--options`: a list of [`CommandFlag`](ref:shape/CommandFlag). |
 
+A command with no `params` and no `options` takes any words: they are all in `args`. As soon as it
+describes one, a line with too many or too few is refused with how the command is used.
+
 ```lua
 Command.Register('heal', function(player, args)
     local target = args[1]

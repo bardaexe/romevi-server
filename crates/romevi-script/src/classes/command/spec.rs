@@ -262,8 +262,8 @@ impl CommandSpec {
         Ok(parsed)
     }
 
-    /// Whether the words fill the parameters: enough of them, not too many, each of its kind
-    /// and among its choices.
+    /// Whether the words fill the parameters, where the command describes any: enough of them, not
+    /// too many, each of its kind and among its choices.
     fn check_args(
         &self,
         parsed: &Parsed,
@@ -275,7 +275,9 @@ impl CommandSpec {
             let missing = &self.params[parsed.args.len()];
             return Err(format!("missing {}; {}", missing.name, usage()));
         }
-        if parsed.args.len() > self.params.len() {
+        // One that only says what it is for (`help`) takes any words, as one that says nothing.
+        let described = !self.params.is_empty() || !self.options.is_empty();
+        if described && parsed.args.len() > self.params.len() {
             return Err(format!("too many arguments; {}", usage()));
         }
         for (param, arg) in self.params.iter().zip(&parsed.args) {
@@ -416,6 +418,17 @@ mod tests {
             spec.parse("heal", "3 one", online).unwrap().args,
             ["3", "one"]
         );
+    }
+
+    #[test]
+    fn a_command_with_help_alone_takes_any_words() {
+        let spec = CommandSpec {
+            help: Some("Lock a character: /jail <id>".into()),
+            ..CommandSpec::default()
+        };
+        let parsed = spec.parse("jail", "leo --now", |_| false).unwrap();
+        assert_eq!(parsed.args, ["leo", "--now"]);
+        assert!(heal().parse("heal", "3 1 2", |id| id == 3).is_err());
     }
 
     #[test]
