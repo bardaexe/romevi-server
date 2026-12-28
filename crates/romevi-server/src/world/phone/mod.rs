@@ -21,6 +21,7 @@
 //! the stock apps; `filling`, `parts`, `stories`: the parts the server fills in place of stock
 //! apps.
 
+mod empty;
 mod filling;
 mod models;
 mod part_hooks;

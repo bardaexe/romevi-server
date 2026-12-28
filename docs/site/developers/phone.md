@@ -43,8 +43,8 @@ of the game's own screens with the resource's words:
 
 When the player has the app open, a new screen shows at once, so an app can go from one view to
 the next by answering [`Phone.OnRowSelected`](ref:hook/Phone.OnRowSelected) with another
-`ShowRows`. A phone has room for 12 apps, every resource's and the server's parts together. An
-app is its resource's: other resources do not hear its hooks, and it goes when the resource stops.
+`ShowRows`. A phone has room for 12 apps, every resource's and the server's filled parts together
+(an empty part gives its place to a resource's app). An app is its resource's: other resources do not hear its hooks, and it goes when the resource stops.
 
 ## Pictures
 
@@ -75,17 +75,35 @@ app's word) or `'hidden'`; `nil` gives it back to the server's switch for it
 `messages`, `vehicles`, `taxi`, `contacts`, `camera`, `payments`, `fitness`, `gallery`, `photos`,
 `news`, `weather`, `realestate`, `video` and `settings`.
 
-The stock Contacts app is off on ROME VI servers: it is taken (or hidden, with
-[`phone_contacts off`](ref:setting/phone_contacts)), never shown as the game has it. A resource can
-give players contacts of its own (below).
+The stock Contacts app holds the people of the story, so it is never shown as the game has it. The
+server's own Contacts stands in its place (below), or nothing with
+[`phone_contacts off`](ref:setting/phone_contacts).
 
-Some stock apps show the story's own content (Messages, Snapmatic, News, BuckMe, Real Estate,
-Scooter Bros). A server that wants none of it hides them, or fills Messages and News itself.
+The game's home screen has ten of these apps on a server. Taxi, vehicles, payments and real estate
+are not on it: the game shows them later in its story. The other ten all open.
+
+### What the phone leaves out of the story
+
+On a server the phone belongs to the player, not to Lucia or Jason:
+
+- **Contacts, Messages and News** open the server's own app. Without content each says so ("No
+  contacts yet", "No messages yet", "No news yet"). `phone:SetApp('messages', 'shown')` gives a
+  player the game's own Messages again, and the same goes for `'news'`.
+- **The Gallery** has one album, My Photos, with the pictures the player took. The story's albums
+  are gone.
+- **Settings** offers the wallpapers that show colors, patterns and landscapes, none of a
+  character. A home screen that had one of those shows the first of the others.
+- **Settings and Fitness** show no character's name or face at their top.
+
+This needs no setting. It holds on servers only: in the story the phone is as it was, and nothing
+of the player's photos, saves or story settings is changed. A game older than this keeps the
+story's pictures, wallpapers and names, but has the three apps of the first line.
 
 ## The server's Contacts, calls, Messages, News and Gallery
 
-The parts below take a stock app's place on the home screen once they have content, and give it
-back when emptied. They are shown on the game's own list screen (the Gallery on its gallery
+The parts below stand in a stock app's place on the home screen. Contacts, Messages and News are
+there from the start and say that they are empty until a resource fills them; the Gallery is the
+game's own until then. They are shown on the game's own list screen (the Gallery on its gallery
 screen), a page of 11 rows at a time with `More` to turn the page. They are lists of words: the
 stock screens of these apps, with portraits and their own look, are not used yet.
 

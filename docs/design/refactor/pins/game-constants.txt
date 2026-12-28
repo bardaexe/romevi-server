@@ -6254,6 +6254,7 @@ src/outfit/strip.rs: const NOP: u8 = 0x90
 src/outfit/strip.rs: const JUMP_BYTES: usize = 5
 src/outfit/strip.rs: const DETOURED: usize = 10
 src/outfit/strip.rs: const FLAGS: u64 = 0x1d
+src/phone/appended.rs: const MOST_ELEMENTS: u32 = 256
 src/phone/code.rs: 0xDE4C1007
 src/phone/code.rs: 0xBB08193C
 src/phone/code.rs: 0xC703DB5F
@@ -6351,7 +6352,6 @@ src/phone/gallery.rs: const PHOTO_CLASS: u32 = 0x8A64_9AA8
 src/phone/gallery.rs: const GALLERY_KEY: usize = 0x18
 src/phone/gallery.rs: const ALBUM_LABEL: usize = 0x20
 src/phone/gallery.rs: const STOCK_ALBUM: u32 = 1
-src/phone/gallery.rs: const MOST_ELEMENTS: u32 = 256
 src/phone/gallery.rs: const AT_ALBUMS: u32 = 0
 src/phone/gallery.rs: const AT_PHOTOS: u32 = 1
 src/phone/gallery.rs: const AT_PHOTO: u32 = 2
@@ -6513,6 +6513,49 @@ src/phone/screens.rs: const PAGE_ITEM_CLASS: u32 = 0x4B8D_3A8D
 src/phone/screens.rs: const PAGE_ITEM_LABEL: usize = 0x10
 src/phone/screens.rs: const MOST_PAGE: u32 = 64
 src/phone/screens.rs: const BANKS: usize = 2
+src/phone/story.rs: 0x7CE929F1
+src/phone/story.rs: 0xC58E8A5D46542B25
+src/phone/story.rs: 0x62F941642BF8E671
+src/phone/story.rs: 0x4A6B232E06E9087A
+src/phone/story.rs: 0x1A7F96C523543E62
+src/phone/story.rs: 0xD1C44F9A2EE513F9
+src/phone/story.rs: 0x57D0C6A38EE1206A
+src/phone/story.rs: 0xE165444BE32F36AD
+src/phone/story.rs: 0xB7DD21803A78E96A
+src/phone/story.rs: 0x7B06721C79854198
+src/phone/story.rs: 0x87E7EB0953988ECD
+src/phone/story.rs: 0x9858208A3E390437
+src/phone/story.rs: 0x99D1A5C59B067AE1
+src/phone/story.rs: 0xF51175E54863FACE
+src/phone/story.rs: 0xF42823D7CD84BD92
+src/phone/story.rs: 0xB119B9E37B706912
+src/phone/story.rs: 0x051AB219C911B857
+src/phone/story.rs: 0x2754C78C4A0D308D
+src/phone/story.rs: 0x68C27CEE5AD6DE04
+src/phone/story.rs: 0x98BCEDE1C92ACC8B
+src/phone/story.rs: 0xE156948CD2159928
+src/phone/story.rs: 0x78B95C98
+src/phone/story.rs: 0x4
+src/phone/story.rs: 0x8
+src/phone/story.rs: 0x50
+src/phone/story.rs: 0x0C7108C0
+src/phone/story.rs: 0x2B1E7A738B07F219
+src/phone/story.rs: 0x4503D726
+src/phone/story.rs: 0x38
+src/phone/story.rs: 0x30
+src/phone/story.rs: 0x60377C13
+src/phone/story.rs: 0x2C
+src/phone/story.rs: 0x38
+src/phone/story.rs: 0x2C
+src/phone/story.rs: 0x30
+src/phone/story.rs: 0x38
+src/phone/story.rs: const OWN_PHOTOS: u32 = 0x7CE9_29F1
+src/phone/story.rs: const WALLPAPER_CLASS: u32 = 0x78B9_5C98
+src/phone/story.rs: const WALLPAPER_PLACE: usize = 0x4
+src/phone/story.rs: const WALLPAPER_KEY: usize = 0x8
+src/phone/story.rs: const HOME_WALLPAPER: usize = 0x50
+src/phone/story.rs: const NOBODY_NAME: u32 = 0x0C71_08C0
+src/phone/story.rs: const NOBODY_PICTURE: u64 = 0x2B1E_7A73_8B07_F219
 src/phone/text.rs: 0xFFFFFFFF00000000
 src/phone/text.rs: 0x53584D01
 src/phone/text.rs: 0xFFFFFFFEA5B67FD4

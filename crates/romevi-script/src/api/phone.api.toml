@@ -142,9 +142,10 @@ shown, taken or hidden, and the parts the server fills (`Contacts`, `Call`, `Mes
 A resource's apps and changes go when it stops. With the `phone` game system off for the player,
 the phone is the game's own and new apps get `false, 'off'`.
 
-The stock Contacts app is never shown as the game has it (it can end the game in free roam): it is
-taken unless the server's `phone_contacts` hides it, and a resource can give players a Contacts of
-its own with `player.Phone.Contacts`.
+The stock Contacts app is never shown as the game has it: it holds the people of the story. The
+server's own Contacts, Messages and News stand in the stock apps' places and say that they are
+empty until a resource fills them (`player.Phone.Contacts`, `Messages`, `News`), unless the server's
+switches hide them or `phone:SetApp` says otherwise.
 """
 see = ["ref:class/Phone", "ref:setting/phone_contacts", "ref:setting/phone_app_news"]
 
@@ -241,7 +242,8 @@ name = "SetApp"
 summary = "Shows, takes or hides a stock app on this phone; nil gives it back to the server's switch."
 description = """
 The server's switches (`phone_contacts`, `phone_app_news` and the others) hide an app when off.
-`'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
+`'shown'` is the game's own app: for Messages and News it takes the place of the server's empty
+one. `'taken'` keeps the tile, but opening it opens nothing: `Phone.OnAppOpened` hears it. Contacts
 cannot be `'shown'` (`false, 'unsupported'`).
 """
 params = [

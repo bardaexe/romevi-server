@@ -8,6 +8,8 @@
 
 use super::code::{self, Detour};
 use super::events::{ACTION, BACK, EXIT, FOCUS, LAUNCH, Raw, Rules, Seen, classify};
+use super::home::HOME_CLASS;
+use super::story::{self, Instead, NEUTRAL_WALLPAPERS};
 use super::{GALLERY, SETTINGS, decode_png, key_for};
 use crate::ui::code as patterns;
 
@@ -259,5 +261,61 @@ fn every_function_starts_with_its_bytes_in_the_image_file() {
             }
         });
         assert!(held, "{} (+{:#X}) does not match", code.name, code.rva);
+    }
+}
+
+/// A wallpaper that is not one of the neutral ones.
+const PERSONAL_WALLPAPER: u64 = 0x1234_5678_9ABC_DEF0;
+
+#[test]
+fn without_the_story_only_the_players_own_album_stays() {
+    // The labels of the free roam's two album cards, as the game was seen to give them.
+    const PERSONAL: u32 = 0x8EF7_B0FA;
+    assert!(story::album_stays(story::OWN_PHOTOS));
+    assert!(!story::album_stays(PERSONAL));
+}
+
+#[test]
+fn only_neutral_wallpapers_are_offered_and_each_at_its_own_place() {
+    let mut keys = NEUTRAL_WALLPAPERS.to_vec();
+    keys.sort_unstable();
+    keys.dedup();
+    assert_eq!(keys.len(), NEUTRAL_WALLPAPERS.len());
+    for (place, key) in (0..).zip(NEUTRAL_WALLPAPERS) {
+        assert!(story::wallpaper_stays(key, place, place));
+    }
+    assert!(!story::wallpaper_stays(PERSONAL_WALLPAPER, 2, 2));
+    // After one was taken out the places no longer agree: the script would keep another picture
+    // than the one the player chose.
+    assert!(!story::wallpaper_stays(NEUTRAL_WALLPAPERS[3], 3, 2));
+}
+
+#[test]
+fn a_home_screen_with_a_personal_wallpaper_shows_a_neutral_one() {
+    const WALLPAPER: usize = 0x50;
+    let shown = story::instead(HOME_CLASS, WALLPAPER, PERSONAL_WALLPAPER);
+    assert_eq!(shown, Some(Instead::Picture(NEUTRAL_WALLPAPERS[0])));
+    assert_eq!(
+        story::instead(HOME_CLASS, WALLPAPER, NEUTRAL_WALLPAPERS[7]),
+        None
+    );
+    // Not filled yet.
+    assert_eq!(story::instead(HOME_CLASS, WALLPAPER, 0), None);
+}
+
+#[test]
+fn settings_and_fitness_name_nobody() {
+    const SETTINGS_OBJECT: u32 = 0x4503_D726;
+    const FITNESS_OBJECT: u32 = 0x6037_7C13;
+    for (class, name, face) in [(SETTINGS_OBJECT, 0x38, 0x30), (FITNESS_OBJECT, 0x2C, 0x38)] {
+        assert!(matches!(
+            story::instead(class, name, 1),
+            Some(Instead::Label(_))
+        ));
+        assert!(matches!(
+            story::instead(class, face, 1),
+            Some(Instead::Picture(_))
+        ));
+        assert_eq!(story::instead(class, 0x28, 1), None);
     }
 }

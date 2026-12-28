@@ -10,6 +10,7 @@ use romevi_session::phone::{
 
 use super::*;
 
+mod empty;
 mod models;
 mod parts;
 
@@ -71,14 +72,14 @@ fn png(side: u32) -> Vec<u8> {
 }
 
 #[test]
-fn an_app_is_sent_once_and_contacts_stays_taken_by_default() {
+fn an_app_is_sent_once_and_the_stock_contacts_gives_way() {
     let mut registry = registry();
     let id = registry
         .add_app(true, PLAYER, "bank", rows(&["Balance", "Pay"]))
         .unwrap();
     let setup = sent(&mut registry).unwrap();
     assert_eq!(setup.apps[0].id, id);
-    assert_eq!(setup.taken, vec![phone::CONTACTS.to_owned()]);
+    assert!(setup.hidden.contains(&phone::CONTACTS.to_owned()));
     assert!(
         sent(&mut registry).is_none(),
         "nothing changed: nothing is sent"
@@ -316,7 +317,11 @@ fn the_settings_and_resources_set_the_stock_apps() {
     let Some((_, Order::Phone(setup))) = registry.take_out().pop() else {
         panic!()
     };
-    assert_eq!(setup.hidden, vec!["contacts".to_owned()]);
+    // Messages has no content: its empty look stands in for the stock app.
+    assert_eq!(
+        setup.hidden,
+        vec!["messages".to_owned(), "contacts".to_owned()]
+    );
     assert_eq!(setup.taken, Vec::<String>::new());
     assert_eq!(
         (setup.badges, setup.disabled),

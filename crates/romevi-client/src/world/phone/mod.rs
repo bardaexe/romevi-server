@@ -112,6 +112,7 @@ const PHONE_SYSTEM: &str = "phone";
 /// Once a frame on the game's thread. `online`: the player has a seat on the server.
 pub(crate) fn tick(game: &Game, online: bool, reading: Option<&Reading>) {
     let image = game.image();
+    romevi_game::phone::hide_story(online);
     romevi_game::phone::tick(image);
     let mut guard = STATE
         .lock()

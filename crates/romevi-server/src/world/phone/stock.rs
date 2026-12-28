@@ -8,12 +8,14 @@
 
 use std::collections::BTreeMap;
 
-use romevi_session::phone::{self, App, CONTACTS, GALLERY, Icon, MAX_APPS, Screen, Setup, Target};
+use romevi_session::phone::{
+    self, App, CONTACTS, GALLERY, Icon, MAX_APPS, Rows, Screen, Setup, Target,
+};
 
-use super::{INVALID, Phone, Refused, Registry, UNSUPPORTED};
+use super::{INVALID, Phone, Refused, Registry, UNSUPPORTED, empty};
 
-/// The switch of the stock Contacts app: on, its tile is taken (it opens nothing, or the
-/// server's contacts); off, it is hidden.
+/// The switch of the stock Contacts app: on, the server's contacts stand in its place
+/// (empty without any); off, it is hidden.
 pub(crate) const CONTACTS_SWITCH: &str = "phone_contacts";
 
 /// The switches of the other stock apps, and each one's word: off, the app is hidden.
@@ -153,19 +155,31 @@ impl Phone {
         self.fillers.remove(&part);
     }
 
-    fn part_app(&self, part: Part, id: u32) -> App {
+    /// The app part `part` shows as: its content, or the empty look without any.
+    pub(super) fn part_app(&self, part: Part, id: u32) -> App {
+        let list = |label: &str, rows: Rows| {
+            Screen::Settings(if self.active(part) {
+                rows
+            } else {
+                empty::rows(part, label)
+            })
+        };
         let (label, screen, badge) = match part {
             Part::Contacts => (
                 self.contacts.label(),
-                Screen::Settings(self.contacts.rows()),
+                list(&self.contacts.label(), self.contacts.rows()),
                 self.contacts.call.as_ref().is_some_and(|c| c.ringing),
             ),
             Part::Messages => (
                 self.messages.label(),
-                Screen::Settings(self.messages.rows()),
+                list(&self.messages.label(), self.messages.rows()),
                 self.messages.unread(),
             ),
-            Part::News => (self.news.label(), Screen::Settings(self.news.rows()), false),
+            Part::News => (
+                self.news.label(),
+                list(&self.news.label(), self.news.rows()),
+                false,
+            ),
             Part::Gallery => {
                 let filler = self.fillers.get(&part).cloned().unwrap_or_default();
                 let albums = self
@@ -209,10 +223,11 @@ impl Phone {
         }
         setup.apps.extend(self.resource_apps());
         setup.apps.truncate(MAX_APPS);
+        let empty = self.show_empty(&mut setup, defaults);
         for word in phone::STOCK_APPS {
             let replaced = Part::ALL
                 .into_iter()
-                .any(|p| p.stock() == word && self.active(p));
+                .any(|p| p.stock() == word && (self.active(p) || empty.contains(&p)));
             match self.mode(word, defaults) {
                 _ if replaced => setup.hidden.push(word.to_owned()),
                 Mode::Hidden => setup.hidden.push(word.to_owned()),

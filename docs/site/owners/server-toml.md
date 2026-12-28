@@ -723,7 +723,7 @@ take or hide one for one player with `player.Phone:SetApp`):
 
 | Key | What off does | Default | Console |
 | --- | --- | --- | --- |
-| [`phone.contacts = true\|false`](ref:setting/phone_contacts) | The stock Contacts app's tile is hidden. On, its tile opens nothing, or the contacts a resource gives the player: the stock Contacts app can end the game in free roam, so it is never shown as the game has it | `true` | `set phone_contacts` |
+| [`phone.contacts = true\|false`](ref:setting/phone_contacts) | The Contacts app's tile is hidden. On, it opens the contacts a resource gives the player, or says that there are none: the game's own Contacts holds the people of the story, so it is never shown as the game has it | `true` | `set phone_contacts` |
 | `phone.apps.messages = true\|false`, and `phone.apps.vehicles`, `phone.apps.taxi`, `phone.apps.camera`, `phone.apps.payments`, `phone.apps.fitness`, `phone.apps.gallery`, `phone.apps.photos`, [`phone.apps.news`](ref:setting/phone_app_news), `phone.apps.weather`, `phone.apps.realestate`, `phone.apps.video`, `phone.apps.settings` | That stock app's tile is hidden | on | live |
 
 ```toml

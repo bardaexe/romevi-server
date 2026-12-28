@@ -80,6 +80,7 @@ impl Registry {
     /// Player `id` came: their phone is empty.
     pub(crate) fn joined(&mut self, id: u64) {
         self.phones.entry(id).or_default();
+        self.name_empty(id);
     }
 
     /// Player `id` left: their phone is forgotten.

@@ -102,7 +102,12 @@ fn contacts_show_their_actions_and_report_ids() {
         ]
     );
     registry.clear_part(PLAYER, Part::Contacts).unwrap();
-    assert!(sent(&mut registry).unwrap().apps.is_empty());
+    let emptied = sent(&mut registry).unwrap();
+    let contacts = emptied.apps.iter().find(|a| a.id == app).unwrap();
+    let Screen::Settings(shown) = &contacts.screen else {
+        panic!()
+    };
+    assert_eq!(shown.rows[0], "No contacts yet");
 }
 
 #[test]
