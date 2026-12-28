@@ -206,7 +206,7 @@ pub(crate) struct Frame {
 fn encoded(ask: &Ask, frame: &Frame) {
     let (width, height, rgba) = scaled(frame, ask.width);
     let parts = png(width, height, &rgba)
-        .and_then(|png| photo::parts(ask.id, width, height, &png).ok_or("the photo is too large"));
+        .and_then(|png| photo::parts(ask, width, height, &png).ok_or("the photo is too large"));
     match parts {
         Ok(parts) => {
             tracing::info!(

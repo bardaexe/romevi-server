@@ -10,7 +10,7 @@ use super::Host;
 use romevi_session::{
     Order,
     permission::{Refusal, SCREENSHOTS},
-    photo::{Assembly, Camera, Failed, MAX_WHY, Part},
+    photo::{Ask, Assembly, Camera, Failed, MAX_WHY, NOT_PLACED, Part},
 };
 
 /// The most photos waited on per player; past it, the oldest one asked for goes (it fails when
@@ -21,8 +21,9 @@ impl Host {
     /// A script's photo `id` of `player`'s game, at most `width` wide, from `camera` when there is
     /// one: ordered from the game.
     pub(super) fn photo(&mut self, player: u64, id: u64, width: u32, camera: Option<Camera>) {
-        let order = Order::Photo(romevi_session::photo::Ask { id, width, camera });
-        if !self.enqueue(player, order) {
+        let ask = Ask { id, width, camera };
+        let assembly = Assembly::new(&ask);
+        if !self.enqueue(player, Order::Photo(ask)) {
             self.runtime.photo_result(
                 player,
                 id,
@@ -34,7 +35,7 @@ impl Host {
         if waiting.len() >= MOST_PER_PLAYER {
             waiting.remove(0);
         }
-        waiting.push(Assembly::new(id));
+        waiting.push(assembly);
     }
 
     /// A part of a photo from `source`'s game.
@@ -52,6 +53,7 @@ impl Host {
                 height: photo.height,
                 png: photo.png,
             }),
+            Err(why) if why == NOT_PLACED => Err(refusal(NOT_PLACED)),
             Err(why) => Err(format!("the player's game sent a broken photo ({why})")),
         };
         waiting.remove(at);
@@ -118,8 +120,8 @@ mod tests {
             width: 320,
             camera: None,
         };
+        let parts = photo::parts(&asked, 320, 180, &png()).unwrap();
         assert!(host.queues[&1].contains(&Order::Photo(asked)));
-        let parts = photo::parts(40, 320, 180, &png()).unwrap();
         // Another player's game, or a photo nobody asked for, is not taken.
         host.photo_part(2, &parts[0]);
         let mut other = parts[0].clone();

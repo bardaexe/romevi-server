@@ -10,7 +10,7 @@
 //! [`PART`] bytes each and [`MAX_PHOTO`] in all), or says why it could not ([`Failed`],
 //! `photo.failed`). The server puts the parts together ([`Assembly`]), checking each as it comes.
 //!
-//! Since protocol 43 a photo may be taken from a place ([`Camera`]): the game shows a script
+//! A photo may be taken from a place ([`Camera`]): the game shows a script
 //! camera there for a few frames, takes the photo, and goes back to the player's own view, which
 //! the player keeps seeing all along.
 
@@ -39,11 +39,13 @@ pub const MIN_FIELD_OF_VIEW: f32 = 5.0;
 pub const MAX_FIELD_OF_VIEW: f32 = 120.0;
 /// The field of view of a photo's camera when the script names none, in degrees.
 pub const DEFAULT_FIELD_OF_VIEW: f32 = 50.0;
+/// Why a photo from the player's own view is not taken for one from a [`Camera`].
+pub const NOT_PLACED: &str = "this version of the game cannot take a photo from a place";
 /// What every PNG file starts with.
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n'];
 
 /// The order `photo`: take photo `id`, at most `width` pixels wide, of the player's own view or,
-/// with a `camera`, from that place (protocol 43).
+/// with a `camera`, from that place.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ask {
     pub id: u64,
@@ -93,8 +95,9 @@ pub fn field_of_view_of(asked: Option<f32>) -> f32 {
         .clamp(MIN_FIELD_OF_VIEW, MAX_FIELD_OF_VIEW)
 }
 
-/// One part of photo `id`: number `index` of `count`, the photo's size, and its PNG bytes as
-/// base64.
+/// One part of photo `id`: number `index` of `count`, the photo's size, its PNG bytes as base64,
+/// and whether it was taken from the asked [`Camera`] (an older game leaves this out: it knows no
+/// camera and sends the player's own view).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Part {
     pub id: u64,
@@ -103,6 +106,8 @@ pub struct Part {
     pub width: u32,
     pub height: u32,
     pub png: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub placed: bool,
 }
 
 /// The game could not take photo `id`, and why.
@@ -126,9 +131,9 @@ pub fn width_of(asked: Option<u32>) -> u32 {
     asked.unwrap_or(DEFAULT_WIDTH).clamp(MIN_WIDTH, MAX_WIDTH)
 }
 
-/// The parts that carry `png`, a photo of `width` by `height`; none when it is larger than
-/// [`MAX_PHOTO`].
-pub fn parts(id: u64, width: u32, height: u32, png: &[u8]) -> Option<Vec<Part>> {
+/// The parts that carry `png`, the photo `ask` asked for, `width` by `height`; none when it is
+/// larger than [`MAX_PHOTO`].
+pub fn parts(ask: &Ask, width: u32, height: u32, png: &[u8]) -> Option<Vec<Part>> {
     if png.is_empty() || png.len() > MAX_PHOTO {
         return None;
     }
@@ -137,12 +142,13 @@ pub fn parts(id: u64, width: u32, height: u32, png: &[u8]) -> Option<Vec<Part>> 
         .chunks(PART)
         .enumerate()
         .map(|(index, chunk)| Part {
-            id,
+            id: ask.id,
             index: index as u32,
             count,
             width,
             height,
             png: STANDARD.encode(chunk),
+            placed: ask.camera.is_some(),
         })
         .collect();
     Some(parts)
@@ -152,16 +158,19 @@ pub fn parts(id: u64, width: u32, height: u32, png: &[u8]) -> Option<Vec<Part>> 
 #[derive(Debug, Default)]
 pub struct Assembly {
     id: u64,
+    /// The photo was asked for from a [`Camera`].
+    placed: bool,
     count: u32,
     size: (u32, u32),
     png: Vec<u8>,
 }
 
 impl Assembly {
-    /// For photo `id`, which the server asked for.
-    pub fn new(id: u64) -> Self {
+    /// For the photo `ask` the server asked for.
+    pub fn new(ask: &Ask) -> Self {
         Self {
-            id,
+            id: ask.id,
+            placed: ask.camera.is_some(),
             ..Self::default()
         }
     }
@@ -185,6 +194,9 @@ impl Assembly {
             || part.height == 0
         {
             return Err("the photo's parts do not follow each other".to_owned());
+        }
+        if self.placed && !part.placed {
+            return Err(NOT_PLACED.to_owned());
         }
         let bytes = STANDARD
             .decode(&part.png)
@@ -212,6 +224,14 @@ impl Assembly {
 mod tests {
     use super::*;
 
+    fn own_view(id: u64) -> Ask {
+        Ask {
+            id,
+            width: 640,
+            camera: None,
+        }
+    }
+
     fn png(length: usize) -> Vec<u8> {
         let mut bytes = PNG_SIGNATURE.to_vec();
         bytes.resize(length, 7);
@@ -221,34 +241,67 @@ mod tests {
     #[test]
     fn a_photo_goes_in_parts_and_comes_back_whole() {
         let photo = png(PART * 2 + 10);
-        let parts = parts(9, 640, 360, &photo).unwrap();
+        let parts = parts(&own_view(9), 640, 360, &photo).unwrap();
         assert_eq!(parts.len(), 3);
-        let mut assembly = Assembly::new(9);
+        let mut assembly = Assembly::new(&own_view(9));
         assert_eq!(assembly.add(&parts[0]), Ok(None));
         assert_eq!(assembly.add(&parts[1]), Ok(None));
         let whole = assembly.add(&parts[2]).unwrap().unwrap();
         assert_eq!((whole.id, whole.width, whole.height), (9, 640, 360));
         assert_eq!(whole.png, photo);
         // Too large to send at all.
-        assert!(super::parts(1, 640, 360, &png(MAX_PHOTO + 1)).is_none());
+        assert!(super::parts(&own_view(1), 640, 360, &png(MAX_PHOTO + 1)).is_none());
     }
 
     #[test]
     fn parts_out_of_turn_of_another_photo_or_not_a_png_are_refused() {
         let photo = png(PART + 1);
-        let parts = parts(4, 640, 360, &photo).unwrap();
-        assert!(Assembly::new(5).add(&parts[0]).is_err(), "another photo");
-        assert!(Assembly::new(4).add(&parts[1]).is_err(), "the second first");
-        let mut assembly = Assembly::new(4);
+        let parts = parts(&own_view(4), 640, 360, &photo).unwrap();
+        assert!(
+            Assembly::new(&own_view(5)).add(&parts[0]).is_err(),
+            "another photo"
+        );
+        assert!(
+            Assembly::new(&own_view(4)).add(&parts[1]).is_err(),
+            "the second first"
+        );
+        let mut assembly = Assembly::new(&own_view(4));
         assembly.add(&parts[0]).unwrap();
         let mut resized = parts[1].clone();
         resized.height = 100;
         assert!(assembly.add(&resized).is_err(), "another size");
-        let text = super::parts(4, 640, 360, b"not a png").unwrap();
-        assert!(Assembly::new(4).add(&text[0]).unwrap_err().contains("PNG"));
+        let text = super::parts(&own_view(4), 640, 360, b"not a png").unwrap();
+        assert!(
+            Assembly::new(&own_view(4))
+                .add(&text[0])
+                .unwrap_err()
+                .contains("PNG")
+        );
         let mut many = parts[0].clone();
         many.count = MAX_PARTS + 1;
-        assert!(Assembly::new(4).add(&many).is_err());
+        assert!(Assembly::new(&own_view(4)).add(&many).is_err());
+    }
+
+    #[test]
+    fn a_photo_of_the_players_view_is_not_taken_for_one_from_a_place() {
+        let from_a_place = Ask {
+            camera: Some(Camera {
+                from: [1.0, 2.0, 40.0],
+                look_at: [1.0, 2.0, 0.0],
+                field_of_view: 60.0,
+            }),
+            ..own_view(6)
+        };
+        let placed = parts(&from_a_place, 640, 360, &png(10)).unwrap();
+        assert!(Assembly::new(&from_a_place).add(&placed[0]).is_ok());
+        // What an older game sends: it knows no camera.
+        let old = serde_json::to_string(&parts(&own_view(6), 640, 360, &png(10)).unwrap()[0]);
+        let old: Part = serde_json::from_str(&old.unwrap()).unwrap();
+        assert!(!old.placed);
+        assert_eq!(
+            Assembly::new(&from_a_place).add(&old),
+            Err(NOT_PLACED.to_owned())
+        );
     }
 
     #[test]

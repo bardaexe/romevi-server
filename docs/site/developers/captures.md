@@ -42,6 +42,7 @@ not sent yet is dropped. The promise then rejects with one of these:
 | `the player did not allow screenshots` | They said no, or took their yes back |
 | `the player was not asked about screenshots before joining; they are asked at their next join` | Your resource started, or came to name `screenshots`, after they joined |
 | `the player has no launcher to be asked about screenshots` | There is none (a bot), or it does not answer |
+| `the player's game could not take the photo: this version of the game cannot take a photo from a place` | You asked for [a place](#a-screenshot-from-a-place) and their ROME VI is older than that. They update it |
 | `the player's game could not take the photo: the player's game runs in a safe start, without ROME VI's drawing` | Their last starts failed, so this one leaves out what draws over the game. Once it reached the world, their next start is a normal one |
 
 A resource whose manifest does not name `screenshots` gets an error at the call.

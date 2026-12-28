@@ -60,7 +60,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             velocity: [5.0, 0.0, 0.0],
             engine: 900.0,
             body: 750.0,
-            // A siren with its lights on and its sound off (protocol 43).
+            // A siren with its lights on and its sound off.
             flags: entity::status::ENGINE
                 | entity::status::LIGHTS
                 | entity::status::SIREN
@@ -299,6 +299,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             width: 640,
             height: 360,
             png: "iVBORw0KGgo=".into(),
+            placed: false,
         }),
         ToServer::PhotoFailed(romevi_session::photo::Failed {
             id: 8,
