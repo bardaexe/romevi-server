@@ -9,8 +9,9 @@
 -- `phoneparts.lua`.
 --
 -- An app is its resource's: `mine[id]` the PhoneApp of this resource, its private state
--- { id, player, spec } where spec is what the server is given ({ label, icon, badge, rows,
--- gallery }).
+-- { id, key, player, spec } where spec is what the server is given ({ label, icon, badge, number,
+-- order, rows, gallery, page, list }). What an app holds and shows of its own is
+-- `phoneentries.lua`.
 local api, P = ...
 local type, ipairs, pairs, tostring, mathtype, tointeger = type, ipairs, pairs, tostring, math.type,
     math.tointeger
@@ -28,8 +29,11 @@ for _, word in ipairs(STOCK) do IS_STOCK[word] = true end
 local MODES = { shown = true, taken = true, hidden = true }
 local MAX_LABEL, MAX_TEXT, MIN_ROWS, MAX_ROWS, MAX_LIST = 32, 120, 2, 3, 11
 local MAX_ALBUMS, MAX_PHOTOS, MAX_PICTURE_NAME = 3, 19, 64
+local MAX_KEY, MAX_NOTE, MAX_TABS, MAX_PATH = 64, 32, 5, 256
+local MAX_ORDER, MAX_NUMBER, MAX_OWNER = 1000, 999, 40
 
 local mine = {}                                     -- id -> PhoneApp, this resource's
+api.PhoneApps = mine
 local phones = setmetatable({}, { __mode = 'k' })    -- Player -> PlayerPhone
 
 local function phone(where)
@@ -137,30 +141,139 @@ PlayerPhone:Method('GetOpenApp', function(self)
     return open
 end)
 
-local ICON_HINT = 'a stock app (camera, news...) or a picture set with phone:SetPicture'
+local ICON_HINT = 'a stock app (camera, news...), a picture set with phone:SetPicture or a PNG file of the resource'
 
-local function icon(where, value)
-    if value == nil then return nil end
-    if type(value) ~= 'string' then api.Fail('%s: icon must be %s', where, ICON_HINT) end
-    if IS_STOCK[value] then return value end
-    return pictureName(where, 'icon', value)
+-- A picture by its name, or a PNG file of the resource: the file is given to the player's phone
+-- under a name made of its path. The name, or nil and why.
+local function picture(where, what, value, playerId)
+    if type(value) ~= 'string' then api.Fail('%s: %s must be %s', where, what, ICON_HINT) end
+    if not value:find('/', 1, true) and not value:lower():find('%.png$') then
+        return pictureName(where, what, value)
+    end
+    text(where, what, value, MAX_PATH, true)
+    local png = P.loadFile(value)
+    if not png then api.Fail("%s: %s: the resource has no file '%s'", where, what, value) end
+    local name = ('file.' .. value:gsub('[^%w_%-%.]', '_')):sub(-MAX_PICTURE_NAME)
+    local ok, why = phone(where).picture(playerId, name, png)
+    if not ok then return nil, why end
+    return name
 end
+api.PhonePicture = picture
+
+local function icon(where, value, playerId)
+    if value == nil or IS_STOCK[value] then return value end
+    return picture(where, 'icon', value, playerId)
+end
+
+-- A badge: true or false for the dot, a whole number for the dot and the number.
+local function badge(where, spec, value)
+    if mathtype(value) == 'integer' then
+        if value < 0 or value > MAX_NUMBER then
+            api.Fail('%s: badge must be 0 to %d, not %d', where, MAX_NUMBER, value)
+        end
+        spec.badge, spec.number = value > 0, value
+        return
+    end
+    if value ~= nil and type(value) ~= 'boolean' then
+        api.Fail('%s: badge must be true, false or a whole number, not %s', where, api.ClassOf(value) or type(value))
+    end
+    spec.badge, spec.number = value == true, 0
+end
+
+local function order(where, value)
+    if value == nil then return 0 end
+    if mathtype(value) ~= 'integer' or value < -MAX_ORDER or value > MAX_ORDER then
+        api.Fail('%s: order must be a whole number from %d to %d', where, -MAX_ORDER, MAX_ORDER)
+    end
+    return value
+end
+
+-- What makes an app a list of its own: true, or { title, tabs, input = { hint, button }, empty }.
+local function listOf(where, value)
+    if value == nil or value == false then return nil end
+    if value == true then value = {} end
+    if type(value) ~= 'table' then api.Fail('%s: list must be true or a table', where) end
+    only('A list', value, { title = true, tabs = true, input = true, empty = true })
+    local input = value.input
+    if input ~= nil then
+        if type(input) ~= 'table' then api.Fail('%s: list.input must be a table', where) end
+        only('A list input', input, { hint = true, button = true })
+        input = {
+            hint = text(where, 'list.input.hint', input.hint, MAX_NOTE, false) or 'Write here',
+            button = text(where, 'list.input.button', input.button, MAX_NOTE, false) or 'Send',
+        }
+    end
+    return {
+        title = text(where, 'list.title', value.title, MAX_TEXT, false) or '',
+        tabs = value.tabs and texts(where, 'list.tabs', value.tabs, 0, MAX_TABS, MAX_NOTE) or {},
+        input = input,
+        empty = text(where, 'list.empty', value.empty, MAX_TEXT, false) or '',
+    }
+end
+
+local function flag(where, options, name)
+    return api.Arg(where, 1, options[name], 'boolean?', name) or false
+end
+
+-- What makes an app a page of the resource (one of its `dui_pages`).
+local function pageOf(where, options)
+    if options.page == nil then
+        for _, name in ipairs({ 'sideways', 'keyboard', 'cursor' }) do
+            if options[name] ~= nil then api.Fail('%s: %s is for an app with a page', where, name) end
+        end
+        return nil
+    end
+    return {
+        page = text(where, 'page', options.page, MAX_PATH, true),
+        sideways = flag(where, options, 'sideways'),
+        keyboard = flag(where, options, 'keyboard') or flag(where, options, 'cursor'),
+        cursor = flag(where, options, 'cursor'),
+    }
+end
+
+local function byKey(playerId, key)
+    for _, app in pairs(mine) do
+        local state = api.Data(app)
+        if state.player == playerId and state.key == key then return app end
+    end
+    return nil
+end
+
+local APP_OPTIONS = {
+    id = true, label = true, icon = true, badge = true, order = true, page = true, sideways = true,
+    keyboard = true, cursor = true, list = true,
+}
 
 PlayerPhone:Method('AddApp', function(self, options)
     local where = 'phone:AddApp'
     options = api.Arg(where, 1, options, 'table', 'options')
-    only('An app option', options, { label = true, icon = true, badge = true })
+    only('An app option', options, APP_OPTIONS)
+    local playerId = id(self)
+    local key = text(where, 'id', options.id, MAX_KEY, options.id ~= nil)
+    if key and byKey(playerId, key) then return nil, 'exists' end
     local spec = {
         label = text(where, 'label', options.label, MAX_LABEL, true),
-        icon = icon(where, options.icon),
-        badge = api.Arg(where, 1, options.badge, 'boolean?', 'badge') or false,
+        order = order(where, options.order),
+        page = pageOf(where, options),
+        list = listOf(where, options.list),
     }
-    local appId, why = phone(where).addApp(id(self), spec)
+    if spec.page and spec.list then api.Fail('%s: an app has a page or a list, not both', where) end
+    badge(where, spec, options.badge)
+    if options.icon ~= nil then
+        local name, why = icon(where, options.icon, playerId)
+        if not name then return nil, why end
+        spec.icon = name
+    end
+    local appId, why = phone(where).addApp(playerId, spec)
     if not appId then return nil, why end
     appId = tointeger(appId)
-    local app = PhoneApp:New({ id = appId, player = id(self), spec = spec })
+    local app = PhoneApp:New({ id = appId, key = key, player = playerId, spec = spec, entries = {} })
     mine[appId] = app
     return app
+end)
+
+PlayerPhone:Method('FindApp', function(self, key)
+    return byKey(id(self), api.Arg('phone:FindApp', 1, key, 'string', 'id'))
 end)
 
 PlayerPhone:Method('GetApps', function(self)
@@ -169,6 +282,23 @@ PlayerPhone:Method('GetApps', function(self)
         list[#list + 1] = mine[tointeger(appId)]
     end
     return list
+end)
+
+-- Whose phone it is, in the game's own apps: a name, and a picture as an icon's; nil gives back
+-- the player's name and the portrait of their look.
+PlayerPhone:Method('SetOwner', function(self, owner)
+    local where = 'phone:SetOwner'
+    if owner == nil then return done(phone(where).owner(id(self), nil)) end
+    owner = api.Arg(where, 1, owner, 'table', 'owner')
+    only('An owner', owner, { name = true, picture = true })
+    local name = text(where, 'name', owner.name, MAX_OWNER, owner.name ~= nil)
+    local shown, why
+    if owner.picture ~= nil then
+        shown, why = picture(where, 'picture', owner.picture, id(self))
+        if not shown then return false, why end
+    end
+    if not name and not shown then api.Fail('%s: an owner has a name, a picture or both', where) end
+    return done(phone(where).owner(id(self), { name = name, picture = shown }))
 end)
 
 PlayerPhone:Method('SetPicture', function(self, name, png)
@@ -227,6 +357,7 @@ PlayerPhone:ToString(function(self) return 'PlayerPhone ' .. id(self) end)
 -- PhoneApp ----------------------------------------------------------------------------------
 
 PhoneApp:Property('Id', function(self) return api.Data(self).id end)
+PhoneApp:Property('Key', function(self) return api.Data(self).key end)
 PhoneApp:Property('Player', function(self) return api.Player(api.Data(self).player) end)
 
 -- Send the app's description again; false and why when the server refuses it.
@@ -244,19 +375,51 @@ end)
 
 PhoneApp:Method('SetIcon', function(self, value)
     local where = 'app:SetIcon'
-    api.Data(self).spec.icon = icon(where, value)
+    local state = api.Data(self)
+    local name, why
+    if value ~= nil then
+        name, why = icon(where, value, state.player)
+        if not name then return false, why end
+    end
+    state.spec.icon = name
     return send(self, where)
 end)
 
-PhoneApp:Method('SetBadge', function(self, on)
+PhoneApp:Method('SetBadge', function(self, value)
     local where = 'app:SetBadge'
-    api.Data(self).spec.badge = api.Arg(where, 1, on, 'boolean', 'on')
+    if value == nil then api.Arg(where, 1, value, 'boolean', 'badge') end
+    badge(where, api.Data(self).spec, value)
     return send(self, where)
 end)
+
+PhoneApp:Method('SetOrder', function(self, value)
+    local where = 'app:SetOrder'
+    api.Data(self).spec.order = order(where, api.Arg(where, 1, value, 'integer', 'order'))
+    return send(self, where)
+end)
+
+-- The list's title, tabs, input and words without an entry, anew.
+PhoneApp:Method('SetList', function(self, options)
+    local where = 'app:SetList'
+    local spec = api.Data(self).spec
+    if not spec.list then api.Fail("%s: only an app made with `list` has one", where) end
+    spec.list = listOf(where, api.Arg(where, 1, options, 'table', 'options'))
+    return send(self, where)
+end)
+
+-- A borrowed screen is for an app without a screen of its own.
+local function borrows(self, where)
+    local spec = api.Data(self).spec
+    if spec.page or spec.list then
+        api.Fail('%s: this app shows its own %s', where, spec.page and 'page' or 'list')
+    end
+    return spec
+end
 
 PhoneApp:Method('ShowRows', function(self, screen)
     local where = 'app:ShowRows'
     screen = api.Arg(where, 1, screen, 'table', 'screen')
+    borrows(self, where)
     only('A rows screen', screen, { title = true, subtitle = true, rows = true, section = true, list = true })
     local spec = api.Data(self).spec
     spec.rows = {
@@ -272,6 +435,7 @@ end)
 
 PhoneApp:Method('ShowGallery', function(self, albums)
     local where = 'app:ShowGallery'
+    borrows(self, where)
     albums = api.Arg(where, 1, albums, 'table', 'albums')
     if #albums < 1 or #albums > MAX_ALBUMS then
         api.Fail('%s: a gallery has 1 to %d albums, not %d', where, MAX_ALBUMS, #albums)
@@ -294,7 +458,7 @@ PhoneApp:Method('ShowGallery', function(self, albums)
 end)
 
 PhoneApp:Method('ShowNothing', function(self)
-    local spec = api.Data(self).spec
+    local spec = borrows(self, 'app:ShowNothing')
     spec.rows, spec.gallery = nil, nil
     return send(self, 'app:ShowNothing')
 end)
@@ -303,6 +467,7 @@ PhoneApp:Method('Remove', function(self)
     local state = api.Data(self)
     if mine[state.id] ~= self then return false end
     mine[state.id] = nil
+    if api.PhoneForget then api.PhoneForget(self) end
     return phone('app:Remove').removeApp(state.id)
 end)
 

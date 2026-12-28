@@ -17,6 +17,7 @@
 //! ([`Target`]): a stock app by ROME VI's word for it ([`STOCK_APPS`]), an app of a resource by
 //! the id the server gave it. The game's hashes for the stock apps stay in the game.
 
+pub mod apps;
 mod reports;
 mod setup;
 #[cfg(test)]

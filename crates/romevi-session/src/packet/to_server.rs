@@ -319,6 +319,13 @@ pub enum ToServer {
     /// What the player did in their phone ([`crate::phone::Event`]).
     #[serde(rename = "phone.event")]
     PhoneEvent(crate::phone::Event),
+    /// This game knows the apps the server announced ([`crate::phone::apps::ANNOUNCED`]): sent
+    /// once a session, `shows` when it can show them.
+    #[serde(rename = "phone.apps.support")]
+    PhoneAppsSupport { shows: bool },
+    /// What the player did in a list app ([`crate::phone::apps::Done`]).
+    #[serde(rename = "phone.act")]
+    PhoneAct(crate::phone::apps::Done),
     /// The game made the look of this token (the orders `look` and `lookPreview`): `made` when
     /// the person stands drawn, with the pieces the game refused (`missing`, at most
     /// [`crate::MAX_LOOK_PIECES`]); not made when it could not make the person at all.

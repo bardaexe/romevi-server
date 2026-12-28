@@ -285,7 +285,13 @@ impl Contacts {
         }
     }
 
-    fn call_row(&mut self, player: u64, call: &Call, row: u32, list: bool) -> Vec<Fired> {
+    pub(super) fn call_row(
+        &mut self,
+        player: u64,
+        call: &Call,
+        row: u32,
+        list: bool,
+    ) -> Vec<Fired> {
         if list {
             return Vec::new();
         }

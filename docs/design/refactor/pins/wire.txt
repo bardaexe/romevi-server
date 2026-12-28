@@ -25,6 +25,10 @@ packet.to_client.ui_pause_close	{"t":"ui.pause.close","page":4}
 packet.to_client.ui_switcher	{"t":"ui.switcher","entries":[{"key":3,"name":"Maya","line":"Level 12","look":{"model":4660,"pieces":[5,6]},"picture":"a1b2","locked":"In prison","current":true}]}
 packet.to_client.ui_switcher_show	{"t":"ui.switcher.show","open":true}
 packet.to_client.ui_switcher_picture	{"t":"ui.switcher.picture","name":"a1b2","png":"iVBORw=="}
+packet.to_client.phone_apps	{"t":"phone.apps","apps":[{"app":4,"content":"list"},{"app":5,"content":{"page":{"resource":"bank","page":"phone/index.html","sideways":true,"cursor":true}}}]}
+packet.to_client.phone_view	{"t":"phone.view","app":4,"serial":9,"title":"Garage","back":true,"tabs":["Mine","Shared"],"tab":1,"rows":[{"key":12,"label":"Sedan","text":"In the garage","note":"12:30","picture":{"file":{"resource":"garage","path":"phone/car.png"}},"button":"Bring","dot":true,"disabled":true}],"input":{"hint":"Search","button":"Go"},"empty":"No cars"}
+packet.to_client.phone_app	{"t":"phone.app","tell":{"message":{"app":5,"data":{"balance":12}}}}
+packet.to_client.phone_owner	{"t":"phone.owner","name":"Maya","picture":"bank.maya"}
 packet.to_client.order.world	{"t":"order","order":"world","schema":2,"id":"0123456789abcdef0123456789abcdef","seconds":43200,"weather":669657108,"revision":7,"crowd":1.0,"traffic":0.5,"telemetry":true,"bucket":2,"frozen":true,"blend":{"from":916995460,"elapsed_ms":12000,"duration_ms":30000},"speed":60.0,"fuel_use":0.5}
 packet.to_client.order.features	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"voice":true}
 packet.to_client.order.spawn	{"t":"order","order":"spawn","x":1.25,"y":-2.5,"z":30.0,"heading":0.5,"token":"abababababababababababababababab"}
@@ -146,6 +150,8 @@ packet.to_server.spawned	{"t":"spawned","token":"abababababababababababababababa
 packet.to_server.phone_support	{"t":"phone.support","apps":true,"pictures":false}
 packet.to_server.phone_state	{"t":"phone.state","state":9}
 packet.to_server.phone_event	{"t":"phone.event","kind":"selected","app":{"app":2},"row":4,"album":1}
+packet.to_server.phone_apps_support	{"t":"phone.apps.support","shows":true}
+packet.to_server.phone_act	{"t":"phone.act","app":4,"serial":9,"act":{"row":12}}
 packet.to_server.look_made	{"t":"look.made","token":7,"made":true,"missing":[2522272380],"heightless":true}
 packet.to_server.assets_state	{"t":"assets.state","state":"downloading","bytes":1048576,"total":4194304}
 packet.to_server.sit	{"t":"player.sit","sit":{"at":[1.5,-2.0,30.25],"heading":270.0}}

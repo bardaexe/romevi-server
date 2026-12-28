@@ -23,7 +23,7 @@ impl Registry {
     ) -> Result<(), Refused> {
         let fresh = self.fresh_id();
         let phone = self.phone(player)?;
-        if !phone.active(part) && phone.apps.len() + phone.parts_shown() >= MAX_APPS {
+        if !phone.active(part) && !phone.listed(part.stock()) && phone.places_taken() >= MAX_APPS {
             return Err(super::LIMIT);
         }
         fill(phone)?;

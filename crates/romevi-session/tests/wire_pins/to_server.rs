@@ -259,6 +259,12 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             list: false,
             album: Some(1),
         }),
+        ToServer::PhoneAppsSupport { shows: true },
+        ToServer::PhoneAct(romevi_session::phone::apps::Done {
+            app: 4,
+            serial: 9,
+            act: romevi_session::phone::apps::Act::Row(12),
+        }),
         ToServer::LookMade {
             token: 7,
             made: true,

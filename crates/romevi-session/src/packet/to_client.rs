@@ -161,6 +161,21 @@ pub enum ToClient {
     /// A picture an entry shows instead of a portrait, once a connection, before the entry.
     #[serde(rename = "ui.switcher.picture")]
     UiSwitcherPicture(crate::phone::Picture),
+    /// The apps of the phone that show a page or a list of their own, whole, each time one
+    /// changes ([`crate::phone::apps`], like the next three only to a game that answered).
+    #[serde(rename = "phone.apps")]
+    PhoneApps {
+        apps: Vec<crate::phone::apps::Shown>,
+    },
+    /// What the open list app shows now.
+    #[serde(rename = "phone.view")]
+    PhoneView(crate::phone::apps::View),
+    /// An app is opened, closed, given the keyboard, or told something.
+    #[serde(rename = "phone.app")]
+    PhoneApp { tell: crate::phone::apps::Tell },
+    /// Whose phone it is.
+    #[serde(rename = "phone.owner")]
+    PhoneOwner(crate::phone::apps::Owner),
     /// The anti-cheat's words for the player's PC, which the server and the framework pass on
     /// unread ([`crate::guard`], protocol 39).
     #[serde(rename = "guard.ask")]

@@ -137,6 +137,13 @@ impl Phone {
         Part::ALL.into_iter().filter(|p| self.active(*p)).count()
     }
 
+    /// Whether a part with content shows in place of stock app `word`.
+    pub(super) fn shows_part_of(&self, word: &str) -> bool {
+        Part::ALL
+            .into_iter()
+            .any(|part| part.stock() == word && self.active(part))
+    }
+
     /// The part whose app has id `id`.
     pub(super) fn part_of(&self, id: u32) -> Option<Part> {
         self.part_ids
@@ -217,17 +224,20 @@ impl Phone {
     pub(super) fn setup(&self, defaults: &Defaults) -> Setup {
         let mut setup = Setup::default();
         for part in Part::ALL {
-            if let (true, Some(id)) = (self.active(part), self.part_ids.get(&part)) {
+            let shows = self.active(part) && !self.listed(part.stock());
+            if let (true, Some(id)) = (shows, self.part_ids.get(&part)) {
                 setup.apps.push(self.part_app(part, *id));
             }
         }
+        setup.apps.extend(self.stock_lists());
         setup.apps.extend(self.resource_apps());
         setup.apps.truncate(MAX_APPS);
         let empty = self.show_empty(&mut setup, defaults);
         for word in phone::STOCK_APPS {
-            let replaced = Part::ALL
-                .into_iter()
-                .any(|p| p.stock() == word && (self.active(p) || empty.contains(&p)));
+            let replaced = self.listed(word)
+                || Part::ALL
+                    .into_iter()
+                    .any(|p| p.stock() == word && (self.active(p) || empty.contains(&p)));
             match self.mode(word, defaults) {
                 _ if replaced => setup.hidden.push(word.to_owned()),
                 Mode::Hidden => setup.hidden.push(word.to_owned()),
@@ -295,6 +305,10 @@ impl Registry {
     pub(crate) fn open_word(&self, player: u64) -> Option<Result<u32, String>> {
         let phone = self.phones.get(&player)?;
         match phone.open.clone()? {
+            Target::App(id) if let Some(app) = phone.list_app(id) => Some(match app {
+                Target::Stock(word) => Err(word),
+                Target::App(id) => Ok(id),
+            }),
             Target::App(id) => Some(match phone.part_of(id) {
                 Some(part) => Err(part.stock().to_owned()),
                 None => Ok(id),

@@ -6,6 +6,7 @@
 //! expects: a value, or `nil` (or `false`) and a word (`gone`, `off`, `unsupported`, `limit`,
 //! `invalid`, `not-png`, `too-large`).
 
+mod entries;
 mod parts;
 
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
@@ -121,6 +122,8 @@ pub(in crate::resources) fn install(
         parts::primitives(lua, &table, &context)?;
         parts::message_primitives(lua, &table, &context)?;
         parts::news_primitives(lua, &table, &context)?;
+        entries::primitives(lua, &table, &context)?;
+        entries::app_primitives(lua, &table, &context)?;
         p.set("phone", table)
     });
 }

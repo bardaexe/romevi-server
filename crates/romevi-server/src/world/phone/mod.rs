@@ -19,27 +19,40 @@
 //! Here: the settings and the words of refusal; `registry`: each phone and what resources ask
 //! of it; `models`: the phone each player takes out; `reports`: what the games report; `stock`:
 //! the stock apps; `filling`, `parts`, `stories`: the parts the server fills in place of stock
-//! apps.
+//! apps; `entries`: what resources add to apps one by one; `views` and `acts`: the lists that show
+//! them and what the player does there (`entry_hooks`: what resources hear, `former`: the parts'
+//! content in the same list, `old_look`: for a game that cannot show it); `showing`: what each game
+//! is told of the apps with a page or a list of their own, and whose phone it is.
 
+mod acts;
 mod empty;
+mod entries;
+mod entry_hooks;
 mod filling;
+mod former;
 mod models;
+mod old_look;
 mod part_hooks;
 mod parts;
 pub(crate) mod pictures;
 mod registry;
 mod reports;
+mod showing;
 mod stock;
 mod stories;
 #[cfg(test)]
 mod tests;
+mod views;
 
 use crate::config::{Place, Setting, Takes, Value, place};
+pub(crate) use entries::{ENTRY_APPS, EntrySpec, Line};
+pub(crate) use entry_hooks::EntryFired;
 pub(crate) use part_hooks::PartFired;
 pub(crate) use parts::Contact;
 pub(crate) use registry::{AppSpec, Registry};
 use registry::{Phone, app_of, picture};
 pub(crate) use reports::Fired;
+pub(crate) use showing::{ListSpec, OwnerSpec, PageSpec};
 pub(crate) use stock::{Defaults, Mode, Part, StockChange};
 pub(crate) use stories::{Article, GalleryAlbum, Message, Thread};
 

@@ -41,7 +41,7 @@ impl Phone {
             Part::Contacts => defaults.contacts == Mode::Hidden,
             _ => defaults.apps.contains_key(word),
         };
-        !self.active(part) && !hidden && !self.modes.contains_key(word)
+        !self.active(part) && !self.listed(word) && !hidden && !self.modes.contains_key(word)
     }
 
     /// The empty parts into `setup`, after the apps in it, as far as there is room: which.
