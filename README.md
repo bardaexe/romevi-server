@@ -7,6 +7,19 @@ resource databases (in `db/`), apart from the players' single-player saves.
 It needs a license key from the ROME VI portal to start (a development server on the
 owner's own PC, `set development_mode on`, runs without one, for testing with bots).
 
+## For players: ROME VI as a mod
+
+Do you already play GTA VI on your PC through a game runtime such as VODKA? Then ROME VI is a mod
+for it: one file, `romevi.dll`, that goes into the runtime's `mods` folder. It downloads the rest
+of ROME VI and updates itself. Only VODKA has been fully played so far; VIctory Bogdy,
+larp-more-better and LarpCity are supported, but not fully tried in the game. In the game, press
+**Home** to sign in and pick a server. You need a ROME VI account (18 or older).
+
+- Download: <https://portal.romevi.net/downloads>
+- How to install, update and remove it: <https://docs.romevi.net/players/other-launchers>
+
+## About the server
+
 Who may play online is decided by ROME VI accounts together with a live launcher session. Everything
 between a game and its server goes over one encrypted QUIC connection on the
 server's UDP port: requests, resources and pages on streams, movement and
