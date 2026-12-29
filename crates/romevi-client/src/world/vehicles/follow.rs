@@ -22,7 +22,6 @@ use super::craft::Craft;
 use super::flight::{self, AirStep};
 use super::push::{self, Seen, Snap, Step};
 use super::track::{Mode, Summary};
-use super::wake::Waking;
 
 /// How far from the camera a boat copy stays unanchored, in metres: always.
 const UNANCHORED_WITHIN: f32 = 9999.0;
@@ -79,10 +78,10 @@ pub(super) fn follow(game: &Game, vehicle: &Value, copy: &mut Copy, shared: &Sha
         Plan::Air(step) => air(game, vehicle, wanted, step),
     };
     if mode == Mode::Ground
-        && snapped.is_none()
         && let Some(seen) = seen
     {
-        wake(game, vehicle, &mut following.waking, &seen, wanted, now);
+        let along = following.waking.frame(&seen, wanted, snapped, now);
+        wake(game, vehicle, along);
     }
     if mode != Mode::Placed {
         keep_craft(game, vehicle, following, craft, wanted, now);
@@ -181,18 +180,12 @@ fn ground(game: &Game, vehicle: &Value, wanted: &Body, step: Step) -> Option<Sna
     }
 }
 
-/// A copy on wheels asleep while its driver sets off: woken with a speed along its nose. The
-/// game leaves a sleeping car where it is whatever velocity it is given; a forward speed wakes it.
-/// What the native's second flag does is not known: false, as needs checking in the game.
-fn wake(
-    game: &Game,
-    vehicle: &Value,
-    waking: &mut Waking,
-    seen: &Seen,
-    wanted: &Body,
-    now: Instant,
-) {
-    if let Some(along) = waking.step(seen, wanted, now) {
+/// A copy on wheels asleep or stalled while its driver sets off, or just put in place while it
+/// drives (`super::wake`): woken with the speed `along` its nose. The game leaves a sleeping car
+/// where it is whatever velocity it is given; a forward speed wakes it. What the native's second
+/// flag does is not known: false, as needs checking in the game.
+fn wake(game: &Game, vehicle: &Value, along: Option<f32>) {
+    if let Some(along) = along {
         game.run(
             native!("SET_VEHICLE_FORWARD_SPEED"),
             &[vehicle.clone(), json!(along), json!(false)],
