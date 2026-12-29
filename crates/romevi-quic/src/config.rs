@@ -122,14 +122,15 @@ impl Default for Limits {
 
 impl Config {
     /// The server's side: 512 KiB per stream and 768 KiB per connection received, 4 MiB sent,
-    /// 64 KiB of datagrams each way.
+    /// 64 KiB of datagrams received and 32 KiB waiting to be sent: past it the oldest go, which on
+    /// a line that is full are views a newer one has replaced.
     pub fn server() -> Self {
         Self {
             stream_receive_window: 512 * 1024,
             receive_window: 768 * 1024,
             send_window: 4 * 1024 * 1024,
             datagram_receive_buffer: 64 * 1024,
-            datagram_send_buffer: 64 * 1024,
+            datagram_send_buffer: 32 * 1024,
             ..Self::common()
         }
     }
@@ -178,6 +179,7 @@ impl Config {
             .send_window(self.send_window)
             .datagram_receive_buffer_size(Some(self.datagram_receive_buffer))
             .datagram_send_buffer_size(self.datagram_send_buffer)
+            .congestion_controller_factory(Arc::new(crate::congestion::FlooredCubic::default()))
             .initial_mtu(INITIAL_MTU)
             .mtu_discovery_config(Some(MtuDiscoveryConfig::default()));
         Arc::new(transport)
