@@ -88,7 +88,7 @@ not a resource; it holds resources. Categories can hold categories.
 ```text
 resources/
   [core]/
-    spawn/          ensure spawnmanager
+    spawnmanager/   ensure spawnmanager
     chat/
   [gameplay]/
     [jobs]/
