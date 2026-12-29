@@ -273,7 +273,12 @@ jobs:
       - name: Build the program that draws pages
         id: build
         if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
-        run: cargo build --release --locked -p romevi-nui --features media
+        # The script says where GStreamer is to the session it runs in, and to no later step.
+        shell: pwsh
+        run: |
+          ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer"
+          cargo build --release --locked -p romevi-nui --features media
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep what a failed try compiled
         if: failure() && steps.build.outcome == 'failure'
         uses: actions/cache/save@v4
