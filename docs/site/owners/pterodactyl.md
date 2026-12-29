@@ -123,11 +123,12 @@ keeping it keeps the server key the same.
 
 Server builds are numbered (Build 1, 2, ...) and the egg installs release builds. The server updates itself in
 the panel too: it looks for a newer build each time it starts, and only then, so restart it now and then. See
-[Automatic updates](updating.md#automatic-updates). By hand, for a server of build 14 or older or one that may not write to its own folder:
+[Automatic updates](updating.md#automatic-updates). By hand, for a server of build 14 or older or one that may not
+write to its own folder:
 
 1. Make a backup in the panel, if you want one.
-2. Set **Server build** to `latest`, or to the number you want. An older build looks for a newer one
-   when it starts, and installs it again (build 14 and older only with `automatic = true`).
+2. Set **Server build** to `latest`, or to the number you want. An older build can install
+   a newer one again when it starts.
 3. Stop the server, open **Settings** and press **Reinstall Server**, then start it.
 
 A reinstall puts the new program and the example resources in place and keeps your
