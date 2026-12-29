@@ -95,8 +95,9 @@ is in `refused`.
 
 Before they join, their launcher shows one window with everything your server's resources want. For
 `email` and `about` it names the field and shows your reason as your server's own words. The email
-address carries a warning: with it, your server's owner can reach the player outside the game. Nothing is
-allowed unless the player chooses it, and a no keeps nobody out. Your server's name comes from the portal,
+address carries a warning: with it, your server's owner can reach the player outside the game. The email
+address starts on *Don't allow* and the about text on *Allow*; the player can change both, nothing counts before
+they press the button to join, and a no keeps nobody out. Your server's name comes from the portal,
 so a server cannot pose as another.
 
 Nothing is asked while they play. A decision is kept per player, per server, per field. The player can

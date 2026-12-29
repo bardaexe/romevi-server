@@ -191,7 +191,8 @@ sites = "Pictures for the shop"
 
 - **The player is asked once, before they join**, by their launcher, in one window with everything
   your server's resources want. Each thing can be allowed or not on its own, and nobody is kept out for
-  a no. Nothing is ever asked while they play.
+  a no. All but `email` starts on *Allow*, and counts only once they press the button to join. Nothing is
+  ever asked while they play.
 - A reason is required for every name you list: one line of 1 to 120 characters. It is shown as your
   server's own words. A missing or longer one, or a name that is not in the table, keeps the resource
   from starting, and the console says which.
