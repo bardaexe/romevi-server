@@ -628,8 +628,9 @@ once, and a job (`+0x2619E30`) writes a PNG. `romevi-game/src/ui/portraits.rs` g
 they enter the table (`+0x308240`) and takes the pixels in place of the job, so no file is written. The portrait is
 then a picture of ours in the game's picture store, which has room for 9000. The phone's owner has theirs the same way.
 
-A portrait covers 10 % of its picture or more, else it counts as nobody and is ordered again, three times at most.
-Seen on 2026-12-29: one outfit of `s_m_x_mc_tacticalheavy_00` covered 3 % each of 14 times; why is not known.
+A portrait covers 35 to 50 % of its picture (41 seen on 2026-12-29). Now and then one shows a few specks or only the
+hair: the person made for it lacks parts, and stays so however often it is photographed. Below 25 % another person is
+made, three at most; the second one was whole. Why the first lacks them is not known.
 
 Where the pixels cannot be had, the game's own picture is shown and six looks at most have one. The switcher then
 asks for the texture again as it draws, says in the log when one is gone (`switcher: the game lost the portrait`), makes it again

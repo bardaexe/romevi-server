@@ -67,9 +67,9 @@ const FOLDER: &std::ffi::CStr = c"romevi";
 /// A portrait's longer side once it is ours: a tile shows it at 172 pixels on the largest usual screen.
 const SIDE: usize = 256;
 const RGBA: usize = 4;
-/// A portrait covers about half of its picture. One of a person whose parts were not all there yet has
-/// a few specks or nothing: below this many percent it is no portrait.
-const LEAST_COVERED: usize = 10;
+/// A portrait covers 35 to 50 % of its picture. One of a person whose parts are not all there shows a
+/// few specks, only the hair or nothing: below this many percent it is no portrait.
+const LEAST_COVERED: usize = 25;
 /// The alpha from which a pixel counts as covered.
 const SOLID: u8 = 128;
 
@@ -86,6 +86,8 @@ pub struct Portrait {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<u8>,
+    /// How much of it is not seen through, in percent.
+    pub covered: usize,
 }
 
 fn ready() -> std::sync::MutexGuard<'static, Vec<(u32, Result<Portrait, String>)>> {
@@ -265,6 +267,7 @@ unsafe fn read(writer: *const c_void) -> Result<Portrait, String> {
         width: width as u32,
         height: height as u32,
         pixels,
+        covered,
     })
 }
 
@@ -367,6 +370,7 @@ mod tests {
             width: 1,
             height: 1,
             pixels: vec![1; RGBA],
+            covered: 0,
         };
         ready().push((FIRST_NAME + 3, Ok(portrait.clone())));
         assert_eq!(take(FIRST_NAME + 4), None);

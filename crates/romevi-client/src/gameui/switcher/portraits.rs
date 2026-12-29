@@ -32,8 +32,8 @@ const VARIANT: u32 = 1;
 const SETTLE: Duration = Duration::from_millis(1500);
 /// How long a photograph may take before it is asked for again.
 const ASK_AGAIN: Duration = Duration::from_secs(10);
-/// How often a person is photographed whose picture shows nobody: in some clothes the game's studio never
-/// shows one, however often it is asked.
+/// How many people are made in a look and photographed while the pictures show nobody. The same person
+/// asked again never came out better.
 const MOST_EMPTY: u32 = 3;
 /// How often a portrait the game lost is made again before its look keeps the outline.
 const MOST_LOSSES: u32 = 2;
@@ -58,6 +58,8 @@ struct Made {
     picture: Picture,
     /// It is the game's own picture, not a copy.
     in_place: bool,
+    /// How much of it is not seen through, in percent (0: not known).
+    covered: usize,
 }
 
 /// A person having their portrait made.
@@ -183,25 +185,35 @@ impl Portraits {
             return Some(sitting);
         };
         let dressed = *sitting.dressed.get_or_insert(now);
-        if now.saturating_duration_since(dressed) < SETTLE {
+        // Longer for the next one after a picture that shows nobody.
+        if now.saturating_duration_since(dressed) < SETTLE * (1 + sitting.empty) {
             return Some(sitting);
         }
         let came = sitting
             .asked
             .and_then(|(name, _)| self.finished(game, name));
         if let Some(Err(why)) = &came {
-            // Photographed again after another moment.
-            tracing::info!("switcher: photographed again: {why}");
-            sitting.empty += 1;
-            sitting.asked = None;
-            sitting.dressed = Some(now);
-            return Some(sitting);
+            let look = sitting.sitter.look().clone();
+            tracing::info!(
+                "switcher: another person of model {:016X}: {why}",
+                look.model
+            );
+            let another = Sitter::new(look);
+            std::mem::replace(&mut sitting.sitter, another).leave(game, now);
+            return Some(Sitting {
+                sitter: sitting.sitter,
+                since: now,
+                dressed: None,
+                asked: None,
+                empty: sitting.empty + 1,
+            });
         }
         if let Some(Ok(made)) = came {
             tracing::info!(
-                "switcher: a portrait of model {:016X} in {} ms",
+                "switcher: a portrait of model {:016X} in {} ms, {} % covered",
                 sitting.sitter.look().model,
-                now.saturating_duration_since(sitting.since).as_millis()
+                now.saturating_duration_since(sitting.since).as_millis(),
+                made.covered
             );
             return self.over(game, sitting, Some(made), now);
         }
@@ -227,6 +239,7 @@ impl Portraits {
                 name,
                 picture,
                 in_place: true,
+                covered: 0,
             }));
         }
         let copy = match copies::take(name)? {
@@ -242,6 +255,7 @@ impl Portraits {
             name,
             picture,
             in_place: false,
+            covered: copy.covered,
         }))
     }
 
