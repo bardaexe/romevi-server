@@ -6,6 +6,7 @@ romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_present_v1(p
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_present_world_v1(present: *const Present)
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_selfhost_signed_v1( path: *const u16, length: usize, sha256: *const u8, )
 romevi-client: #[unsafe(no_mangle)] pub unsafe extern "C" fn romevi_storage_context_v1( online: u32, world: *const u8, length: usize, ) -> i32
+romevi-mod: #[unsafe(no_mangle)] pub extern "C" fn vm6_mod_query(abi: u32) -> *const Descriptor
 romevi-mod: #[unsafe(no_mangle)] unsafe extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_void) -> i32
 romevi-script-plugin: #[unsafe(no_mangle)] pub extern "C" fn romevi_script_abi_version() -> u32
 romevi-script-plugin: #[unsafe(no_mangle)] pub extern "C" fn romevi_script_create(bridge: Option<NativeBridge>) -> u64

@@ -1500,7 +1500,7 @@ romevi-guard-api: SAFETY: the functions above read no pointer, keep nothing and 
 romevi-guard-api: SAFETY: the stub's functions and the one above keep to what `Functions` says.
 romevi-guard-api: SAFETY: the stub's functions and the ones above keep to what `Functions` says.
 romevi-link: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-mod: blocks 52, unsafe fn 29, unsafe impl 0
+romevi-mod: blocks 55, unsafe fn 29, unsafe impl 1
 romevi-mod: SAFETY: NUL-terminated texts, and structures of the sizes Windows expects, all alive through the call; the two handles are ours and closed.
 romevi-mod: SAFETY: WinHTTP's documented functions of these names, with the signatures above.
 romevi-mod: SAFETY: WinHTTP's functions with NUL-terminated texts, an option of the size said, and handles that are open; all live through each call.
@@ -1508,6 +1508,7 @@ romevi-mod: SAFETY: Windows calls this with a window of ours, on its thread.
 romevi-mod: SAFETY: Windows' own call, which other threads may make at the same time.
 romevi-mod: SAFETY: Windows' own calls with structures and texts that live through them, on the thread the window belongs to.
 romevi-mod: SAFETY: Windows' own calls, with structures of the sizes said.
+romevi-mod: SAFETY: a NUL-terminated name.
 romevi-mod: SAFETY: a NUL-terminated path and a number to write to.
 romevi-mod: SAFETY: a NUL-terminated path of a file whose content was checked.
 romevi-mod: SAFETY: a NUL-terminated path; the DLL is the one to try.
@@ -1524,6 +1525,7 @@ romevi-mod: SAFETY: an open request, and a buffer of at least the size said.
 romevi-mod: SAFETY: as above.
 romevi-mod: SAFETY: both live through the call, with the lengths said.
 romevi-mod: SAFETY: called once, on a thread of its own, outside the loader's lock.
+romevi-mod: SAFETY: it points at constants only.
 romevi-mod: SAFETY: nothing runs the page.
 romevi-mod: SAFETY: the caller's promise, for all of these.
 romevi-mod: SAFETY: the caller's promise.
@@ -1540,6 +1542,7 @@ romevi-mod: SAFETY: the caller's promise; the font is made here and deleted once
 romevi-mod: SAFETY: the caller's promise; the page gets its protection back.
 romevi-mod: SAFETY: the calling thread's own handle.
 romevi-mod: SAFETY: the canvas is the window's between the two calls.
+romevi-mod: SAFETY: the constant above.
 romevi-mod: SAFETY: the entry point; the thread that would run it is this one.
 romevi-mod: SAFETY: the framework's export of that signature.
 romevi-mod: SAFETY: the framework's export of that signature.
@@ -1550,6 +1553,7 @@ romevi-mod: SAFETY: the page holds a function of this kind, whatever is written 
 romevi-mod: SAFETY: the program's own image: its headers are valid, every page of it stays mapped and readable while the process runs. Bytes the program changes meanwhile are only compared.
 romevi-mod: SAFETY: the title's entry point, which nothing has run yet.
 romevi-mod: SAFETY: the title's thread waits.
+romevi-mod: SAFETY: this DLL's handle, and a buffer of the size said.
 romevi-mod: SAFETY: this DLL's own handle.
 romevi-mod: SAFETY: this process, which has begun nothing yet that it would have to save.
 romevi-mod: SAFETY: two NUL-terminated texts that live through the call; no owner.
