@@ -172,7 +172,8 @@ id 65532:
 mkdir -p resources db && sudo chown -R 65532:65532 resources db
 ```
 
-Back up the `db` volume while the server is stopped: it holds the server key, the players'
+The server's own [backups](databases-and-backups.md) go to `/romevi/backups`, which is gone with the container
+unless you mount it: add a volume for it, or set `folder = "db/backups"` under `[backups]`. The `db` volume holds the server key, the players'
 profiles, the world and their money. Keep it when you recreate the container, and the server
 key stays the same.
 

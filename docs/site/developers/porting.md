@@ -388,7 +388,7 @@ See [Routing buckets](routing-buckets.md).
 | `SetResourceKvp`, `SetResourceKvpInt`, `SetResourceKvpFloat` | [`Storage.Set(key, value)`](ref:function/Storage.Set) | Any JSON value: a string, a number, a boolean or a table. |
 | `GetResourceKvpString`, `GetResourceKvpInt`, `GetResourceKvpFloat` | [`Storage.Get(key)`](ref:function/Storage.Get) | |
 | `DeleteResourceKvp(key)` | `Storage.Set(key, nil)` | |
-| oxmysql `MySQL.query` | [`Database.Query(sql, params?)`](ref:function/Database.Query) | Returns the rows at once: no `.await`, no callback. |
+| oxmysql `MySQL.query` | [`Database.Query(sql, params?)`](ref:function/Database.Query) | Returns the rows: no `.await`, no callback. |
 | oxmysql `MySQL.scalar` | [`Database.Scalar(sql, params?)`](ref:function/Database.Scalar) | |
 | oxmysql `MySQL.insert` | [`Database.Insert(sql, params?)`](ref:function/Database.Insert) | The new row's id. |
 | oxmysql `MySQL.update` | [`Database.Execute(sql, params?)`](ref:function/Database.Execute) | How many rows changed. |
@@ -396,9 +396,13 @@ See [Routing buckets](routing-buckets.md).
 | `PerformHttpRequest(url, cb, method, body, headers)` | [`Http.Request(options)`](ref:function/Http.Request), [`Http.Get`](ref:function/Http.Get), [`Http.Post`](ref:function/Http.Post) | A promise of one response table: `:Await()` in a thread, or `:Then(fn)`. |
 | `json.encode`, `json.decode` | [`Json.Encode(value)`](ref:function/Json.Encode), [`Json.Decode(text)`](ref:function/Json.Decode) | |
 
-The database is SQLite, built in: remove the oxmysql dependency and its `@oxmysql/...` line.
-Parameters are `?` with a list of values; named parameters raise. MySQL-only SQL
-(`AUTO_INCREMENT`, `ON DUPLICATE KEY`, `NOW()`) needs rewriting.
+The database is built in: remove the oxmysql dependency and its `@oxmysql/...` line. It is SQLite unless
+the owner chose [MySQL, MariaDB or PostgreSQL](../owners/databases-and-backups.md). Parameters are `?` with
+a list of values; named parameters raise. SQL that only MySQL knows (`AUTO_INCREMENT`,
+`ON DUPLICATE KEY`, `NOW()`) runs on a server that uses MySQL or MariaDB; for every server, write it
+with `Database.CreateTable` and `Database.Save`
+([SQL that runs on every database](storage.md#sql-that-runs-on-every-database)). Backticks round names
+work in MySQL alone.
 
 ```lua
 Database.Execute('CREATE TABLE IF NOT EXISTS visits (account TEXT)')
@@ -696,7 +700,7 @@ Replace each name with GTA VI's. Where GTA VI's is not known, leave the feature 
    `Nui.OnCallback` on the server.
 8. Put what must run every frame in an in-game function, with its values as arguments.
 9. Replace per-player client state with a table by player, cleared in `Player.OnLeft`.
-10. Rewrite backtick hashes and MySQL calls; check the SQL against SQLite.
+10. Rewrite backtick hashes and MySQL calls; check the SQL against the database your server uses.
 11. Replace GTA V names, hashes and flags with GTA VI's.
 12. Start the resource and read the console: it names the file and line of anything wrong. Test
     with a player in the game: only the game proves a native call.

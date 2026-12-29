@@ -37,7 +37,7 @@ from](porting-overview.md#what-changes-wherever-you-come-from) first.
   expressions, and `pairs` or `ipairs` for `for _, row in rows`. `a += 1` and `continue` work in Pluto.
 - **Objects, not numbers.** `player(id)` gave a table of the moment; a `Player` is the player, asked anew
   each time: [`player:GetPosition()`](ref:method/Player:GetPosition).
-- **No callbacks for the database.** A query returns its rows at once.
+- **No callbacks for the database.** A query returns its rows.
 - **Mistakes raise.** A name the manifest or the API does not know is an error, not something ignored.
 
 ## The manifest
@@ -138,11 +138,12 @@ dependencies = ["bank"]
 | `store.get(key)`, `store.set(key, value)` on the server | [`Storage.Get(key)`](ref:function/Storage.Get), [`Storage.Set(key, value)`](ref:function/Storage.Set) | |
 | `store` in the client | `Storage`, with the account in the key | Nothing is kept on a player's PC. |
 | `data.read`, `data.write`, `data.list`, `data.remove` | [`Files.Read(name)`](ref:function/Files.Read), [`Files.Write(name, text)`](ref:function/Files.Write) and the rest of `Files` | |
-| `db.all(sql, params, callback)` | [`Database.Query(sql, params)`](ref:function/Database.Query) | The rows, at once. The first row, for `db.one`, is `[1]`. |
+| `db.all(sql, params, callback)` | [`Database.Query(sql, params)`](ref:function/Database.Query) | The rows. The first row, for `db.one`, is `[1]`. |
 | `db.scalar`, `db.insert`, `db.run` | [`Database.Scalar(sql, params)`](ref:function/Database.Scalar), [`Database.Insert(sql, params)`](ref:function/Database.Insert), [`Database.Execute(sql, params)`](ref:function/Database.Execute) | |
 
-The database is SQLite and all resources share it: put your resource's name before a table's
-(`desk_notes`, not `notes`). There is no PostgreSQL.
+All resources share one database: put your resource's name before a table's
+(`desk_notes`, not `notes`). It is SQLite unless the owner chose
+PostgreSQL, MySQL or MariaDB ([Databases and backups](../owners/databases-and-backups.md)).
 
 ### Screen and input
 

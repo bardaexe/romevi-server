@@ -15,7 +15,7 @@ environment variables and no command-line options.
 | --- | --- |
 | `server.toml` | Everything but secrets. Nothing in it is private: show it to whoever helps you |
 | `permissions.toml` | Who may do what, on its own so it is easy to find. The starter `server.toml` includes it. See [Permissions](permissions.md) |
-| `secrets.toml` | The license key, the secret of your relays and your resources' passwords. Never share it |
+| `secrets.toml` | The license key, the secret of your relays, your database's password and your resources' passwords. Never share it |
 
 `romevi-server init` writes all three, with every setting in them. Most settings can also be changed
 on the console while the server runs, under the console's own names. A few are read only at start:
@@ -95,8 +95,9 @@ population_crowd = 0.5
 - An included file may include others, at most 8 deep, and each file is read once.
 - `secrets.toml` is read by itself, last, and is never listed. It holds only
   [`license_key`](ref:setting/license_key) under `[server]`,
-  [`relay_secret`](ref:setting/sv_relay_secret) under `[network]`, and `[variables]`; in any other
-  file, the two keys are refused. On Linux, let only the server's user read it:
+  [`relay_secret`](ref:setting/sv_relay_secret) under `[network]`,
+  [`password`](ref:setting/database_password) under `[database]`, and `[variables]`; in any other
+  file, the three keys are refused. On Linux, let only the server's user read it:
   `chmod 600 secrets.toml`.
 
 ### While the server runs
@@ -1449,6 +1450,33 @@ resource` puts it back. The topics are `server`, `portal`, `update`, `player`, `
 
 `resources.start` is the only start list: with an empty one the server starts with no
 resources. See [Resources](resources.md) and [Permissions](permissions.md).
+
+## Database
+
+Where your resources' tables are ([`Database`](ref:class/Database) in scripts). Everything but `type` and
+`timeout_ms` is for MySQL, MariaDB and PostgreSQL alone.
+[Databases and backups](databases-and-backups.md) goes through it step by step.
+
+| Key | What it does | Console |
+| --- | --- | --- |
+| [`database.type = "sqlite"`](ref:setting/database_type) | `sqlite` (nothing to set up), `mysql`, `mariadb` or `postgres` | restart |
+| [`database.host = "127.0.0.1"`](ref:setting/database_host) | The database's address, without the port | restart |
+| [`database.port = 3306`](ref:setting/database_port) | Its port. Not set: 3306 for MySQL and MariaDB, 5432 for PostgreSQL | restart |
+| [`database.name = "romevi"`](ref:setting/database_name) | The database's name | restart |
+| [`database.user = "romevi"`](ref:setting/database_user) | The user the server signs in as | restart |
+| [`database.password = "..."`](ref:setting/database_password) | That user's password, in `secrets.toml` | restart |
+| [`database.connections = 4`](ref:setting/database_connections) | How many statements it works on at once for this server, 1 to 32 | restart |
+| [`database.timeout_ms = 2000`](ref:setting/database_timeout_ms) | How long a statement may take, 100 to 60000 milliseconds | restart |
+| [`database.tls = "auto"`](ref:setting/database_tls) | `auto` encrypts the connection unless the database is on this PC or in a private network; `on`; `off` | restart |
+| [`database.ca_file = "file.pem"`](ref:setting/database_ca_file) | The certificate of the authority that signed the database's certificate, when it is your own | restart |
+
+## Backups
+
+| Key | What it does | Console |
+| --- | --- | --- |
+| [`backups.every_hours = 24`](ref:setting/backup_every_hours) | How often a [backup](databases-and-backups.md#backups) is made, up to every 720 hours; 0 makes none | `set backup_every_hours` |
+| [`backups.keep = 7`](ref:setting/backup_keep) | How many of them are kept | `set backup_keep` |
+| [`backups.folder = "backups"`](ref:setting/backup_folder) | Where they are, seen from the server's folder | restart |
 
 ## Variables for your resources
 
