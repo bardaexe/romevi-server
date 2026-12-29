@@ -112,7 +112,7 @@ pub struct Running {
     pub step: &'static str,
 }
 
-/// How the last backup went.
+/// How the last backup went, or the last reading of one.
 #[derive(Clone, Debug, Serialize)]
 pub struct Outcome {
     /// Unix seconds.
@@ -126,6 +126,8 @@ pub struct Outcome {
 pub struct State {
     pub running: Option<Running>,
     pub reading: Option<Reading>,
+    /// How the last reading went; none while the next goes on.
+    pub read: Option<Outcome>,
     /// Since the server started.
     pub last: Option<Outcome>,
     /// When the next one by the clock is due, in Unix seconds.

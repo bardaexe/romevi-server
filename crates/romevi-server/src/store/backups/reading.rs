@@ -4,13 +4,14 @@
 //! Reading a whole backup on a thread of its own, for whoever cannot wait: to check it, or to
 //! check it and note it for the next start.
 
-use super::{Backup, Backups, Reading, restore};
+use super::{Backup, Backups, Outcome, Reading, now, restore};
 use anyhow::{Context, bail};
 use std::sync::Arc;
 
 impl Backups {
     /// [`Backups::check`] on a thread of its own; an error at once when there is no such backup
-    /// or one is being read already. How it went is in the log.
+    /// or one is being read already. How it went is in
+    /// [`Backups::state`] and in the log.
     pub fn start_check(self: &Arc<Self>, name: &str) -> anyhow::Result<()> {
         self.start_reading(name, false)
     }
@@ -31,6 +32,7 @@ impl Backups {
             if let Some(reading) = &state.reading {
                 bail!("the backup {} is being read already", reading.name);
             }
+            state.read = None;
             state.reading = Some(Reading {
                 name: name.clone(),
                 restore,
@@ -52,7 +54,13 @@ impl Backups {
         let check = std::panic::AssertUnwindSafe(|| self.check(name));
         let checked = std::panic::catch_unwind(check)
             .unwrap_or_else(|_| Err(anyhow::anyhow!("the server failed on it")));
-        match self.have_read(checked) {
+        let came = self.have_read(checked);
+        self.now().read = Some(Outcome {
+            at: now(),
+            name: Some(name.to_owned()),
+            error: came.as_ref().err().map(|error| format!("{error:#}")),
+        });
+        match came {
             Ok((backup, true)) => info!(
                 "server",
                 "the backup {} is whole and is put back at the next start, after a backup of what is there then; backup cancel takes this back",

@@ -31,7 +31,7 @@ pub(crate) trait Backups: Send + Sync {
     /// Begins one; it goes on by itself.
     fn make(&self, note: &str) -> Outcome;
     fn remove(&self, name: &str) -> Outcome;
-    /// Notes that the next start puts `name` back.
+    /// Begins to read `name`; found whole, the next start puts it back.
     fn restore(&self, name: &str) -> Outcome;
     /// Takes that back.
     fn cancel(&self) -> Outcome;
@@ -57,9 +57,11 @@ pub(crate) struct Parts {
 
 impl Parts {
     /// What the server behind `hub` has, with the `console` it was handed.
-    pub(crate) fn of(_hub: &Arc<Hub>, console: Box<dyn Console>) -> Self {
+    pub(crate) fn of(hub: &Arc<Hub>, console: Box<dyn Console>) -> Self {
+        let backups = hub.backups().map(Arc::clone);
         Self {
             console: Some(console),
+            backups: backups.map(|backups| Box::new(backups) as Box<dyn Backups>),
             ..Self::default()
         }
     }

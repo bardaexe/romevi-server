@@ -202,6 +202,8 @@ fn what_controls_the_server_is_never_open_to_every_admin() {
     for name in [
         "quit",
         "restart_server",
+        "backup",
+        "database",
         "exec",
         "set",
         "unset",

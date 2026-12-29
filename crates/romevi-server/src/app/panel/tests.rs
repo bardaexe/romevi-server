@@ -3,12 +3,15 @@
 
 //! The panel's live orders on a server without players.
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::parts::Parts;
+use super::parts::{Console, Parts, Ran};
 use super::{backups, players, resources};
 use crate::panel::order::{By, Order};
+use crate::store::backups::Places;
+use crate::store::database::Options;
 use crate::{Server, ServerOptions};
 
 fn server() -> Server {
@@ -75,4 +78,91 @@ fn an_order_about_someone_who_left_does_nothing() {
     assert_eq!(kick.unwrap_err().code, "missing");
     let long = said("players.ban", json!({ "player": 7, "seconds": u64::MAX }));
     assert!(long.is_err());
+}
+
+/// A console nobody asks.
+struct Silent;
+
+impl Console for Silent {
+    fn run(&self, _who: &str, _line: &str) -> Ran {
+        Ran {
+            ok: false,
+            lines: Vec::new(),
+        }
+    }
+}
+
+/// How long a backup of an empty server may take to be made or read.
+const SOON: Duration = Duration::from_secs(20);
+
+#[test]
+fn the_panel_makes_a_backup_and_has_the_next_start_put_it_back() {
+    let mut random = [0u8; 8];
+    getrandom::fill(&mut random).unwrap();
+    let name = format!("romevi-panel-backups-{:x}", u64::from_le_bytes(random));
+    let folder = std::env::temp_dir().join(name);
+    let db = folder.join("db");
+    std::fs::create_dir_all(&db).unwrap();
+    let places = Places {
+        profiles: db.join("profiles.redb"),
+        world: db.join("world.sqlite"),
+        scripts: db.join("framework.sqlite"),
+        files: db.join("files"),
+    };
+    let database = Options::sqlite(&places.scripts);
+    let server = server();
+    server
+        .set_backups(folder.join("backups"), places, database)
+        .unwrap();
+    let parts = Parts::of(&server.shared, Box::new(Silent));
+    assert_eq!(parts.names(), ["console", "backups"]);
+    let ask = |kind: &str, args: Value| backups::answer(&parts, &order(kind, args));
+    let until = |there: &dyn Fn(&Value) -> bool| {
+        let begun = Instant::now();
+        loop {
+            let listed = ask("backups.list", json!({})).unwrap();
+            if there(&listed) {
+                return listed;
+            }
+            assert!(begun.elapsed() < SOON, "{listed}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+
+    ask("backups.make", json!({ "note": "before the garage" })).unwrap();
+    let listed = until(&|listed| listed["state"]["last"].is_object());
+    assert_eq!(listed["state"]["last"]["error"], Value::Null, "{listed}");
+    let backup = &listed["backups"][0];
+    assert_eq!(backup["kind"], "manual");
+    assert_eq!(backup["note"], "before the garage");
+    let named = json!({ "name": backup["name"] });
+
+    // It is read first; only then is it noted for the next start.
+    ask("backups.restore", named.clone()).unwrap();
+    let listed = until(&|listed| listed["state"]["read"].is_object());
+    assert_eq!(listed["state"]["read"]["error"], Value::Null, "{listed}");
+    assert_eq!(listed["state"]["restore"], named["name"]);
+    assert_eq!(
+        ask("backups.remove", named.clone()).unwrap_err().code,
+        "failed"
+    );
+    assert_eq!(
+        ask("backups.cancel", json!({})).unwrap(),
+        json!({ "was": true })
+    );
+    ask("backups.remove", named.clone()).unwrap();
+
+    let elsewhere = json!({ "name": "../db/world", "at": 0 });
+    for (kind, args) in [
+        ("backups.restore", &named),
+        ("backups.remove", &named),
+        ("backups.remove", &elsewhere),
+        ("backups.read", &elsewhere),
+    ] {
+        let refused = ask(kind, args.clone()).unwrap_err();
+        assert_eq!(refused.code, "missing", "{kind}");
+    }
+    drop(parts);
+    drop(server);
+    let _ = std::fs::remove_dir_all(&folder);
 }

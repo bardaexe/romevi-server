@@ -28,7 +28,7 @@ pub(crate) const MAX_FILE: u64 = 256 * 1024;
 const OWNER_ONLY: u32 = 0o600;
 /// Settings that are changed on the server's machine only, as the portal's own rights are: where
 /// the database's password and the backups go.
-const KEPT: [&str; 5] = [
+pub(super) const KEPT: [&str; 5] = [
     "database_host",
     "database_port",
     "database_tls",

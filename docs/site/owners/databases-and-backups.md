@@ -163,6 +163,11 @@ another PC now and then, somewhere private: it has your players' data and the se
 While the server is stopped, `romevi-server backup now`, `list`, `check`, `remove` and `restore` do the
 same from a terminal in the server's folder.
 
+### In the panel
+
+The page **Backups** of [the server panel](panel.md) lists them, makes one, downloads one to your browser,
+deletes one, and puts one back. Whoever may do that needs the right `backups`.
+
 ### Restore one
 
 **Restore only backups your own server made.** A backup replaces the players' profiles, bans and the
@@ -173,6 +178,11 @@ everything your user may do there. The check says that a file is whole, not who 
 2. `backup restore <name>` checks it. Wait until the log says that the next start puts it back.
 3. Restart the server. Before it opens anything it makes a backup of what is there now (its name ends
    in `before-restore`), then puts the chosen one in place.
+
+In the panel, choose **Put it back** on the backup's line. The page says what is replaced, and the server
+checks the backup. When it is whole, the page offers **Restart and put it back** and asks once more, since
+everyone who plays is disconnected. That button needs the right `power` too. Until the restart you can call
+it off; any restart puts the backup back, a planned one or one after a crash too. How it went is in the log.
 
 To undo it, restore the `before-restore` backup the same way. If the restore fails, the server starts
 with the data it had, and the log says why. If the server is cut off in the middle, its next start goes

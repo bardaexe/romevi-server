@@ -26,7 +26,7 @@ router or firewall.
 | Console | The log as it comes, a search of the last 30 days, and commands |
 | Settings | The `.toml` files and your resources' text files, checked before they are saved, with the versions before |
 | Statistics | Players over time, time played, how players left, speed, memory and crashes |
-| Backups | Make, download, delete and put back copies of the databases |
+| Backups | Make, download, delete and put back [backups](databases-and-backups.md#backups) of all the server keeps |
 | Set-up | Begin from a [template](templates.md) |
 | People | Who else may help, and what each may do |
 | Log | Every action: who, what and when |

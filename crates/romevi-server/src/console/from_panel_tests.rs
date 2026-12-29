@@ -39,13 +39,19 @@ fn no_line_changes_what_is_kept_for_the_servers_machine() {
         found.is_some_and(|setting| setting.when == When::Live)
     };
     assert!(live("rcon_players"), "the one a line could change at once");
+    for name in ["database_host", "database_tls", "backup_folder"] {
+        assert!(
+            kept.iter().any(|setting| setting.name == name),
+            "{name} is kept"
+        );
+    }
     for setting in &kept {
         for line in [
             format!("set {} off", setting.name),
             format!("/SET {} off", setting.name),
             format!("unset {}", setting.name),
         ] {
-            assert!(!run(&server, &line).ok, "{line}");
+            assert_eq!(run(&server, &line).lines, [KEPT_HERE], "{line}");
         }
     }
     assert!(server.shared.convars.read().unwrap().is_empty());

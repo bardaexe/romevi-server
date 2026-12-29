@@ -197,41 +197,80 @@ fn the_other_way_to_control_the_server_is_not_the_portals() {
     assert_eq!(code(use_template(&scratch, &brings)), "bad_order");
 }
 
-/// Every setting that is kept for the server's machine, whatever branch it came with.
+/// `text` of a configuration with `key` of `table` at `value`: in the place it has there, or added.
+fn with(text: &str, table: &str, key: &str, value: &str) -> String {
+    let header = format!("[{table}]");
+    let line = format!("{key} = {value}");
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let Some(begin) = lines.iter().position(|line| *line == header) else {
+        return format!("{text}\n{header}\n{line}\n");
+    };
+    let own = lines[begin + 1..].iter();
+    let own = own.take_while(|line| !line.starts_with('['));
+    let old = own.enumerate().find_map(|(at, line)| {
+        let named = line.split_once('=')?.0.trim() == key;
+        named.then_some(at)
+    });
+    match old {
+        Some(at) => lines[begin + 1 + at] = line,
+        None => lines.insert(begin + 1, line),
+    }
+    lines.join("\n") + "\n"
+}
+
+/// Every setting that is kept for the server's machine, from a file and from a template.
 #[test]
-fn a_file_from_the_portal_changes_no_kept_setting() {
-    use crate::config::{Setting, Takes};
+fn nothing_from_the_portal_changes_a_kept_setting() {
+    use crate::config::{Takes, Value};
     use crate::console::REGISTRY;
 
-    let kept = |setting: &&Setting| super::folder::changed_here_only(setting.name);
-    let another = |setting: &Setting| match setting.takes {
-        Takes::Switch => Some("false"),
-        Takes::Text if !setting.secret => Some("\"127.0.0.1:1\""),
-        _ => None,
-    };
     let mut tried = Vec::new();
-    for setting in REGISTRY.settings().filter(kept) {
-        let Some(value) = another(setting) else {
-            continue;
-        };
-        let scratch = Scratch::new();
-        let before = scratch.text("server.toml");
-        let (table, key) = (setting.place.table, setting.place.key);
-        if before.lines().any(|line| line == format!("[{table}]")) {
+    for setting in REGISTRY.settings() {
+        if !super::folder::changed_here_only(setting.name) || setting.secret {
             continue;
         }
+        let value = match (setting.takes, setting.default) {
+            (Takes::Switch, Value::Switch(on)) => (!on).to_string(),
+            (Takes::Whole(least, ..), _) => least.to_string(),
+            (Takes::Choice(words), _) => format!("\"{}\"", words[words.len() - 1]),
+            (Takes::Text, _) => "\"127.0.0.1:1\"".to_owned(),
+            (Takes::List { .. }, _) => "[\"view\"]".to_owned(),
+            _ => panic!("{}: no other value to try", setting.name),
+        };
+        let (table, key) = (setting.place.table, setting.place.key);
+        let scratch = Scratch::new();
+        let before = scratch.text("server.toml");
         let args = json!({
             "path": "server.toml",
-            "text": format!("{before}\n[{table}]\n{key} = {value}\n"),
+            "text": with(&before, table, key, &value),
             "seen": fingerprint(&before),
         });
         let refused = ask(&scratch.desk(), "files.write", args);
         assert_eq!(code(refused), "not_allowed", "{table}.{key}");
+        let brings = format!("[{table}]\n{key} = {value}\n");
+        let used = use_template(&scratch, &[ABOUT, ("server.toml", &brings)]);
+        assert!(used.is_err(), "{table}.{key}");
         assert_eq!(scratch.text("server.toml"), before);
         tried.push(setting.name);
     }
-    assert!(
-        tried.contains(&"rcon_listen") && tried.contains(&"rcon_players"),
-        "{tried:?}"
-    );
+    for name in
+        super::folder::KEPT
+            .iter()
+            .chain(&["rcon_listen", "rcon_players", "portal_control_enabled"])
+    {
+        assert!(tried.contains(name), "{name} is no setting of this server");
+    }
+}
+
+#[test]
+fn what_is_the_panels_to_change_about_the_database_still_is() {
+    let scratch = Scratch::new();
+    let desk = scratch.desk();
+    for (table, key, value) in [("database", "name", "\"nights\""), ("backups", "keep", "3")] {
+        let before = scratch.text("server.toml");
+        let text = with(&before, table, key, value);
+        let args = json!({ "path": "server.toml", "text": text, "seen": fingerprint(&before) });
+        assert!(ask(&desk, "files.write", args).is_ok(), "{table}.{key}");
+        assert_eq!(scratch.text("server.toml"), text);
+    }
 }
