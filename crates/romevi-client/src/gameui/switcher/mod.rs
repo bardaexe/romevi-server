@@ -21,6 +21,7 @@
 //! choice is told, in [`Switcher`]'s `step`: the server's resource answers the choice, and is the one
 //! that would ask for it.
 
+mod album;
 mod art;
 mod layout;
 mod portraits;

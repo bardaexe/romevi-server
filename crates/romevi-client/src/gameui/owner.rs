@@ -25,16 +25,13 @@ const EVERY: Duration = Duration::from_secs(1);
 struct Still(Option<(Look, Instant)>);
 
 impl Still {
-    /// The look `now` is seen at, once it has been that for [`STILL`].
-    fn look(&mut self, look: Option<Look>, now: Instant) -> Option<Look> {
-        let look = look?;
+    /// Whether the look seen at `now` has been the same for [`STILL`].
+    fn is(&mut self, look: &Look, now: Instant) -> bool {
         match &self.0 {
-            Some((had, since)) if *had == look => {
-                (now.saturating_duration_since(*since) >= STILL).then_some(look)
-            }
+            Some((had, since)) if had == look => now.saturating_duration_since(*since) >= STILL,
             _ => {
-                self.0 = Some((look, now));
-                None
+                self.0 = Some((look.clone(), now));
+                false
             }
         }
     }
@@ -80,12 +77,13 @@ impl PhoneOwner {
             .as_ref()
             .and_then(|owner| owner.picture.as_deref());
         let picture = if let Some(name) = sent {
-            switcher.owner_looks(None);
+            switcher.owner_looks(None, false);
             let key = romevi_game::phone::picture_key(name);
             romevi_game::phone::picture_ready(key).then_some(OwnerPicture::Sent(key))
         } else {
-            let look = self.still.look(crate::world::look::current(), now);
-            switcher.owner_looks(look);
+            let look = crate::world::look::current();
+            let still = look.as_ref().is_some_and(|look| self.still.is(look, now));
+            switcher.owner_looks(look, !still);
             let made = switcher.owner_picture(game);
             made.map(|(key, texture)| OwnerPicture::Made(key, texture))
         };
@@ -124,12 +122,11 @@ mod tests {
     fn a_look_counts_once_it_has_been_the_same_for_a_moment() {
         let start = Instant::now();
         let mut still = Still::default();
-        assert_eq!(still.look(Some(look(1)), start), None);
-        assert_eq!(still.look(Some(look(1)), start + STILL / 2), None);
-        assert_eq!(still.look(Some(look(1)), start + STILL), Some(look(1)));
-        // Another look: its own moment, and nothing of the last meanwhile.
-        assert_eq!(still.look(Some(look(2)), start + STILL), None);
-        assert_eq!(still.look(Some(look(2)), start + STILL * 2), Some(look(2)));
-        assert_eq!(still.look(None, start + STILL * 2), None);
+        assert!(!still.is(&look(1), start));
+        assert!(!still.is(&look(1), start + STILL / 2));
+        assert!(still.is(&look(1), start + STILL));
+        // Another look: its own moment.
+        assert!(!still.is(&look(2), start + STILL));
+        assert!(still.is(&look(2), start + STILL * 2));
     }
 }

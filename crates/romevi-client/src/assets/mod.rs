@@ -18,7 +18,7 @@ mod trial;
 
 pub use give::{tick, waiting};
 pub use orders::orders;
-pub(crate) use shared::{gave_anything, needs_a_restart};
+pub(crate) use shared::{clothes, gave_anything, needs_a_restart};
 
 use fetch::{Fetched, Fetcher, Work};
 use romevi_link::{Connection, asset_cache::AssetCache};
@@ -116,10 +116,12 @@ impl Assets {
                 return;
             };
             match fetched {
+                Fetched::Nothing => shared.nothing = true,
                 Fetched::Listed(files, total) => shared.listed(&files, total),
                 Fetched::Progress(bytes, total) => shared.downloading = Some((bytes, total)),
                 Fetched::Placed(placed) => {
                     shared.downloading = None;
+                    shared.clothes = shared::clothes_of(&placed);
                     // Streamed textures go to the game's texture stores, not its streamer.
                     let (streamed, mut given) = textures::split(placed);
                     // Archetypes last: their models' files are registered before them.

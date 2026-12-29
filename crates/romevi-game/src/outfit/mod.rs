@@ -116,6 +116,8 @@ const RECORD_ITEM: u64 = 0x50;
 const RECORD_CATEGORY: u64 = 0x54;
 /// Where the next list's count lies, past the drawn records' block pointers.
 const DRAWN_END: u64 = 0x2C0;
+/// In the appearance: how many parts of its model's own it has.
+const BASE_PARTS: u64 = 0x2C4;
 /// The most pieces a person is drawn from that the record has room for: 43 blocks of three.
 const MOST_DRAWN: usize = (DRAWN_END - DRAWN_BLOCKS) as usize / 8 * RECORDS_PER_BLOCK;
 
@@ -263,8 +265,8 @@ pub unsafe fn put_on(image: &Image, ped: Guid, item: u32, variant: Option<u32>) 
     }
 }
 
-/// The drawn records of `object`: (item, category) for each, or `None` when unreadable.
-fn drawn_records(image: &Image, object: u64) -> Option<Vec<(u32, u32)>> {
+/// The appearance of `object`, under the lock `with_ped` holds.
+fn appearance_of(image: &Image, object: u64) -> Option<u64> {
     let handle = image.read_u32(object + HANDLE)?;
     // SAFETY: the title's appearance lookup (bytes checked), under the lock `with_ped` holds.
     let appearance = unsafe {
@@ -272,9 +274,12 @@ fn drawn_records(image: &Image, object: u64) -> Option<Vec<(u32, u32)>> {
             std::mem::transmute(image.at(APPEARANCE.rva) as usize);
         lookup(handle)
     };
-    if appearance == 0 {
-        return None;
-    }
+    (appearance != 0).then_some(appearance)
+}
+
+/// The drawn records of `object`: (item, category) for each, or `None` when unreadable.
+fn drawn_records(image: &Image, object: u64) -> Option<Vec<(u32, u32)>> {
+    let appearance = appearance_of(image, object)?;
     let count = image.read_u32(appearance + DRAWN_COUNT)? as usize;
     if count > MOST_DRAWN {
         return None;
@@ -351,6 +356,22 @@ pub unsafe fn strip(image: &Image, ped: Guid, may_go: Option<&[u32]>) -> Result<
         })
     };
     done.unwrap_or_else(|| Err("the person's clothes cannot be read now".into()))
+}
+
+/// Whether `ped` has the parts its model starts from, whatever it wears. Now and then the game makes a
+/// person without them: it wears its pieces, but of its body only specks, the hair or nothing is ever
+/// drawn, and it stays so. `None` when it cannot be read.
+///
+/// # Safety
+/// On the framework's script thread, inside its scope.
+pub unsafe fn whole(image: &Image, ped: Guid) -> Option<bool> {
+    // SAFETY: the caller's promise.
+    unsafe {
+        with_ped(image, "reading a person's own parts", ped, |object, _| {
+            let appearance = appearance_of(image, object)?;
+            Some(image.read_u32(appearance + BASE_PARTS)? != 0)
+        })
+    }
 }
 
 #[cfg(test)]

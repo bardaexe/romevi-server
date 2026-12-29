@@ -97,6 +97,7 @@ impl Seat {
             on_held,
         ) {
             Ok(connection) => {
+                crate::platform::target::joined(self.address, joined.key.as_deref());
                 let before = std::mem::replace(&mut self.lease, joined.lease);
                 self.give_back(before);
                 Ok(connection)

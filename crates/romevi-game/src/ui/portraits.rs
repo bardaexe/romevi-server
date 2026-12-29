@@ -7,10 +7,14 @@
 //! the portrait is kept. Once all eight are taken it makes no more, and there is no native that gives one
 //! back. It has a second way, though, for a portrait that has a folder: its picture is read back from the
 //! graphics card and free again at once, and a job of the game's writes it to a file. So an order of ours
-//! ([`ours`]) is given a folder's name ([`added`]), and where the job would write the file it hands us the
-//! pixels ([`saved`]). Nothing is written to the disk. The caller makes a picture of its own of them.
+//! ([`ours`]) is given a folder's name ([`added`]), and once its picture is read back a thread of ours
+//! takes the pixels instead of that job ([`written`]): the job waits seconds behind the game's other work
+//! while it streams, and no other portrait is made meanwhile. Nothing is written to the disk. The caller
+//! makes a picture of its own of the pixels.
 //!
-//! Every other portrait goes the game's way in both functions. Read from the game's code on 2026-12-29.
+//! An order the game gives up on (its person was not ready in five seconds) is told at once
+//! ([`stands`]). Every other portrait goes the game's way in all three functions. Read from the game's
+//! code on 2026-12-29.
 
 use std::ffi::{c_char, c_void};
 use std::sync::Mutex;
@@ -27,21 +31,34 @@ const ADDED: Code = Code {
     bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 01 00 00",
 };
 const ADDED_MOVED: usize = 8;
-/// The job that writes a portrait's file: `u8 (job*)`, the writer at +0x20 of the job.
-const SAVED: Code = Code {
-    name: "the job that saves a portrait",
-    rva: 0x261_9E30,
-    bytes: "41 57 41 56 41 54 56 57 55 53 48 81 EC 30 01 00 00 4C 8B 71 20 4D 85 F6",
+/// One frame of what reads a portrait back and saves it: `void (writer*)`.
+const WRITTEN: Code = Code {
+    name: "the frame of a portrait's saving",
+    rva: 0xE1_3020,
+    bytes: "56 48 83 EC 20 8B 81 80 00 00 00 83 F8 06 74 10 83 F8 01 74 51",
 };
-const SAVED_MOVED: usize = 6;
+const WRITTEN_MOVED: usize = 5;
+/// How far an order is: `void (order*, u32 state)`.
+const STANDS: Code = Code {
+    name: "how far a portrait's order is",
+    rva: 0x58B_EAB0,
+    bytes: "89 51 18 48 8B 41 70 48 85 C0 74 14 41 89 D0",
+};
+const STANDS_MOVED: usize = 7;
 
 const ORDER_FOLDER: usize = 0x8;
-const JOB_WRITER: usize = 0x20;
-/// The writer: how far it is, what it does, for which portrait, and the picture it read back.
+/// In the studio's own order: the portrait's name.
+const PLACED_NAME: usize = 0x8;
+/// The state of an order the game gave up on.
+const GIVEN_UP: u32 = 8;
+/// The writer: how far it is, the frames it still waits, what it does, for which portrait, and the
+/// picture it read back.
 const WRITER_STATE: usize = 0x80;
+const WRITER_WAITS: usize = 0x84;
 const WRITER_DOES: usize = 0x88;
 const WRITER_NAME: usize = 0x8C;
 const WRITER_PICTURE: usize = 0x98;
+const STATE_READ_BACK: u32 = 1;
 const STATE_TO_SAVE: u32 = 3;
 const STATE_SAVED: u32 = 6;
 const DOES_SAVE: u32 = 2;
@@ -70,15 +87,24 @@ const RGBA: usize = 4;
 /// A portrait covers 35 to 50 % of its picture. One of a person whose parts are not all there shows a
 /// few specks, only the hair or nothing: below this many percent it is no portrait.
 const LEAST_COVERED: usize = 25;
+/// Where a person's face and shoulders are in every portrait, in percent of its sides (left, right, top,
+/// bottom), and how much of each is covered at least: of 404 pictures, all 327 good ones covered both
+/// whole, and all others missed one.
+const FACE: [usize; 4] = [40, 60, 30, 50];
+const SHOULDERS: [usize; 4] = [35, 60, 92, 100];
+const LEAST_OF_PLACE: usize = 85;
+/// The most results kept for a caller that did not come for them.
+const MOST_READY: usize = 16;
 /// The alpha from which a pixel counts as covered.
 const SOLID: u8 = 128;
 
 static ADDED_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
-static SAVED_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
+static WRITTEN_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
+static STANDS_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 static WANTED: AtomicBool = AtomicBool::new(true);
 /// What came of our orders, by their names.
-static READY: Mutex<Vec<(u32, Result<Portrait, String>)>> = Mutex::new(Vec::new());
+static READY: Mutex<Vec<(u32, Result<Portrait, NoPortrait>)>> = Mutex::new(Vec::new());
 
 /// A portrait's pixels, four bytes each: red, green, blue, alpha.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -88,9 +114,50 @@ pub struct Portrait {
     pub pixels: Vec<u8>,
     /// How much of it is not seen through, in percent.
     pub covered: usize,
+    /// There is something where a person's face and shoulders are.
+    pub whole: bool,
 }
 
-fn ready() -> std::sync::MutexGuard<'static, Vec<(u32, Result<Portrait, String>)>> {
+impl Portrait {
+    /// A picture kept from an earlier run of the game, if it is as good as one just made: of a portrait's
+    /// size, and a whole person.
+    pub fn checked(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, String> {
+        let (wide, tall) = (width as usize, height as usize);
+        let fits = |side: usize| (1..=SIDE).contains(&side);
+        if !fits(wide) || !fits(tall) || pixels.len() != wide * tall * RGBA {
+            return Err(format!("{width}x{height} is no portrait's size"));
+        }
+        let portrait = Self::of(wide, tall, pixels);
+        if portrait.covered < LEAST_COVERED || !portrait.whole {
+            return Err("it shows no whole person".into());
+        }
+        Ok(portrait)
+    }
+
+    fn of(width: usize, height: usize, pixels: Vec<u8>) -> Self {
+        let whole = [FACE, SHOULDERS]
+            .iter()
+            .all(|place| covered_in(&pixels, width, height, place) >= LEAST_OF_PLACE);
+        Self {
+            width: width as u32,
+            height: height as u32,
+            covered: covered(&pixels),
+            pixels,
+            whole,
+        }
+    }
+}
+
+/// Why an order brought no portrait.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NoPortrait {
+    /// The game gave it up: the person was not loaded in time.
+    GivenUp,
+    /// A picture came, but it is of no use, for this reason.
+    Useless(String),
+}
+
+fn ready() -> std::sync::MutexGuard<'static, Vec<(u32, Result<Portrait, NoPortrait>)>> {
     READY
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -101,19 +168,25 @@ fn ours(name: u32) -> bool {
     (FIRST_NAME..=LAST_NAME).contains(&name)
 }
 
-/// Puts both hooks in, or none. Only while the runtime attaches the framework, before any game thread
+/// Puts the hooks in, or none. Only while the runtime attaches the framework, before any game thread
 /// runs.
 pub fn install(image: &Image) {
-    if !code::all_hold(image, &[&ADDED, &SAVED]) {
+    if !code::all_hold(image, &[&ADDED, &WRITTEN, &STANDS]) {
         tracing::warn!("portraits: the game's functions are not as expected, so few are made");
         return;
     }
     let hooks = [
         (
-            &SAVED,
-            SAVED_MOVED,
-            saved as *const () as usize,
-            &SAVED_ORIGINAL,
+            &WRITTEN,
+            WRITTEN_MOVED,
+            written as *const () as usize,
+            &WRITTEN_ORIGINAL,
+        ),
+        (
+            &STANDS,
+            STANDS_MOVED,
+            stands as *const () as usize,
+            &STANDS_ORIGINAL,
         ),
         (
             &ADDED,
@@ -148,12 +221,10 @@ pub fn give_up_copies() {
 }
 
 /// The pixels of the portrait ordered as `name`, once they are there, or why they are of no use.
-pub fn take(name: u32) -> Option<Result<Portrait, String>> {
+pub fn take(name: u32) -> Option<Result<Portrait, NoPortrait>> {
     let mut ready = ready();
     let place = ready.iter().position(|(own, _)| *own == name)?;
     let (_, found) = ready.swap_remove(place);
-    // Those of orders nobody waits for any more.
-    ready.clear();
     Some(found)
 }
 
@@ -173,45 +244,89 @@ extern "system" fn added(order: *mut c_void, fills: *const c_void) {
     original(order, fills);
 }
 
-extern "system" fn saved(job: *mut c_void) -> u8 {
-    // SAFETY: the game's job, and the writer it names.
-    if let Some(writer) = unsafe { writer_of_ours(job) } {
-        // SAFETY: the writer's picture was read back, and nothing else uses it until the state says so.
-        let came = unsafe {
-            (
-                writer.byte_add(WRITER_NAME).cast::<u32>().read(),
-                read(writer),
-            )
-        };
-        ready().push(came);
-        // SAFETY: the writer's own state, which the game's function sets the same way at its end.
-        unsafe { AtomicU32::from_ptr(writer.byte_add(WRITER_STATE).cast()) }
-            .store(STATE_SAVED, Ordering::Release);
-        return 1;
+extern "system" fn written(writer: *mut c_void) {
+    // SAFETY: the game's writer, on the thread that works it.
+    if let Some(name) = unsafe { read_back(writer) } {
+        // SAFETY: the writer's own state: the game leaves it alone until the pixels are taken.
+        unsafe { state_of(writer) }.store(STATE_TO_SAVE, Ordering::Release);
+        let place = writer as usize;
+        let started = std::thread::Builder::new()
+            .name("romevi-portrait".into())
+            .spawn(move || take_pixels(place, name));
+        if started.is_err() {
+            take_pixels(place, name);
+        }
+        return;
     }
     // SAFETY: the trampoline runs the game's function.
-    let original: extern "system" fn(*mut c_void) -> u8 =
-        unsafe { std::mem::transmute(SAVED_ORIGINAL.load(Ordering::Acquire)) };
-    original(job)
+    let original: extern "system" fn(*mut c_void) =
+        unsafe { std::mem::transmute(WRITTEN_ORIGINAL.load(Ordering::Acquire)) };
+    original(writer);
 }
 
-/// The job's writer, if it is about to save a portrait of ours.
+/// The pixels of the picture the writer at `place` read back for `name`; then the writer is told that it
+/// is saved, and frees the picture.
+fn take_pixels(place: usize, name: u32) {
+    let writer = place as *mut c_void;
+    // SAFETY: the writer lives as long as the game, its picture was read back, and nothing else uses it
+    // until the state says so.
+    let came = unsafe { read(writer) };
+    keep(name, came.map_err(NoPortrait::Useless));
+    // SAFETY: as above; the game's own job sets the same state at its end.
+    unsafe { state_of(writer) }.store(STATE_SAVED, Ordering::Release);
+}
+
+/// Keeps what came of an order until [`take`]; the oldest of those nobody came for goes.
+fn keep(name: u32, came: Result<Portrait, NoPortrait>) {
+    let mut ready = ready();
+    if ready.len() >= MOST_READY {
+        ready.drain(..1);
+    }
+    ready.push((name, came));
+}
+
+extern "system" fn stands(order: *mut c_void, state: u32) {
+    if state == GIVEN_UP && !order.is_null() {
+        // SAFETY: the studio's order, which its caller works on.
+        let name = unsafe { order.byte_add(PLACED_NAME).cast::<u32>().read() };
+        if ours(name) {
+            keep(name, Err(NoPortrait::GivenUp));
+        }
+    }
+    // SAFETY: the trampoline runs the game's function.
+    let original: extern "system" fn(*mut c_void, u32) =
+        unsafe { std::mem::transmute(STANDS_ORIGINAL.load(Ordering::Acquire)) };
+    original(order, state);
+}
+
+/// The writer's state, which the game's threads read as well.
 ///
 /// # Safety
-/// `job` is the game's.
-unsafe fn writer_of_ours(job: *mut c_void) -> Option<*mut c_void> {
-    if job.is_null() {
+/// `writer` is the game's.
+unsafe fn state_of<'a>(writer: *mut c_void) -> &'a AtomicU32 {
+    // SAFETY: the caller's; the writer lives as long as the game.
+    unsafe { AtomicU32::from_ptr(writer.byte_add(WRITER_STATE).cast()) }
+}
+
+/// The portrait of ours that the writer has read back and would now have saved.
+///
+/// # Safety
+/// `writer` is the game's.
+unsafe fn read_back(writer: *mut c_void) -> Option<u32> {
+    if writer.is_null() {
         return None;
     }
-    // SAFETY: the caller's; the writer lives as long as the game.
+    // SAFETY: the caller's; the fields are the ones the game's own function reads.
     unsafe {
-        let writer = job.byte_add(JOB_WRITER).cast::<*mut c_void>().read();
         let field = |at: usize| writer.byte_add(at).cast::<u32>().read();
-        (!writer.is_null()
-            && field(WRITER_STATE) == STATE_TO_SAVE
+        let picture = writer.byte_add(WRITER_PICTURE).cast::<u64>().read();
+        let name = field(WRITER_NAME);
+        (state_of(writer).load(Ordering::Acquire) == STATE_READ_BACK
+            && field(WRITER_WAITS) == 0
             && field(WRITER_DOES) == DOES_SAVE
-            && ours(field(WRITER_NAME)))
-        .then_some(writer)
+            && picture != 0
+            && ours(name))
+        .then_some(name)
     }
 }
 
@@ -258,17 +373,27 @@ unsafe fn read(writer: *const c_void) -> Result<Portrait, String> {
     let (width, height) = (usize::from(width), usize::from(height));
     let at = |x: usize, y: usize| place_of(places, x as u32, y as u32, 0, 0) as usize;
     let (width, height, pixels) = smaller(width, height, format, data, at)?;
-    let covered = covered(&pixels);
+    let portrait = Portrait::of(width, height, pixels);
+    let covered = portrait.covered;
     if covered < LEAST_COVERED {
         return Err(format!("a portrait shows nobody ({covered} % covered)"));
     }
     tracing::debug!("portraits: one covers {covered} % ({width}x{height}, format {format:#x})");
-    Ok(Portrait {
-        width: width as u32,
-        height: height as u32,
-        pixels,
-        covered,
-    })
+    Ok(portrait)
+}
+
+/// How much of the part `place` (in percent of the sides: left, right, top, bottom) of a picture is not
+/// seen through, in percent.
+fn covered_in(pixels: &[u8], width: usize, height: usize, place: &[usize; 4]) -> usize {
+    let [left, right, top, bottom] = *place;
+    let part: Vec<u8> = (height * top / 100..height * bottom / 100)
+        .flat_map(|y| {
+            let row = y * width;
+            &pixels[(row + width * left / 100) * RGBA..(row + width * right / 100) * RGBA]
+        })
+        .copied()
+        .collect();
+    covered(&part)
 }
 
 /// How much of a picture is not seen through, in percent.
@@ -365,17 +490,53 @@ mod tests {
     }
 
     #[test]
+    fn hair_alone_and_shoulders_alone_are_no_whole_person() {
+        const SIDES: usize = 100;
+        let picture = |rows: std::ops::Range<usize>| {
+            let mut pixels = vec![0u8; SIDES * SIDES * RGBA];
+            pixels[rows.start * SIDES * RGBA..rows.end * SIDES * RGBA].fill(255);
+            [FACE, SHOULDERS].map(|place| covered_in(&pixels, SIDES, SIDES, &place))
+        };
+        assert_eq!(picture(0..SIDES), [100, 100]);
+        assert_eq!(picture(0..60), [100, 0], "the hair");
+        assert_eq!(picture(70..SIDES), [0, 100], "the shoulders");
+    }
+
+    #[test]
+    fn a_kept_picture_is_checked_like_a_new_one() {
+        let picture = |side: usize, alpha: u8| [9, 9, 9, alpha].repeat(side * side);
+        assert!(Portrait::checked(64, 64, picture(64, 255)).is_ok_and(|one| one.whole));
+        assert!(Portrait::checked(64, 64, picture(64, 0)).is_err());
+        assert!(Portrait::checked(64, 63, picture(64, 255)).is_err());
+        assert!(Portrait::checked(0, 0, Vec::new()).is_err());
+        let large = SIDE + 1;
+        assert!(Portrait::checked(large as u32, large as u32, picture(large, 255)).is_err());
+        let mut hair = picture(100, 255);
+        hair[60 * 100 * RGBA..].fill(0);
+        assert!(Portrait::checked(100, 100, hair).is_err());
+    }
+
+    #[test]
     fn a_portrait_is_taken_once_and_only_ours_are_touched() {
         let portrait = Portrait {
             width: 1,
             height: 1,
             pixels: vec![1; RGBA],
             covered: 0,
+            whole: true,
         };
         ready().push((FIRST_NAME + 3, Ok(portrait.clone())));
         assert_eq!(take(FIRST_NAME + 4), None);
         assert_eq!(take(FIRST_NAME + 3), Some(Ok(portrait)));
         assert_eq!(take(FIRST_NAME + 3), None);
         assert!(ours(FIRST_NAME) && !ours(FIRST_NAME - 1) && !ours(0));
+        // Several are on their way at once: taking one leaves the others, and only so many wait.
+        for more in 0..MOST_READY as u32 + 1 {
+            keep(FIRST_NAME + more, Err(NoPortrait::GivenUp));
+        }
+        assert_eq!(take(FIRST_NAME), None, "the oldest went");
+        assert_eq!(take(FIRST_NAME + 2), Some(Err(NoPortrait::GivenUp)));
+        assert_eq!(take(FIRST_NAME + 1), Some(Err(NoPortrait::GivenUp)));
+        ready().clear();
     }
 }

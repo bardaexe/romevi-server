@@ -30,6 +30,8 @@ const NAP: Duration = Duration::from_millis(100);
 /// What the thread brought.
 #[derive(Debug)]
 pub enum Fetched {
+    /// The server streams nothing.
+    Nothing,
     /// What the running resources stream now: `(key, kind, registers)` and the total size.
     Listed(Vec<(String, Kind, bool)>, u64),
     /// Bytes in the cache of the total.
@@ -130,6 +132,9 @@ fn run<S: Duplex>(
                 None => return Error::Io(std::io::Error::other(error.to_string())),
             },
         };
+        if listed.is_none() {
+            let _ = send.send(Fetched::Nothing);
+        }
         let version = listed.as_ref().map(|(hash, _)| hash.clone());
         if version != done {
             let result = match listed {

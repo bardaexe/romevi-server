@@ -297,10 +297,10 @@ story's pictures, wallpapers and names, but has the three apps of the first line
 
 At the top of Settings and Fitness the phone shows its owner: the player's name on the server, and a
 portrait of their character as it looks now, which the player's own game makes. After a change of
-clothes or face the portrait follows once the look has stayed the same for a few seconds. Until
-there is one, and when none can be made, the phone shows a neutral picture.
-[`phone:SetOwner`](ref:method/PlayerPhone:SetOwner) sets another name, picture or both, and without an
-argument takes them back:
+clothes or face the portrait follows once the look has stayed the same for a few seconds, or at once
+if their game made one of that look on your server before. Until there is one, and when none can be
+made, the phone shows a neutral picture. [`phone:SetOwner`](ref:method/PlayerPhone:SetOwner) sets
+another name, picture or both, and without an argument takes them back:
 
 ```lua
 Player.OnSpawned(function(player)
