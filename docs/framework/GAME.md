@@ -907,6 +907,7 @@ and the frame logs a guard's count at the first look and when it grew
 | `stream-reference-add-dead-head` | the stream reference's add, the dead head's `jmp` (`+0x5036E7A`) | a freed old head is taken as an empty one: the new entry starts a chain of its own |
 | `job-wait-slots-full` | the job wait slots' search (`+0xC69488`, an `int3`) | sleeps a millisecond and searches again; a pool with no slots still stops the game |
 | `loading-screen-before-buffers` | the loading screen's first drawing step (`+0x4FD1C32`) | while the second frame buffer (`+0x77AE318`) has no address, the picture is left out and the draw ends as after a finished one |
+| `car-bone-matrices-missing` | the placing of a car's bones (`+0x2F045`) | a car without its bones' matrices takes the function's own way out; its bones keep their place for that frame |
 
 Each place was read in this build's own image: the bytes, that nothing branches into the replaced
 ones, and that each way out leaves the stack and the saved registers right (for the stream reference's

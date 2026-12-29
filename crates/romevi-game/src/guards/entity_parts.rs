@@ -3,7 +3,7 @@
 //
 // Written by the ROME VI contributors, 2026; uses the ported guard pieces (`code.rs`).
 
-//! Entities and cars that lack a part the game reads without looking: six places, each seen
+//! Entities and cars that lack a part the game reads without looking: seven places, each seen
 //! once in a player's crash report or on a test with two games while many cars and people were
 //! made, moved or fastened to each other. Why the part is missing is not known. Each stub tests
 //! the part and, without it, takes the way the function already has for a case like it; with
@@ -154,6 +154,41 @@ pub(crate) fn bone(back: usize, none: usize, counter: usize) -> Vec<u8> {
         missing: &NO_BONE,
     };
     stub(&checked, back, none, counter)
+}
+
+/// As the game places a car's bones (`+0x2EB40`, the car's part in `rcx`, each bone's offset in
+/// `r14`) it clears a mark in each bone's matrix through the pointer at `+0x78` without a look
+/// (the fault, a write at `+0x2F049`); a car seen once in a player's report, with many cars
+/// about, had none. Without the matrices the stub takes the function's own way out
+/// (`+0x2F751`), which restores what the function saved from `rbp`: the car's bones keep their
+/// place for that frame.
+///
+/// `mov rcx,[rcx+0x78]; mov dword [rcx+r14+0x3C],0`: 13 bytes, under a far jump's 14, so only a
+/// near jump fits. The stub changes the flags; the `cmp` after the site sets them again. Whether
+/// a branch of the per-bone loop lands on the second instruction needs reading.
+pub(crate) const BONES_AT: usize = 0x2_F045;
+pub(crate) const BONES_FAULT: usize = 0x2_F049;
+pub(crate) const BONES_BYTES: [u8; 13] = [
+    0x48, 0x8B, 0x49, 0x78, 0x42, 0xC7, 0x44, 0x31, 0x3C, 0x00, 0x00, 0x00, 0x00,
+];
+/// `cmp byte [r11+rax*2+4],0`.
+pub(crate) const BONES_NEXT: [u8; 6] = [0x41, 0x80, 0x7C, 0x43, 0x04, 0x00];
+/// `vmovaps xmm6,[rbp+0x220]`: the function's way out, restoring from `rbp`.
+pub(crate) const BONES_OUT: usize = 0x2_F751;
+pub(crate) const BONES_OUT_BYTES: [u8; 8] = [0xC5, 0xF8, 0x28, 0xB5, 0x20, 0x02, 0x00, 0x00];
+/// `cmp qword [rcx+0x78],0`: the zero flag set when the matrices are missing; every register
+/// kept.
+const BONES_TEST: [u8; 5] = [0x48, 0x83, 0x79, 0x78, 0x00];
+
+/// [`BONES_AT`]: a car without its bones' matrices leaves the placing for this frame.
+pub(crate) fn bones(back: usize, out: usize, counter: usize) -> Vec<u8> {
+    let checked = Checked {
+        first: &[],
+        test: &BONES_TEST,
+        then: &BONES_BYTES,
+        missing: &[],
+    };
+    stub(&checked, back, out, counter)
 }
 
 #[cfg(test)]
