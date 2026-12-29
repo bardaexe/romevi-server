@@ -6,6 +6,7 @@
 
 use std::time::{Duration, Instant};
 
+use romevi_game::hooks::loading;
 use romevi_game::image::Image;
 use romevi_game::story::{self, Readiness};
 use romevi_game::ui::open_screens;
@@ -21,6 +22,8 @@ use crate::platform::{self_check, settings};
 pub(crate) const WHY_OFF: &str = "off";
 pub(crate) const WHY_MODS: &str = "mods";
 pub(crate) const WHY_MISSION: &str = "mission";
+/// A cutscene plays.
+pub(crate) const WHY_SCENE: &str = "scene";
 pub(crate) const WHY_STARTING: &str = "starting";
 pub(crate) const WHY_SAVES_FOLDER: &str = "saves-folder";
 pub(crate) const WHY_GAME: &str = "game";
@@ -38,6 +41,8 @@ pub(crate) struct Before {
     pub(crate) can: bool,
     pub(crate) story: Story,
     pub(crate) mission: bool,
+    /// A cutscene plays.
+    pub(crate) scene: bool,
 }
 
 /// The signs of a story that runs.
@@ -52,6 +57,8 @@ pub(crate) struct Story {
     pub(crate) script: bool,
     /// A story is being loaded, or that cannot be read.
     pub(crate) loading: bool,
+    /// The game's loading screen is up, which it still is for a while with all the others in place.
+    pub(crate) screen: bool,
 }
 
 impl Story {
@@ -61,11 +68,12 @@ impl Story {
             player: player::local(image).is_some(),
             script: script::host(image).is_some(),
             loading: saves::load_pending(image),
+            screen: loading::is_up(image),
         }
     }
 
     fn runs(self) -> bool {
-        self.up && self.player && self.script && !self.loading
+        self.up && self.player && self.script && !self.loading && !self.screen
     }
 }
 
@@ -84,6 +92,8 @@ impl Before {
             Some(WHY_STARTING)
         } else if self.mission {
             Some(WHY_MISSION)
+        } else if self.scene {
+            Some(WHY_SCENE)
         } else {
             None
         }
@@ -101,6 +111,7 @@ pub(crate) fn before(failed: bool) -> Before {
         can: image.is_some() && !failed,
         story: image.map(Story::read).unwrap_or_default(),
         mission: image.is_none_or(story::on_a_mission),
+        scene: image.is_none_or(story::scene_plays),
     }
 }
 
@@ -155,6 +166,8 @@ pub(crate) fn close_menus() {
 
 /// How long the player must have been in control without a break.
 const STEADY: Duration = Duration::from_millis(500);
+/// How long they are waited for before they are offered a way back.
+const CANCEL_AFTER: Duration = Duration::from_secs(2);
 
 /// What speaks against leaving the story, asked once a frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -188,6 +201,32 @@ impl Now {
         self.readiness.ready() && !self.cutscene && !self.mission && !self.menu && !self.loading
     }
 
+    /// What is not as it has to be, for the log.
+    pub(crate) fn missing(&self) -> Vec<&'static str> {
+        let state = self.readiness;
+        let placed = Readiness {
+            active: true,
+            playing: true,
+            held: false,
+            screen_taken: false,
+            ..state
+        };
+        [
+            (!placed.ready(), "the player's place"),
+            (!state.active, "the picture"),
+            (!state.playing, "the player playing"),
+            (state.held, "the loading screen"),
+            (state.screen_taken, "the game's switch camera"),
+            (self.cutscene, "a cutscene"),
+            (self.mission, "a mission"),
+            (self.menu, "a menu"),
+            (self.loading, "a story being loaded"),
+        ]
+        .into_iter()
+        .filter_map(|(is_so, what)| is_so.then_some(what))
+        .collect()
+    }
+
     /// What is waited for before the story can be left, in words for the player; none when nothing is.
     pub(crate) fn waits_for(&self) -> Option<&'static str> {
         if self.calm() {
@@ -215,9 +254,17 @@ impl Now {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Control {
     since: Option<Instant>,
+    /// Since when it is waited for at all.
+    asked: Option<Instant>,
 }
 
 impl Control {
+    /// Whether it takes so long that the player is to know why and may give the join up.
+    pub(crate) fn takes_long(&mut self, at: Instant) -> bool {
+        let asked = *self.asked.get_or_insert(at);
+        at.saturating_duration_since(asked) >= CANCEL_AFTER
+    }
+
     pub(crate) fn steady(&mut self, now: &Now, at: Instant) -> bool {
         if !now.calm() {
             self.since = None;
@@ -244,8 +291,10 @@ mod tests {
             player: true,
             script: true,
             loading: false,
+            screen: false,
         },
         mission: false,
+        scene: false,
     };
 
     #[test]
@@ -326,6 +375,24 @@ mod tests {
                 },
                 WHY_MISSION,
             ),
+            // The game's own loading screen is still up, or the opening's scene plays.
+            (
+                Before {
+                    story: Story {
+                        screen: true,
+                        ..FREE.story
+                    },
+                    ..FREE
+                },
+                WHY_STARTING,
+            ),
+            (
+                Before {
+                    scene: true,
+                    ..FREE
+                },
+                WHY_SCENE,
+            ),
         ];
         for (before, why) in not {
             assert_eq!(before.why_not(), Some(why), "{before:?}");
@@ -377,5 +444,25 @@ mod tests {
             assert!(!control.steady(&calm(), start + STEADY));
         }
         assert!(control.steady(&calm(), start + STEADY * 2));
+    }
+
+    #[test]
+    fn a_wait_that_lasts_offers_the_way_back() {
+        let start = Instant::now();
+        let mut control = Control::default();
+        assert!(!control.takes_long(start));
+        assert!(!control.takes_long(start + CANCEL_AFTER / 2));
+        assert!(control.takes_long(start + CANCEL_AFTER));
+    }
+
+    #[test]
+    fn the_log_names_what_a_join_waits_for() {
+        assert!(calm().missing().is_empty());
+        let mut opening = calm();
+        opening.readiness.held = true;
+        opening.cutscene = true;
+        assert_eq!(opening.missing(), ["the loading screen", "a cutscene"]);
+        assert!(!opening.calm());
+        assert!(Now::default().missing().contains(&"the player's place"));
     }
 }

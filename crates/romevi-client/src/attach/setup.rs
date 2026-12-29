@@ -269,6 +269,8 @@ pub(super) fn install_join_hold(image: &Image) {
         return;
     }
     crate::platform::join::begin();
+    let as_a_mod = crate::platform::host::other_runtime().is_some();
+    crate::pages::notice::cover(crate::frame::switch::starting(as_a_mod));
     match romevi_game::hooks::loading::install(image) {
         0 => tracing::info!(
             "join: the game's loading screen is held until the player stands at the spawn; the UI is hidden until then"

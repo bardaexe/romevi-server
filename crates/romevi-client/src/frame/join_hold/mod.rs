@@ -148,6 +148,7 @@ fn release(
     if hold.switching {
         return switching::lowered(game, (hold, facts), waited, missing);
     }
+    crate::pages::notice::uncover();
     if !facts.gate {
         if join::enabled() {
             tracing::info!("join: the game took its loading screen down; the pages are shown");

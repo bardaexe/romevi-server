@@ -288,11 +288,11 @@ fn from_single_player(order: Order) {
     let Order::Switch(to) = order else {
         return;
     };
-    if super::under_way() {
-        return;
-    }
+    // One in place that failed is still coming down when its restart is ordered.
     if to.way == SwitchWay::Restart {
-        tracing::info!("join: to {} by a restart (the launcher's)", to.name);
+        return super::entering::restart(&to);
+    }
+    if super::under_way() {
         return;
     }
     match super::entering::why_not() {

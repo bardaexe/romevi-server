@@ -5,9 +5,10 @@
 //! single player"). The launcher orders it on the switch's line when the game said that it can
 //! ([`why_not`]).
 //!
-//! It begins on that line's thread ([`start`]): the game's own menu closes, and the framework's parts go
-//! into the running game, the saves' first. Then the camera pulls out, and the game's loading screen is up
-//! while the join goes on (`crate::world::sky`). From then on it is walked by the frame ([`joining`]), a
+//! It begins on that line's thread ([`start`]): the whole picture is covered before anything else, the game's
+//! own menu closes, and the framework's parts go into the running game, the saves' first. Once the player is
+//! in control, the game's loading screen comes up behind the cover and takes its place while the join goes on
+//! (`crate::world::sky`). From then on it is walked by the frame ([`joining`]), a
 //! stage at a time ([`machine`]). The player's story is not touched before the server let them in and the
 //! saves are proven to be held back: until then a failure gives it back as it was. After that only a
 //! restart into the server helps, as for a switch that failed.
@@ -20,7 +21,7 @@ mod machine_tests;
 mod ready;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use romevi_game::saves;
@@ -41,6 +42,9 @@ const REFUSED: &str = "refused";
 const MENU_LOOK: Duration = Duration::from_millis(250);
 const MENU_BY_ITSELF: Duration = Duration::from_secs(4);
 const MENU_LIMIT: Duration = Duration::from_secs(30);
+/// How long the launcher may take to end the game for a restart into a server, a little more than it gives
+/// itself; then the cover comes down again.
+const RESTART_LIMIT: Duration = Duration::from_secs(45);
 
 /// Places the framework's parts in the running game, or says why it cannot (`crate::attach`).
 pub(crate) type Place = fn() -> Result<(), String>;
@@ -65,8 +69,8 @@ pub(super) fn why_not() -> Option<&'static str> {
 /// The launcher's order to join `to`, on its line's own thread: nothing of the frame's lock is held.
 pub(super) fn start(to: SwitchTo) {
     tracing::info!("join in place: to {} ({})", to.name, to.address);
-    // The player's overlay goes, and no page takes a key from here on.
-    cover::draw(cover::entering(&to.name));
+    // Before all else: from here on the player sees nothing of their story, and no page takes a key.
+    cover::draw_whole(cover::entering(&to.name));
     if !menus_closed(&to) {
         cover::undraw();
         let why = "Close the game's menu, then join again.";
@@ -89,6 +93,32 @@ pub(super) fn start(to: SwitchTo) {
     *switching() = Some(Way::Enter(Box::new(entering)));
 }
 
+/// Since when the launcher is about to end the game for a restart into a server.
+static RESTARTS: Mutex<Option<Instant>> = Mutex::new(None);
+
+fn restarts() -> MutexGuard<'static, Option<Instant>> {
+    RESTARTS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The launcher's order to join `to` by a restart: the same cover as for a join in place, until the game
+/// ends. On the launcher's line, which gives the order again until then.
+pub(super) fn restart(to: &SwitchTo) {
+    if restarts().is_some() {
+        return;
+    }
+    tracing::info!("join: to {} by a restart (the launcher's)", to.name);
+    cover::draw_whole(cover::restarting_into(&to.name));
+    *restarts() = Some(Instant::now());
+    if let Some(covered) = super::machine::Stage::Cover.told() {
+        poll::tell(to.id, covered, None);
+    }
+}
+
+/// Whether the cover is the restart's now ([`restart`]).
+fn restarts_now() -> bool {
+    restarts().is_some()
+}
+
 /// Close the game's own menu, which pauses the game: whether it is closed. One that does not go by itself
 /// is the player's to close.
 fn menus_closed(to: &SwitchTo) -> bool {
@@ -100,16 +130,23 @@ fn menus_closed(to: &SwitchTo) -> bool {
         }
         ready::close_menus();
         if waited >= MENU_BY_ITSELF {
-            cover::text(cover::waiting(&to.name, "Close the game's menu"));
+            // They have to see it for that; the story stands still behind it.
+            cover::draw(cover::waiting(&to.name, "Close the game's menu"));
         }
         std::thread::sleep(MENU_LOOK);
     }
+    cover::draw_whole(cover::entering(&to.name));
     true
 }
 
 /// On the launcher's line, now and then: a join whose frames do not come is given up, and its cover taken
 /// down, from here.
 pub(super) fn watch() {
+    let late = |since: &mut Instant| since.elapsed() >= RESTART_LIMIT;
+    if restarts().take_if(late).is_some() {
+        tracing::warn!("join: the launcher did not restart the game; the story goes on");
+        cover::undraw();
+    }
     let mut guard = switching();
     let Some(Way::Enter(entering)) = guard.as_mut() else {
         return;

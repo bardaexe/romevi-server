@@ -129,7 +129,8 @@ impl Away {
                 tracing::info!("the player leaves the server they lost the connection to");
                 return Some(over.map_or(LOST, |over| &over.reason).to_owned());
             }
-            None => {}
+            // Only the card of a join has it.
+            Some(Answer::Cancel) | None => {}
         }
         let over = over.filter(|_| !card::works(now));
         let Some(over) = over else {

@@ -6057,10 +6057,12 @@ src/hooks/loading.rs: 0xA9
 src/hooks/loading.rs: 0xA3
 src/hooks/loading.rs: 0x1B
 src/hooks/loading.rs: 0xFF
+src/hooks/loading.rs: 0x7453ED0
 src/hooks/loading.rs: const NATIVE_SITE: u64 = 0x446_2B5A
 src/hooks/loading.rs: const NATIVE_TARGET: u64 = 0x5A3_6890
 src/hooks/loading.rs: const FADE_SITE: u64 = 0x2B1_CCF2
 src/hooks/loading.rs: const WORKER: u64 = 0x1CD_70A0
+src/hooks/loading.rs: const ACTIVE: u64 = 0x745_3ED0
 src/hooks/mod.rs: const EVENTS: usize = 1024
 src/hooks/policy.rs: const ALL: Observe = Observe { damage: true, explosion: true, fire: true, projectile: true, shot: true, }
 src/hooks/policy.rs: const PASSES: usize = 256
@@ -8251,6 +8253,7 @@ src/script/shop_type.rs: const WORD: usize = 8
 src/script/story.rs: 0xFF
 src/script/story.rs: 0xE1B6886F
 src/script/story.rs: 0x98F84A8
+src/script/story.rs: 0xA9ECAE0
 src/script/story.rs: const SETTLE: Duration = Duration::from_secs(2)
 src/script/story.rs: const AFTER_LOADING: Duration = Duration::from_millis(500)
 src/script/story.rs: const READY_DISTANCE: f32 = 50.0
@@ -8266,6 +8269,7 @@ src/script/story.rs: const PLAYER_HELD: usize = 79
 src/script/story.rs: const SCREEN_TAKEN: usize = 90
 src/script/story.rs: const PLAYER_POSITION: usize = 91
 src/script/story.rs: const MISSION_FLAG: u64 = 0x98F_84A8
+src/script/story.rs: const CUTSCENE: u64 = 0xA9E_CAE0
 src/script/tick_failures.rs: const FAILURE_LIMIT: usize = 5
 src/script/tick_failures.rs: const FAILURE_WINDOW: Duration = Duration::from_secs(30)
 src/shot_cameras.rs: 0xC76710

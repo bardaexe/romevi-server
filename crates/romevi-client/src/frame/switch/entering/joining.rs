@@ -29,6 +29,11 @@ use super::{FAILED_HERE, REFUSED};
 
 /// How long the player has the reason before them before the cover comes down.
 const READ_FOR: Duration = Duration::from_secs(4);
+/// How long a join that needs a restart after all waits under its cover for the launcher's order of it.
+/// Without one the launcher asks the player first, and they see their story and its question.
+const ORDERED_WITHIN: Duration = Duration::from_secs(4);
+/// What the launcher is told of a join the player gave up.
+const CANCELLED: &str = "You cancelled the join.";
 
 /// A join from single player under way.
 pub(in crate::frame::switch) struct Entering {
@@ -98,7 +103,9 @@ impl Entering {
     /// One frame at `now`, inside the framework's script thread.
     pub(in crate::frame::switch) fn frame(&mut self, game: &Game, now: Instant) -> After {
         match &self.over {
-            Some(Over::Back { until }) if now >= *until => return self.back_down(game),
+            Some(Over::Back { until }) if now >= *until && !super::restarts_now() => {
+                return self.back_down(game);
+            }
             Some(Over::Lost { since, reason })
                 if poll::launcher_gone()
                     || now.saturating_duration_since(*since) >= RESTART_WAIT =>
@@ -150,23 +157,29 @@ impl Entering {
             session.leave();
         }
         crate::pages::notice::hide_hold();
+        card::hide();
         target::switch_to(Target::default());
         saves::let_through();
         let id = self.walk.to.id;
         let stays = match why {
             Why::Player(words) => {
                 tracing::info!("join in place: the story goes on: {words}");
-                crate::pages::notice::uncover();
+                cover::make_way_for_a_card();
                 card::show(words::story_goes_on(&words));
                 poll::tell(id, REFUSED, Some(words));
                 READ_FOR
+            }
+            Why::Cancelled => {
+                tracing::info!("join in place: the player gave it up");
+                poll::tell(id, REFUSED, Some(CANCELLED.into()));
+                Duration::ZERO
             }
             Why::Game(reason) => {
                 tracing::warn!("join in place: not in this game run, by a restart: {reason}");
                 FAILED_HERE.store(true, Ordering::Release);
                 cover::text(cover::restarting(&self.walk.to.name));
                 poll::tell(id, FAILED, Some(reason));
-                RESTART_WAIT
+                ORDERED_WITHIN
             }
         };
         self.over = Some(Over::Back { until: now + stays });
@@ -185,7 +198,7 @@ impl Entering {
     /// Whether it is given up, and whether its cover has been up for long enough at `now`.
     pub(super) fn given_up(&self, now: Instant) -> Option<bool> {
         match self.over.as_ref()? {
-            Over::Back { until } => Some(now >= *until),
+            Over::Back { until } => Some(now >= *until && !super::restarts_now()),
             Over::Lost { .. } => Some(false),
         }
     }

@@ -7,7 +7,9 @@ use std::time::Instant;
 
 use romevi_game::{saves, script, story};
 
+use crate::frame::away::words;
 use crate::game::Game;
+use crate::pages::card::{self, Answer};
 use crate::platform::launcher::SwitchTo;
 use crate::platform::session::{self, Session, Status};
 use crate::platform::{host, join, target};
@@ -35,7 +37,7 @@ impl Steps for Live<'_> {
             Stage::Ready => {}
             Stage::Cover => {
                 self.still.hold(self.game);
-                cover::raise(self.game, cover::entering(&to.name));
+                cover::raise_behind(self.game, cover::entering(&to.name));
             }
             Stage::Join => {
                 target::switch_to(target::of_switch(to));
@@ -52,17 +54,9 @@ impl Steps for Live<'_> {
 
     fn fact(&mut self, stage: Stage) -> Fact {
         match stage {
-            Stage::Ready => {
-                // SAFETY: the frame's first step, inside the framework's script scope; the natives were
-                // verified before anything was placed.
-                *self.asked = unsafe { Now::ask(self.game) };
-                if let Some(why) = self.asked.waits_for() {
-                    ready::close_menus();
-                    cover::text(cover::waiting(self.name, why));
-                }
-                done_if(self.control.steady(self.asked, Instant::now()))
-            }
+            Stage::Ready => self.ready(Instant::now()),
             Stage::Cover => {
+                cover::hand_over(self.game);
                 done_if(cover::is_up(self.game) && saves::proven(self.game.image()).is_ok())
             }
             Stage::Join => self.joined(),
@@ -96,6 +90,37 @@ impl Steps for Live<'_> {
 }
 
 impl Live<'_> {
+    /// Whether the player is in control, behind the whole cover; one who has to wait for that can give the
+    /// join up.
+    fn ready(&mut self, now: Instant) -> Fact {
+        // SAFETY: the frame's first step, inside the framework's script scope; the natives were verified
+        // before anything was placed.
+        let asked = unsafe { Now::ask(self.game) };
+        let missing = asked.missing();
+        if missing != self.asked.missing() {
+            tracing::info!("join in place: in the way: {}", missing.join(", "));
+        }
+        *self.asked = asked;
+        if card::answer() == Some(Answer::Cancel) {
+            return Fact::Failed(Why::Cancelled);
+        }
+        let long = self.control.takes_long(now);
+        if let Some(why) = self.asked.waits_for() {
+            ready::close_menus();
+            if long {
+                cover::draw_bare();
+                card::show(words::waiting(self.name, why));
+            } else {
+                cover::text(cover::waiting(self.name, why));
+            }
+        }
+        let steady = self.control.steady(self.asked, now);
+        if steady {
+            card::hide();
+        }
+        done_if(steady)
+    }
+
     /// The server let the player in, and right now no save of the story can be written: only then does the
     /// next stage touch it.
     fn joined(&self) -> Fact {

@@ -131,6 +131,16 @@ pub fn on_a_mission(image: &Image) -> bool {
     image.read::<1>(image.at(MISSION_FLAG)) != Some([0])
 }
 
+/// Eight bytes, not 0 while a cutscene plays: the first thing `_IS_CUTSCENE_PLAYING` looks at (`+0x1D7B380`).
+/// It looks further when they are 0, under a lock of the game's, so this alone does not say that none plays.
+const CUTSCENE: u64 = 0xA9E_CAE0;
+
+/// Whether a cutscene is known to play, read from the game's memory; also when that cannot be read. From any
+/// thread, without a native.
+pub fn scene_plays(image: &Image) -> bool {
+    image.read::<8>(image.at(CUTSCENE)) != Some([0; 8])
+}
+
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
 /// copy of it), Photo Mode, a street event this game may host at `entry`

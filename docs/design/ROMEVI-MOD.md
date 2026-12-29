@@ -426,9 +426,9 @@ keeps them until it closes. Which kinds of job came is told in `framework.log` (
 
 | Stage | What | When it fails |
 | --- | --- | --- |
-| before | On the launcher's line: ROME VI's own overlay closes, the game's pause menu, its map and its settings are closed (`ui/pause/close.rs`; after 4 s the player is asked to, 30 s in all), the parts are placed | The story goes on; a restart into the server, or, with a menu that stays open, the player reads why |
-| ready | The framework's script thread runs; the player has been in control for half a second: no scene, mission, menu or loading. A death, a short scene and a menu opened meanwhile are waited out, 60 s | The story goes on, the player reads why; no restart |
-| cover | The player and their car are held still; the camera pulls out and the game's loading screen is up; the saves are proven | The story goes on; a restart |
+| before | On the launcher's line: the plain cover hides the whole picture at once and the game gets no input, ROME VI's own overlay closes, the game's pause menu, its map and its settings are closed (`ui/pause/close.rs`; after 4 s the player is asked to, 30 s in all), the parts are placed | The story goes on; a restart into the server, or, with a menu that stays open, the player reads why |
+| ready | The framework's script thread runs; the player has been in control for half a second: no scene, mission, menu or loading. A death, a short scene and a menu opened meanwhile are waited out behind the cover, 60 s; after 2 s a card says for what, with Cancel. `framework.log` has it too (`in the way: ...`) | The story goes on, the player reads why; no restart |
+| cover | The player and their car are held still; the camera goes up behind the cover, and the game's loading screen takes the cover's place once it is up; the saves are proven | The story goes on; a restart |
 | join | The session; the server lets the player in (a queue is waited for) | The story goes on, the player reads the server's reason; no restart |
 | story | **From here on the story is over.** Its scripts are asked to leave and ended (free roam), the player's ped and the screen are made plain, and the weapons they carry are taken with their rounds. The player is parked: out of sight, and where they are is not sent, until the server places them (`world/spawn/parked.rs`) | A restart into the server |
 | arrive | The look, the spawn, the ground (with a held spawn: the page of the resource); the camera comes down | A restart into the server |
@@ -442,7 +442,14 @@ script thread ends and its frame rests.
 
 The launcher hears `covered`, `left`, `cleared`, `joining`, `done`, and `failed` (it restarts the game) or
 `refused` (the player is in their story and reads why). Before, on each `switch` poll, it hears whether the
-game can (`in_place`) and why not: `off`, `mods`, `mission`, `starting`, `saves-folder`, `game`.
+game can (`in_place`) and why not: `off`, `mods`, `mission`, `scene`, `starting`, `saves-folder`, `game`.
+
+Its loading screen (`+0x7453ED0`) and a cutscene (`+0xA9ECAE0`) speak against it too, read from memory: on
+2026-12-30 a join began with the player and the story's script there and the loading screen still up, and the
+player watched the opening's scene for 20 seconds before the join went on.
+
+A join by a restart has the same cover from the order on, with the same words, until the game ends; the game
+that starts then has its line under the loading screen.
 
 It says that it can only once nothing has spoken against it for ten seconds: while a story
 comes up, its signs change from one second to the next. Every change of them is in `framework.log`
@@ -468,7 +475,8 @@ mission that asks for the restart; no story weapon or round on the server.
 
 ### The way over the sky
 
-A join in the running game, a switch between servers and a leave look the same (`world/sky/`): the camera
+A switch between servers and a leave look the same (`world/sky/`), and so does a join in the running game but
+for its start, which is behind the plain cover: the camera
 pulls out from the player into the sky, the game's own loading screen is up for as long as the work takes,
 and the camera comes down where the player stands then. Both are the game's:
 

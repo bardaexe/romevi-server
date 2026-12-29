@@ -46,7 +46,7 @@ use rule::{Act, Rule};
 use taken::Taken;
 
 pub(crate) use arrival::{Arrival, arrive, show};
-pub(crate) use frame::tick;
+pub(crate) use frame::{shows_the_loading_screen, tick};
 pub(crate) use held::Body;
 
 /// The way, and where it goes down.

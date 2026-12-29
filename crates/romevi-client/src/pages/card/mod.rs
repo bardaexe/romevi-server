@@ -35,6 +35,8 @@ pub(in crate::pages) use table::View;
 pub(crate) enum Answer {
     TryAgain,
     Leave,
+    /// The join is given up, and the story goes on.
+    Cancel,
 }
 
 impl Answer {
@@ -42,6 +44,7 @@ impl Answer {
         match self {
             Answer::TryAgain => "Try again",
             Answer::Leave => "Leave",
+            Answer::Cancel => "Cancel",
         }
     }
 }
