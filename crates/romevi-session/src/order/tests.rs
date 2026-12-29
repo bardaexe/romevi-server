@@ -42,6 +42,7 @@ fn samples() -> Vec<(Order, Event)> {
     };
     let features = Features {
         sync_every: None,
+        aim_assist: None,
         schema: crate::features::SCHEMA,
         revision: 3,
         map_revealed: true,

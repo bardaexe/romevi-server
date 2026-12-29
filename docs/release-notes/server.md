@@ -1,6 +1,7 @@
 **Before you update**
 - **`manifest.lua` no longer works: every resource needs a `manifest.toml`.** A folder with only a `manifest.lua` does not start, and the log names it. Your server installs this build by itself at its next restart, so change your resources before that. Build 15 shows the finished `manifest.toml` of each resource in its console, ready to copy: https://docs.romevi.net/developers/migrating#the-manifest-is-toml
 - **You can now control your server from its page on the portal, and this is on from the start.** Only you can use it until you add people. To turn it off, write `enabled = false` under `[portal_control]` in `server.toml`: https://docs.romevi.net/owners/panel
+- **Nobody has the game's aim help on your server unless you turn it on.** To have it as before, with each player's own choices, write `aim_assist = true` under `[game]`. You can also give everyone the same preset and strength: https://docs.romevi.net/owners/server-toml#more-about-the-game-systems
 - **The server makes a backup every 24 hours and keeps the last 7**, in the folder `backups`. Look whether the disk has room for them, or change `[backups]`: https://docs.romevi.net/owners/databases-and-backups
 - **Players are sent more often**, 40 times a second instead of 20, so the server uses more of your connection. If yours is slow, write `sync_rate = 20` under `[network]`.
 - With the panel on or restarts planned, the server runs as two processes on Linux too. Stopping the service or `quit` ends both.
@@ -22,6 +23,7 @@
 - `restart_server` restarts the whole server, from the console or from a resource you allow it.
 - The extension for Visual Studio Code signs in to your server's console, restarts a resource when you save one of its files, and marks unknown names and wrong arguments while you type.
 - `profiler` shows what each resource costs, and `profiler start` records which of its functions take the time: https://docs.romevi.net/developers/profiler
+- Scripts can turn the aim help on or off for one player or one routing bucket, with `player:SetGameSystem('aim_assist', true)`: https://docs.romevi.net/developers/game-systems
 - Vehicles have the same paint, livery and parts for every player. Scripts change them by the game's own names, with `vehicle:SetPaint`, `vehicle:SetLivery` and `vehicle:AddParts`, and hear when a player changed one: https://docs.romevi.net/developers/vehicles
 - Resources can knock shared people down, who then get up by themselves, and give them a style for fist fights: https://docs.romevi.net/developers/peds-and-objects
 - Developers can see everything their pages write to the console, and record their in-game functions, in their own game: https://docs.romevi.net/developers/debugging

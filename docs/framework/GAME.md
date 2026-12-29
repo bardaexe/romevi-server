@@ -300,6 +300,9 @@ places' step):
   the kill context (`+0x4196FA0`) is told it is not valid. The Settings screen's builder gets no
   row for the three settings (`romevi_game::ui::settings_rows`, the call at `+0x239DFFF`; settings
   are known by their field's name hash). No setting is read or written. Unchecked in the game.
+- **Aim help** (`frame/aim_assist.rs`, `world/systems/aim.rs`, `romevi_game::aim_assist`): the field
+  `aimAssist` of the features (absent: nothing is done) with the system `aim_assist`. See
+  [Aim help](#aim-help).
 - **The gas stations' Repair row** (`frame/game_settings.rs`, `romevi_game::repair_service`): while
   `vehicle_repair_service` is off on the server, the call of `_ITEMDATABASE_IS_KEY_VALID`'s handler
   (`+0x3E8E030`) to the item database's check (`+0x20A0480`) answers "not valid" for the Repair's item
@@ -524,6 +527,45 @@ rentals' and the rest's too, and each needs a look in the game again. If the ico
 switch but the machine can be used either way, the lists are only the map's, and closing the
 machine needs the game's prompt for it switched off as the prompt systems are (its action id is
 not known yet).
+
+## Aim help
+
+Read in the image of build 1.0.2.1 and a memory dump. A player's settings for it are the group `targeting`
+(six fields: `lockOnModeOnFoot`, `aimAssistModeOnFoot` and four whose names are not known). They are left
+out of the Settings screen (`settings_rows::TARGETING`) while the server decides and this game carries it
+out; none is read or written.
+
+| What | Where | What the framework does |
+| --- | --- | --- |
+| The lock-on mode in force | `+0x954900`: the forced mode (`+0x6D31898`, -1 for none), else the player's setting | `SET_PLAYER_TARGETING_MODE(mode, false)` on a change and every second while forced, `-1` once to give it back (`world/systems/aim.rs`). Modes: 0 full, 1 assisted free aim, 2 free aim |
+| The strength, 0.0 to 1.0 | `+0xE9F1F0`: a table by the player's level. Six callers: the stick near a target (`+0x422B537`, `1 - a * b * strength`), what the stick's curves are built with (`+0x422F2E6`, `+0x422FDB4`), two questions that are "no" at 0 (`+0xE9EFE8`, `+0xC4700D`), and `+0xB3B2E` | All six calls replaced: 0 when off, the server's percent with a preset, the game's own times the percent with `player` |
+| Bent shots | `EnableBulletBending`, byte 7 of the preset's data (`+0x52E3B10` gives the data in force), read at `+0x25281F2` and `+0x352FA86` only. On in all three presets | Off: both calls get 1064 zero bytes of ours. The game's data is not written |
+| Seconds a player's own setting adds to the lock | `+0x3518D00`, its one call at `+0x35180E5` | 0 when off or with a preset |
+
+The three presets are blocks of `CPlayerPedTargeting__Tunables` (`+0x9E33DA8`). Their lock holds 2.5 s
+(full), 0.33 s (assisted free aim) or not at all (free aim). Free aim alone is therefore not "no help": the
+stick is still slowed and shots are still bent.
+
+Each part (`romevi_game::aim_assist::install`) checks the first bytes of its function and every call it
+replaces, and leaves all of them when one is different. A part that is not in answers as the game does; the
+log says so at the start (`aim assist hook ...`) and again when a server asks for it (`aim assist: ...; NOT
+carried out`), and the player's rows stay in the Settings screen. A server that does not send `aimAssist`
+(before 1.0.2) changes nothing.
+
+Seen in the game (build 1.0.2.1, a scripted gamepad): the forced mode goes to 2, 1 and 0 with off and
+free aim, assisted free aim and full; the player's own values keep their bytes; the rows Targeting, Aim
+Assist Strength, Shooting Assist and Drive-By Assist are gone while the server decides and there with
+`player`. The same push of the stick across a person 8 m away turned the camera by 0.031 to 0.032 rad/s with
+the help off, 0.022 with free aim at 100 %, and also 0.022 at 50 %: that slowing is even over the whole way,
+so it follows one of the two questions that are "no" at 0, not the factor `1 - a * b * strength`. At 0 % it
+was as fast as off.
+
+Not proven in the game: that no shot is bent with the help off. Shots 0.6 m and more beside the person went
+straight, but they did so with free aim at 0 % too, so nothing was bent in either case. The lock of the two
+assisted presets was not seen: the person stood behind the corner of a wall in that part.
+
+Not known: whether the sticky reticle (`StickyAim...`) and melee's turn to the opponent are left with the
+help off; neither was traced.
 
 ## Making peds and vehicles
 

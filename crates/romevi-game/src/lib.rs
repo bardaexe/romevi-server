@@ -8,6 +8,7 @@
 //! Nothing here keeps multiplayer state. The client decides what to do; this crate does it in the
 //! game.
 
+pub mod aim_assist;
 pub mod blip;
 pub mod callhook;
 pub mod camera;

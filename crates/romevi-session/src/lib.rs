@@ -369,6 +369,9 @@ pub mod state;
 /// Protocol 42, since its second release: everything fitted on a shared vehicle, its paint and liveries
 /// among it, is the same for every player ([`vehicle_parts`]): `vehicle.parts.support`, `vehicle.parts`
 /// and the order `vehicleParts`, said only between two sides that know them.
+/// Protocol 42, since its second release: the features may say what a game does with its aim help
+/// ([`features::aim`]): the field `aimAssist` for the preset and the strength, and the game system
+/// `aim_assist`. Without the field a game leaves the player's own help.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;

@@ -109,6 +109,7 @@ packet.to_client.order.tank	{"t":"order","order":"tank","entity":1048577,"level"
 packet.to_client.order.voiceEffects	{"t":"order","order":"voiceEffects","effects":[{"id":3,"highpass":350,"lowpass":3000,"drive":35,"noise":8,"squelch":60,"reverb":45,"room":70,"fade":50,"volume":130}]}
 packet.to_client.order.fastened	{"t":"order","order":"fastened","all":[{"subject":2,"target":3,"bone":23553,"offset":[0.0,0.5,0.25],"rotation":[0.0,0.0,180.0],"collision":false}]}
 packet.to_client.order.features.paced	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"syncEvery":25,"voice":true}
+packet.to_client.order.features.aimed	{"t":"order","order":"features","schema":2,"revision":3,"mapRevealed":true,"places":{"banks":true,"gun_shops":false},"activities":true,"worldEvents":false,"systems":{"phone":false,"weapon_wheel":true},"syncEvery":25,"aimAssist":{"preset":"assisted_free_aim","strength":50},"voice":true}
 packet.to_server.nui_callback	{"t":"nui.callback","resource":"hud","name":"close","id":8,"body":{"why":"done"}}
 packet.to_server.nui_released	{"t":"nui.released","resource":"hud"}
 packet.to_server.native_result	{"t":"native.result","id":3,"error":"refused","results":[1,[1.5,2.0,3.0]]}

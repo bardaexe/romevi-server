@@ -789,7 +789,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 796, unsafe fn 460, unsafe impl 0
+romevi-game: blocks 800, unsafe fn 463, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -970,6 +970,8 @@ romevi-game: SAFETY: as in `query`.
 romevi-game: SAFETY: as in `read`; `out` is ours and exactly `out.len()` bytes long.
 romevi-game: SAFETY: as in `section`; the pool has a free row.
 romevi-game: SAFETY: as in `section`; the pool has a free row. The reference is a copy of one the game made, with the place of a value of ours that never moves.
+romevi-game: SAFETY: as in `strength`, with the caller's argument.
+romevi-game: SAFETY: as in `strength`.
 romevi-game: SAFETY: as in `tabs`.
 romevi-game: SAFETY: as in `tabs`.
 romevi-game: SAFETY: as in `tabs`.
@@ -1077,6 +1079,7 @@ romevi-game: SAFETY: set to the game's function before a call was replaced; the 
 romevi-game: SAFETY: set to the game's function before a call was replaced; the caller's own tank and driver.
 romevi-game: SAFETY: set to the game's function before the call was replaced; it gets the caller's own argument.
 romevi-game: SAFETY: set to the game's function before the call was replaced; the caller's argument.
+romevi-game: SAFETY: set to the game's function, whose first bytes were checked, before a call was replaced; asked on the thread the game asks on.
 romevi-game: SAFETY: set to the game's lookup (`fn(u32) -> u64`) before the call was replaced.
 romevi-game: SAFETY: set to the game's step before the call was replaced; it gets the caller's own arguments.
 romevi-game: SAFETY: set to the game's target before the call was replaced (or a test's function); it gets the caller's own registers.
@@ -1103,6 +1106,7 @@ romevi-game: SAFETY: the byte of the hook's own page, which stays for the proces
 romevi-game: SAFETY: the byte the test itself would read next.
 romevi-game: SAFETY: the bytes the answer names, readable while the movie loads.
 romevi-game: SAFETY: the bytes were just read through the look component the game's own lookup finds (its layout checked against `CODES`), in committed writable memory, on the thread the game draws from (the caller's promise).
+romevi-game: SAFETY: the call at the site goes to the target, which was read just now and which the runtime checks again; the replacement takes its arguments and gives its result.
 romevi-game: SAFETY: the call filled it.
 romevi-game: SAFETY: the call filled it.
 romevi-game: SAFETY: the call the game was making anyway, with its own argument.

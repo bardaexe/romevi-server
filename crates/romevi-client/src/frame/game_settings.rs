@@ -9,6 +9,7 @@
 //! - the kill shot and vehicle crash cameras never play ([`romevi_game::shot_cameras`]);
 //! - the three rows of the game's Settings screen that would set these are left out
 //!   ([`romevi_game::ui::settings_rows`]);
+//! - the rows of the game's aim help go too while the server decides it ([`super::aim_assist`]);
 //! - the Repair row of the game's gas stations is offered only while the server's
 //!   `vehicle_repair_service` is on ([`romevi_game::repair_service`]); on a build whose call
 //!   could not be replaced, the stations' shop service does not start while it is off, and the
@@ -122,7 +123,8 @@ pub(super) fn tick(view: &FrameView) {
     }
     TOLD_CLOSED.store(closed, Ordering::Relaxed);
     shot_cameras::hold_off(on_server);
-    settings_rows::leave_out(on_server);
+    let targeting = super::aim_assist::decided_here(on_server, features.as_ref());
+    settings_rows::leave_out(on_server, targeting);
     let Ok(mut told) = TOLD.lock() else { return };
     if let Some(line) = line(says, *told) {
         tracing::info!("{line}");

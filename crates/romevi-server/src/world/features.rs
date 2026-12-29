@@ -17,6 +17,7 @@
 //! a new one changes no schema: a game ignores a name it does not know, takes a place type that
 //! is missing as off and a game system that is missing as its default.
 
+pub(crate) mod aim;
 pub(crate) mod follows;
 pub(crate) mod item_rules;
 pub(crate) mod rules;
@@ -196,6 +197,8 @@ pub(crate) struct Features {
     pub voice: bool,
     /// How far apart the games' syncs go, in milliseconds (`set sync_rate`, laid on by the hub).
     pub sync_every: u16,
+    /// The preset and the strength of the game's aim help, for whom `aim_assist` is on.
+    pub aim: aim::AimAssist,
     /// The server keeps money (`set money_enabled`, laid on by the hub with [`Self::with_money`]):
     /// off, the money HUD is off.
     pub money: bool,
@@ -284,6 +287,7 @@ impl Features {
             own,
             voice: false,
             sync_every: romevi_session::datagram::SPACING.as_millis() as u16,
+            aim: aim::AimAssist::from_convars(convars),
             money: true,
         }
     }
@@ -382,6 +386,7 @@ impl Features {
                 )
                 .collect(),
             sync_every: Some(self.sync_every),
+            aim_assist: Some(self.aim.sent()),
             voice: self.voice,
         })
     }

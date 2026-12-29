@@ -38,6 +38,7 @@ pub(crate) fn orders() -> Vec<Order> {
     assert_eq!(world.clone().checked().unwrap(), world);
     let features = Features {
         sync_every: None,
+        aim_assist: None,
         schema: features::SCHEMA,
         revision: 3,
         map_revealed: true,

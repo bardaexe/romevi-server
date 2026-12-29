@@ -890,6 +890,9 @@ are under [Vehicles and entities](#vehicles-and-entities).
 | Key | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`game.combat_roll = true\|false`](ref:setting/combat_roll) | `true`: Jump while aiming rolls the player, a dodge the game itself does not have | `false` | `set combat_roll` |
+| [`game.aim_assist = true\|false`](ref:setting/aim_assist) | `false`: the game helps nobody aim, and the rows for it are not in its Settings screen. `true`: help as the next two keys say | `false` | `set aim_assist` |
+| [`game.aim_assist_preset = "player"`](ref:setting/aim_assist_preset) | Which of the game's presets everyone gets: `"assisted_full"`, `"assisted_free_aim"` or `"free_aim"`. `"player"`: each player's own choices | `"player"` | `set aim_assist_preset` |
+| [`game.aim_assist_strength = 100`](ref:setting/aim_assist_strength) | How much of the stick's help near a target is left, 0 to 100 percent | `100` | `set aim_assist_strength` |
 | [`game.weapon_drops = true\|false`](ref:setting/weapon_drops) | `false`: nobody leaves a weapon behind when they die or are knocked out * | `true` | `set weapon_drops` |
 
 How hits are checked is under [Fights](#fights).
@@ -1039,6 +1042,36 @@ could not start.
 # A server for shooting: everyone may roll.
 combat_roll = true
 ```
+
+**Aim help.** The game helps players aim: it locks onto a target, slows the stick near one and bends
+shots that pass close onto it. On your server nobody has any of that unless you turn it on with
+`game.aim_assist = true`. The game's own Free Aim would not be enough for that: it still slows the
+stick and bends shots. With it on, `game.aim_assist_preset` says which help there is:
+
+- `"player"` (the default): each player's own choices, as in single player.
+- `"assisted_full"`: aiming locks onto a target, follows it for a while, and the stick switches targets.
+- `"assisted_free_aim"`: aiming goes to a target near the reticle and lets go after a moment.
+- `"free_aim"`: no lock. The stick still slows near a target, and shots that pass close are bent.
+
+`game.aim_assist_strength` is how much of the stick's help is left, in percent: the same for everyone
+with one of the game's presets, and a part of what each player chose with `"player"`. It does not
+change how long a lock holds or how shots are bent. Part of the slower stick is all or nothing: in our
+measurement 50 slowed the aim across a person as much as 100 did, and only 0 took that away. All three keys can be changed while people play.
+
+```toml
+[game]
+# Everyone goes to a target when they start to aim, at half strength.
+aim_assist = true
+aim_assist_preset = "assisted_free_aim"
+aim_assist_strength = 50
+```
+
+While you decide it (off, or one of the game's three presets), its rows are not in the game's Settings
+screen. Nothing of the players' settings is changed: off your server their own count again.
+
+Each player's game carries this out, and the server cannot see whether it did: a game that was changed
+can ignore it, and a player whose ROME VI is from before this setting keeps their own help. What does
+not depend on their game stays: the server [checks every hit](#fights) itself, whatever helped the aim.
 
 **Vehicle damage.** The game has a gameplay setting of its own that reduces the damage to the
 player's vehicle. On your server you decide it, for everyone: with `game.reduced_vehicle_damage = false`

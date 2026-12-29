@@ -359,6 +359,12 @@ vehicle_repair_service = true
 
 # Weapons and combat. true: Jump while aiming rolls (a dodge roll the game does not have).
 combat_roll = false
+# false: the game helps nobody aim, and the rows for it are not in its Settings screen.
+aim_assist = false
+# With aim_assist = true: "player" (each player's own choice), "assisted_full",
+# "assisted_free_aim" or "free_aim", and how strong the stick's help is, in percent.
+aim_assist_preset = "player"
+aim_assist_strength = 100
 # false: nobody leaves a weapon behind when they die or are knocked out.
 weapon_drops = true
 

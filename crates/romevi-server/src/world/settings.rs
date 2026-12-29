@@ -24,6 +24,7 @@ const PARTS: &[&[Setting]] = &[
     super::events::SETTINGS,
     super::entities::known_models::MODEL_SETTINGS,
     &super::features::SETTINGS,
+    super::features::aim::SETTINGS,
     super::respawns::SETTINGS,
     super::radio::SETTINGS,
     super::money::SETTINGS,

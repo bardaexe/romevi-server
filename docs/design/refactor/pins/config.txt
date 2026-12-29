@@ -419,6 +419,18 @@ Settings {
             "off",
         ),
         (
+            "aim_assist",
+            "off",
+        ),
+        (
+            "aim_assist_preset",
+            "player",
+        ),
+        (
+            "aim_assist_strength",
+            "100",
+        ),
+        (
             "weapon_drops",
             "on",
         ),

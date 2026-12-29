@@ -1,4 +1,5 @@
 **New**
+- **The game no longer helps players aim on a server, unless the server's owner turns it on.** It is the same for everyone, and the settings for it are not on the game's Settings screen there. Your own settings stay and count again in single player.
 - When you lose the server, are kicked or cannot join, a card says why and stays until you answer. You can try again from there, without starting the game anew. Its buttons work with the mouse, the keyboard and a controller.
 - Every player sees a vehicle in the same colours, with the same livery, wheels, tints and body parts: also cars from the streets, and cars changed in the game's shops.
 - Players can sign in to a server's console with `/rcon`. You type the password into a hidden field of ROME VI's own.

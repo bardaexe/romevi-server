@@ -14,8 +14,12 @@
 //! Only a server of the same protocol sends it, so every field is there and of its type. Place
 //! types and game systems this game does not know are kept and ignored; a place type the server
 //! does not name is off, a game system the server does not name keeps its default ([`SYSTEMS`]).
+
+pub mod aim;
+
 use crate::Error;
 use crate::datagram::{CLOSEST_SPACING, SPACING};
+use aim::{AIM_ASSIST, AimAssist, AimHelp};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -31,7 +35,7 @@ const MAX_NAME: usize = 64;
 /// the server does not name, and the server's list of settings (`stamina` has none: only a
 /// server's resources change it). A new system is a new entry here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
 /// server while nothing sets them; a game is told each as it is to be.
-pub const SYSTEMS: [(&str, bool); 71] = [
+pub const SYSTEMS: [(&str, bool); 72] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -82,6 +86,7 @@ pub const SYSTEMS: [(&str, bool); 71] = [
     ("security_system_prompt", true),
     ("wasted_screen", true),
     ("combat_roll", false),
+    (AIM_ASSIST, false),
     ("unlock_weapons", true),
     ("unlock_weapon_attachments", true),
     ("unlock_weapon_skins", true),
@@ -125,6 +130,11 @@ pub struct Features {
     /// to that too, which every server takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync_every: Option<u16>,
+    /// The preset and the strength of the game's aim help, for a player whose game system
+    /// `aim_assist` is on. Absent (a server that does not know of it): the help is the player's own
+    /// ([`Features::aim_help`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aim_assist: Option<AimAssist>,
     /// The server hands voice on: a game may open the player's microphone. Absent: it does not.
     #[serde(default)]
     pub voice: bool,
@@ -156,6 +166,11 @@ impl Features {
         self.sync_every
             .map_or(SPACING, |every| Duration::from_millis(u64::from(every)))
             .clamp(CLOSEST_SPACING, SPACING)
+    }
+
+    /// What this game does with its aim help: nothing for a server that says nothing of it.
+    pub fn aim_help(&self) -> AimHelp {
+        aim::help(self.aim_assist.as_ref(), self.system(AIM_ASSIST))
     }
 
     /// Whether place type `name` is on: off when the server did not name it.

@@ -9,6 +9,9 @@
 //!   disabled so on every server.
 //! - **Law and stunts** ([`law`]): `police_incidents` and `stunt_jumps` off tell the game so once
 //!   a second; turned on again, the game is told the opposite once.
+//! - **Aim help** ([`aim`]): the game's lock-on mode as the server says (`aim_assist` and its
+//!   preset), told on a change and once a second; the player's own again as soon as none is said.
+//!   The rest of the help is `crate::frame::aim_assist`'s.
 //! - **The character** ([`body`]): `stamina` off keeps stamina from running out (on again, the
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
 //! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `health_hud`
@@ -47,6 +50,7 @@
 //! settings (`crate::frame::game_settings`); `robberies` is not yet active. Until the server's
 //! features arrive, nothing here changes the game.
 
+mod aim;
 mod bodies;
 mod body;
 mod body_game;
@@ -66,6 +70,8 @@ mod wasted;
 mod world_loot;
 
 #[cfg(test)]
+mod aim_tests;
+#[cfg(test)]
 mod body_tests;
 #[cfg(test)]
 mod radio_tests;
@@ -75,6 +81,8 @@ mod screen_tests;
 mod tests;
 #[cfg(test)]
 mod world_loot_tests;
+
+pub(crate) use aim::refused as aim_mode_refused;
 
 use std::sync::Mutex;
 use std::time::Instant;
@@ -107,8 +115,9 @@ pub(crate) fn tick(game: &Game, free_roam: bool) {
         bodies::release();
     }
     let features = crate::platform::features::current().filter(|_| free_roam);
-    // Outside free roam or a session, the screens' movies, the doors' and the radio's locks are
-    // given back.
+    // Outside free roam or a session, the lock-on mode, the screens' movies, the doors' and the
+    // radio's locks are given back.
+    aim::tick(game, features.as_ref(), now);
     let above = crate::world::sky::is_above();
     screens::tick(game, features.as_ref(), above, now);
     doors::tick(game, features.is_some(), now);
@@ -190,6 +199,7 @@ pub(crate) fn orders(received: &[Order]) {
 /// the minimap the player's again), then forgotten. The keys need nothing: they are held off a
 /// frame at a time. The story's doors get their locks back over the next frames ([`give_back`]).
 pub(crate) fn leave(game: &Game) {
+    aim::tick(game, None, Instant::now());
     law::leave(game);
     body::leave(game);
     hud::leave(game);
@@ -224,7 +234,8 @@ pub(crate) fn giving_back() -> bool {
 
 /// Whether a system is still switched off for a server.
 pub(crate) fn holds() -> bool {
-    law::holds()
+    aim::holds()
+        || law::holds()
         || body::holds()
         || hud::holds()
         || prompts::holds()

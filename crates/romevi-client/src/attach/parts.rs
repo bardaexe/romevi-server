@@ -42,7 +42,7 @@ const fn part(name: &'static str, install: fn(&'static Image), in_place: InPlace
 }
 
 /// The parts, in the order a start places them.
-pub(super) const PARTS: [Part; 16] = [
+pub(super) const PARTS: [Part; 17] = [
     // The game's own bug a resource's `GET_CLOSEST_VEHICLE` would reach.
     part(
         "closest vehicle",
@@ -62,6 +62,12 @@ pub(super) const PARTS: [Part; 16] = [
     part(
         "game settings",
         crate::frame::game_settings::install,
+        InPlace::Placed,
+    ),
+    // The game's aim help: the player's own until a server says otherwise.
+    part(
+        "aim assist",
+        crate::frame::aim_assist::install,
         InPlace::Placed,
     ),
     part("script starts", setup::watch_script_starts, InPlace::Placed),

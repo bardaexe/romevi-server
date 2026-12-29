@@ -112,6 +112,7 @@ fn drawn_over(game: &Game, in_world: bool) {
 /// far map), and what its engine has queued: its creation sets, its crash guards' drops.
 fn before_the_features(image: &Image, view: &crate::platform::session::FrameView) {
     crate::frame::clock::tick(image, view);
+    crate::frame::aim_assist::tick(view);
     crate::frame::game_settings::tick(view);
     crate::frame::game_entry::tick(view);
     crate::world::map_bounds::tick(image);

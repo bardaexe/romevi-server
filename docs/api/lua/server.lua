@@ -12693,7 +12693,7 @@ function Player_methods:GetHeldWeapon() end
 ---`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,
 ---`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
----`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`, `vehicle_repair_service`,
+---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `aim_assist`, `reduced_vehicle_damage`, `vehicle_repair_service`,
 ---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml
