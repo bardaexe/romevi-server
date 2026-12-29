@@ -370,6 +370,28 @@ impl Portal {
         self.post(path, body)
     }
 
+    /// [`Self::post_json`] with another time than [`CALL_TIMEOUT`]: a request the portal holds
+    /// open, or a large answer to it.
+    pub(crate) fn post_within(
+        &self,
+        path: &str,
+        body: &Value,
+        within: Duration,
+    ) -> Result<Value, PortalError> {
+        let bytes =
+            serde_json::to_vec(body).map_err(|e| PortalError::Unavailable(e.to_string()))?;
+        let response = self
+            .agent
+            .post(format!("{}{path}", self.base))
+            .config()
+            .timeout_global(Some(within))
+            .build()
+            .header("authorization", self.authorization.as_str())
+            .content_type("application/json")
+            .send(&bytes[..]);
+        reply(response)
+    }
+
     fn post(&self, path: &str, body: &Value) -> Result<Value, PortalError> {
         let bytes =
             serde_json::to_vec(body).map_err(|e| PortalError::Unavailable(e.to_string()))?;
@@ -466,7 +488,7 @@ pub(super) fn instance_id() -> String {
     )
 }
 
-pub(super) fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 

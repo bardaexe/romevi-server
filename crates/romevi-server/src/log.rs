@@ -180,6 +180,8 @@ static SINK: Mutex<Option<Sink>> = Mutex::new(None);
 static QUIET: AtomicBool = AtomicBool::new(false);
 /// The lines on their way to the log's thread, once it runs.
 static LINES: OnceLock<SyncSender<Passed>> = OnceLock::new();
+/// Where a copy of every line goes, once something keeps them ([`copy_to`]).
+static COPY: OnceLock<SyncSender<Copied>> = OnceLock::new();
 /// The lines left out since the last one printed: too many waited.
 static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
 
@@ -190,6 +192,20 @@ const MOST_WAITING: usize = 4096;
 const FLUSH_WITHIN: Duration = Duration::from_secs(1);
 /// How often [`flush`] looks for room in a full queue.
 const ROOM_LOOK_EVERY: Duration = Duration::from_millis(5);
+
+/// A line for who keeps them, as it was said.
+#[derive(Clone, Debug)]
+pub(crate) struct Copied {
+    pub(crate) level: Level,
+    pub(crate) topic: String,
+    pub(crate) message: String,
+}
+
+/// Every line that shows from now on goes to `lines` too, once; one it has no room for is left
+/// out, so nobody waits.
+pub(crate) fn copy_to(lines: SyncSender<Copied>) {
+    let _ = COPY.set(lines);
+}
 
 /// What the log's thread is passed.
 enum Passed {
@@ -351,7 +367,15 @@ fn clock() -> String {
 }
 
 pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
-    let line = format_line(level, topic, &args.to_string(), color(), &clock());
+    let message = args.to_string();
+    let line = format_line(level, topic, &message, color(), &clock());
+    if let Some(copies) = COPY.get() {
+        let _ = copies.try_send(Copied {
+            level,
+            topic: topic.to_owned(),
+            message,
+        });
+    }
     let Some(lines) = LINES.get() else {
         return print(line);
     };

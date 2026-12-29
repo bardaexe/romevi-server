@@ -160,6 +160,8 @@ impl<L> World<L> {
             .forget(crate::world::features::rules::Scope::Player(id));
         self.item_rules.forget(id);
         if self.players.remove(&id).is_some() {
+            let said = self.departures.unheard.get(&id).copied();
+            self.departures.counted.count(said);
             self.roster_changed();
         }
     }

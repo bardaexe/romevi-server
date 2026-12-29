@@ -1,0 +1,24 @@
+#:schema https://docs.romevi.net/schema/server.json
+
+# Made from the template "Freeroam". What is not here has its default; every table and key:
+# https://docs.romevi.net/owners/server-toml
+include = ["permissions.toml"]
+
+[server]
+name = "My ROME VI server"
+max_players = 32
+verbosity = "info"
+
+[voice]
+# How far voices carry, in metres. Leave it out to turn voice off.
+radius = 30
+talking_faces = true
+
+[resources]
+start = [
+    "spawn",
+    "chat",
+    "garage",
+    "emotes",
+    "wardrobe",
+]

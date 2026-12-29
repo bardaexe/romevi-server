@@ -674,6 +674,30 @@ Settings {
             "sv_autoupdate_restart",
             "on",
         ),
+        (
+            "portal_control",
+            "on",
+        ),
+        (
+            "portal_control_rights",
+            "view players resources console settings power backups setup",
+        ),
+        (
+            "portal_control_accounts",
+            "",
+        ),
+        (
+            "portal_control_statistics",
+            "on",
+        ),
+        (
+            "restart_at",
+            "",
+        ),
+        (
+            "restart_warn_minutes",
+            "15",
+        ),
     ],
     secret_variables: [],
     verbosity: Some(

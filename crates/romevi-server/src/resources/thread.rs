@@ -205,6 +205,7 @@ fn handle(
             server.settle_event(asked.id, allowed);
         }
         Request::Arrive(id) => arrival::connecting(&mut host.runtime, server, id),
+        Request::Tell(player, title, text) => host.tell(player, &title, &text),
         Request::Console(line) => {
             run_console(host, &line);
             return true;

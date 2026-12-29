@@ -70,6 +70,9 @@ world = ["log", "config", "world"]
 "world/sync" = ["log", "config", "world"]
 identity = ["log", "config", "store"]
 portal = ["log", "config", "identity"]
+# The panel on the portal: orders, their rights, the link, and what an order may do to the server's
+# files. The server and its keeper both use it, so it knows neither.
+panel = ["log", "config", "portal", "mods"]
 # Newer server builds: found on the portal, checked, staged and put in place.
 update = ["log", "config"]
 # The server's mods: where they come from, their checks, and what the threads share of them.
@@ -77,7 +80,7 @@ mods = ["log", "config", "update"]
 resources = ["log", "config", "store", "world", "identity", "heard", "guard", "mods"]
 net = ["log", "config", "world", "identity", "resources/service", "heard", "mods"]
 "resources/service" = ["log", "config", "store", "world", "identity", "resources", "guard", "mods"]
-app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard", "guard", "mods"]
+app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard", "guard", "mods", "panel"]
 console = ["log", "config", "app", "guard", "mods"]
 reference = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "app", "console"]
 

@@ -1,0 +1,28 @@
+#:schema https://docs.romevi.net/schema/server.json
+
+# Made from the template "Roleplay basis". What is not here has its default; every table and key:
+# https://docs.romevi.net/owners/server-toml
+include = ["permissions.toml"]
+
+[server]
+name = "My ROME VI server"
+max_players = 32
+verbosity = "info"
+
+[voice]
+# How far voices carry, in metres. Leave it out to turn voice off.
+radius = 15
+talking_faces = true
+
+[resources]
+start = [
+    "spawn",
+    "chat",
+    "characters",
+    "wardrobe",
+    "garage",
+    "coffee-shop",
+    "atm-screen",
+    "emotes",
+    "phone-demo",
+]

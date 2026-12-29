@@ -1,0 +1,4 @@
+#:schema https://docs.romevi.net/schema/server.json
+
+# Who may do what. The server's owner is always in group.admin, which may run every command.
+# https://docs.romevi.net/owners/permissions

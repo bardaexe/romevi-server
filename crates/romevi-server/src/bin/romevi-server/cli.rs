@@ -206,7 +206,7 @@ pub(crate) enum AssetCommand {
     },
 }
 
-#[derive(Args, Debug, Default)]
+#[derive(Args, Clone, Debug, Default)]
 pub(crate) struct ServeOptions {
     /// The .toml file to read instead of server.toml; its folder holds resources and db
     #[arg(long)]

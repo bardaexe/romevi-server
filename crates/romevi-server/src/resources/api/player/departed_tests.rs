@@ -166,6 +166,7 @@ fn the_reason_a_player_left_is_what_ended_their_seat() {
         ] {
             world
                 .departures
+                .unheard
                 .insert(romevi_session::PlayerId::new(id), departure);
         }
     });

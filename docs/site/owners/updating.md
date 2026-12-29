@@ -153,9 +153,10 @@ program is missing afterwards (Windows): move it back from `updates/previous` an
 
 ### Running as a service
 
-The server restarts in place. On Linux the new program takes over the same process, so systemd (see
+The server restarts in place. On Linux without a panel the new program takes over the same process, so systemd (see
 [Run it as a service on Linux](install.md#run-it-as-a-service-on-linux)) sees no stop. On Windows the
-server is two processes of `romevi-server.exe`: the first one runs all the time, starts the server and
+server is two processes of `romevi-server.exe`, and on Linux too with the [panel](panel.md) on or restarts
+planned: the first one runs all the time, starts the server and
 puts new builds in place, so the console window, script or service that started it sees no stop either.
 Closing the first one closes the server.
 

@@ -61,6 +61,7 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         money_was_off: Default::default(),
         player_data: Default::default(),
         attribute_ranks: Default::default(),
+        staff: Default::default(),
         ammo: Default::default(),
         known_models: Default::default(),
         looks: Default::default(),
@@ -262,6 +263,10 @@ impl Server {
         let ammo = crate::store::ammo::Store::open(file)?;
         if self.shared.ammo.set(ammo).is_err() {
             anyhow::bail!("the ammunition store is already configured");
+        }
+        let staff = crate::store::staff::Store::open(file)?;
+        if self.shared.staff.set(staff).is_err() {
+            anyhow::bail!("the staff's notes are already configured");
         }
         let models = crate::store::known_models::Store::open(file)?;
         self.shared.know_models(&models.load()?);

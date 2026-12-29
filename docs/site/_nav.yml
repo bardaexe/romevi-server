@@ -27,6 +27,8 @@
         - owners/anti-cheat.md
     - title: Running a server
       pages:
+        - owners/panel.md
+        - owners/templates.md
         - owners/console.md
         - owners/moderation.md
         - owners/updating.md

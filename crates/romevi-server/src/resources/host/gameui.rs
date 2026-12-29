@@ -9,6 +9,9 @@ use crate::resources::api::player;
 use crate::world::gameui::{ACTION, ASK_TIME, AskKey, CAN_INTERACT, Fired, Question, option_args};
 use std::time::Instant;
 
+/// The kind of the server's own notices (`romevi_session::gameui::NOTICE_KINDS`).
+const SERVER_NOTICE: &str = "card";
+
 impl Host {
     /// A game's UI report, checked by the registry against the world as it is now.
     /// The players as the UI registry sees them, read again: where they are, alive, spawned,
@@ -23,6 +26,18 @@ impl Host {
             |id| player::is_spawned(book, id),
             shared.as_deref(),
         );
+    }
+
+    /// A notice of the server's own for `player`, or for everyone in the world. A game that cannot
+    /// show one is left out.
+    pub(in crate::resources) fn tell(&mut self, player: Option<u64>, title: &str, text: &str) {
+        let everyone: Vec<u64> = self.players.keys().copied().collect();
+        let told = player.map_or(everyone, |player| vec![player]);
+        self.ui_report(|registry, live, now| {
+            for player in told {
+                let _ = registry.notify(live, now, player, SERVER_NOTICE, title, text, None);
+            }
+        });
     }
 
     pub(super) fn ui_report(

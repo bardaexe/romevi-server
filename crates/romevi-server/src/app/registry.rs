@@ -25,5 +25,6 @@ pub(crate) const SETTINGS: &[&[Setting]] = &[
     crate::portal::lease::SETTINGS,
     crate::guard::settings::SETTINGS,
     crate::update::SETTINGS,
+    crate::panel::SETTINGS,
     crate::config::registry::SETTINGS,
 ];

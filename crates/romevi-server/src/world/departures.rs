@@ -4,6 +4,7 @@
 //! How a player's seat came to its end: what the console says of it, and the reason resources hear
 //! (`Player.OnLeft`). What a game or its launcher says of itself is information, never proof: it
 //! frees that player's own seat and nothing else.
+use std::collections::BTreeMap;
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -98,6 +99,59 @@ impl fmt::Display for Took {
     }
 }
 
+/// The departures of the players whose seats are free.
+#[derive(Default)]
+pub(crate) struct Departures {
+    /// Until the resources hear them.
+    pub(crate) unheard: BTreeMap<PlayerId, Departure>,
+    /// How many since the server started, by how.
+    pub(crate) counted: Gone,
+}
+
+/// How many players left since the server started, by how.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Gone {
+    /// On purpose.
+    pub(crate) left: u64,
+    /// Their game ended by an error.
+    pub(crate) crashed: u64,
+    /// Their launcher closed.
+    pub(crate) disconnected: u64,
+    /// Nobody said: the connection was lost, or a moderator removed them.
+    pub(crate) lost: u64,
+}
+
+impl Gone {
+    /// One more, with `departure` or with none said.
+    pub(crate) fn count(&mut self, departure: Option<Departure>) {
+        match departure {
+            Some(Departure::Left(Way::Launcher) | Departure::Unsaid) => self.disconnected += 1,
+            Some(Departure::Left(_)) => self.left += 1,
+            Some(Departure::Crashed(_) | Departure::Failed) => self.crashed += 1,
+            None => self.lost += 1,
+        }
+    }
+
+    /// Those of `self` that were not in `before`.
+    pub(crate) fn since(self, before: Self) -> Self {
+        Self {
+            left: self.left.saturating_sub(before.left),
+            crashed: self.crashed.saturating_sub(before.crashed),
+            disconnected: self.disconnected.saturating_sub(before.disconnected),
+            lost: self.lost.saturating_sub(before.lost),
+        }
+    }
+
+    pub(crate) fn and(self, more: Self) -> Self {
+        Self {
+            left: self.left + more.left,
+            crashed: self.crashed + more.crashed,
+            disconnected: self.disconnected + more.disconnected,
+            lost: self.lost + more.lost,
+        }
+    }
+}
+
 impl<L> World<L> {
     /// `name (player 4)`, for the log.
     pub(crate) fn who(&self, id: PlayerId) -> String {
@@ -118,16 +172,16 @@ impl<L> World<L> {
             }
             None => info!("player", "{told}"),
         }
-        self.departures.insert(id, departure);
-        while self.departures.len() > MAX_KEPT {
-            self.departures.pop_first();
+        self.departures.unheard.insert(id, departure);
+        while self.departures.unheard.len() > MAX_KEPT {
+            self.departures.unheard.pop_first();
         }
         self.remove(id);
     }
 
     /// Why `id` is gone, once, when it is known.
     pub(crate) fn take_departure(&mut self, id: PlayerId) -> Option<Departure> {
-        self.departures.remove(&id)
+        self.departures.unheard.remove(&id)
     }
 }
 

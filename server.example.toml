@@ -505,3 +505,23 @@ max_screen_kbps = 1500
 channel = "release"
 # true: restart into a new build as soon as nobody plays or joins. false: wait for the next start.
 restart_when_empty = true
+
+# --- The portal's panel and planned restarts ----------------------------------------------
+
+[portal_control]
+# Control this server from its page on the portal: you, and the people you add there, each with
+# rights of their own. The server asks the portal for orders over https; no port is opened. false:
+# off, whatever the portal says; the portal can never change this table.
+enabled = true
+# What the portal may be used for here, whoever asks.
+rights = ["view", "players", "resources", "console", "settings", "power", "backups", "setup"]
+# Only these portal accounts besides yours, by username; empty: everyone you added on the portal.
+accounts = []
+# Send the portal the server's hourly sums (players, time played, speed, memory) for its page.
+statistics = true
+
+[restarts]
+# Times of day at which the server restarts, by this machine's clock: ["05:00", "17:00"].
+at = []
+# Players hear of it this many minutes before, and again as it comes near; 0: only in its last seconds.
+warn_minutes = 15

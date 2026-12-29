@@ -1737,3 +1737,50 @@ summary = "The resources whose reports (`AntiCheat.Report`) may make a player `c
 description = "None by default. Their names, with spaces between. What happens to a confirmed player is `anticheat_on_confirmed`, by default nothing: name only resources whose code you know."
 example = "bank"
 see = ["ref:function/AntiCheat.Report", "ref:setting/anticheat_on_confirmed"]
+
+[[setting]]
+name = "portal_control"
+summary = "Whether the server can be controlled from its page on the portal."
+description = """
+On, the server and the small process beside it ask the portal for orders over https, with the license key; nothing
+connects to the server for it. Only the license's owner and the people they add there give orders. The
+portal itself can never change this setting.
+"""
+example = "false"
+see = ["ref:setting/portal_control_rights", "ref:setting/portal_control_accounts"]
+
+[[setting]]
+name = "portal_control_rights"
+summary = "What the portal may be used for on this server, whoever gives the order."
+description = """
+Any of `view`, `players`, `resources`, `console`, `settings`, `power`, `backups` and `setup`. The server
+refuses every order that needs another right, whatever the portal says.
+"""
+example = "view players resources"
+see = ["ref:setting/portal_control"]
+
+[[setting]]
+name = "portal_control_accounts"
+summary = "The portal accounts, by username, whose orders the server takes besides its owner's. None: everyone the owner added on the portal."
+example = "anna ben"
+see = ["ref:setting/portal_control"]
+
+[[setting]]
+name = "portal_control_statistics"
+summary = "Whether the server sends the portal its hourly statistics."
+description = "Sums of the whole server for its page on the portal (players, time played, joins, ways of leaving, speed, memory, crashes); never a name or an account."
+example = "false"
+see = ["ref:setting/portal_control"]
+
+[[setting]]
+name = "restart_at"
+summary = "The times of day at which the server restarts, by the clock of its machine."
+description = "Players are warned before it (`restart_warn_minutes`). A server that runs in one process, without the small one beside it, plans none."
+example = "05:00 17:00"
+see = ["ref:setting/restart_warn_minutes"]
+
+[[setting]]
+name = "restart_warn_minutes"
+summary = "How many minutes before a planned restart players are first told of it; 0: only in its last seconds."
+example = "15"
+see = ["ref:setting/restart_at"]
