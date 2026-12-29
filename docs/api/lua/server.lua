@@ -893,10 +893,39 @@
 ---@field intakes? string[] Intake levels.
 ---@field airfilter? string[] Air filter levels.
 
+---A vehicle's paint, each field one of the game's names from `Vehicle.GetPaints`; false takes it off.
+---@class VehiclePaint
+---@field primary? string|boolean The body's first colour.
+---@field secondary? string|boolean The body's second colour.
+---@field tertiary? string|boolean The body's third colour.
+---@field primaryFinish? string|boolean The first colour's finish: `'gloss'`, `'metallic'`, `'pearl'`, `'matte_solid'`, `'metal_chrome'` and more.
+---@field secondaryFinish? string|boolean The second colour's finish.
+---@field tertiaryFinish? string|boolean The third colour's finish.
+---@field wheels? string|boolean The wheels' colour. The makers' own start with `oem_` and bring their finish.
+---@field wheelFinish? string|boolean The wheels' finish.
+---@field interior? string|boolean The interior's colour.
+---@field stitching? string|boolean The colour of the seams inside.
+---@field roof? string|boolean The colour of a convertible's roof.
+---@field windowTint? string|boolean The windows' tint, such as `'black_50'`.
+---@field headlights? string|boolean The headlights' light, for cars. A motorcycle's are parts of their own.
+---@field neonSides? string|boolean The neon under its sides.
+---@field neonFront? string|boolean The neon under its front.
+---@field neonBack? string|boolean The neon under its back.
+
+---One of the game's paints.
+---@class VehiclePaintName
+---@field name string Its name in the game, for `vehicle:SetPaint`.
+---@field colour? string The colour as `RRGGBB`, where the game names one: finishes, tints and lights have none.
+
 ---What `vehicle:SetParts` takes and `vehicle:GetParts` gives.
 ---@class VehicleParts
 ---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
 ---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
+
+---What changed on a vehicle in a player's game, by the parts' hashes.
+---@class VehiclePartsChange
+---@field added integer[] The parts that came.
+---@field removed integer[] The parts that went.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal
@@ -17514,12 +17543,14 @@ function Vehicle_methods:SetDoorOpen(door, open) end
 ---
 ---A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a
 ---police or a taxi version, for example); it goes on first. The parts are the game's own vehicle
----parts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy
----of the vehicle when the car stands still with nobody in it, and fits only the parts the game
----knows for that model: a part of another model, or one the game does not have, is left out. A
----new call replaces the list: a part the game fitted for the old list and the new one leaves out is
----taken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game
----that sees the vehicle later is given them too. They go with the vehicle.
+---parts, by name or hash: paint, liveries, wheels, body parts. A part takes the place of the one in
+---its slot. A part of another model, or one the game does not have, is left out. A new call replaces
+---the list: a part of the old list that the new one leaves out is taken off, then the new ones go on.
+---Parts the car came with stay; `AddParts` and `RemoveParts` change single ones, and `SetPaint` paints
+---by name. Every game that sees the vehicle later is given them too. They go with the vehicle.
+---
+---Paint, tints, lights and liveries go on at once, also while the car drives. Body parts wait until it
+---stands, and another version until it also is empty.
 ---
 ---A name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it
 ---is dropped, as the part's key is the hash of the name without it.
@@ -17540,7 +17571,10 @@ function Vehicle_methods:SetDoorOpen(door, open) end
 ---@return reason?
 function Vehicle_methods:SetParts(parts) end
 
----The parts a resource gave it.
+---The parts resources gave it.
+---
+---Of `SetParts`, `AddParts`, `SetPaint` and `SetLivery`. One a player replaced in the game's own shops
+---is no longer among them. `GetAllParts` has everything that is on the vehicle.
 ---
 ---**Print the parts a resource gave a vehicle**
 ---```lua
@@ -17555,7 +17589,7 @@ function Vehicle_methods:SetParts(parts) end
 ---@return VehicleParts? # Nil when it has none. Names come back as their hashes.
 function Vehicle_methods:GetParts() end
 
----Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again.
+---Takes off the parts resources gave it, in every game; the version stays until the car is made again.
 ---
 ---**Take a vehicle's parts away**
 ---```lua
@@ -17568,6 +17602,139 @@ function Vehicle_methods:GetParts() end
 ---@return boolean
 ---@return reason?
 function Vehicle_methods:ClearParts() end
+
+---Fits more parts on it, in every game; everything else on it stays.
+---
+---Each takes the place of the part in its slot. A part of another model, or one the game does not have, is left out.
+---
+---**Give the car a player sits in the strongest engine**
+---```lua
+---Command.Register('engine', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if not vehicle then return end
+---    local levels = Vehicle.GetUpgrades(vehicle.Model).engine
+---    if not levels then return print('This model takes no engine') end
+---    print(vehicle:AddParts({ levels[#levels] }))
+---end)
+---```
+---@param parts (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash.
+---@return boolean
+---@return reason?
+function Vehicle_methods:AddParts(parts) end
+
+---Takes these parts off it, in every game, also ones it came with.
+---
+---One it does not have is no mistake. The slot stays empty: give another part for it with `AddParts`.
+---
+---**Take one part off the car a player sits in: /off <part>**
+---```lua
+---Command.Register('off', function(player, args)
+---    local vehicle = player and player:GetVehicle()
+---    if not vehicle or not args[1] then return end
+---    print(vehicle:RemoveParts({ tonumber(args[1]) or args[1] }))
+---end)
+---```
+---@param parts (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash.
+---@return boolean
+---@return reason?
+function Vehicle_methods:RemoveParts(parts) end
+
+---Everything fitted on it: what it came with, what resources gave it and what a player bought in the game's shops.
+---
+---Read by the game that simulates it, some seconds after the vehicle is there; `Vehicle.OnPartsChanged`
+---says when a player changed it. Give the list to `SetParts` of another vehicle of the model to make it
+---look the same.
+---
+---**A second car that looks like the one a player sits in**
+---```lua
+---Command.Register('twin', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    local parts = vehicle and vehicle:GetAllParts()
+---    if not parts then return print('Not in a vehicle, or its parts are not read yet') end
+---    local at = vehicle:GetPosition()
+---    local twin = Vehicle.Create(vehicle.Model, Vector3(at.x + 5.0, at.y, at.z), vehicle:GetHeading())
+---    print(twin:SetParts({ parts = parts }))
+---end)
+---```
+---@return integer[]? # The parts' hashes. Nil before a game read them.
+function Vehicle_methods:GetAllParts() end
+
+---Paints it by the game's own names: body, wheels, interior, window tint and lights, in every game.
+---
+---The game has no colour numbers: each colour, finish and tint is one of its own, by name.
+---`Vehicle.GetPaints` lists the names for each field, with the colour of most. What is left out of the
+---table stays as it is; `false` takes that paint off, for what a vehicle can be without (a tint, neon).
+---Which parts of a model a field colours is the model's own: some have nothing in the third colour. Paint
+---goes on at once, also while the car drives.
+---
+---**Paint the car a player sits in: /paint <colour>**
+---```lua
+---Command.Register('paint', function(player, args)
+---    local vehicle = player and player:GetVehicle()
+---    if not vehicle then return end
+---    for _, paint in ipairs(Vehicle.GetPaints('primary')) do
+---        if paint.name == args[1] then
+---            return print(vehicle:SetPaint({ primary = paint.name, primaryFinish = 'metallic' }))
+---        end
+---    end
+---    print('The game has no such colour')
+---end)
+---```
+---
+---See: ref:function/Vehicle.GetPaints
+---@param paint VehiclePaint
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetPaint(paint) end
+
+---Its paint, by the game's own names.
+---
+---What a player chose in the game's shops too. A field is missing where the vehicle has nothing, or a
+---paint without a name of its own. Some seconds after a vehicle is there its game has read it; before, only what
+---resources painted is known.
+---
+---**Print the paint of the car a player sits in**
+---```lua
+---Command.Register('colours', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    local paint = vehicle and vehicle:GetPaint()
+---    if not paint then return end
+---    for what, name in pairs(paint) do print(what, name) end
+---end)
+---```
+---@return VehiclePaint?
+function Vehicle_methods:GetPaint() end
+
+---Gives it a livery, or takes it off, in every game.
+---
+---The liveries are the game's own, by name or hash, each made for one model (the game catalog's page of a
+---vehicle lists them). A vehicle has two layers of them, one over the other. One of another model is left out.
+---
+---**Give the car a player sits in a livery, or none: /livery <name>**
+---```lua
+---Command.Register('livery', function(player, args)
+---    local vehicle = player and player:GetVehicle()
+---    if vehicle then print(vehicle:SetLivery(args[1])) end
+---end)
+---```
+---@param livery string|integer? The livery. Nil takes the one it has off.
+---@param layer integer? 1 (as when left out) or 2: the names of the second layer's have `_lyr2_` in them.
+---@return boolean
+---@return reason?
+function Vehicle_methods:SetLivery(livery, layer) end
+
+---Its livery.
+---
+---**Say whether the car a player sits in has a livery**
+---```lua
+---Command.Register('haslivery', function(player)
+---    local vehicle = player and player:GetVehicle()
+---    if vehicle then print(vehicle:GetLivery() and 'It has one' or 'None') end
+---end)
+---```
+---@param layer integer? 1 (as when left out) or 2.
+---@return integer? # The livery's hash. Nil for none, and before a game read the vehicle's parts.
+function Vehicle_methods:GetLivery(layer) end
 
 ---Who sits in a seat.
 ---
@@ -17753,6 +17920,20 @@ function Vehicle.SetProposalAllowed(model, allowed) end
 ---@return VehicleUpgrades # An empty table for a model with none.
 function Vehicle.GetUpgrades(model) end
 
+---The paints the game has for one field of `vehicle:SetPaint`, by name.
+---
+---**Print the game's finishes and how many colours it has**
+---```lua
+---for _, finish in ipairs(Vehicle.GetPaints('primaryFinish')) do print(finish.name) end
+---local colours = Vehicle.GetPaints('primary')
+---print(#colours, 'colours, the first', colours[1].name, colours[1].colour)
+---```
+---
+---See: ref:method/Vehicle:SetPaint
+---@param field string A field of `VehiclePaint`, such as `'primary'` or `'wheelFinish'`.
+---@return VehiclePaintName[]
+function Vehicle.GetPaints(field) end
+
 ---A player's game wants to share a car it drove off in from the streets.
 ---
 ---Return `false` to refuse: the car stays the player's game's own. One refusal is enough; every
@@ -17853,6 +18034,24 @@ function Vehicle.OnDestroyed(fn) end
 ---@param fn fun(vehicle: Vehicle, plate: string, previous: string?) The handler.
 ---@return Handler # Remove it with `handler:Remove()`.
 function Vehicle.OnPlateChanged(fn) end
+
+---What is fitted on a vehicle changed in a player's game: they had it painted or tuned in one of the game's shops.
+---
+---Every other player already sees it. `player` is the one whose game simulates the vehicle, most often its
+---driver. What resources change does not fire it. A part tried on in a shop may fire it too, and
+---again when it is put back.
+---
+---**Log what a player had done to a car**
+---```lua
+---Vehicle.OnPartsChanged(function(vehicle, player, changes)
+---    local paint = vehicle:GetPaint()
+---    print(('%s changed %d parts of vehicle %d, now in %s'):format(
+---        player.Name, #changes.added, vehicle.Id, paint?.primary or 'a colour without a name'))
+---end)
+---```
+---@param fn fun(vehicle: Vehicle, player: Player, changes: VehiclePartsChange) The handler.
+---@return Handler # Remove it with `handler:Remove()`.
+function Vehicle.OnPartsChanged(fn) end
 
 ---A vehicle's broken parts changed.
 ---

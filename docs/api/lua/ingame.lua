@@ -893,10 +893,39 @@
 ---@field intakes? string[] Intake levels.
 ---@field airfilter? string[] Air filter levels.
 
+---A vehicle's paint, each field one of the game's names from `Vehicle.GetPaints`; false takes it off.
+---@class VehiclePaint
+---@field primary? string|boolean The body's first colour.
+---@field secondary? string|boolean The body's second colour.
+---@field tertiary? string|boolean The body's third colour.
+---@field primaryFinish? string|boolean The first colour's finish: `'gloss'`, `'metallic'`, `'pearl'`, `'matte_solid'`, `'metal_chrome'` and more.
+---@field secondaryFinish? string|boolean The second colour's finish.
+---@field tertiaryFinish? string|boolean The third colour's finish.
+---@field wheels? string|boolean The wheels' colour. The makers' own start with `oem_` and bring their finish.
+---@field wheelFinish? string|boolean The wheels' finish.
+---@field interior? string|boolean The interior's colour.
+---@field stitching? string|boolean The colour of the seams inside.
+---@field roof? string|boolean The colour of a convertible's roof.
+---@field windowTint? string|boolean The windows' tint, such as `'black_50'`.
+---@field headlights? string|boolean The headlights' light, for cars. A motorcycle's are parts of their own.
+---@field neonSides? string|boolean The neon under its sides.
+---@field neonFront? string|boolean The neon under its front.
+---@field neonBack? string|boolean The neon under its back.
+
+---One of the game's paints.
+---@class VehiclePaintName
+---@field name string Its name in the game, for `vehicle:SetPaint`.
+---@field colour? string The colour as `RRGGBB`, where the game names one: finishes, tints and lights have none.
+
 ---What `vehicle:SetParts` takes and `vehicle:GetParts` gives.
 ---@class VehicleParts
 ---@field preset? string|integer One of the game's versions of the model, by name or hash. The vehicle's own version if left out.
 ---@field parts? (string|integer)[] Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once.
+
+---What changed on a vehicle in a player's game, by the parts' hashes.
+---@class VehiclePartsChange
+---@field added integer[] The parts that came.
+---@field removed integer[] The parts that went.
 
 ---A car a player's game proposes to share.
 ---@class VehicleProposal

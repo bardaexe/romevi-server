@@ -28,13 +28,13 @@
     "convars": 199,
     "globals": 2,
     "manifest": 16,
-    "members": 1116,
+    "members": 1125,
     "natives": 6829,
     "page": 5,
     "principals": 7,
     "reasons": 39,
     "settings": 247,
-    "shapes": 125
+    "shapes": 128
   },
   "classes": [
     {
@@ -35416,6 +35416,43 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:function/Vehicle.GetPaints",
+          "name": "GetPaints",
+          "sides": [
+            "server"
+          ],
+          "summary": "The paints the game has for one field of `vehicle:SetPaint`, by name.",
+          "description": "",
+          "params": [
+            {
+              "name": "field",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "A field of `VehiclePaint`, such as `'primary'` or `'wheelFinish'`."
+            }
+          ],
+          "returns": [
+            {
+              "type": "VehiclePaintName[]",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Vehicle:SetPaint"
+          ],
+          "examples": [
+            {
+              "title": "Print the game's finishes and how many colours it has",
+              "lua": "for _, finish in ipairs(Vehicle.GetPaints('primaryFinish')) do print(finish.name) end\nlocal colours = Vehicle.GetPaints('primary')\nprint(#colours, 'colours, the first', colours[1].name, colours[1].colour)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
         }
       ],
       "methods": [
@@ -36805,7 +36842,7 @@
             "server"
           ],
           "summary": "Gives it parts: a version of its model and the parts fitted on it, in every game.",
-          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy\nof the vehicle when the car stands still with nobody in it, and fits only the parts the game\nknows for that model: a part of another model, or one the game does not have, is left out. A\nnew call replaces the list: a part the game fitted for the old list and the new one leaves out is\ntaken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game\nthat sees the vehicle later is given them too. They go with the vehicle.\n\nA name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it\nis dropped, as the part's key is the hash of the name without it.",
+          "description": "A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a\npolice or a taxi version, for example); it goes on first. The parts are the game's own vehicle\nparts, by name or hash: paint, liveries, wheels, body parts. A part takes the place of the one in\nits slot. A part of another model, or one the game does not have, is left out. A new call replaces\nthe list: a part of the old list that the new one leaves out is taken off, then the new ones go on.\nParts the car came with stay; `AddParts` and `RemoveParts` change single ones, and `SetPaint` paints\nby name. Every game that sees the vehicle later is given them too. They go with the vehicle.\n\nPaint, tints, lights and liveries go on at once, also while the car drives. Body parts wait until it\nstands, and another version until it also is empty.\n\nA name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it\nis dropped, as the part's key is the hash of the name without it.",
           "params": [
             {
               "name": "parts",
@@ -36845,8 +36882,8 @@
           "sides": [
             "server"
           ],
-          "summary": "The parts a resource gave it.",
-          "description": "",
+          "summary": "The parts resources gave it.",
+          "description": "Of `SetParts`, `AddParts`, `SetPaint` and `SetLivery`. One a player replaced in the game's own shops\nis no longer among them. `GetAllParts` has everything that is on the vehicle.",
           "params": [],
           "returns": [
             {
@@ -36872,7 +36909,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again.",
+          "summary": "Takes off the parts resources gave it, in every game; the version stays until the car is made again.",
           "description": "",
           "params": [],
           "returns": [
@@ -36895,6 +36932,271 @@
             {
               "title": "Take a vehicle's parts away",
               "lua": "Command.Register('plain', function(player)\n    if not player then return end\n    local vehicle = player:GetVehicle()\n    if vehicle then print(vehicle:ClearParts()) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:AddParts",
+          "name": "AddParts",
+          "sides": [
+            "server"
+          ],
+          "summary": "Fits more parts on it, in every game; everything else on it stays.",
+          "description": "Each takes the place of the part in its slot. A part of another model, or one the game does not have, is left out.",
+          "params": [
+            {
+              "name": "parts",
+              "type": "(string|integer)[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "Up to 256 of the game's vehicle parts, by name or hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the car a player sits in the strongest engine",
+              "lua": "Command.Register('engine', function(player)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    local levels = Vehicle.GetUpgrades(vehicle.Model).engine\n    if not levels then return print('This model takes no engine') end\n    print(vehicle:AddParts({ levels[#levels] }))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:RemoveParts",
+          "name": "RemoveParts",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes these parts off it, in every game, also ones it came with.",
+          "description": "One it does not have is no mistake. The slot stays empty: give another part for it with `AddParts`.",
+          "params": [
+            {
+              "name": "parts",
+              "type": "(string|integer)[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "Up to 256 of the game's vehicle parts, by name or hash."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take one part off the car a player sits in: /off <part>",
+              "lua": "Command.Register('off', function(player, args)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle or not args[1] then return end\n    print(vehicle:RemoveParts({ tonumber(args[1]) or args[1] }))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetAllParts",
+          "name": "GetAllParts",
+          "sides": [
+            "server"
+          ],
+          "summary": "Everything fitted on it: what it came with, what resources gave it and what a player bought in the game's shops.",
+          "description": "Read by the game that simulates it, some seconds after the vehicle is there; `Vehicle.OnPartsChanged`\nsays when a player changed it. Give the list to `SetParts` of another vehicle of the model to make it\nlook the same.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]?",
+              "doc": "The parts' hashes. Nil before a game read them."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "A second car that looks like the one a player sits in",
+              "lua": "Command.Register('twin', function(player)\n    local vehicle = player and player:GetVehicle()\n    local parts = vehicle and vehicle:GetAllParts()\n    if not parts then return print('Not in a vehicle, or its parts are not read yet') end\n    local at = vehicle:GetPosition()\n    local twin = Vehicle.Create(vehicle.Model, Vector3(at.x + 5.0, at.y, at.z), vehicle:GetHeading())\n    print(twin:SetParts({ parts = parts }))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetPaint",
+          "name": "SetPaint",
+          "sides": [
+            "server"
+          ],
+          "summary": "Paints it by the game's own names: body, wheels, interior, window tint and lights, in every game.",
+          "description": "The game has no colour numbers: each colour, finish and tint is one of its own, by name.\n`Vehicle.GetPaints` lists the names for each field, with the colour of most. What is left out of the\ntable stays as it is; `false` takes that paint off, for what a vehicle can be without (a tint, neon).\nWhich parts of a model a field colours is the model's own: some have nothing in the third colour. Paint\ngoes on at once, also while the car drives.",
+          "params": [
+            {
+              "name": "paint",
+              "type": "VehiclePaint",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:function/Vehicle.GetPaints"
+          ],
+          "examples": [
+            {
+              "title": "Paint the car a player sits in: /paint <colour>",
+              "lua": "Command.Register('paint', function(player, args)\n    local vehicle = player and player:GetVehicle()\n    if not vehicle then return end\n    for _, paint in ipairs(Vehicle.GetPaints('primary')) do\n        if paint.name == args[1] then\n            return print(vehicle:SetPaint({ primary = paint.name, primaryFinish = 'metallic' }))\n        end\n    end\n    print('The game has no such colour')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetPaint",
+          "name": "GetPaint",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its paint, by the game's own names.",
+          "description": "What a player chose in the game's shops too. A field is missing where the vehicle has nothing, or a\npaint without a name of its own. Some seconds after a vehicle is there its game has read it; before, only what\nresources painted is known.",
+          "params": [],
+          "returns": [
+            {
+              "type": "VehiclePaint?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print the paint of the car a player sits in",
+              "lua": "Command.Register('colours', function(player)\n    local vehicle = player and player:GetVehicle()\n    local paint = vehicle and vehicle:GetPaint()\n    if not paint then return end\n    for what, name in pairs(paint) do print(what, name) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:SetLivery",
+          "name": "SetLivery",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it a livery, or takes it off, in every game.",
+          "description": "The liveries are the game's own, by name or hash, each made for one model (the game catalog's page of a\nvehicle lists them). A vehicle has two layers of them, one over the other. One of another model is left out.",
+          "params": [
+            {
+              "name": "livery",
+              "type": "string|integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The livery. Nil takes the one it has off."
+            },
+            {
+              "name": "layer",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 (as when left out) or 2: the names of the second layer's have `_lyr2_` in them."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "limit"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give the car a player sits in a livery, or none: /livery <name>",
+              "lua": "Command.Register('livery', function(player, args)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then print(vehicle:SetLivery(args[1])) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:method/Vehicle:GetLivery",
+          "name": "GetLivery",
+          "sides": [
+            "server"
+          ],
+          "summary": "Its livery.",
+          "description": "",
+          "params": [
+            {
+              "name": "layer",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 (as when left out) or 2."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "The livery's hash. Nil for none, and before a game read the vehicle's parts."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the car a player sits in has a livery",
+              "lua": "Command.Register('haslivery', function(player)\n    local vehicle = player and player:GetVehicle()\n    if vehicle then print(vehicle:GetLivery() and 'It has one' or 'None') end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -37333,6 +37635,49 @@
             {
               "title": "Log every plate change",
               "lua": "Vehicle.OnPlateChanged(function(vehicle, plate, previous)\n    print(('Vehicle %d: plate %s (was %s)'):format(vehicle.Id, plate, previous or 'none'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+        },
+        {
+          "id": "ref:hook/Vehicle.OnPartsChanged",
+          "name": "OnPartsChanged",
+          "sides": [
+            "server"
+          ],
+          "params": [],
+          "args": [
+            {
+              "name": "vehicle",
+              "type": "Vehicle",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "player",
+              "type": "Player",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "changes",
+              "type": "VehiclePartsChange",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "asks": false,
+          "summary": "What is fitted on a vehicle changed in a player's game: they had it painted or tuned in one of the game's shops.",
+          "description": "Every other player already sees it. `player` is the one whose game simulates the vehicle, most often its\ndriver. What resources change does not fire it. A part tried on in a shop may fire it too, and\nagain when it is put back.",
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Log what a player had done to a car",
+              "lua": "Vehicle.OnPartsChanged(function(vehicle, player, changes)\n    local paint = vehicle:GetPaint()\n    print(('%s changed %d parts of vehicle %d, now in %s'):format(\n        player.Name, #changes.added, vehicle.Id, paint?.primary or 'a colour without a name'))\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
@@ -45864,6 +46209,136 @@
       "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
     },
     {
+      "id": "ref:shape/VehiclePaint",
+      "name": "VehiclePaint",
+      "summary": "A vehicle's paint, each field one of the game's names from `Vehicle.GetPaints`; false takes it off.",
+      "description": "",
+      "fields": [
+        {
+          "name": "primary",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The body's first colour."
+        },
+        {
+          "name": "secondary",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The body's second colour."
+        },
+        {
+          "name": "tertiary",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The body's third colour."
+        },
+        {
+          "name": "primaryFinish",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The first colour's finish: `'gloss'`, `'metallic'`, `'pearl'`, `'matte_solid'`, `'metal_chrome'` and more."
+        },
+        {
+          "name": "secondaryFinish",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The second colour's finish."
+        },
+        {
+          "name": "tertiaryFinish",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The third colour's finish."
+        },
+        {
+          "name": "wheels",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The wheels' colour. The makers' own start with `oem_` and bring their finish."
+        },
+        {
+          "name": "wheelFinish",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The wheels' finish."
+        },
+        {
+          "name": "interior",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The interior's colour."
+        },
+        {
+          "name": "stitching",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The colour of the seams inside."
+        },
+        {
+          "name": "roof",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The colour of a convertible's roof."
+        },
+        {
+          "name": "windowTint",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The windows' tint, such as `'black_50'`."
+        },
+        {
+          "name": "headlights",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The headlights' light, for cars. A motorcycle's are parts of their own."
+        },
+        {
+          "name": "neonSides",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The neon under its sides."
+        },
+        {
+          "name": "neonFront",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The neon under its front."
+        },
+        {
+          "name": "neonBack",
+          "type": "string|boolean",
+          "optional": true,
+          "doc": "The neon under its back."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehiclePaintName",
+      "name": "VehiclePaintName",
+      "summary": "One of the game's paints.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Its name in the game, for `vehicle:SetPaint`."
+        },
+        {
+          "name": "colour",
+          "type": "string",
+          "optional": true,
+          "doc": "The colour as `RRGGBB`, where the game names one: finishes, tints and lights have none."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
       "id": "ref:shape/VehicleParts",
       "name": "VehicleParts",
       "summary": "What `vehicle:SetParts` takes and `vehicle:GetParts` gives.",
@@ -45880,6 +46355,29 @@
           "type": "(string|integer)[]",
           "optional": true,
           "doc": "Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/vehicle.api.toml"
+    },
+    {
+      "id": "ref:shape/VehiclePartsChange",
+      "name": "VehiclePartsChange",
+      "summary": "What changed on a vehicle in a player's game, by the parts' hashes.",
+      "description": "",
+      "fields": [
+        {
+          "name": "added",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The parts that came."
+        },
+        {
+          "name": "removed",
+          "type": "integer[]",
+          "optional": false,
+          "doc": "The parts that went."
         }
       ],
       "since": null,
