@@ -41,6 +41,10 @@ jobs:
         run: python scripts/check-sizes.py
       - name: Example files the server package takes
         run: python scripts/check-packaging.py
+      - name: Hosting panel templates
+        run: |
+          python tools/pterodactyl/check-egg.py
+          python tools/amp/check-template.py
       - name: Release scripts
         run: python -m unittest discover -s scripts -p "test_*.py"
       - name: Pins

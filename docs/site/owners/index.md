@@ -122,6 +122,7 @@ builds and starts is not proof that every feature works in play.
 
 ## Next steps
 
-1. [Install and run a server](install.md), or [run it in Docker](docker.md).
+1. [Install and run a server](install.md), [run it in Docker](docker.md), or on a hosting
+   panel: [Pterodactyl](pterodactyl.md) or [AMP](amp.md).
 2. [Learn server.toml](server-toml.md).
 3. [Add resources](resources.md) and [set permissions](permissions.md).

@@ -2,7 +2,7 @@
 title: Hosting behind a relay
 description: Host a server at home with no open port and a hidden address, through a small relay you run on a machine with a public address.
 audience: owners
-order: 5
+order: 6
 section: Getting started
 ---
 

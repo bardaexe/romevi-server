@@ -163,6 +163,9 @@ another PC now and then, somewhere private: it has your players' data and the se
 While the server is stopped, `romevi-server backup now`, `list`, `check`, `remove` and `restore` do the
 same from a terminal in the server's folder.
 
+A hosting panel's own backup copies `db` while the server runs, and may catch a file in the middle of a change: rely
+on the backups the server makes, or stop the server first (see [AMP](amp.md#resources-and-data)).
+
 ### In the panel
 
 The page **Backups** of [the server panel](panel.md) lists them, makes one, downloads one to your browser,

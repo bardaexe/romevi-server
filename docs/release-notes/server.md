@@ -11,6 +11,7 @@
 
 **New**
 - The server panel on the portal: see how your server is doing, warn, kick and ban, start and stop resources, use the console, change settings with checks and go back to earlier versions, restart it, and see its statistics. Let others help, each with rights of their own. You open no port: https://docs.romevi.net/owners/panel
+- A configuration for the hosting panel AMP by CubeCoders installs and starts the server and enters your license key, on Windows and Linux. It is new, and nobody has tried it in AMP yet: tell us how it went. https://docs.romevi.net/owners/amp
 - Begin a server from a template: Empty, Freeroam or Roleplay basis: https://docs.romevi.net/owners/templates
 - A new server puts players who join into the world, with a look, by the small resource `spawnmanager`, which is yours to change. It leaves players to any other resource that spawns them: https://docs.romevi.net/owners/resources
 - Plan restarts at times of day under `[restarts]`. Players are warned before.

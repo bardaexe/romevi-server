@@ -100,6 +100,8 @@ python scripts/check-licenses.py
 python scripts/check-layers.py
 python scripts/check-sizes.py
 python scripts/check-packaging.py
+python tools/pterodactyl/check-egg.py
+python tools/amp/check-template.py
 python scripts/pins.py --check
 ```
 

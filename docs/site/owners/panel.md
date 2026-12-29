@@ -156,7 +156,8 @@ settings: correct the file there and start it. A configuration file that is no v
 corrected on the server's machine: the server cannot tell what it lets the portal do.
 
 In Docker, or under a hosting company's own panel, this works the same; a restart there also starts
-both again.
+both again. That panel may go on showing the server as running after a **Stop** here, because the first
+process waits: see [AMP and the portal's panel](amp.md#amp-and-the-portals-panel).
 
 ## When the portal cannot be reached
 

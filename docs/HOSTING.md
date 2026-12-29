@@ -17,6 +17,8 @@ resources and databases stay as they are). The server also does it by itself: it
 each time it starts and installs it, so one that keeps running stays on its build until you restart it
 (https://docs.romevi.net/owners/updating). The server also comes as a container image,
 `ghcr.io/bardaexe/romevi-server` (https://docs.romevi.net/owners/docker).
+For hosting panels there are pages of their own: Pterodactyl
+(https://docs.romevi.net/owners/pterodactyl) and AMP (https://docs.romevi.net/owners/amp).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
 It writes `server.toml`, `permissions.toml` and `secrets.toml`, and `resources/spawnmanager`, the resource that
 puts players into the world; what is already there stays as it is.

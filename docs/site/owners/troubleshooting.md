@@ -253,7 +253,8 @@ uses two threads for each player who plays and up to five while their game downl
 recorded (one for each of their game's conversations and their launcher's lease) and a few of its own; a connection costs none until it opens one. Raise
 the process limit of the container or the user the server runs as to at least five for each
 slot and some room (see [Many players](docker.md#many-players) for Docker, and the Pterodactyl
-page's [If it does not start](pterodactyl.md#if-it-does-not-start)).
+page's [If it does not start](pterodactyl.md#if-it-does-not-start)); an AMP
+[container](amp.md#in-a-container) may have such a limit too.
 
 **Players are refused when they join.** What the player sees tells you why:
 
