@@ -7,7 +7,6 @@
 use std::sync::Arc;
 
 use romevi_nui::shm::{Part, Shared};
-use windows::Win32::Graphics::Direct3D12::*;
 use windows::core::Interface;
 
 use super::super::device::transition;

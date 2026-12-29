@@ -42,7 +42,7 @@ pub(in crate::resources) fn opened(
 ) -> anyhow::Result<Opened> {
     let kept = scripts::open(path)?;
     let hub = world.and_then(Weak::upgrade);
-    let database = match hub.as_ref().and_then(|hub| hub.database.get()) {
+    let database = match hub.as_ref().and_then(|hub| hub.data.database.get()) {
         Some(database) => Arc::clone(database),
         None => Database::new(Options::sqlite(path))?,
     };

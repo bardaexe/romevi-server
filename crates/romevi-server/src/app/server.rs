@@ -56,13 +56,10 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         account_only: AtomicBool::new(account_only),
         world_store: Default::default(),
         world_file: Default::default(),
-        database: Default::default(),
-        backups: Default::default(),
+        data: Default::default(),
         personal_vehicles: Default::default(),
         money: Default::default(),
         money_was_off: Default::default(),
-        player_data: Default::default(),
-        attribute_ranks: Default::default(),
         staff: Default::default(),
         ammo: Default::default(),
         known_models: Default::default(),
@@ -257,11 +254,11 @@ impl Server {
             anyhow::bail!("the looks store is already configured");
         }
         let data = crate::store::player_data::Store::open(file)?;
-        if self.shared.player_data.set(data).is_err() {
+        if self.shared.data.player_data.set(data).is_err() {
             anyhow::bail!("the players' data store is already configured");
         }
         let ranks = crate::store::attribute_ranks::Store::open(file)?;
-        if self.shared.attribute_ranks.set(ranks).is_err() {
+        if self.shared.data.attribute_ranks.set(ranks).is_err() {
             anyhow::bail!("the attribute ranks store is already configured");
         }
         let ammo = crate::store::ammo::Store::open(file)?;

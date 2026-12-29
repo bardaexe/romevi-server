@@ -102,14 +102,14 @@ impl<'a> Reader<'a> {
 
     /// The text that counts in place of the file at `path`, if there is one.
     fn text_instead(&self, path: &Path) -> Option<&'a str> {
-        let name = shown(self.root, path);
+        let name = place_in(self.root, path);
         let found = self.instead.iter().find(|(file, _)| *file == name);
         found.map(|(_, text)| text.as_str())
     }
 
     /// One file, already known to be in the server's folder.
     fn file(&mut self, path: &Path) {
-        let shown = shown(self.root, path);
+        let shown = place_in(self.root, path);
         self.read.push(path.to_path_buf());
         self.reading.files.push(shown.clone());
         let read = match self.text_instead(path) {
@@ -233,10 +233,37 @@ pub(crate) fn find(root: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 /// `path` as the owner knows it: its place in the folder `root`, with `/`.
-fn shown(root: &Path, path: &Path) -> String {
+fn place_in(root: &Path, path: &Path) -> String {
     let relative = path.strip_prefix(root).unwrap_or(path);
     let parts = relative
         .components()
         .map(|part| part.as_os_str().to_string_lossy());
     parts.collect::<Vec<_>>().join("/")
+}
+
+/// `path` for a message: without the `\\?\` Windows puts before a drive's letter in a path it
+/// looked up.
+pub fn shown(path: &Path) -> String {
+    let text = path.display().to_string();
+    match text.strip_prefix(r"\\?\") {
+        Some(plain) if plain.as_bytes().get(1) == Some(&b':') => plain.to_owned(),
+        _ => text,
+    }
+}
+
+#[cfg(test)]
+mod shown_tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_shown_as_it_is_written() {
+        for (path, said) in [
+            (r"\\?\C:\server\db", r"C:\server\db"),
+            (r"\\?\UNC\nas\server", r"\\?\UNC\nas\server"),
+            ("/srv/db", "/srv/db"),
+            ("db", "db"),
+        ] {
+            assert_eq!(shown(Path::new(path)), said);
+        }
+    }
 }

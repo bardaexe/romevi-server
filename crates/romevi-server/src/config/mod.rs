@@ -24,7 +24,6 @@ mod permissions;
 mod problems;
 pub mod registry;
 mod retired;
-mod shown;
 mod starters;
 mod statement;
 mod text;
@@ -36,8 +35,8 @@ pub(crate) use event_zone::MAX_EVENT_ZONES;
 pub use event_zone::{
     EventZone, MAX_RADIUS as MAX_EVENT_ZONE_RADIUS, MIN_RADIUS as MIN_EVENT_ZONE_RADIUS,
 };
-pub use files::SECRETS_FILE;
 pub(crate) use files::{Reading, find, read};
+pub use files::{SECRETS_FILE, shown};
 pub use keys::{FileKey, KEYS, Shape};
 pub use password::Password;
 pub(crate) use permissions::to_keep;
@@ -48,7 +47,6 @@ pub use registry::{
     Command, MAX_SECONDS, Param, Place, Registry, Runs, Setting, Table, Takes, Value, When, place,
 };
 pub(crate) use retired::retired_setting;
-pub use shown::shown;
 pub(crate) use statement::{Says, last_of_each};
 pub use values::DEFAULT_HOSTNAME;
 pub(crate) use values::{

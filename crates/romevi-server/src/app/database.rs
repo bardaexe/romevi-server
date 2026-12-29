@@ -20,7 +20,7 @@ impl Server {
             let place = database.options().place();
             info!("server", "the resources' tables are in {place}");
         }
-        if self.shared.database.set(database).is_err() {
+        if self.shared.data.database.set(database).is_err() {
             anyhow::bail!("the resources' database is already configured");
         }
         Ok(())
@@ -41,6 +41,6 @@ impl Server {
 impl Hub {
     /// The resources' database, once the server opened it.
     pub(crate) fn database(&self) -> Option<&Arc<Database>> {
-        self.database.get()
+        self.data.database.get()
     }
 }

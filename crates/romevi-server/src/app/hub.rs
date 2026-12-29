@@ -29,6 +29,19 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// What the server keeps for its resources, and the copies of all it keeps. Each once set.
+#[derive(Default)]
+pub(crate) struct Data {
+    /// The resources' database (`Database` in scripts), once the server opened it.
+    pub(crate) database: std::sync::OnceLock<Arc<crate::store::database::Database>>,
+    /// The copies kept of the server's data, once it has a folder.
+    pub(crate) backups: std::sync::OnceLock<Arc<crate::store::backups::Backups>>,
+    /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
+    pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
+    /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
+    pub(crate) attribute_ranks: std::sync::OnceLock<crate::store::attribute_ranks::Store>,
+}
+
 /// What every thread of the server shares.
 pub(crate) struct Hub {
     /// The name players see; the console may change it.
@@ -48,14 +61,8 @@ pub(crate) struct Hub {
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// The server kept no money at the last look (`Hub::follow_money`).
     pub(crate) money_was_off: AtomicBool,
-    /// The resources' database (`Database` in scripts), once the server opened it.
-    pub(crate) database: std::sync::OnceLock<Arc<crate::store::database::Database>>,
-    /// The copies kept of the server's data, once it has a folder.
-    pub(crate) backups: std::sync::OnceLock<Arc<crate::store::backups::Backups>>,
-    /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
-    pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
-    /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
-    pub(crate) attribute_ranks: std::sync::OnceLock<crate::store::attribute_ranks::Store>,
+    /// The resources' database, what is kept of players for them, and the backups.
+    pub(crate) data: Data,
     /// What the server keeps for the anti-cheat, and its process.
     pub(crate) guard: Arc<crate::guard::Guard>,
     /// The records of the anti-cheat's flags, once set.
@@ -352,7 +359,7 @@ impl Hub {
             file.finish();
         }
         // Last: a database that hangs must not cost the others their save.
-        if let Some(database) = self.database.get()
+        if let Some(database) = self.data.database.get()
             && !database.finish(LAST_STATEMENTS_WITHIN)
         {
             warn!(
@@ -364,7 +371,7 @@ impl Hub {
 
     /// The players' persisted data. A server given no world file keeps it in memory.
     pub(crate) fn player_data(&self) -> &crate::store::player_data::Store {
-        self.player_data.get_or_init(|| {
+        self.data.player_data.get_or_init(|| {
             crate::store::player_data::Store::memory()
                 .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
         })
@@ -373,7 +380,7 @@ impl Hub {
     /// The character attribute ranks kept for accounts. A server given no world file keeps them
     /// in memory.
     pub(crate) fn attribute_ranks(&self) -> &crate::store::attribute_ranks::Store {
-        self.attribute_ranks.get_or_init(|| {
+        self.data.attribute_ranks.get_or_init(|| {
             crate::store::attribute_ranks::Store::memory()
                 .unwrap_or_else(|error| panic!("an in-memory database: {error}"))
         })

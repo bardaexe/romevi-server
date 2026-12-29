@@ -87,7 +87,7 @@ impl Hub {
             }),
         };
         let backups = Backups::new(folder, places, database, live);
-        if self.backups.set(backups).is_err() {
+        if self.data.backups.set(backups).is_err() {
             anyhow::bail!("the backups are already configured");
         }
         let hub = Arc::downgrade(self);
@@ -99,7 +99,7 @@ impl Hub {
 
     /// The backups, once the server has its files.
     pub(crate) fn backups(&self) -> Option<&Arc<Backups>> {
-        self.backups.get()
+        self.data.backups.get()
     }
 }
 

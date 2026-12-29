@@ -71,7 +71,7 @@ impl Server {
             Ok(Err(error)) => return Err(error),
             Ok(Ok(())) => {}
         }
-        if let Some(database) = self.shared.database.get() {
+        if let Some(database) = self.shared.data.database.get() {
             let wake = send.clone();
             database.when_answered(move || {
                 let _ = wake.put(Request::Answered);
