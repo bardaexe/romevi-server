@@ -1,44 +1,38 @@
 **Before you update**
-- **A server of build 14 or older has to be updated once by hand.** Download the new build, stop the server, replace the program and start it again: https://docs.romevi.net/owners/updating. Or write `automatic = true` under `[updates]` and restart it: it downloads the new build, and takes it up at the restart after that. From then on every server keeps itself up to date.
-- **A resource's manifest is `manifest.toml` now.** A `manifest.lua` still works in this one release: the console warns once for each resource and shows the finished `manifest.toml` to copy. The next release no longer reads it: https://docs.romevi.net/developers/manifest
-- Your settings and your resources stay as they are. Players with the game of 27 December can still join.
-- `game.stamina`, `game.story_door_locks`, `updates.automatic` and `directory_endpoint` are no settings any more. A line that still names one counts for nothing: the server starts, and the log says which line you can delete.
-- **Explosions now do the damage of their real type, so rockets hit much harder.** If a script names an explosion's type by its number, check it: a rocket is 38, a car 5, a molotov 2 and tear gas 14. The list: https://docs.romevi.net/developers/explosions-and-fire
-- What a player's own game has to do, such as a page with the mouse alone, a screenshot from a place or a camera above the map, needs a player whose ROME VI is up to date too.
+- **`manifest.lua` no longer works: every resource needs a `manifest.toml`.** A folder with only a `manifest.lua` does not start, and the log names it. Your server installs this build by itself at its next restart, so change your resources before that. Build 15 shows the finished `manifest.toml` of each resource in its console, ready to copy: https://docs.romevi.net/developers/migrating#the-manifest-is-toml
+- **You can now control your server from its page on the portal, and this is on from the start.** Only you can use it until you add people. To turn it off, write `enabled = false` under `[portal_control]` in `server.toml`: https://docs.romevi.net/owners/panel
+- **The server makes a backup every 24 hours and keeps the last 7**, in the folder `backups`. Look whether the disk has room for them, or change `[backups]`: https://docs.romevi.net/owners/databases-and-backups
+- **Players are sent more often**, 40 times a second instead of 20, so the server uses more of your connection. If yours is slow, write `sync_rate = 20` under `[network]`.
+- With the panel on or restarts planned, the server runs as two processes on Linux too. Stopping the service or `quit` ends both.
+- Your settings and databases stay as they are. Players with mod 1.0.0 or 1.0.1 can still join. What a player's own game has to do needs a player who is up to date.
+- This build also has several improvements to security, so update soon.
 
 **New**
-- Server mods: choose mods in `mods.toml`, and every player on your server has exactly those. Players see all of them before they join, and allow all of them or do not join. A mod that is a program is marked as a risk. Players need the new launcher or the new mod to join a server that has mods: https://docs.romevi.net/owners/mods
-- At each start the server names the mods that have a newer version, with the line to write. No mod changes by itself.
-- The server looks for a newer build each time it starts, and installs it by itself. A running server gets a new version only after a restart. A new build that does not start is taken back by itself: https://docs.romevi.net/owners/updating
-- `server_list` under `[network]` names the server list your server reports to: the portal's, one of your own, or none: https://docs.romevi.net/owners/server-toml
-- Resources can give players vehicles of their own, which the server keeps over restarts: add, call, deliver, put away and remove them, and say who may enter. The example `garage` shows it with `/givecar`, `/cars`, `/callcar` and `/storecar`: https://docs.romevi.net/developers/personal-vehicles
-- An interaction can have several options, each with its own button, its own action and its own check of who may use it. Options can be greyed out with the reason, and added, changed and removed at any time: https://docs.romevi.net/developers/interactions-and-menus
-- Interactions can be put on every vehicle, person, object or player, and everywhere in an area.
-- Resources can keep a player's loading screen up and set its text, and hold the player's camera above the map, move it and bring it down: https://docs.romevi.net/developers/join-camera
-- Resources can give a player as many characters of their own as they like, on the key the story uses to switch, each with a portrait. A resource can turn on names, a line under them and a count, and say how many portraits there are at once. A new portrait takes about ten seconds, and now and then one is missing or incomplete: a resource can give a picture of its own instead. The example `characters` shows it: https://docs.romevi.net/developers/character-switcher
-- Resources can put entries in the phone's Contacts, Messages, News and seven more apps, each with its own data and actions, and make apps of their own: a page on the phone's screen, or a list in the phone's look. The example `phone-apps` shows it: https://docs.romevi.net/developers/phone
-- A page of a resource can have the player's mouse while they go on walking and driving with the keyboard: https://docs.romevi.net/developers/pages
-- Resources can take a screenshot from a place while the player keeps their own view, if the player allowed screenshots: https://docs.romevi.net/developers/captures
-- Resources can read the weapon a player holds, and hear when it changes.
-- A routing bucket can have its weather planned ahead, and tell what comes next: https://docs.romevi.net/developers/routing-buckets
-- `Timer.ServerNow` is one clock the server and every player's game share, for countdowns that run alike for everyone.
-- In-game functions can read a car's gears, for a gear display: https://docs.romevi.net/developers/vehicles
-- Guides for porting resources from other platforms: https://docs.romevi.net/developers/migrating
-- The reference lists the flags and fixed values the game's natives take, and the editor extension offers them by name while you write.
+- The server panel on the portal: see how your server is doing, warn, kick and ban, start and stop resources, use the console, change settings with checks and go back to earlier versions, restart it, and see its statistics. Let others help, each with rights of their own. You open no port: https://docs.romevi.net/owners/panel
+- Begin a server from a template: Empty, Freeroam or Roleplay basis: https://docs.romevi.net/owners/templates
+- Plan restarts at times of day under `[restarts]`. Players are warned before.
+- Backups of everything the server keeps. Make, list, check and restore them with `backup` on the console, or in the panel.
+- Your resources' tables can be in MySQL, MariaDB or PostgreSQL. `romevi-server database move` copies them there from SQLite: https://docs.romevi.net/owners/databases-and-backups
+- Scripts can make tables and save rows in a way that works in every database, with `Database.CreateTable` and `Database.Save`: https://docs.romevi.net/developers/storage
+- Tools can use the server's console over an encrypted connection, with a password (RCON). It is off until you set one: https://docs.romevi.net/owners/rcon
+- Players can use the server's own commands from the game's chat, with a permission or with `/rcon` and the password. Allow your chat resource `console.chat` first. Commands that change the server need a permission of their own, for admins too: https://docs.romevi.net/owners/permissions
+- `restart_server` restarts the whole server, from the console or from a resource you allow it.
+- The extension for Visual Studio Code signs in to your server's console, restarts a resource when you save one of its files, and marks unknown names and wrong arguments while you type.
+- `profiler` shows what each resource costs, and `profiler start` records which of its functions take the time: https://docs.romevi.net/developers/profiler
+- Resources can knock shared people down, who then get up by themselves, and give them a style for fist fights: https://docs.romevi.net/developers/peds-and-objects
+- Developers can see everything their pages write to the console, and record their in-game functions, in their own game: https://docs.romevi.net/developers/debugging
 
-**Better**
-- Grenades reach 6 metres instead of 8 and rockets 7 instead of 10, as in the game. Steam, water and gas no longer kill.
-- The doors the game's story keeps locked are always open, except those a resource locks. Stamina is the game's own; resources can still change it for a player or a bucket.
-- The former way to write an interaction still works. The log hints at the new one, once for each resource.
-- Interactions on a model also show on the server's own vehicles and people of that model.
-- The guide to `server.toml` and the starter file list the game systems by what they control.
-- Shots fired from a car, a motorcycle or a boat are shown to the players around.
-- Other players' high beams light the road ahead.
-- Street traffic keeps its speed when another player's game takes it over.
-- A car no longer knocks over another player's figure it never hit.
-- A shared vehicle, person or object that is put somewhere else appears there at once and no longer slides across the map.
-- A game whose network refuses the fast way of sending joins with the plain one.
-- `Nui.SetFocus(player, false, true)` gives a page the mouse, where it used to give nothing. To give everything back, call `Nui.SetFocus(player, false)`.
-- The natives for doors and windows ask you to try again while a car's model is still loading.
+**Improved**
+- Other players and vehicles are shown closer to where they really are, and shared vehicles, people and objects move more smoothly on uneven connections.
+- Scripts that only wait cost far less, and so do messages to pages.
+- A slow database call no longer holds up other scripts: only the one that asked waits.
+- A server that crashes is started again by itself, a few times.
+- The console's log is kept in the folder `logs` for 30 days.
+- `player:IsAllowed('command.quit')` and the like say what the game does: `command` alone, which admins have, is not enough for the server's own commands that change it.
+- Errors and warnings of pages in `framework.log` name the resource, the file and the line.
+- `test_ace` says when a permission is not enough for a player in the game.
 
-Everything in detail: https://docs.romevi.net/developers/migrating
+**Fixed**
+- A player who lost the connection while flying no longer comes back in mid-air.
+- On a server where no resource spawns players, the loading screen goes after about 20 seconds instead of a minute, and the server says so at its start.
+- On connections that lose some packets, other players are no longer shown up to a second late.

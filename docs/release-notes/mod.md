@@ -1,31 +1,31 @@
 **New**
-- Servers can choose mods that everyone on them has. You see all of them before you join, and allow all of them or do not join. A mod that is a program is marked "Risky": it runs with all your rights on your PC, and ROME VI cannot check that it is safe. A changed program is asked about again.
-- A server's page can have your mouse while you go on walking and driving with the keyboard. Your game runtime has to be up to date too.
-- Joining a server, going from one to another and leaving show the camera pulling out into the sky and the game's own loading screen. On a server the camera then comes down where you spawn.
-- On servers that give you characters, the key that switches characters in the story shows yours, on the game's own switch, with portraits your game makes. Now and then one shows only an outline, or is incomplete.
-- On servers the phone is yours: Settings and Fitness show your own name and a portrait of your character, and the Gallery and the wallpapers have nothing of Lucia and Jason.
-- Apps of a server open on the phone's own screen. You use them with the phone's buttons, the keyboard or the mouse.
-- Several options at one thing or person each have their own button. On a person you hold the game's focus button to see them; on cars, objects and places they are there at once.
+- When you lose the server, are kicked or cannot join, a card says why and stays until you answer. You can try again from there, without starting the game anew. Its buttons work with the mouse, the keyboard and a controller.
+- Players can sign in to a server's console with `/rcon`. You type the password into a hidden field of ROME VI's own.
 
-**Better**
-- Joining from single player no longer spends about a minute on getting the game ready.
-- An open pause menu or map no longer stops a join: it closes by itself. If you are dead, falling or in a short scene, the join waits until you can move again.
-- On a server with a character screen the loading screen stays until that screen is there, and you no longer walk around behind it.
-- Your place in single player is no longer kept or sent when you join a server.
-- On servers that are up to date, explosions do the damage of their real type: rockets hit much harder.
-- Contacts and News open on servers, and say that they are empty until the server gives them something.
-- The phone can be put away with a controller while a server's page is on its screen.
-- The first install keeps trying for as long as the game runs when your connection is away.
-- You see the shots other players fire from cars, motorcycles and boats.
-- Other players' high beams light the road ahead.
-- Street traffic no longer slows down or speeds up when another player's game takes it over.
-- Another player's car no longer knocks over somebody it never hit.
-- Vehicles, people and objects that a server puts somewhere else appear there at once and no longer slide across the map.
-- If your network refuses the fast way of sending, ROME VI joins with the plain one.
-- The game closes less often: sixteen more places where it could stop by itself are guarded, one of them as the loading screen first appears.
+**Improved**
+- A short loss of the connection leaves the game in view with a small line at the top. After 5 seconds the camera goes up into the sky, as on a join, and comes down again once you are back. The black screen is gone.
+- After a lost connection you come back where you were, if the server still holds your place.
+- On servers that are up to date, other players' movement arrives sooner, and your shots reach the server sooner.
+- Vehicles other players drive are shown much closer to where they really are.
+- Shared vehicles, people and objects move more smoothly on uneven connections.
+- Screens in the world that you cannot see take far less of your processor and graphics card, and pages cost less when only a small part of them changes.
+- What a server runs in your game costs less.
+- The panels over the game have the look of Home.
+
+**Fixed**
+- A player who fires an automatic weapon on a slow connection no longer moves in jerks on everyone else's screen.
+- On connections that lose some packets, such as weak Wi-Fi, other players are no longer shown up to a second late.
+- Other players no longer freeze in a stiff pose after being knocked down: they finish falling and getting up before they move on.
+- A car left with its engine running keeps its headlights on for other players.
+- Another player's car that stopped and sets off again no longer hangs behind or jumps forward.
+- After a lost connection you no longer come back in mid-air: you stand on the roof or the ground below, or swim.
+- The game no longer closes when it places the parts of a car that is not fully there yet.
+- If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
+- The game no longer loses the front for a moment when Home or a server's pages start.
 
 **Good to know**
 - You can still join servers that have not been updated.
+- This version also has improvements to security, so update soon.
 - Only VODKA has been fully played. VIctory Bogdy, larp-more-better and LarpCity are supported, but not fully tested in the game: please tell us what you find.
 
 How to install and remove it: https://docs.romevi.net/players/other-launchers
