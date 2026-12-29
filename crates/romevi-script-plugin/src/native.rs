@@ -3,18 +3,20 @@
 
 //! Natives, the game's voice, its text on the screen and its other in-game calls through the
 //! host: the game runs them, never this library.
+use romevi_natives::bridge::{read_answer, write_call};
 use romevi_script::Game;
+use serde_json::Value;
+use std::sync::{Mutex, PoisonError};
 
 /// The host's callback for natives. Operation 1 runs a game native for a resource's script:
-/// `hash` is the native's hash, the input is `{"resource": <name>, "args": [...]}` (the
-/// arguments as JSON in the wire form of `romevi_natives`), and the output is its
-/// results as a JSON array, or `{"error": <reason>}` when the game refused or the native
-/// failed. Operation 2 calls the game's voice the same way, `hash` saying which call
+/// `hash` is the native's hash, the input is the resource's name and the arguments, in the wire
+/// form of `romevi_natives` and the bytes of `romevi_natives::bridge`, and the output is its
+/// results the same way, or the reason when the game refused or the native failed. Operation 2 calls the game's voice the same way, `hash` saying which call
 /// (`Game::voice`), operation 3 the game's text on the screen (`Game::screen_text`),
 /// operation 4 a game movie (`Game::gfx`, `hash` saying which call of
 /// `romevi_session::gfx::calls`), operation 5 asks for the map's own props near a place
 /// (`Game::map_props`, `hash` 0), and operation 6 for a car's gears
-/// (`Game::drivetrain`, `hash` 0); a host without one refuses. It returns the length of the JSON it wrote, or a
+/// (`Game::drivetrain`, `hash` 0); a host without one refuses. It returns the length of what it wrote, or a
 /// negative number on failure; the output buffer has 64 KiB. It is called synchronously, and
 /// must not call back into this library.
 pub type NativeBridge = unsafe extern "C" fn(u32, u64, *const u8, usize, *mut u8, usize) -> isize;
@@ -35,16 +37,43 @@ const DRIVETRAIN: u32 = 6;
 const REPLY: usize = 64 * 1024;
 
 /// The host's bridge, as the game in-game functions run in.
-pub(crate) struct Bridge(pub(crate) NativeBridge);
+pub(crate) struct Bridge {
+    host: NativeBridge,
+    /// The room calls are written in, kept from one to the next.
+    room: Mutex<Room>,
+}
+
+/// The bytes of one call: what the host is given, and [`REPLY`] bytes for what it answers.
+struct Room {
+    input: Vec<u8>,
+    output: Box<[u8]>,
+}
 
 impl Bridge {
-    /// One call of the bridge: what it wrote, or why nothing usable came back.
-    fn call(&self, operation: u32, hash: u64, input: &[u8]) -> Result<Vec<u8>, String> {
-        let mut output = vec![0u8; REPLY];
+    pub(crate) fn new(host: NativeBridge) -> Self {
+        let room = Room {
+            input: Vec::new(),
+            output: vec![0; REPLY].into_boxed_slice(),
+        };
+        Self {
+            host,
+            room: Mutex::new(room),
+        }
+    }
+
+    /// One call of the bridge with `input`: what it wrote into `output`, or why nothing usable
+    /// came back.
+    fn call<'a>(
+        &self,
+        operation: u32,
+        hash: u64,
+        input: &[u8],
+        output: &'a mut [u8],
+    ) -> Result<&'a [u8], String> {
         // SAFETY: the host guarantees the callback it gave; both buffers are initialised,
         // disjoint, and live for the whole synchronous call, with their true lengths.
         let written = unsafe {
-            (self.0)(
+            (self.host)(
                 operation,
                 hash,
                 input.as_ptr(),
@@ -56,94 +85,64 @@ impl Bridge {
         let Ok(written) = usize::try_from(written) else {
             return Err("host refused native".to_owned());
         };
-        if written > output.len() {
-            return Err("host native reply exceeds capacity".to_owned());
-        }
-        output.truncate(written);
-        Ok(output)
+        output
+            .get(..written)
+            .ok_or_else(|| "host native reply exceeds capacity".to_owned())
     }
-}
 
-impl Bridge {
     /// `operation` of the host for `resource`'s script, with `args`: the results, or why not.
     fn results(
         &self,
         operation: u32,
         resource: &str,
         hash: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        let input = serde_json::to_vec(&serde_json::json!({ "resource": resource, "args": args }))
-            .map_err(|error| error.to_string())?;
-        let reply = self.call(operation, hash, &input)?;
-        match serde_json::from_slice(&reply).map_err(|error| error.to_string())? {
-            serde_json::Value::Array(results) => Ok(results),
-            serde_json::Value::Object(object) => match object.get("error") {
-                Some(serde_json::Value::String(why)) => Err(why.clone()),
-                _ => Err("host native reply is malformed".to_owned()),
-            },
-            _ => Err("host native reply is malformed".to_owned()),
-        }
+        args: &[Value],
+    ) -> Result<Vec<Value>, String> {
+        // Calls come one at a time; what a panic left in the room is written over.
+        let mut room = self.room.lock().unwrap_or_else(PoisonError::into_inner);
+        let Room { input, output } = &mut *room;
+        input.clear();
+        write_call(input, resource, args).map_err(|error| error.to_string())?;
+        let reply = self.call(operation, hash, input, output)?;
+        read_answer(reply).unwrap_or_else(|_| Err("host native reply is malformed".to_owned()))
     }
 }
 
 impl Game for Bridge {
-    fn invoke(
-        &self,
-        resource: &str,
-        hash: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.results(INVOKE, resource, hash, args)
+    fn invoke(&self, resource: &str, hash: u64, args: Vec<Value>) -> Result<Vec<Value>, String> {
+        self.results(INVOKE, resource, hash, &args)
     }
 
-    fn voice(
-        &self,
-        resource: &str,
-        which: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.results(VOICE, resource, which, args)
+    fn voice(&self, resource: &str, which: u64, args: Vec<Value>) -> Result<Vec<Value>, String> {
+        self.results(VOICE, resource, which, &args)
     }
 
     fn screen_text(
         &self,
         resource: &str,
         which: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.results(SCREEN_TEXT, resource, which, args)
+        args: Vec<Value>,
+    ) -> Result<Vec<Value>, String> {
+        self.results(SCREEN_TEXT, resource, which, &args)
     }
 
-    fn gfx(
-        &self,
-        resource: &str,
-        which: u64,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.results(GFX, resource, which, args)
+    fn gfx(&self, resource: &str, which: u64, args: Vec<Value>) -> Result<Vec<Value>, String> {
+        self.results(GFX, resource, which, &args)
     }
 
-    fn map_props(
-        &self,
-        resource: &str,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.results(MAP_PROPS, resource, 0, args)
+    fn map_props(&self, resource: &str, args: Vec<Value>) -> Result<Vec<Value>, String> {
+        self.results(MAP_PROPS, resource, 0, &args)
     }
 
-    fn drivetrain(
-        &self,
-        resource: &str,
-        args: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, String> {
-        self.results(DRIVETRAIN, resource, 0, args)
+    fn drivetrain(&self, resource: &str, args: Vec<Value>) -> Result<Vec<Value>, String> {
+        self.results(DRIVETRAIN, resource, 0, &args)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// A host whose answer is picked by the hash.
     unsafe extern "C" fn host(
@@ -157,9 +156,10 @@ mod tests {
         let reply: &[u8] = match hash {
             1 => return -1,
             2 => return capacity as isize + 1,
-            3 => br#"{"error":"no"}"#,
-            4 => br#"{"x":1}"#,
-            _ => b"[1,2]",
+            // The bytes of an answer: `romevi_natives::bridge`.
+            3 => b"\x01no",
+            4 => b"{}",
+            _ => b"\0\x02\0\0\0\x02\x01",
         };
         // SAFETY: the bridge passes `capacity` writable bytes, more than any reply here.
         unsafe { std::ptr::copy_nonoverlapping(reply.as_ptr(), output, reply.len()) };
@@ -168,8 +168,8 @@ mod tests {
 
     #[test]
     fn the_bridge_s_answers_become_results_or_reasons() {
-        let bridge = Bridge(host);
-        let invoke = |hash| bridge.invoke("hud", hash, vec![serde_json::json!(1)]);
+        let bridge = Bridge::new(host);
+        let invoke = |hash| bridge.invoke("hud", hash, vec![json!(1)]);
         assert_eq!(invoke(1), Err("host refused native".to_owned()));
         assert_eq!(
             invoke(2),
@@ -177,18 +177,15 @@ mod tests {
         );
         assert_eq!(invoke(3), Err("no".to_owned()));
         assert_eq!(invoke(4), Err("host native reply is malformed".to_owned()));
-        assert_eq!(
-            invoke(5),
-            Ok(vec![serde_json::json!(1), serde_json::json!(2)])
-        );
+        assert_eq!(invoke(5), Ok(vec![json!(true), json!(false)]));
         // The map's props and a car's drivetrain go the same way.
         assert_eq!(
-            bridge.map_props("hud", vec![serde_json::json!(1)]),
-            Ok(vec![serde_json::json!(1), serde_json::json!(2)])
+            bridge.map_props("hud", vec![json!(1)]),
+            Ok(vec![json!(true), json!(false)])
         );
         assert_eq!(
-            bridge.drivetrain("hud", vec![serde_json::json!("1")]),
-            Ok(vec![serde_json::json!(1), serde_json::json!(2)])
+            bridge.drivetrain("hud", vec![json!("1")]),
+            Ok(vec![json!(true), json!(false)])
         );
     }
 }

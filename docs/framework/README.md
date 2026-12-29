@@ -818,7 +818,9 @@ when the game does not have one) and hands everything to `romevi-lua.dll` throug
 `romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own
 (`Sandbox::for_game`); the function is compiled from its text on its own line under the script's
 name, so an error names the server script's file and line, and runs as a thread: `Thread.Wait(0)`
-is the next frame, and all runs together get 2 ms a frame. What it returns goes back as
+is the next frame, and all runs together get 2 ms a frame. A native it calls goes to the DLL and back
+at once, as bytes and not as JSON (`romevi_natives::bridge`), in one buffer kept for all calls; a run
+that waits costs a frame nothing. What it returns goes back as
 `fn.done`, an error or a limit as `fn.failed`, and `Server.Report(data)` as `fn.report`, all with
 the next `PUSH`; on the server they end or feed the run's `Task`. `fn.send` (`task:Send(data)`)
 gives a running function data for its `Server.OnMessage` handler; `fn.cancel` (`task:Cancel()`)

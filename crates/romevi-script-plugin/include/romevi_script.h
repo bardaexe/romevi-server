@@ -11,7 +11,7 @@
 extern "C" {
 #endif
 
-/* ABI 4. Calls for a handle may come from any thread, one at a time (the game
+/* ABI 5. Calls for a handle may come from any thread, one at a time (the game
  * ticks its scripts on whichever worker thread is free; ABI 3 held a handle to
  * the thread that made it).
  * Requests ({"op": ...}): define, forget, run, send, cancel, frame (in-game
@@ -20,13 +20,20 @@ extern "C" {
  * (for the server), pages (for the resources' pages in the game)}. ABI 2 also
  * ran client scripts (start, stop, event, tick) and replied with events; ABI 1
  * had no in-game functions, callbacks, packets or pages.
- * JSON buffers are UTF-8 and borrowed for the one call only; no Rust
+ * Requests and replies are JSON in UTF-8. Buffers are borrowed for the one call only; no Rust
  * allocation crosses this boundary. A bridge must never call back into the
  * DLL. A NULL bridge disables natives.
- * operation: 1=invoke the native `hash` for a resource ({"resource": name,
- * "args": [...]} -> result array, or {"error": reason}); 2=the game's voice
- * and 3=its text on the screen, the same way, `hash` naming the call. A host
- * without one refuses it. There is no other.
+ * operation: 1=invoke the native `hash` for a resource; 2=the game's voice,
+ * 3=its text on the screen, 4=a game movie, 5=the map's own props and 6=a
+ * car's gears, the same way, `hash` naming the call. A host without one
+ * refuses it. There is no other.
+ * The input is the resource's name and the arguments, the output the results
+ * or the reason, in bytes (ABI 4 had JSON here); whole numbers are
+ * little-endian. input: u32 length, name, list. output: 0, list; or 1, the
+ * reason in UTF-8 to the end. list: u32 count, values. value: a byte, then:
+ * 0 null, 1 false, 2 true, 3 int64 below zero, 4 uint64, 5 double, 6 string
+ * (u32 length, UTF-8), 7 list, 8 object (u32 count, then of each a string's
+ * length and bytes and a value).
  * Hosts run natives in their verified game script context; the Lua VMs are
  * only used under the DLL's lock, whichever thread the call comes from.
  * The bridge returns the number of bytes it wrote, or a negative number on

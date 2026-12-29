@@ -5,14 +5,15 @@
 
 use super::call::RESULT_CELLS;
 use super::kinds::{Kind, Native, Parameter};
+use super::known::{IdHasher, Known};
 use super::layout::{OUT_BYTES, parse_column};
 use super::pools::{self, PoolHandle};
 use super::search::squash;
-use std::{collections::HashMap, sync::LazyLock};
+use std::{collections::HashMap, hash::BuildHasherDefault, sync::LazyLock};
 
 pub struct Table {
     pub(super) natives: Vec<Native>,
-    pub(super) by_hash: HashMap<u64, usize>,
+    pub(super) by_hash: HashMap<u64, usize, BuildHasherDefault<IdHasher>>,
     pub(super) by_name: HashMap<String, usize>,
     /// The callable natives by their one name, exactly as the table writes it.
     pub(super) by_exact: HashMap<&'static str, usize>,
@@ -100,7 +101,6 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
     if result_cells > RESULT_CELLS {
         return Err(bad("more result cells than a call has"));
     }
-    let aliases: Vec<&str> = aliases.split(',').filter(|a| !a.is_empty()).collect();
     Ok(Native {
         hash,
         offset,
@@ -111,11 +111,12 @@ fn read_line(line: &'static str, bad: &dyn Fn(&str) -> String) -> Result<Native,
         returns,
         result,
         result_cells,
-        aliases,
+        aliases: aliases.split(',').filter(|a| !a.is_empty()).collect(),
         denied: flags == "deny",
         framework_only: flags == "framework-only",
         plain_cells: 0,
         pools,
+        known: Known::default(),
     })
 }
 
@@ -230,7 +231,7 @@ impl Table {
     pub(super) fn parse(source: &'static str) -> Result<Self, String> {
         let mut table = Self {
             natives: Vec::new(),
-            by_hash: HashMap::new(),
+            by_hash: HashMap::default(),
             by_name: HashMap::new(),
             by_exact: HashMap::new(),
             domains: Vec::new(),

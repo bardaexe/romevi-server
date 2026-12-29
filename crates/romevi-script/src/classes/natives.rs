@@ -7,6 +7,7 @@
 //! see the mistake.
 use crate::runtime::{Outbound, Resource, Runtime};
 use mlua::{Function, MultiValue, Value};
+use romevi_natives::HANDLE;
 use std::{
     sync::{
         Arc,
@@ -89,10 +90,58 @@ pub(crate) fn wire(
         .ok_or_else(|| "not a native of this game build".to_owned())?;
     let given = args
         .into_iter()
-        .map(|value| crate::from_lua(lua, value))
+        .map(|value| argument(lua, value))
         .collect::<mlua::Result<Vec<serde_json::Value>>>()
         .map_err(|error| format!("{}: {}", native.name, crate::failure::message(&error)))?;
     Ok((native, romevi_natives::prepare_exact(native, &given)?))
+}
+
+/// One argument as JSON, as [`crate::from_lua`] has it; the plain ones, nearly all of them, are
+/// taken as they are.
+fn argument(lua: &mlua::Lua, value: Value) -> mlua::Result<serde_json::Value> {
+    match &value {
+        Value::Nil => return Ok(serde_json::Value::Null),
+        Value::Boolean(yes) => return Ok((*yes).into()),
+        Value::Integer(whole) => return Ok((*whole).into()),
+        Value::Number(number) => return Ok((*number).into()),
+        Value::String(text) => {
+            if let Ok(text) = text.to_str() {
+                return Ok(serde_json::Value::String(text.to_owned()));
+            }
+        }
+        Value::Table(table) => {
+            if let Some(guid) = handle_in(table)? {
+                return Ok(serde_json::json!({ HANDLE: guid }));
+            }
+        }
+        _ => {}
+    }
+    crate::from_lua(lua, value)
+}
+
+/// The digits in `{ handle = '…' }`, how `ingame/api.lua` gives a handle; none for a table with
+/// anything else in it.
+fn handle_in(table: &mlua::Table) -> mlua::Result<Option<String>> {
+    let Value::String(guid) = table.raw_get(HANDLE)? else {
+        return Ok(None);
+    };
+    let alone = table.pairs::<Value, Value>().take(2).count() == 1;
+    Ok(guid
+        .to_str()
+        .ok()
+        .filter(|_| alone)
+        .map(|guid| guid.to_owned()))
+}
+
+/// One result as a script gets it, as [`crate::to_lua`] has it; the plain ones are given as they
+/// are.
+pub(crate) fn result(lua: &mlua::Lua, value: &serde_json::Value) -> mlua::Result<Value> {
+    Ok(match value {
+        serde_json::Value::Null => Value::Nil,
+        serde_json::Value::Bool(yes) => Value::Boolean(*yes),
+        serde_json::Value::String(text) => Value::String(lua.create_string(text)?),
+        value => crate::to_lua(lua, value)?,
+    })
 }
 
 /// The server's half: `nativeCall(player, hash, handler, ...)` sends a call to the player's

@@ -65,7 +65,7 @@ fn name(request: &Request) -> &'static str {
 
 #[test]
 fn the_entry_points_keep_their_signatures() {
-    assert_eq!(ABI_VERSION, 4);
+    assert_eq!(ABI_VERSION, 5);
     // A type that changed does not compile.
     fn types(
         bridge: NativeBridge,

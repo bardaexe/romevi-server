@@ -50,6 +50,14 @@ pub(super) struct Run {
     pub(super) seen: u64,
 }
 
+impl Run {
+    /// Whether a frame at `now` has something to do for it: its wait is over, or a message is
+    /// there. Most runs wait, and a waiting one costs its frame nothing.
+    fn has_work(&self, now: Duration) -> bool {
+        self.due <= now || !self.inbox.is_empty()
+    }
+}
+
 impl Space {
     pub(super) fn compile(&self, function: &packet::Function) -> mlua::Result<Function> {
         let lua = &self.resource.vm.lua;
@@ -87,6 +95,7 @@ impl Space {
             .runs
             .range(self.resume_from..)
             .chain(self.runs.range(..self.resume_from))
+            .filter(|(_, run)| run.has_work(now))
             .map(|(task, _)| *task)
             .collect();
         self.resume_from = 0;

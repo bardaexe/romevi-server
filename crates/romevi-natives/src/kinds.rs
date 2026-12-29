@@ -126,6 +126,8 @@ pub struct Native {
     /// The parameters that are handles of the game's pools ([`crate::pools`]), in the table's
     /// order.
     pub pools: Vec<PoolHandle>,
+    /// What its name decides, kept from its first call on.
+    pub(crate) known: super::known::Known,
 }
 
 impl Native {

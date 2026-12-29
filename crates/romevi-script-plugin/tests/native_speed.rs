@@ -51,11 +51,6 @@ unsafe extern "C" fn game(
     output: *mut u8,
     capacity: usize,
 ) -> isize {
-    #[derive(serde::Deserialize)]
-    struct Named {
-        resource: String,
-        args: Vec<Value>,
-    }
     // SAFETY: the runtime passes live, disjoint buffers of these lengths.
     let (input, output) = unsafe {
         (
@@ -63,15 +58,15 @@ unsafe extern "C" fn game(
             std::slice::from_raw_parts_mut(output, capacity),
         )
     };
-    let named: Named = serde_json::from_slice(input).unwrap();
-    romevi_session::resource::check_name(&named.resource).unwrap();
+    let (resource, args) = romevi_natives::bridge::read_call(input).unwrap();
+    romevi_session::resource::check_name(resource).unwrap();
     let native = romevi_natives::table().by_hash(hash).unwrap();
     SCRATCH.with_borrow_mut(|scratch| {
-        drop(romevi_natives::marshal(native, &named.args, scratch).unwrap());
+        drop(romevi_natives::marshal(native, &args, scratch).unwrap());
     });
-    let reply = serde_json::to_vec(&Value::Array(made_up(native))).unwrap();
-    output[..reply.len()].copy_from_slice(&reply);
-    reply.len() as isize
+    let mut room = output;
+    romevi_natives::bridge::write_answer(&mut room, &Ok(made_up(native))).unwrap();
+    (capacity - room.len()) as isize
 }
 
 /// Send `request` and read its reply as the host does.

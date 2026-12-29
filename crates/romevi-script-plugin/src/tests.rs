@@ -38,25 +38,23 @@ unsafe extern "C" fn game(
     if operation != 1 {
         return -1;
     }
-    let input: serde_json::Value = serde_json::from_slice(input).unwrap();
-    let resource = input["resource"].as_str().unwrap();
+    let (resource, args) = romevi_natives::bridge::read_call(input).unwrap();
     assert_eq!(resource, "hud");
     let table = romevi_natives::table();
     let reply = match table.by_hash(hash).map(|native| native.name) {
-        Some("PLAYER_PED_ID") => r#"["000000000000000000000000000000A1"]"#.to_owned(),
+        Some("PLAYER_PED_ID") => Ok(vec![serde_json::json!("000000000000000000000000000000A1")]),
         // Coordinates of the entity it was asked about, so the test sees the argument arrive.
         Some("GET_ENTITY_COORDS") => {
-            assert_eq!(input["args"][0], "000000000000000000000000000000A1");
-            r#"[{"x":10.0,"y":20.0,"z":30.0}]"#.to_owned()
+            assert_eq!(args[0], "000000000000000000000000000000A1");
+            Ok(vec![serde_json::json!({"x": 10.0, "y": 20.0, "z": 30.0})])
         }
         // The game's reason, which names the native and the resource.
-        Some(name) => {
-            serde_json::json!({"error": format!("{name}: refused for {resource}")}).to_string()
-        }
+        Some(name) => Err(format!("{name}: refused for {resource}")),
         None => return -1,
     };
-    output[..reply.len()].copy_from_slice(reply.as_bytes());
-    reply.len() as isize
+    let mut room = output;
+    romevi_natives::bridge::write_answer(&mut room, &reply).unwrap();
+    (capacity - room.len()) as isize
 }
 
 #[test]
@@ -232,8 +230,8 @@ fn submit_status(handle: u64) -> i32 {
 }
 
 #[test]
-fn abi_4_takes_in_game_operations_only_and_refuses_bad_calls() {
-    assert_eq!(romevi_script_abi_version(), 4);
+fn abi_5_takes_in_game_operations_only_and_refuses_bad_calls() {
+    assert_eq!(romevi_script_abi_version(), 5);
     let handle = romevi_script_create(None);
     assert_ne!(handle, 0);
     let (status, output) = submit(handle, r#"{"op":"forget","resource":"hud"}"#);
