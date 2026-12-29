@@ -26,6 +26,8 @@ struct Fake {
     hands: BTreeMap<PlayerId, (u32, u128)>,
     /// The keys on each object.
     on: BTreeMap<u128, BTreeSet<u32>>,
+    /// The stand-ins here.
+    bodies: BTreeMap<PlayerId, u128>,
     adds: Vec<(u128, Vec<u32>)>,
     removes: Vec<(u128, u32)>,
 }
@@ -33,6 +35,10 @@ struct Fake {
 impl Armoury for Fake {
     fn held(&mut self, player: PlayerId) -> Option<(u32, u128)> {
         self.hands.get(&player).copied()
+    }
+
+    fn body(&self, player: PlayerId) -> Option<u128> {
+        self.bodies.get(&player).copied()
     }
 
     fn is_on(&mut self, object: u128, key: u32) -> bool {
@@ -156,4 +162,20 @@ fn no_weapon_and_no_list_forgets_the_player_and_a_session_clears_all() {
     kept.clear();
     kept.frame(&mut fake, start + CHECK_EVERY * 2);
     assert!(fake.adds.is_empty());
+}
+
+#[test]
+fn somebody_else_in_the_player_s_place_has_them_in_the_same_frame() {
+    let (mut fake, mut kept) = (Fake::default(), Attachments::default());
+    fake.hands.insert(player(), (RIFLE, GUN));
+    fake.bodies.insert(player(), 1);
+    kept.told(player(), RIFLE, vec![SCOPE]);
+    let start = Instant::now();
+    kept.frame(&mut fake, start);
+    kept.frame(&mut fake, start);
+    assert_eq!(fake.adds.len(), 1);
+    fake.hands.insert(player(), (RIFLE, DRAWN_AGAIN));
+    fake.bodies.insert(player(), 2);
+    kept.frame(&mut fake, start);
+    assert_eq!(fake.adds.last(), Some(&(DRAWN_AGAIN, vec![SCOPE])));
 }

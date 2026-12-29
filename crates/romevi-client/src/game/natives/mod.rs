@@ -28,6 +28,6 @@ mod window_checks;
 
 pub(crate) use execute::{FRAMEWORK, check_lock, execute, run};
 pub(crate) use fault::{described, faulted, native_fault};
-pub(crate) use given::{forget_handles, hand_out, keeps_handles};
+pub(crate) use given::{forget_handles, hand_out, keeps_handles, moved};
 pub(crate) use named::{NamedNative, NativeName, native};
 pub(crate) use window_checks::vehicle_bones;

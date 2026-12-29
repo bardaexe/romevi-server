@@ -5,7 +5,9 @@
 //! ([`romevi_natives::given`]), with what was given out in this game.
 //!
 //! Two things are kept, both empty in an ordinary session: handles a resource may give back as
-//! they are, and the objects a native gave a resource. Both keep the newest and have a limit.
+//! they are, and the objects a native gave a resource. A third is who took the place of a person in
+//! other clothes ([`moved`]): a handle a resource still has of the old one means the new one. All keep
+//! the newest and have a limit.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -13,6 +15,7 @@ use std::sync::Mutex;
 use romevi_game::image::Image;
 use romevi_game::memory::{Region, committed};
 use romevi_natives::given::{Process, addressable, handles_in, object_in, suspicious};
+use romevi_session::native_args::ARG_HANDLE;
 use serde_json::Value;
 
 /// How many handles, and how many objects' places, are kept.
@@ -23,6 +26,8 @@ const AROUND: u64 = 0x1_0000;
 /// The handles of this server's resources: gone when the player goes to another
 /// ([`forget_handles`]).
 static HANDLES: Mutex<VecDeque<u128>> = Mutex::new(VecDeque::new());
+/// Persons gone, and who took their place.
+static MOVED: Mutex<VecDeque<(u128, u128)>> = Mutex::new(VecDeque::new());
 /// The places of the objects natives gave, kept for the game run.
 static PLACES: Mutex<VecDeque<u64>> = Mutex::new(VecDeque::new());
 
@@ -34,11 +39,12 @@ fn locked<T>(kept: &Mutex<VecDeque<T>>) -> std::sync::MutexGuard<'_, VecDeque<T>
 /// The player goes to another server: its resources got none of these handles.
 pub(crate) fn forget_handles() {
     locked(&HANDLES).clear();
+    locked(&MOVED).clear();
 }
 
 /// Whether handles of a server's resources are still kept.
 pub(crate) fn keeps_handles() -> bool {
-    !locked(&HANDLES).is_empty()
+    !locked(&HANDLES).is_empty() || !locked(&MOVED).is_empty()
 }
 
 /// The newest [`KEPT`] of `kept`, `entry` among them.
@@ -81,6 +87,38 @@ impl Process for Game {
     fn gave(&self, handle: u128) -> bool {
         locked(&HANDLES).contains(&handle)
     }
+}
+
+/// `new` took the place of `old`: a resource that gives a native the old one's handle means the new one.
+pub(crate) fn moved(old: u128, new: u128) {
+    let mut moved = locked(&MOVED);
+    for (_, now) in moved.iter_mut().filter(|(_, now)| *now == old) {
+        *now = new;
+    }
+    keep(&mut moved, (old, new));
+    let mut handles = locked(&HANDLES);
+    if handles.contains(&old) {
+        keep(&mut handles, new);
+    }
+}
+
+/// `args` with the handles of whoever took a person's place; none when there is nothing to change.
+pub(super) fn followed(args: &[Value]) -> Option<Vec<Value>> {
+    let moved = locked(&MOVED);
+    if moved.is_empty() {
+        return None;
+    }
+    let now = |arg: &Value| {
+        let handle = u128::from_str_radix(arg.get(ARG_HANDLE).unwrap_or(arg).as_str()?, 16).ok()?;
+        let (_, now) = moved.iter().find(|(old, _)| *old == handle)?;
+        Some(crate::game::entity(*now))
+    };
+    let changed: Vec<Option<Value>> = args.iter().map(now).collect();
+    changed.iter().any(Option::is_some).then(|| {
+        (changed.into_iter().zip(args))
+            .map(|(new, old)| new.unwrap_or_else(|| old.clone()))
+            .collect()
+    })
 }
 
 /// Refuse what a resource may not give `native`, whatever the table says of it.
@@ -154,6 +192,23 @@ mod tests {
         assert_eq!((kept.len(), kept[0], kept[KEPT - 1]), (KEPT, 1, KEPT));
         assert!(holds(&region(0x1000), 0x1000) && holds(&region(0x1000), 0x1FFF));
         assert!(!holds(&region(0x1000), 0xFFF) && !holds(&region(0x1000), 0x2000));
+    }
+
+    #[test]
+    fn an_old_handle_means_whoever_took_the_place_last() {
+        let handle = |guid: u128| json!(format!("{guid:032X}"));
+        // Handles no other test uses: what is kept is this process's.
+        let (first, second, third) = (0x51_0001_u128, 0x51_0002, 0x51_0003);
+        moved(first, second);
+        moved(second, third);
+        let args = [
+            handle(first),
+            json!(first as i64),
+            json!({ ARG_HANDLE: handle(second) }),
+        ];
+        let now = followed(&args).unwrap();
+        assert_eq!(now, [handle(third), json!(first as i64), handle(third)]);
+        assert_eq!(followed(&[handle(third), json!("a text")]), None);
     }
 
     /// With this process's own memory in place of the game's.

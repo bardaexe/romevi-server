@@ -33,6 +33,16 @@ pub(super) struct Riding {
     leaving: bool,
 }
 
+impl Riding {
+    /// Somebody else takes the copy's place: on foot (not `sitting` in a vehicle) they are sent to their
+    /// seat again.
+    pub(super) fn taken_over(&mut self, sitting: bool) {
+        if !sitting {
+            self.boarding = None;
+        }
+    }
+}
+
 /// One frame of riding copy `id` (`ped`), whose task is `task`, among the shared `entities`.
 /// Whether its task must start again: it is out of a vehicle it left, and follows on foot.
 pub(super) fn step(

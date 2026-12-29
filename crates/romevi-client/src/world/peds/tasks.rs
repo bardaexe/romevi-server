@@ -12,7 +12,7 @@ use romevi_session::entity::{EntityId, Task};
 use serde_json::{Value, json};
 
 use crate::game::native;
-use crate::game::{Game, entity as handle, motion};
+use crate::game::{Game, clips, entity as handle, motion};
 use crate::world::registry;
 
 /// A go-to task has ended within this of its point.
@@ -70,6 +70,49 @@ pub(super) fn target(game: &Game, me: Option<PlayerId>, id: u64) -> Option<Value
         None if Some(PlayerId::new(id)) == me => game.ped(),
         None => registry::stand_in(PlayerId::new(id)).map(handle),
     }
+}
+
+/// Whom `task` is about, as this game has them: followed, ridden with, fought or fled from.
+pub(super) fn about(game: &Game, me: Option<PlayerId>, task: &Task) -> Option<u128> {
+    let id = match task {
+        Task::Follow { target, .. } | Task::Combat { target } | Task::Flee { target } => *target,
+        Task::Ride { player } => *player,
+        _ => return None,
+    };
+    u128::from_str_radix(target(game, me, id)?.as_str()?, 16).ok()
+}
+
+/// Whether a task started about `whom` is about somebody else by now.
+pub(super) fn about_another(
+    game: &Game,
+    whom: Option<u128>,
+    me: Option<PlayerId>,
+    task: &Task,
+) -> bool {
+    whom.is_some() && about(game, me, task).is_some_and(|now| Some(now) != whom)
+}
+
+/// How far (0 to 1) `ped` is through the animation it plays for `task`, if it plays it.
+pub(super) fn phase(game: &Game, ped: &Value, task: &Task) -> Option<f32> {
+    let Task::Animation {
+        dictionary, name, ..
+    } = task
+    else {
+        return None;
+    };
+    let (dictionary, clip) = (
+        romevi_natives::joaat(dictionary),
+        romevi_natives::joaat(name),
+    );
+    clips::phase(game, ped, dictionary, clip)
+}
+
+/// `guid` goes on with the animation of `task` from `phase`, at once.
+pub(super) fn go_on(game: &Game, guid: u128, task: &Task, phase: f32) -> bool {
+    let (Task::Animation { dictionary, .. }, Some(block)) = (task, animation(task)) else {
+        return false;
+    };
+    animate(game, guid, dictionary, &block.going_on(phase))
 }
 
 /// Start `task` on `ped` (this game's `guid`); whether it could start now (a target out of

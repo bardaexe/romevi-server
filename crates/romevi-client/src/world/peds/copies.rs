@@ -19,6 +19,7 @@ use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, making};
 use crate::platform::recycle::Ownership;
 use crate::platform::telemetry::{self, Entity, Record};
+use crate::world::look::worn::Worn;
 use crate::world::registry;
 
 use super::orders::Relations;
@@ -43,6 +44,8 @@ pub(super) struct Copy {
     pub(super) applied: Option<PedDetail>,
     /// The task number started here, when, and whether its end was told.
     pub(super) task: Option<(u16, Instant, bool)>,
+    /// Whom that task is about (followed, fought, fled from), as this game has them.
+    pub(super) about: Option<u128>,
     /// The task a copy another game simulates runs here plays beside its walk (`super::shown`).
     pub(super) beside: bool,
     /// Shown dead here.
@@ -60,7 +63,7 @@ pub(super) struct Copy {
     /// Riding with a player: the seats asked for and taken.
     pub(super) riding: Riding,
     /// The skin a resource gave it, as this game's ped is dressed in it.
-    pub(super) worn: super::skins::Worn,
+    pub(super) worn: Worn,
     /// Dead, and given a health by the server: under which generation, and since when.
     pub(super) reviving: Option<(u32, Instant)>,
     /// Falling, and leaving its seat (`super::falls`).
@@ -71,6 +74,39 @@ pub(super) struct Copy {
     pub(super) fight_style: Option<(u128, u32)>,
     /// Whether it is drawn (`super::seen`).
     pub(super) seen: super::seen::Seen,
+}
+
+impl Copy {
+    /// The copy of a ped of `model` at `place`, new to this game.
+    pub(super) fn new(model: u64, body: making::Body, place: [f32; 3]) -> Self {
+        Self {
+            model,
+            body,
+            place,
+            simulating: None,
+            generation: 0,
+            heal: Take::NONE,
+            settling: Settling::default(),
+            bare: None,
+            applied: None,
+            task: None,
+            about: None,
+            beside: false,
+            dead: false,
+            rising: Default::default(),
+            seated: None,
+            tasked: None,
+            armed: Armed::Unarmed,
+            scripted: false,
+            riding: Riding::default(),
+            worn: None,
+            reviving: None,
+            falls: Default::default(),
+            knocked: Default::default(),
+            fight_style: None,
+            seen: Default::default(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -126,32 +162,10 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
     let Ok(mut peds) = PEDS.lock() else {
         return false;
     };
-    let copy = peds.copies.entry(id).or_insert_with(|| Copy {
-        model,
-        body: making::Body::Resting(0),
-        place: [0.0; 3],
-        simulating: None,
-        generation: 0,
-        heal: Take::NONE,
-        settling: Settling::default(),
-        bare: None,
-        applied: None,
-        task: None,
-        beside: false,
-        dead: false,
-        rising: Default::default(),
-        seated: None,
-        tasked: None,
-        armed: Armed::Unarmed,
-        scripted: false,
-        riding: Riding::default(),
-        worn: None,
-        reviving: None,
-        falls: Default::default(),
-        knocked: Default::default(),
-        fight_style: None,
-        seen: Default::default(),
-    });
+    let copy = peds
+        .copies
+        .entry(id)
+        .or_insert_with(|| Copy::new(model, making::Body::Resting(0), [0.0; 3]));
     let adopted = match copy.body {
         making::Body::Loading { .. } | making::Body::Resting(_) => {
             copy.body = making::Body::Live(guid);

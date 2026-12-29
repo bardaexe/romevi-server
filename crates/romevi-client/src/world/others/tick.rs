@@ -197,14 +197,12 @@ fn show(
     {
         return;
     }
-    let ped = entity(guid);
     if !stand_in.owned {
-        own(game, &ped);
+        own(game, &entity(guid));
         stand_in.owned = true;
     }
-    if redressed(game, stand_in, made, id, guid) {
-        return;
-    }
+    let guid = super::change::dressed(game, stand_in, (id, pose), guid, seen.now);
+    let ped = entity(guid);
     if let Some(live_since) = stand_in.live_since
         && check_due(live_since, stand_in.checked, seen.now)
     {
@@ -322,27 +320,6 @@ fn limp_after_acts(
         || (stand_in.acting.ragdoll_allowed
             && pose.action().has(action::RAGDOLL)
             && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped)))
-}
-
-/// Whether the stand-in's look changed so that its ped must be made again: then the old ped is
-/// gone and the stand-in loads its model anew.
-fn redressed(
-    game: &Game,
-    stand_in: &mut StandIn,
-    made: &mut BTreeMap<PlayerId, u32>,
-    id: PlayerId,
-    guid: u128,
-) -> bool {
-    if !super::look::dress_stand_in(id.get(), guid, stand_in.model, &mut stand_in.worn) {
-        return false;
-    }
-    game.delete(guid);
-    let making = next_making(made, id);
-    let model = stand_in.model;
-    if let Some(car) = restart(stand_in, Body::loading(model), making) {
-        give_up(game, car);
-    }
-    true
 }
 
 /// The flight recorder's sample of a stand-in this frame: where its player is drawn against

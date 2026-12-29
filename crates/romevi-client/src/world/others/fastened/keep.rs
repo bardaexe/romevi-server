@@ -68,14 +68,19 @@ impl Kept {
         !self.wanted.is_empty() || !self.applied.is_empty()
     }
 
-    /// At `now`: every [`CHECK_EVERY`] and when told, each fastening attached once both are here
+    /// At `now`: every [`CHECK_EVERY`], when told, and when one of the two is another entity here than the
+    /// one attached (made again, or somebody else in other clothes), each fastening attached once both are here
     /// and let go once it is not wanted or the target is gone here. The other players and the
     /// entities attached here, when it checked.
     pub(super) fn frame(&mut self, scene: &mut impl Scene, now: Instant) -> Option<Vec<u64>> {
         let due = self.changed
             || self
                 .last_check
-                .is_none_or(|last| now.saturating_duration_since(last) >= CHECK_EVERY);
+                .is_none_or(|last| now.saturating_duration_since(last) >= CHECK_EVERY)
+            || self.applied.iter().any(|(subject, (ped, target, how))| {
+                let is_another = |id, was: u128| scene.entity(id).is_some_and(|now| now != was);
+                is_another(*subject, *ped) || is_another(how.target, *target)
+            });
         if !due {
             return None;
         }

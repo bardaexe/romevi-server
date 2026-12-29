@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 /// The table as shipped.
-const WARDROBES_TABLE: &str = include_str!("../../../../data/wardrobes.txt");
+pub(super) const WARDROBES_TABLE: &str = include_str!("../../../../data/wardrobes.txt");
 /// A line that starts with this is a comment.
 const COMMENT: char = '#';
 /// A field with no value.
@@ -144,6 +144,12 @@ impl Table {
     /// A piece's index, by its key.
     pub(crate) fn piece_index(&self, key: u32) -> Option<u32> {
         self.piece_at.get(&key).copied()
+    }
+
+    /// Every outfit of every model.
+    #[cfg(test)]
+    pub(crate) fn outfits(&self) -> impl Iterator<Item = &Outfit> {
+        self.models.values().flat_map(|model| &model.outfits)
     }
 
     /// How many models the table holds.

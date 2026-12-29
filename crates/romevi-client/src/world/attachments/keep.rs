@@ -19,6 +19,8 @@ pub(super) const ATTACHMENT_TRIES_MOST: u32 = 5;
 pub(super) trait Armoury {
     /// The weapon key in `player`'s hand and its weapon object; none when unarmed or not here.
     fn held(&mut self, player: PlayerId) -> Option<(u32, u128)>;
+    /// Another player's stand-in; none for this player and when there is none.
+    fn body(&self, player: PlayerId) -> Option<u128>;
     /// Whether `key` is on `object`.
     fn is_on(&mut self, object: u128, key: u32) -> bool;
     /// Put `keys` on `object` (one call).
@@ -60,6 +62,8 @@ impl Fitted {
 pub(crate) struct Attachments {
     wanted: BTreeMap<PlayerId, Wanted>,
     fitted: BTreeMap<PlayerId, Fitted>,
+    /// The stand-ins the weapons were last looked at on.
+    bodies: BTreeMap<PlayerId, u128>,
     last_check: Option<Instant>,
 }
 
@@ -79,19 +83,37 @@ impl Attachments {
         !self.wanted.is_empty() || !self.fitted.is_empty()
     }
 
-    /// Every [`CHECK_EVERY`]: each kept list put right on the weapon in its player's hand.
+    /// Every [`CHECK_EVERY`]: each kept list put right on the weapon in its player's hand. On another body
+    /// (a stand-in made again, or somebody else in other clothes) at once.
     pub(super) fn frame(&mut self, armoury: &mut impl Armoury, now: Instant) {
         if self
             .last_check
             .is_some_and(|last| now.duration_since(last) < CHECK_EVERY)
         {
+            for player in self.on_other_bodies(armoury) {
+                self.player(armoury, player);
+            }
             return;
         }
         self.last_check = Some(now);
+        self.on_other_bodies(armoury);
         let players: Vec<PlayerId> = self.wanted.keys().copied().collect();
         for player in players {
             self.player(armoury, player);
         }
+    }
+
+    /// The players whose stand-in is another one than the last time, noted.
+    fn on_other_bodies(&mut self, armoury: &impl Armoury) -> Vec<PlayerId> {
+        let bodies: BTreeMap<PlayerId, u128> = (self.wanted.keys())
+            .filter_map(|player| Some((*player, armoury.body(*player)?)))
+            .collect();
+        let others = (bodies.iter())
+            .filter(|(player, body)| self.bodies.get(player) != Some(body))
+            .map(|(player, _)| *player)
+            .collect();
+        self.bodies = bodies;
+        others
     }
 
     fn player(&mut self, armoury: &mut impl Armoury, player: PlayerId) {

@@ -41,6 +41,7 @@ pub(in crate::resources) fn look(
         .map(|[piece, key]| Ok((word(*piece)?, word(*key)?)))
         .collect::<Result<Vec<(u32, u32)>, String>>()?;
     let height = u16::try_from(height).map_err(|_| format!("{height} is no height"))?;
+    let pieces = super::super::wardrobe::in_order(pieces);
     let look = Look::with_variants(model as u64, pieces, variants).with_height(height);
     look.check().map_err(|problem| problem.to_string())?;
     Ok(look)

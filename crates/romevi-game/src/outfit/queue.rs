@@ -21,10 +21,11 @@
 //! [`MetaPedItemQueue::enqueue_preview`], for the preview person this game made,
 //! checked at commit time to still be it. All share the pacing and the caps.
 //!
-//! `Portrait` entries ([`MetaPedItemQueue::enqueue_portrait`]) are for a person made out of sight
-//! to be photographed: checked as a preview person, but put on without the pause between two
-//! pieces, by a step of their own ([`MetaPedItemQueue::step_portraits`]). Nobody sees that person
-//! change, and the players' own looks keep their one piece a tick whatever is photographed.
+//! `Portrait` and `Successor` entries ([`MetaPedItemQueue::enqueue_unseen`]) are for a person made out of
+//! sight, to be photographed or to take the place of one in other clothes: checked as a preview
+//! person, but put on without the pause between two pieces, by a step of their own
+//! ([`MetaPedItemQueue::step_unseen`]). Nobody sees that person change, and the players' own looks
+//! keep their one piece a tick whoever is dressed out of sight.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -66,6 +67,15 @@ pub enum Source {
     Preview,
     /// A person this game made out of sight to be photographed.
     Portrait,
+    /// A person this game made out of sight to take the place of one in other clothes.
+    Successor,
+}
+
+impl Source {
+    /// Whether nobody sees this person being dressed: their pieces go on with no pause between them.
+    pub const fn unseen(self) -> bool {
+        matches!(self, Self::Portrait | Self::Successor)
+    }
 }
 
 /// Result of calling [`MetaPedItemQueue::enqueue`].
@@ -250,16 +260,17 @@ impl MetaPedItemQueue {
         self.enqueue_from(Source::Preview, ped, model, item, keyed)
     }
 
-    /// Queues `item` for a person made to be photographed: as [`Self::enqueue_preview`], put on
-    /// by [`Self::step_portraits`].
-    pub fn enqueue_portrait(
+    /// Queues `item` for a person made out of sight ([`Source::unseen`]): as
+    /// [`Self::enqueue_preview`], put on by [`Self::step_unseen`].
+    pub fn enqueue_unseen(
         &mut self,
+        source: Source,
         ped: Guid,
         model: u64,
         item: u32,
         keyed: Option<(u32, u32)>,
     ) -> EnqueueResult {
-        self.enqueue_from(Source::Portrait, ped, model, item, keyed)
+        self.enqueue_from(source, ped, model, item, keyed)
     }
 
     fn enqueue_from(
@@ -359,17 +370,15 @@ impl MetaPedItemQueue {
 
         let ready_idx = self.entries.iter().position(|e| {
             let until = self.ped_cooldown_until.get(&e.ped).copied().unwrap_or(0);
-            e.source != Source::Portrait && tick >= until
+            !e.source.unseen() && tick >= until
         })?;
         self.commit(ready_idx, tick, ops)
     }
 
-    /// Puts the next piece on a person made to be photographed, with no pause after the last.
-    pub fn step_portraits(&mut self, tick: u64, ops: &mut impl MetaPedOps) -> Option<ApplyStep> {
-        let next = self
-            .entries
-            .iter()
-            .position(|e| e.source == Source::Portrait)?;
+    /// Puts the next piece on a person made out of sight, with no pause after the last: those to be
+    /// photographed and those to take a place in the order they were asked for.
+    pub fn step_unseen(&mut self, tick: u64, ops: &mut impl MetaPedOps) -> Option<ApplyStep> {
+        let next = self.entries.iter().position(|e| e.source.unseen())?;
         self.commit(next, tick, ops)
     }
 
@@ -395,7 +404,7 @@ impl MetaPedItemQueue {
                 return step(ApplyOutcome::LocalPlayerBlocked);
             }
             Source::Other => {}
-            Source::Preview | Source::Portrait => {
+            Source::Preview | Source::Portrait | Source::Successor => {
                 if local || !ops.is_preview(item.ped) {
                     self.cancel_ped(item.ped);
                     return step(ApplyOutcome::IdentityMismatch);
@@ -1138,19 +1147,19 @@ mod tests {
         ops.previews.push(sitter);
         let mut queue = MetaPedItemQueue::default();
         for item in [1, 2, 3] {
-            queue.enqueue_portrait(sitter, MODEL_A, item, None);
+            queue.enqueue_unseen(Source::Portrait, sitter, MODEL_A, item, None);
         }
         queue.enqueue(other, MODEL_B, 9, None);
         assert_eq!(queue.step(0, &mut ops).unwrap().ped, other);
         assert!(queue.step(100, &mut ops).is_none(), "none of the sitter's");
-        let put: Vec<u32> = std::iter::from_fn(|| queue.step_portraits(100, &mut ops))
+        let put: Vec<u32> = std::iter::from_fn(|| queue.step_unseen(100, &mut ops))
             .map(|step| step.item)
             .collect();
         assert_eq!(put, [1, 2, 3], "all in one tick");
         // Only on a person this game made for it.
         ops.previews.clear();
-        queue.enqueue_portrait(sitter, MODEL_A, 4, None);
-        let refused = queue.step_portraits(101, &mut ops).unwrap();
+        queue.enqueue_unseen(Source::Portrait, sitter, MODEL_A, 4, None);
+        let refused = queue.step_unseen(101, &mut ops).unwrap();
         assert_ne!(refused.outcome, ApplyOutcome::Applied);
     }
 }

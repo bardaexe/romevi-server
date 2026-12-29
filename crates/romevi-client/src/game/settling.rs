@@ -20,6 +20,13 @@ pub(crate) struct Settling {
 }
 
 impl Settling {
+    /// Of `ped`, who has been in the game for longer than [`SETTLE`] at `now`: their health may be written
+    /// at once.
+    pub(crate) fn settled(ped: u128, now: Instant) -> Self {
+        let seen = now.checked_sub(SETTLE).map(|since| (ped, since));
+        Self { seen }
+    }
+
     /// Whether `ped` (`exists`: it is an entity of the game this frame) may have its health
     /// written at `now`. Look every frame: a ped not seen before starts its wait now, so another
     /// ped (made again, a new model) never counts the last one's time.
@@ -59,6 +66,14 @@ mod tests {
             settling.due(FIRST_PED, bound + SETTLE * 2, true),
             "and after"
         );
+    }
+
+    #[test]
+    fn a_ped_that_was_there_before_is_written_to_at_once() {
+        let now = Instant::now() + SETTLE;
+        let mut settling = Settling::settled(FIRST_PED, now);
+        assert!(settling.due(FIRST_PED, now, true));
+        assert!(!settling.due(SECOND_PED, now, true));
     }
 
     #[test]

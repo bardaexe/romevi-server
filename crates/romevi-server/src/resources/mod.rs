@@ -30,6 +30,7 @@ mod models;
 mod particles;
 #[cfg(test)]
 mod player_list_tests;
+pub(crate) use api::wardrobe::in_order;
 pub(crate) use host::Outgoing;
 mod probe;
 pub(crate) mod profiling;

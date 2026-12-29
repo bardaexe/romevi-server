@@ -29,6 +29,20 @@ pub(crate) enum Armed {
     Taking(Taking),
 }
 
+impl Armed {
+    /// Whether giving `weapon` (0: none) to `ped` is over.
+    pub(crate) fn holds(&self, ped: u128, weapon: u32) -> bool {
+        match self {
+            Self::Unarmed => weapon == 0,
+            Self::Done {
+                weapon: done,
+                ped: to,
+            } => (*done, *to) == (weapon, ped),
+            _ => false,
+        }
+    }
+}
+
 /// Weapon gives started in one frame.
 pub(crate) const GIVES_PER_FRAME: usize = 1;
 

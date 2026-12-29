@@ -21,6 +21,7 @@
 - A player who fires an automatic weapon on a slow connection no longer moves in jerks on everyone else's screen.
 - On connections that lose some packets, such as weak Wi-Fi, other players are no longer shown up to a second late.
 - Other players no longer freeze in a stiff pose after being knocked down: they finish falling and getting up before they move on.
+- People and other players keep their clothes when a server gives them another skin, and change in one go. Now and then one of them may still lack clothes until the next change.
 - A car left with its engine running keeps its headlights on for other players.
 - Another player's car that stopped and sets off again no longer hangs behind or jumps forward.
 - After a lost connection you no longer come back in mid-air: you stand on the roof or the ground below, or swim.

@@ -102,11 +102,16 @@ every game that has the ped dresses its copy in it, so every player sees the sam
 that sees the ped later is given it too. A new skin replaces the one before; the skin goes with
 the ped. A skin of another model raises: create the ped with the skin's model.
 
+A ped keeps its old skin on until the new one is ready, a few seconds, and then changes in one
+frame: its place, health, seat, weapon and attachments stay, and an animation goes on where it was.
+Its task starts again. A ped that is falling, climbing or getting in or out of a vehicle
+changes when that is over; a dead ped keeps what it died in.
+
 | Method | Returns | What it does |
 | --- | --- | --- |
 | [`ped:SetSkin(skin)`](ref:method/Ped:SetSkin) | `boolean, reason?` | Dresses it in `skin` in every game. `gone`. |
 | [`ped:GetSkin()`](ref:method/Ped:GetSkin) | `Skin?` | The skin a resource gave it, nil for none. |
-| [`ped:ClearSkin()`](ref:method/Ped:ClearSkin) | `boolean, reason?` | Takes the skin away: every game makes its copy again in its model's own look. |
+| [`ped:ClearSkin()`](ref:method/Ped:ClearSkin) | `boolean, reason?` | Takes the skin away: the ped wears its model's own look again, in every game. |
 
 ```lua
 -- A guard dressed as the player who asks for one.

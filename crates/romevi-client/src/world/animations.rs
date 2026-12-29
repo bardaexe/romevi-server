@@ -22,7 +22,7 @@ use romevi_session::clip::blend_seconds;
 use romevi_session::order::{Animation, Order};
 use serde_json::json;
 
-use crate::game::{Game, entity as handle, native};
+use crate::game::{Game, clips, entity as handle, native};
 
 /// Frames a dictionary has to load before its animation is given up: about five seconds.
 pub(crate) const ANIMATION_LOAD_WAIT: u32 = 300;
@@ -53,6 +53,8 @@ struct Wanted {
 #[derive(Default)]
 struct Animations {
     wanted: BTreeMap<PlayerId, Wanted>,
+    /// What each player was last given to play, for whoever takes their stand-in's place ([`going_on`]).
+    played: BTreeMap<PlayerId, Wanted>,
     /// Players whose animation stops.
     stops: Vec<PlayerId>,
 }
@@ -94,6 +96,7 @@ pub(crate) fn orders(received: &[Order]) {
         }
         let player = PlayerId::new(animation.player);
         animations.wanted.remove(&player);
+        animations.played.remove(&player);
         match animation.clip.filter(|clip| clip.valid()) {
             Some(_) => {
                 animations.wanted.insert(
@@ -144,18 +147,54 @@ pub(crate) fn tick(game: &Game) {
             );
         }
     }
-    animations
-        .wanted
-        .retain(|player, wanted| !advance(game, *player, wanted));
+    let Animations { wanted, played, .. } = animations;
+    wanted.retain(|player, wanted| {
+        let next = advance(game, *player, wanted);
+        if next == Step::Play {
+            played.insert(*player, wanted.clone());
+        }
+        next == Step::Wait
+    });
 }
 
-/// One animation's frame: whether it is done with (played or dropped).
-fn advance(game: &Game, player: PlayerId, wanted: &mut Wanted) -> bool {
+/// An animation a stand-in plays, and how far it is: for whoever takes its place.
+pub(crate) struct GoingOn(Box<ScriptedAnim>);
+
+/// What the stand-in `ped` of `player` plays now, if it plays anything.
+pub(crate) fn going_on(game: &Game, player: PlayerId, ped: u128) -> Option<GoingOn> {
+    let mut guard = ANIMATIONS.lock().ok()?;
+    let played = &mut guard.as_mut()?.played;
+    let Wanted {
+        animation,
+        received,
+        ..
+    } = played.get(&player)?;
+    let phase = animation
+        .clip
+        .and_then(|clip| clips::phase(game, &handle(ped), clip.dictionary, clip.clip));
+    let Some(phase) = phase else {
+        // Over: it is not looked at again.
+        played.remove(&player);
+        return None;
+    };
+    let block = block(animation, received.elapsed())?.going_on(phase);
+    Some(GoingOn(Box::new(block)))
+}
+
+impl GoingOn {
+    /// `ped` goes on with it.
+    pub(crate) fn play_on(&self, game: &Game, ped: u128) {
+        give(game, ped, &self.0);
+    }
+}
+
+/// One animation's frame: played, dropped, or still to wait for.
+fn advance(game: &Game, player: PlayerId, wanted: &mut Wanted) -> Step {
     let Some(clip) = wanted.animation.clip else {
-        return true;
+        return Step::Drop;
     };
     let Some(ped) = ped_of(game, player) else {
-        return false;
+        return Step::Wait;
     };
     let dictionary = json!(clip.dictionary);
     let exists = game.bool(
@@ -174,23 +213,19 @@ fn advance(game: &Game, player: PlayerId, wanted: &mut Wanted) -> bool {
         received,
         waited,
     } = wanted;
-    match step(
+    let next = step(
         animation.duration,
         animation.elapsed,
         received.elapsed(),
         loaded,
         *waited,
-    ) {
-        Step::Wait => {
-            *waited = waited.saturating_add(1);
-            false
-        }
-        Step::Drop => true,
-        Step::Play => {
-            play(game, ped, animation, received.elapsed());
-            true
-        }
+    );
+    match next {
+        Step::Wait => *waited = waited.saturating_add(1),
+        Step::Drop => {}
+        Step::Play => play(game, ped, animation, received.elapsed()),
     }
+    next
 }
 
 /// The ped this game shows for `player`.
@@ -231,9 +266,12 @@ pub(crate) fn block(animation: &Animation, since: Duration) -> Option<ScriptedAn
 
 /// Play `animation` on `ped`, `since` after it arrived.
 fn play(game: &Game, ped: u128, animation: &Animation, since: Duration) {
-    let Some(block) = block(animation, since) else {
-        return;
-    };
+    if let Some(block) = block(animation, since) {
+        give(game, ped, &block);
+    }
+}
+
+fn give(game: &Game, ped: u128, block: &ScriptedAnim) {
     // SAFETY: the entity's two cells, then the address of the framework's own block, which
     // lives on this frame through the call and is as large as the native reads (the task copies
     // what it keeps).
@@ -243,7 +281,7 @@ fn play(game: &Game, ped: u128, animation: &Animation, since: Duration) {
             &[
                 ped as u64,
                 (ped >> HIGH_HALF) as u64,
-                (&raw const block) as u64,
+                std::ptr::from_ref(block) as u64,
             ],
         )
     };

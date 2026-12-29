@@ -63,3 +63,10 @@ fn the_last_order_of_a_turn_counts_and_a_new_session_forgets_it() {
     clear();
     assert!(!carried(PlayerId::new(4)));
 }
+
+#[test]
+fn both_of_a_carry_have_a_part_in_it() {
+    let told = [(1, 2)];
+    assert!(super::carry::part_in(&told, 1) && super::carry::part_in(&told, 2));
+    assert!(!super::carry::part_in(&told, 3));
+}

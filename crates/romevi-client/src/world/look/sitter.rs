@@ -1,15 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! A person in a look, made out of sight for a moment (the character switcher's portraits):
-//! hidden, frozen, invincible and passed through, dressed, then taken away again. Only this game
-//! has it, and it is never the one a resource previews.
+//! A person in a look, made out of sight for a moment: hidden, frozen, invincible and passed through,
+//! dressed, then taken away again (the character switcher's portraits) or put in somebody's place
+//! ([`super::successor`]). Only this game has it, and it is never the one a resource previews.
 //!
 //! The game starts every person in clothes of its own choice, and now and then loses the last of the parts
 //! it started with while the look's pieces take their places. Such a person wears everything and is never
 //! drawn but for specks or the hair, however long one waits, so another one is made at once.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use romevi_session::Look;
 
@@ -22,10 +22,15 @@ use romevi_game::outfit::Source;
 /// in ten did.
 const MOST_SPOILT: u32 = 6;
 
+/// How long a person who keeps the clothes the game made them in is given to be drawn in them.
+const OWN_CLOTHES_LAND: Duration = Duration::from_secs(1);
+
 /// Where a person's making is.
 enum Stage {
     Making(Body),
     Dressing(u128),
+    /// In the clothes the game made them in, since when: the look has no pieces.
+    OwnClothes(u128, Instant),
     Ready(u128),
     Failed,
 }
@@ -33,6 +38,7 @@ enum Stage {
 /// The person, from the order to make it until [`Sitter::leave`].
 pub(crate) struct Sitter {
     look: Look,
+    source: Source,
     stage: Stage,
     /// The present person was seen with its model's parts (a model may have none).
     was_whole: bool,
@@ -41,10 +47,16 @@ pub(crate) struct Sitter {
 }
 
 impl Sitter {
+    /// One to be photographed.
     pub(crate) fn new(look: Look) -> Self {
+        Self::dressed_as(look, Source::Portrait)
+    }
+
+    pub(super) fn dressed_as(look: Look, source: Source) -> Self {
         let stage = Stage::Making(Body::loading(look.model));
         Self {
             look,
+            source,
             stage,
             was_whole: false,
             spoilt: 0,
@@ -73,6 +85,7 @@ impl Sitter {
         self.stage = match std::mem::replace(&mut self.stage, Stage::Failed) {
             Stage::Making(body) => self.made(game, body, at, now),
             Stage::Dressing(ped) => self.dressed(game, ped, now),
+            Stage::OwnClothes(ped, since) => self.in_own_clothes(game, ped, since, now),
             Stage::Ready(ped) if !game.valid(ped) => Stage::Failed,
             stage => stage,
         };
@@ -124,14 +137,17 @@ impl Sitter {
             return Stage::Making(body);
         };
         super::preview::still(game, ped);
-        super::dress_in(ped, &self.wanted(), Source::Portrait);
+        if self.look.pieces.is_empty() {
+            return Stage::OwnClothes(ped, now);
+        }
+        super::dress_in(ped, &self.wanted(), self.source);
         Stage::Dressing(ped)
     }
 
     fn dressed(&self, game: &Game, ped: u128, now: Instant) -> Stage {
         let Some(dressed) = every_style::take(ped) else {
             if !every_style::busy(ped) {
-                super::dress_in(ped, &self.wanted(), Source::Portrait);
+                super::dress_in(ped, &self.wanted(), self.source);
             }
             return Stage::Dressing(ped);
         };
@@ -143,11 +159,24 @@ impl Sitter {
         Stage::Ready(ped)
     }
 
+    fn in_own_clothes(&self, game: &Game, ped: u128, since: Instant, now: Instant) -> Stage {
+        if !game.valid(ped) {
+            return Stage::Failed;
+        }
+        if now.saturating_duration_since(since) < OWN_CLOTHES_LAND {
+            return Stage::OwnClothes(ped, since);
+        }
+        height::give_now(game, ped, self.look.height);
+        Stage::Ready(ped)
+    }
+
     /// It goes, whatever its making had come to.
     pub(crate) fn leave(self, game: &Game, now: Instant) {
         match self.stage {
             Stage::Making(body) => super::leftovers::abandon(game, body, now),
-            Stage::Dressing(ped) | Stage::Ready(ped) => super::leftovers::retire(game, ped, now),
+            Stage::Dressing(ped) | Stage::OwnClothes(ped, _) | Stage::Ready(ped) => {
+                super::leftovers::retire(game, ped, now);
+            }
             Stage::Failed => {}
         }
     }
