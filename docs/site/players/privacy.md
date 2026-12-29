@@ -61,9 +61,9 @@ anything, the game checks that the server is the one the ROME VI portal lists, b
 key; a server that cannot prove it gets nothing, not even your sign-in. The server you play on
 sees your IP address, as any server you connect to does.
 
-To reach a server behind a home router, your game first asks an address server for its own public address:
-Cloudflare's (`stun.cloudflare.com`) and Google's (`stun.l.google.com`), or others the server's owner chose. They
-see your IP address and nothing else of you.
+To reach a server behind a home router that lets nobody in directly, your launcher and your game first ask a public
+address server for your own public address: Cloudflare's (`stun.cloudflare.com`) or Google's
+(`stun.l.google.com`). They see your IP address and nothing else of you.
 
 When you leave a server, it learns how: that you quit, went to another server or to single player, or
 that your game crashed, with the error code.
