@@ -543,7 +543,7 @@ jobs:
           mkdir -p built
           cp parts/romevi_client.dll parts/romevi_script_plugin.dll built/
           python -m zipfile -e parts/pages.zip pages
-          cp pages/release/*.exe built/
+          cp pages/*.exe built/
           # The libraries' licenses, as the release's own package lists them, and the launcher's.
           python -m zipfile -e whole/romevi-mod-windows.zip whole/files
           mkdir -p their-licenses
