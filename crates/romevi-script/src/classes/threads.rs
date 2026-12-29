@@ -18,6 +18,15 @@ use std::{
 /// The unhandled rejections told one by one in a tick; the rest are counted.
 const REJECTIONS_SHOWN: usize = 8;
 
+/// The `due` of a parked thread (`api.Park`: `promise:Await`, `task:Await`, an awaited native):
+/// never, until what it waits for wakes it (`P.wake`, [`crate::scheduler::wake`]). Only ever
+/// compared with the clock, never added to.
+pub(crate) const PARKED: Duration = Duration::MAX;
+
+/// The token a parked thread yields as its third value (`P.park`): userdata only the runtime
+/// makes, so a script's own `coroutine.yield` cannot park a thread forever.
+struct ParkToken;
+
 /// Let `thread` wait (`Thread.Wait`, `promise:Await`).
 pub(crate) fn waitable(lua: &Lua, thread: &Thread) -> mlua::Result<()> {
     lua.named_registry_value::<Table>(WAITING)?
@@ -37,21 +46,35 @@ pub(crate) fn delay(values: &MultiValue) -> Option<u64> {
     }
 }
 
+/// Whether a thread that yielded `values` parked (`api.Park`): it yielded the runtime's token
+/// third. Its first value is 0, so [`delay`] reads it as a wait for the next tick.
+pub(crate) fn parked(values: &MultiValue) -> bool {
+    matches!(values.get(2), Some(Value::UserData(token)) if token.is::<ParkToken>())
+}
+
+/// When a thread that yielded `values` at `now` goes on: [`PARKED`] when it parked, else after
+/// the milliseconds it asked for; none when it asked for no valid wait.
+pub(crate) fn due_after(values: &MultiValue, now: Duration) -> Option<Duration> {
+    if parked(values) {
+        return Some(PARKED);
+    }
+    delay(values).map(|ms| now.saturating_add(Duration::from_millis(ms)))
+}
+
 /// A thread that yielded `values` waits as a task of the resource.
 pub(crate) fn keep_waiting(
     state: &Arc<Mutex<State>>,
     thread: Thread,
     values: &MultiValue,
 ) -> mlua::Result<()> {
-    let ms = delay(values)
-        .ok_or_else(|| mlua::Error::runtime("Wait requires nonnegative integer milliseconds"))?;
     let mut state = lock(state)?;
+    let due = due_after(values, state.now)
+        .ok_or_else(|| mlua::Error::runtime("Wait requires nonnegative integer milliseconds"))?;
     if state.tasks.len() >= THREADS {
         return Err(mlua::Error::runtime(
             "thread limit: a resource has at most 128 threads, waiting handlers and timers included",
         ));
     }
-    let due = state.now.saturating_add(Duration::from_millis(ms));
     state.tasks.push(Task { thread, due });
     Ok(())
 }
@@ -163,6 +186,7 @@ pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<Stri
 /// Hooks, threads, timers and events.
 pub(super) fn threads(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     listen_and_spawn(resource, primitives)?;
+    park_and_wake(resource, primitives)?;
     timer_calls(resource, primitives)?;
     emit_and_debug(resource, primitives)
 }
@@ -199,6 +223,20 @@ fn listen_and_spawn(resource: &Resource, primitives: &Table) -> mlua::Result<()>
         })?,
     )?;
     Ok(())
+}
+
+/// `park`, the token a parked thread yields, and `wake(thread)`, which wakes it.
+fn park_and_wake(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
+    let lua = &resource.vm.lua;
+    primitives.set("park", lua.create_any_userdata(ParkToken)?)?;
+    let state = Arc::clone(&resource.state);
+    primitives.set(
+        "wake",
+        lua.create_function(move |_, thread: Thread| {
+            crate::scheduler::wake(&mut *lock(&state)?, thread);
+            Ok(())
+        })?,
+    )
 }
 
 /// `timer`, `cancelTimer`, `timerActive`, `now` and `serverNow`.

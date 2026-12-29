@@ -124,7 +124,7 @@ Task:Property('Player', function(self) return api.Data(self).player end)
 
 Task:Method('Await', function(self)
     local state = api.Data(self)
-    while state.state == 'pending' do api.Wait(0, 'task:Await') end
+    api.AwaitSettled(state, 'task:Await')
     if state.state == 'rejected' then
         if state.quiet then error(api.Quiet(state.values[1]), 0) end
         error(state.values[1], 0)

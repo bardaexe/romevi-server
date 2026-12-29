@@ -66,8 +66,9 @@
 --   nowait = true    its handlers cannot wait (Resource.OnStopping)
 -- Every handler runs as a thread: Thread.Wait and promise:Await work in it.
 --
--- Waiting: `api.Wait(ms)` pauses the running thread (Thread.Wait); `api.CanWait()` says whether
--- it may. `api.Listen(id, fn)` registers a handler under any id (Event.On uses 'event <name>').
+-- Waiting: `api.Wait(ms)` pauses the running thread (Thread.Wait); `api.Park(where)` until
+-- `P.wake(thread)` wakes it; `api.CanWait()` says whether it may. `api.Listen(id, fn)` registers
+-- a handler under any id (Event.On uses 'event <name>').
 local api, P = ...
 local type, select, error, rawget, rawset, rawequal, setmetatable, getmetatable, pairs, ipairs,
     tostring, next = type, select, error, rawget, rawset, rawequal, P.setmetatable, getmetatable,
@@ -204,7 +205,9 @@ api.DataTable = data
 
 -- Threads the runtime made (handlers, timers, commands, Thread.Create, the top level while
 -- loading): the only ones that may wait.
-local waiting, MARK = P.waiting, P.mark
+-- PARK is the runtime's own token (Rust userdata no script can make): a thread that yields it
+-- sleeps until P.wake(thread). Without one (a player's game) a parked thread waits a tick.
+local waiting, MARK, PARK = P.waiting, P.mark, P.park
 
 function api.CanWait()
     local thread, main = running()
@@ -213,9 +216,8 @@ end
 
 local THREADS = 'a handler, a command, a timer, Thread.Create or the top level of a script'
 
--- Pause the running thread for `ms` milliseconds (0: until the next tick). `where` names the
--- call in the error when it cannot wait.
-function api.Wait(ms, where)
+-- Raise the error of a wait where the running thread cannot wait.
+local function mustWait(where)
     if not api.CanWait() then
         if P.handling and P.handling.answers then
             fail('%s: canInteract has to answer at once, so it cannot wait', where)
@@ -225,7 +227,21 @@ function api.Wait(ms, where)
         end
         fail('%s waits, so it runs only in a thread: %s', where, THREADS)
     end
+end
+
+-- Pause the running thread for `ms` milliseconds (0: until the next tick). `where` names the
+-- call in the error when it cannot wait.
+function api.Wait(ms, where)
+    mustWait(where)
     yield(ms or 0, MARK)
+end
+
+-- Pause the running thread until what it waits for wakes it with P.wake(thread) (promise:Await,
+-- a native's answer). A wake may come for nothing: the caller checks again and parks again.
+-- The errors are api.Wait's.
+function api.Park(where)
+    mustWait(where)
+    yield(0, MARK, PARK)
 end
 
 -- Builders ------------------------------------------------------------------------------------

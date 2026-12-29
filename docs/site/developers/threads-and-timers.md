@@ -194,7 +194,9 @@ reason.
 ### Await
 
 `promise:Await()` waits in the thread that calls it, and gives every value the promise was
-resolved with:
+resolved with. The waiting thread sleeps and costs the server nothing until the promise settles;
+then it goes on at that tick or the next. `task:Await()` and `player.Native.Await` wait the same
+way.
 
 ```lua
 Command.Register('later', function()
