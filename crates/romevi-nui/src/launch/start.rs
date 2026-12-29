@@ -21,10 +21,11 @@ use windows::Win32::{
             CreateProcessAsUserW, CreateProcessW, DETACHED_PROCESS, DeleteProcThreadAttributeList,
             EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, GetExitCodeProcess, GetProcessTimes,
             InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST, PROCESS_INFORMATION,
-            ResumeThread, STARTF_USESTDHANDLES, STARTUPINFOEXW, SetPriorityClass,
-            UpdateProcThreadAttribute, WaitForSingleObject,
+            ResumeThread, STARTF_USESHOWWINDOW, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+            SetPriorityClass, UpdateProcThreadAttribute, WaitForSingleObject,
         },
     },
+    UI::WindowsAndMessaging::SW_SHOWNOACTIVATE,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -554,7 +555,10 @@ impl Launch<'_> {
         // numbers of the game's own (whatever the game was started with), which the handle
         // list does not hand down: numbers that name nothing in the host, or later one of its
         // own handles.
-        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+        // The engine makes a window that is visible for a moment as it starts. Shown like this it is
+        // not activated, and the game stays in front.
+        startup.StartupInfo.wShowWindow = SW_SHOWNOACTIVATE.0 as u16;
         // No console at all (not a hidden one: that would be a child process, conhost).
         let flags = EXTENDED_STARTUPINFO_PRESENT
             | CREATE_SUSPENDED

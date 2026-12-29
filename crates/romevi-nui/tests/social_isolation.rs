@@ -3,7 +3,8 @@
 
 //! The servers' pages' host cannot reach the player's own overlay, tried for real: this program
 //! starts itself as the game starts that host (`romevi_nui::launch::start`), tells it the names
-//! of the overlay's two links, which a server never learns, and it tries to open them.
+//! of the overlay's two links, which a server never learns, and it tries to open them. It also
+//! says whether it was started to leave the game in front.
 //!
 //! It has no test harness, because it is also the program that is started.
 
@@ -21,6 +22,11 @@ mod tried {
         os::windows::io::{FromRawHandle, RawHandle},
     };
 
+    use windows::Win32::{
+        System::Threading::{GetStartupInfoW, STARTF_USESHOWWINDOW, STARTUPINFOW},
+        UI::WindowsAndMessaging::SW_SHOWNOACTIVATE,
+    };
+
     /// What the started program is asked to open.
     #[derive(Serialize, Deserialize)]
     struct Names {
@@ -35,6 +41,22 @@ mod tried {
         input: bool,
         /// The names of the launcher's variables it was given.
         secrets: Vec<String>,
+    }
+
+    /// What the started program says.
+    #[derive(Debug, PartialEq, Serialize, Deserialize)]
+    struct Said {
+        opened: Opened,
+        /// Its first visible window comes up without taking the front from the game.
+        leaves_the_front: bool,
+    }
+
+    fn leaves_the_front() -> bool {
+        let mut startup = STARTUPINFOW::default();
+        // SAFETY: Windows fills the structure given.
+        unsafe { GetStartupInfoW(&mut startup) };
+        startup.dwFlags.contains(STARTF_USESHOWWINDOW)
+            && i32::from(startup.wShowWindow) == SW_SHOWNOACTIVATE.0
     }
 
     fn open(names: &Names) -> Opened {
@@ -59,7 +81,11 @@ mod tried {
         let names: Names = ipc::read(&mut BufReader::new(pipe("--control-in")))
             .unwrap()
             .unwrap();
-        ipc::write(&mut pipe("--control-out"), &open(&names)).unwrap();
+        let said = Said {
+            opened: open(&names),
+            leaves_the_front: leaves_the_front(),
+        };
+        ipc::write(&mut pipe("--control-out"), &said).unwrap();
     }
 
     pub fn the_pages_host_cannot_open_the_overlay_s_picture_or_its_input() {
@@ -88,11 +114,15 @@ mod tried {
         let host = launch::start(&program, &frame, &options).unwrap();
         let contained = host.isolation == Isolation::Container;
         ipc::write(&mut &host.to_host, &names).unwrap();
-        let opened: Opened = ipc::read(&mut BufReader::new(&host.from_host))
+        let Said {
+            opened,
+            leaves_the_front,
+        } = ipc::read(&mut BufReader::new(&host.from_host))
             .unwrap()
             .expect("the started program answers");
         drop(host);
         let _ = std::fs::remove_dir_all(&folder);
+        assert!(leaves_the_front, "the host may take the front");
         if contained {
             assert_eq!(
                 opened,
