@@ -74,6 +74,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
         }
     }
     super::copies::own_again(peds);
+    super::fights::can(game);
     relate(game, peds);
     drop_gone(game, peds, entities);
     let mut round = Round::default();
@@ -200,12 +201,20 @@ fn show(
     if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
         return remake(game, peds, shared.id, guid);
     }
-    decided(game, copy, &this);
+    let falling = super::fights::fall(game, copy, &this);
+    if !falling {
+        decided(game, copy, &this);
+        super::fights::style(game, copy, &this);
+    }
     arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
-    seat(game, copy, entities, &this);
+    if !falling {
+        seat(game, copy, entities, &this);
+    }
     if this.simulating {
         let outgoing = &mut peds.outgoing;
-        ride_along(game, outgoing, copy, entities, &this);
+        if !falling {
+            ride_along(game, outgoing, copy, entities, &this);
+        }
         simulate(game, outgoing, copy, me, &this, &mut round.reports);
     } else {
         walk_copy(game, copy, &this);
@@ -286,6 +295,8 @@ pub(super) fn copy_of<'a>(
         worn: None,
         reviving: None,
         falls: Default::default(),
+        knocked: Default::default(),
+        fight_style: None,
         seen: Default::default(),
     });
     copy.place = shared.body.position;
@@ -324,6 +335,7 @@ fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
         );
         limp::hold_on(game, ped, !simulating);
         copy.falls = Default::default();
+        copy.knocked = Default::default();
         let goes_on = super::shown::goes_on(copy, this.detail, this.dead);
         if !simulating && copy.simulating.is_some() && goes_on.is_none() {
             // Its task was this game's: the walk takes over.
@@ -385,7 +397,10 @@ fn simulate(
 ) {
     renew(game, copy, this);
     let state = read_back(game, copy, this);
-    follow_task(game, outgoing, copy, me, this, state.as_ref());
+    // One knocked down would read as a task that ended: it goes on once the ped is up.
+    if !copy.knocked.active() {
+        follow_task(game, outgoing, copy, me, this, state.as_ref());
+    }
     report(copy, this.shared.id, state, reports);
 }
 

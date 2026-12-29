@@ -125,6 +125,8 @@ pub const MAP_BOUNDS: &str = "mapBounds";
 
 /// [`Order::PedLooks`]'s name.
 pub const PED_LOOKS: &str = "pedLooks";
+/// [`Order::PedFights`]'s name.
+pub const PED_FIGHTS: &str = "pedFights";
 /// [`Order::SceneryHide`]'s name.
 pub const SCENERY_HIDE: &str = "sceneryHide";
 
@@ -170,7 +172,7 @@ pub const EVENT_END: &str = "eventEnd";
 pub const EVENT_ENTITIES: &str = "eventEntities";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 71] = [
+pub const NAMES: [&str; 72] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -226,6 +228,7 @@ pub const NAMES: [&str; 71] = [
     RECORD,
     RECORD_STOP,
     PED_LOOKS,
+    PED_FIGHTS,
     CONDITION,
     TEXTURE_REPLACEMENTS,
     MAP_OBJECTS,
@@ -304,6 +307,7 @@ impl Order {
             Self::Record(_) => RECORD,
             Self::RecordStop(_) => RECORD_STOP,
             Self::PedLooks(_) => PED_LOOKS,
+            Self::PedFights(_) => PED_FIGHTS,
             Self::Condition(_) => CONDITION,
             Self::TextureReplacements(_) => TEXTURE_REPLACEMENTS,
             Self::MapObjects(_) => MAP_OBJECTS,

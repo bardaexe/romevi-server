@@ -18,6 +18,7 @@
 //! - [`target`]: what a stand-in's skeleton shows, and writing it.
 //! - [`hooks`]: the two entries in the game's frame where the pose is built.
 //! - [`clips`]: the clips a body plays, read and held.
+//! - [`limp`]: a ped made to go limp for a time, and whether this build can.
 //! - [`math`]: turns and places.
 //!
 //! Nothing is patched unless the framework calls [`install`] at attach; nothing is read or
@@ -26,6 +27,7 @@
 pub mod bones;
 pub mod clips;
 mod hooks;
+pub mod limp;
 pub mod math;
 pub mod sample;
 pub mod skeleton;

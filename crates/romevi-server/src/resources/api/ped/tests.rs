@@ -452,3 +452,58 @@ fn a_ped_flees_from_someone_or_cowers_on_foot() {
     runtime.start(&bundles[0].scripts).unwrap();
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }
+
+/// A ped's fall and fight style from a script: a fall nobody's game can make, the bounds that
+/// raise, and a style kept, read back and given up.
+#[test]
+fn a_ped_keeps_its_fight_style_and_a_fall_no_game_can_make_is_unsupported() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "brawl",
+        "scripts = ['server.lua']",
+        r#"
+        local guard = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        for _, wrong in ipairs({ 100, 249, 10001, 1.5, 'long' }) do
+            assert(not pcall(guard.KnockDown, guard, wrong), tostring(wrong))
+        end
+        assert(not pcall(guard.KnockDown, guard))
+        local ok, why = guard:KnockDown(2000)
+        assert(not ok and why == 'unsupported', why)
+        assert(guard:GetFightStyle() == nil)
+        assert(guard:SetFightStyle('x'))
+        assert(guard:GetFightStyle() == Hash.Of('x'), guard:GetFightStyle())
+        assert(guard:SetFightStyle(0x7FFFFFFF) and guard:GetFightStyle() == 0x7FFFFFFF)
+        assert(not pcall(guard.SetFightStyle, guard, 0))
+        assert(not pcall(guard.SetFightStyle, guard, ''))
+        assert(not pcall(guard.SetFightStyle, guard, true))
+        assert(guard:SetFightStyle(nil))
+        assert(guard:GetFightStyle() == nil)
+        -- A dead ped keeps its style, and does not fall.
+        guard:SetHealth(0)
+        assert(guard:SetFightStyle('x'))
+        ok, why = guard:KnockDown(2000)
+        assert(not ok and why == 'dead', why)
+        guard:Delete()
+        ok, why = guard:KnockDown(2000)
+        assert(not ok and why == 'gone', why)
+        ok, why = guard:SetFightStyle('x')
+        assert(not ok and why == 'gone', why)
+        assert(guard:GetFightStyle() == nil)
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["brawl".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}

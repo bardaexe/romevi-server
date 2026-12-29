@@ -9,7 +9,10 @@ use crate::world::fights::held::Held;
 use crate::world::motion::{IdlePose, MotionCheck};
 use crate::world::respawns::{Fallen, Place, Trail};
 use crate::world::sight::{Reason, Subject};
-use romevi_session::{PlayerId, entity::EntityId};
+use romevi_session::{
+    PlayerId,
+    entity::{EntityId, PedSupport},
+};
 use std::time::{Duration, Instant};
 
 /// How long a seat whose connection ended stays, for its game to take it back (`RESUME`). It is
@@ -120,6 +123,9 @@ pub(crate) struct Seat<L> {
     pub(crate) profile: Option<u64>,
     /// That profile's portal account.
     pub(crate) account: Option<String>,
+    /// What the game said it can do with shared peds (`ped.support`), none before it
+    /// did; it says it again each session, so a seat taken back starts without it.
+    pub(crate) ped_support: Option<PedSupport>,
     /// The server's side of the seat.
     pub(crate) link: L,
 }
@@ -151,6 +157,7 @@ impl<L> Seat<L> {
             heard: None,
             profile: None,
             account: None,
+            ped_support: None,
             link,
         }
     }

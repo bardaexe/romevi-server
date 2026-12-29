@@ -141,6 +141,13 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .iter()
             .map(|(entity, ..)| u64::from(*entity))
             .collect()),
+        Order::PedFights(fights) => Ids(fights
+            .styles
+            .iter()
+            .map(|(entity, _)| *entity)
+            .chain(fights.falls.iter().map(|(entity, _)| *entity))
+            .map(u64::from)
+            .collect()),
         Order::VehicleLooks(looks) => Ids(looks
             .looks
             .iter()

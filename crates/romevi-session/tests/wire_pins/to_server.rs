@@ -113,6 +113,7 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             vehicle: 1_048_577,
             seat: 1,
         },
+        ToServer::PedSupport(romevi_session::entity::PedSupport { knock_down: false }),
         ToServer::Take { entity: 1_048_579 },
         ToServer::Lost { entity: 1_048_582 },
         ToServer::Street {

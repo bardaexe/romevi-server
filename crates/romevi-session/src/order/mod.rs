@@ -30,6 +30,8 @@ pub mod particles;
 #[cfg(test)]
 mod particles_tests;
 #[cfg(test)]
+mod ped_fights_tests;
+#[cfg(test)]
 mod tank_tests;
 #[cfg(test)]
 mod tests;
@@ -47,10 +49,10 @@ pub use bodies::{
     Carries, Cause, Claim, Condition, Damage, EventAnswer, EventEnd, EventEntities, Explosion,
     Fastened, Fastening, Fire, FireOut, FlightRecord, GiveWeapon, InteriorSet, LookPreview, Looks,
     MAX_ATTRIBUTE_RANK, MAX_HELD_EVENTS, MAX_ITEM_UNLOCKS, MapObjects, MapPart, Money, PassThrough,
-    PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships, SceneryHide, Seat,
-    SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate, StreetAnswer,
-    Streets, TakeWeapon, Tank, Teleport, TextureReplacement, TextureReplacements, Unlocks,
-    VehicleLooks, WeaponAttachments, WorldEvents,
+    PedFights, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
+    SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
+    StreetAnswer, Streets, TakeWeapon, Tank, Teleport, TextureReplacement, TextureReplacements,
+    Unlocks, VehicleLooks, WeaponAttachments, WorldEvents,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
@@ -189,6 +191,8 @@ pub enum Order {
     /// What shared peds are drawn as (protocol 28): all of them when the push stream opens, one
     /// when it changes or goes.
     PedLooks(PedLooks),
+    /// How shared peds fight, and which of them fall now ([`crate::entity::PedSupport`]).
+    PedFights(PedFights),
     /// Whether this player is invincible and frozen, as resources set it (protocol 28): when it
     /// changes, and when the push stream opens while either is on.
     Condition(Condition),

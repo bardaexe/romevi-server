@@ -117,6 +117,7 @@ fn kind(order: &Order) -> Kind {
         | Order::MapBounds(_)
         | Order::Unlocks(_)
         | Order::PedLooks(_)
+        | Order::PedFights(_)
         | Order::TextureReplacements(_)
         | Order::VoiceEffects(_)
         | Order::ParticlesStop(_)

@@ -369,6 +369,10 @@ pub(crate) fn orders() -> Vec<Order> {
             variants: vec![(1_048_578, vec![(0x0000_0202, 3)])],
             heights: vec![(1_048_578, 162)],
         }),
+        Order::PedFights(order::PedFights {
+            styles: vec![(1_048_578, 0x0BAD_F00D)],
+            falls: vec![(1_048_579, 2000)],
+        }),
         Order::Animation(order::Animation {
             player: 3,
             clip: Some(romevi_session::clip::Clip::script(

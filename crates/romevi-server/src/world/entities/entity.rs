@@ -146,6 +146,10 @@ pub(crate) struct Life {
     pub shots: Option<(Instant, u32)>,
     /// Somebody took the rounds it left when it died.
     pub looted: bool,
+    /// Until when a resource's fall counts: `World::knock_down` refuses another before it.
+    pub down_until: Option<Instant>,
+    /// The fight style a resource gave a ped (its hash; 0 the ped's own).
+    pub fight_style: u32,
 }
 
 /// What the server watches of a vehicle's tank beside its level, which is in its detail.

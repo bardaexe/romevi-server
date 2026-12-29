@@ -186,6 +186,7 @@ impl Host {
             | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
             | ToServer::RideSeat { .. }
+            | ToServer::PedSupport(_)
             | ToServer::Take { .. }
             | ToServer::Lost { .. }
             | ToServer::Explosion(_)

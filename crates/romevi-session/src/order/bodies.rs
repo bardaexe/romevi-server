@@ -698,3 +698,15 @@ pub struct Fastened {
     #[serde(default)]
     pub all: Vec<Fastening>,
 }
+
+/// Shared peds in a fight, only for a game that said `ped.support`. `styles`: `(entity, hash)`, how
+/// these peds fight hand to hand, 0 their own way again: every ped with a style when the game says its
+/// word, then one when it changes. `falls`: `(entity, milliseconds)`, peds this game simulates that
+/// fall now and get up by themselves; the other games see them lie by its reports.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PedFights {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub styles: Vec<(u32, u32)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub falls: Vec<(u32, u16)>,
+}

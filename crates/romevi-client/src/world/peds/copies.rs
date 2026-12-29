@@ -65,6 +65,10 @@ pub(super) struct Copy {
     pub(super) reviving: Option<(u32, Instant)>,
     /// Falling, and leaving its seat (`super::falls`).
     pub(super) falls: super::falls::Falls,
+    /// Its fall on a resource's request, while this game simulates it (`super::knock_down`).
+    pub(super) knocked: super::knock_down::Fall,
+    /// The fight style last given here, and to which ped of this game (`super::fights`).
+    pub(super) fight_style: Option<(u128, u32)>,
     /// Whether it is drawn (`super::seen`).
     pub(super) seen: super::seen::Seen,
 }
@@ -144,6 +148,8 @@ pub(crate) fn adopt(game: &Game, id: EntityId, guid: u128, model: u64) -> bool {
         worn: None,
         reviving: None,
         falls: Default::default(),
+        knocked: Default::default(),
+        fight_style: None,
         seen: Default::default(),
     });
     let adopted = match copy.body {

@@ -29,6 +29,11 @@
 //! - **Falls and seats.** Only the game that simulates one says that it fell or left its vehicle; the
 //!   server frees the seat, and the copies elsewhere lie down and get up with it (`falls`). A copy is
 //!   never thrown off a bike by itself.
+//! - **A resource's fall and fight style** (`fights`). A game that can make a ped fall says so
+//!   (`ped.support`) to a server that announced it. The game that simulates the ped lets it fall for the
+//!   time the server says (`knock_down`, its steps), and holds it again only once it stood a steady
+//!   second; meanwhile its detail, seat and task wait, and the other games' copies lie down by its
+//!   reports. A fight style is given to every copy, and to each ped made anew.
 //! - **Relationship groups.** The server's table (the order `relationships`) is applied with
 //!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
 //!   game puts other players' stand-ins in the game's `PLAYER` group.
@@ -37,6 +42,10 @@ mod anew;
 mod copies;
 mod detail;
 mod falls;
+mod fights;
+mod knock_down;
+#[cfg(test)]
+mod knock_down_tests;
 mod leave;
 mod orders;
 mod records;

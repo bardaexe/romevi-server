@@ -3,7 +3,7 @@ name = "Ped"
 kind = "class"
 extends = "Entity"
 sides = ["server"]
-summary = "A shared ped the server keeps: its health, armour, weapon and task."
+summary = "A shared ped the server keeps: its health, armour, weapon, fight style and task."
 description = """
 An `Entity`. The server decides what happens to it; the game of the player who simulates it
 shows it and carries out its orders.
@@ -12,6 +12,9 @@ A ped has one task at a time: a new order replaces the one before. Each order re
 `false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
 else's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a
 vehicle and the order is one on foot.
+
+A fall (`ped:KnockDown`) is not a task: the ped gets up by itself and goes on with the task it
+had.
 """
 
 [[class.function]]
@@ -193,6 +196,38 @@ summary = "Puts it in a relationship group."
 params = [{ name = "group", type = "RelationshipGroup|string", doc = "A group, or a group's name: a group of that name is made when there is none." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
+
+[[class.method]]
+name = "SetFightStyle"
+summary = "Gives it a fight style for hand-to-hand fights, or its own back."
+description = """
+Kept by the server: every game that shows the ped gives it the style, and gives it again to a
+ped a game makes again. A player with an older ROME VI sees it fight its own way. A dead ped keeps it. The styles' names are not listed yet;
+a style's hash can be read in a game with the native `PED._GET_PED_BRAWLING_STYLE`. Raises on
+an empty name or 0.
+"""
+params = [{ name = "style", type = "string|integer", optional = true, doc = "A fight style's name or its 32-bit hash; nil gives the ped its own back." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetFightStyle"
+summary = "The fight style a resource gave it."
+returns = [{ type = "integer?", doc = "The style's hash. Nil when it fights its own way, or it is gone." }]
+
+[[class.method]]
+name = "KnockDown"
+summary = "Makes it fall, lie for a while, and get up by itself."
+description = """
+The game that simulates the ped lets it go limp for `duration`, and every other game shows it
+lying; then it gets up and goes on with the task it had. A task given meanwhile starts once it is
+up. Asking again while it is down changes nothing (`'down'`). `'in-vehicle'` when it sits in a
+vehicle; `'unsupported'` when no game simulates it, or the player whose game does has an older
+ROME VI: handle it. Raises when `duration` is not a whole number from 250 to 10000.
+"""
+params = [{ name = "duration", type = "integer", doc = "Milliseconds, 250 to 10000." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "in-vehicle", "down", "unsupported"]
 
 [[class.method]]
 name = "GetVehicle"

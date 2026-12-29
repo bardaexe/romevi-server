@@ -359,6 +359,9 @@ pub mod state;
 /// Protocol 42, since its second release: a player signs in to the server's console with its RCON
 /// password in a field of the framework's own ([`console`]): `console.support`, `console.signIn`,
 /// `console.ask` and `console.told`, said only between two sides that know them.
+/// Protocol 42, since its second release: a game says whether it can make a shared ped fall
+/// (`ped.support`), and only one that said so is told how peds fight and which fall (the order
+/// `pedFights`, [`order::PedFights`]).
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;

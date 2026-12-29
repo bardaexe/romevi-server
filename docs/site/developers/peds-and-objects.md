@@ -192,6 +192,41 @@ Ped.OnTaskEnded(function(ped, task, number)
 end)
 ```
 
+### Fights: styles and falls
+
+| Call | Returns | Meaning |
+| --- | --- | --- |
+| [`ped:SetFightStyle(style?)`](ref:method/Ped:SetFightStyle) | `boolean, reason?` | How it fights hand to hand: a fight style's name or its 32-bit hash; nil gives it its own back. |
+| [`ped:GetFightStyle()`](ref:method/Ped:GetFightStyle) | `integer?` | The style's hash a resource gave it, or nil when it fights its own way. |
+| [`ped:KnockDown(duration)`](ref:method/Ped:KnockDown) | `boolean, reason?` | It falls, lies for `duration` milliseconds (250 to 10000) and gets up by itself. |
+
+A fight style is the server's: every game that shows the ped gives it the style, and gives it
+again when it makes the ped again. A player with an older ROME VI sees the ped fight its own way.
+A dead ped keeps its style. The
+names of the game's fight styles are not listed yet; a style's hash can be read in a game with
+the native `PED._GET_PED_BRAWLING_STYLE`, and that number given to `SetFightStyle`.
+
+A fall is not a task: the ped's task stays as it is, and once the ped is up it goes on with it.
+A task given while it is down starts once it is up. `KnockDown` answers
+[`'gone'`](ref:reason/gone), [`'dead'`](ref:reason/dead),
+[`'in-vehicle'`](ref:reason/in-vehicle) for a ped that sits in a vehicle,
+[`'down'`](ref:reason/down) while it is still down from the last fall (nothing changes), and
+[`'unsupported'`](ref:reason/unsupported) when no game simulates the ped or the game that does
+cannot make a ped fall: its player has an older ROME VI. Nothing falls then, so write the resource
+so that it does without the fall. A `duration` that is not a whole number from 250 to 10000 is a
+mistake and raises.
+
+```lua
+Command.Register('trip', function(player)
+    if not player then return end
+    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-985.0, -2695.0, 20.0))
+    local ok, why = ped:KnockDown(3000)
+    if not ok then
+        print('the guard stays on its feet:', why)
+    end
+end)
+```
+
 ### Animations
 
 `ped:PlayAnimation` takes the game's own dictionary and clip names (1 to 128 bytes each), and an

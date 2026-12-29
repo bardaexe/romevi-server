@@ -135,6 +135,7 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::Fuel { .. } => "fuel",
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
+        ToServer::PedSupport(_) => "ped_support",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",

@@ -323,9 +323,9 @@ impl Hub {
             packet @ (ToServer::Sit { .. } | ToServer::Aim { .. }) => {
                 self.player_packet(member, packet)
             }
-            packet @ (ToServer::TaskEnded { .. } | ToServer::RideSeat { .. }) => {
-                self.ped_packet(member, packet)
-            }
+            packet @ (ToServer::TaskEnded { .. }
+            | ToServer::RideSeat { .. }
+            | ToServer::PedSupport(_)) => self.ped_packet(member, packet),
             ToServer::Take { entity } => self.take_pickup(member, entity),
             ToServer::Lost { entity } => self.lost_packet(member, entity),
             ToServer::Street { entities } => self.propose_street(member, &entities),
@@ -402,7 +402,8 @@ impl Hub {
         self.decide(|world| world.shot(member, claim, moment, (window, &sight, rules)))
     }
 
-    /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides.
+    /// A game's word on a shared ped it simulates: a task ended, a seat for a ped that rides;
+    /// or on what it can do with shared peds.
     fn ped_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
         match packet {
             ToServer::TaskEnded { entity, number } => {
@@ -415,6 +416,9 @@ impl Hub {
             } => {
                 let now = self.moment().now;
                 self.decide(|world| world.ride_seat(member, (entity, vehicle, seat), now))
+            }
+            ToServer::PedSupport(support) => {
+                self.decide(|world| world.ped_support(member, support))
             }
             _ => Ok(()),
         }

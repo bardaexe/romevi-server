@@ -35,6 +35,9 @@ mod models;
 #[cfg(test)]
 mod models_tests;
 mod objects;
+mod ped_fights;
+#[cfg(test)]
+mod ped_fights_tests;
 mod ped_looks;
 #[cfg(test)]
 mod ped_tasks_tests;

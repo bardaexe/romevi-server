@@ -25,6 +25,7 @@ pub(crate) fn read_relations(order: &romevi_session::Order) -> Option<Relations>
 /// The session thread's share: the server's relationship table.
 pub(crate) fn orders(received: &[romevi_session::Order]) {
     super::skins::orders(received);
+    super::fights::orders(received);
     let Some(relations) = received.iter().rev().find_map(read_relations) else {
         return;
     };
@@ -38,6 +39,9 @@ pub(crate) fn requests() -> Vec<ToServer> {
     PEDS.lock()
         .map(|mut peds| std::mem::take(&mut peds.outgoing))
         .unwrap_or_default()
+        .into_iter()
+        .chain(super::fights::support())
+        .collect()
 }
 
 /// For the session thread: the state of the peds this game simulates, as last read.
@@ -56,4 +60,5 @@ pub(crate) fn clear() {
         peds.reset = true;
     }
     super::skins::clear();
+    super::fights::clear();
 }

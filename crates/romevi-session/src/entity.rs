@@ -21,7 +21,9 @@
 use crate::Error;
 use crate::inputs::{Inputs, PackedInputs};
 
+mod fall;
 mod task;
+pub use fall::*;
 pub use task::*;
 
 /// Entity ids start here, so a script can tell them from player ids: a player id is always

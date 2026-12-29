@@ -605,6 +605,52 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   when the game finds a point of it there), reads it back, and stops it gently; while it plays
   the stand-in is neither walked nor put.
 
+## Adding to a protocol that is out
+
+A game and a server talk only when their protocol numbers are the same (`romevi_session::VERSION`).
+Protocol 42 is out, in servers and mods players have, so its number stays while everything new can be
+left out by a side that does not know it:
+
+1. The server names what it has among the systems of the order `features`
+   (`world::features::Features::order`). Older games keep names they do not know and never read them.
+2. A game that finds the name says once a session that it knows it (a packet `<thing>.support`, with
+   what it can do), and says it again to every new session (`told_again_tests.rs`). A server that does
+   not name it is never sent the packet: an older one would refuse it.
+3. Only a game that said so is sent the new packets and orders. **An order or packet an older game
+   cannot read ends its push stream**, so none goes to `Decisions::everyone`.
+4. What is already on the wire keeps its bytes: views and syncs are read by position, so a new field in
+   them needs a new protocol number. A packet of named fields may gain one with a default.
+
+| Announced | The game answers | What follows | In |
+| --- | --- | --- | --- |
+| `sky_camera` | `sky.support` | the loading screen and the camera over the sky | `romevi_session::sky` |
+| `character_switcher` | `ui.switcher.support` | the character switcher | `romevi_session::gameui::switcher` |
+| `phone_apps` | `phone.apps.support` | resources' apps on the phone | `romevi_session::phone::apps` |
+| `console_sign_in` | `console.support` | the field for the RCON password | `romevi_session::console` |
+| `ped_fights` | `ped.support` | the order `pedFights`: falls and fight styles | `romevi_session::entity::fall` |
+
+`romevi_session::lib.rs` lists what each number brought, and below protocol 42 what came since.
+
+## Ped falls and fight styles (protocol 42, announced)
+
+- Negotiated as every addition since protocol 42 came out ([Adding to a protocol that is
+  out](#adding-to-a-protocol-that-is-out)): the server names `ped_fights` among the
+  features' systems, a game that finds it says `ped.support` once a session, and only such a game is
+  sent the order `pedFights` (`romevi_session::entity::fall`, `order::PedFights`). The views stay as
+  they are.
+- The server's rules are `world/rules/ped_fights.rs` (`knock_down`, `set_fight_style`,
+  `ped_support`); the refusals and the get-up allowance are in `world/peds/fights.rs`; the time a ped
+  counts as down and its style are in `Life`, the game's word is `Seat::ped_support`; the Lua
+  primitives are `resources/api/ped/fighting.rs`.
+- A fall goes to the simulating game alone. Its reports say that the ped lies (`ped::LIMP`), and every
+  other game's copy lies down by them, as for any fall of a simulated ped (`world/peds/falls.rs`):
+  games that never heard of the order show it too.
+- The game: `world/peds/knock_down.rs` (the fall's steps, pure, over a `Body` the tests fake) and
+  `fights.rs` (the order, the natives, the fight style). A ped goes limp through the game's relax
+  message, `romevi-game/src/pose/limp.rs` (GPL; its notice in the file and `NOTICE.md`), only when
+  the function's 16 entry bytes match. The bytes were read in the image of build 1.0.2.1; the fall
+  was not looked at in the game yet.
+
 ## Sizes
 
 | What | Aim | Limit |

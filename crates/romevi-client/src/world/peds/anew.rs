@@ -38,6 +38,7 @@ fn rest(game: &Game, copy: &mut Copy, guid: u128) {
     copy.body = making::Body::Resting(making::RETRY_FRAMES);
     copy.seen = Default::default();
     copy.falls = Default::default();
+    copy.knocked = Default::default();
     copy.simulating = None;
     copy.generation = 0;
     copy.applied = None;

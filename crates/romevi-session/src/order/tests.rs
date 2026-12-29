@@ -767,6 +767,7 @@ fn samples() -> Vec<(Order, Event)> {
         super::map_bounds_tests::sample(),
         super::unlocks_tests::sample(),
         super::tank_tests::sample(),
+        super::ped_fights_tests::sample(),
     ]
 }
 /// The fields of `order` as protocol 18's event `old` carried them: most as its one argument;

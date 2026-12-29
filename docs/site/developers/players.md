@@ -850,7 +850,8 @@ entity argument, as a ped's target, as an argument of an in-game function. There
 
 How a player's body falls, walks or crouches is their own game's: a resource calls the game's
 natives in that player's game through [`player.Native`](ref:property/Player.Native). The server
-stores none of it, so there are no methods for it.
+stores none of it, so there are no methods for it. A shared ped's fall and fight style are the
+server's: see [Peds, objects, doors and pickups](peds-and-objects.md#fights-styles-and-falls).
 
 | To | Native |
 | --- | --- |

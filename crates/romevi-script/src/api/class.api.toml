@@ -46,6 +46,10 @@ name = "in-vehicle"
 summary = "The player or ped sits in a vehicle."
 
 [[reason]]
+name = "down"
+summary = "The ped is down from `ped:KnockDown` and has not got up yet."
+
+[[reason]]
 name = "bucket"
 summary = "The two are in different routing buckets."
 
@@ -59,7 +63,7 @@ summary = "A handler of a hook that asks refused it."
 
 [[reason]]
 name = "unsupported"
-summary = "The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height."
+summary = "The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), the player's game cannot give a skin's height, or the game that simulates the ped cannot make it fall."
 
 [[reason]]
 name = "invalid"

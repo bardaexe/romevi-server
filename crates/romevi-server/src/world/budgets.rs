@@ -143,6 +143,7 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::PhoneAppsSupport { .. }
         | ToServer::ConsoleSupport { .. }
         | ToServer::Check { .. }
+        | ToServer::PedSupport(_)
         | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
     }
 }
