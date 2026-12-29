@@ -28,6 +28,7 @@ mod shelf;
 
 pub use local::{Live, Places};
 pub use restore::{restore_noted, restore_now};
+pub(crate) use room::LittleMemory;
 pub(crate) use settings::SETTINGS;
 pub use shelf::Backups;
 

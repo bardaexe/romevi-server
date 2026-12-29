@@ -4,6 +4,7 @@
 //! Backups by the clock (`[backups]` in server.toml), and the server's data opened for them.
 
 use crate::app::Hub;
+use crate::store::backups::LittleMemory;
 pub(crate) use crate::store::backups::{Backup, Backups, Kind, now};
 use crate::store::{
     backups::{
@@ -25,6 +26,8 @@ const LOOK_EVERY: Duration = Duration::from_secs(20);
 const AFTER_START: u64 = 60;
 /// How long after a failed backup the next is tried.
 const AFTER_FAILURE: u64 = SECONDS_PER_HOUR;
+/// The same when there was too little memory for it, which another program may give back any moment.
+const AFTER_LITTLE_MEMORY: u64 = 5 * 60;
 
 /// What decides when a backup is due, in Unix seconds.
 struct Clock {
@@ -32,8 +35,8 @@ struct Clock {
     started: u64,
     /// When the last scheduled backup was made.
     last: Option<u64>,
-    /// When one failed, if none was made since.
-    failed: Option<u64>,
+    /// Before when none is tried, if the last one failed.
+    not_before: Option<u64>,
 }
 
 impl Clock {
@@ -44,8 +47,17 @@ impl Clock {
         }
         let every = self.every_hours * SECONDS_PER_HOUR;
         let by_last = self.last.map_or(0, |last| last + every);
-        let by_failure = self.failed.map_or(0, |failed| failed + AFTER_FAILURE);
+        let by_failure = self.not_before.unwrap_or(0);
         Some(by_last.max(by_failure).max(self.started + AFTER_START))
+    }
+}
+
+/// How long after a backup failed with `error` the next is tried.
+fn after(error: &anyhow::Error) -> u64 {
+    if error.is::<LittleMemory>() {
+        AFTER_LITTLE_MEMORY
+    } else {
+        AFTER_FAILURE
     }
 }
 
@@ -106,7 +118,7 @@ impl Hub {
 /// Makes the scheduled backups for as long as the server is there.
 fn by_the_clock(hub: &Weak<Hub>) {
     let started = now();
-    let mut failed = None;
+    let mut not_before = None;
     let made = hub.upgrade().and_then(|hub| hub.backups()?.list().ok());
     let mut last = last_of(&made.unwrap_or_default(), started);
     loop {
@@ -119,15 +131,15 @@ fn by_the_clock(hub: &Weak<Hub>) {
                 every_hours: hub.whole(EVERY_HOURS, DEFAULT_HOURS),
                 started,
                 last,
-                failed,
+                not_before,
             };
             let due = clock.due();
             backups.set_next(due);
             let idle = backups.state().running.is_none();
             if idle && due.is_some_and(|due| due <= now()) {
                 match backups.make_now(Kind::Scheduled, "") {
-                    Ok(backup) => (last, failed) = (Some(backup.made), None),
-                    Err(_) => failed = Some(now()),
+                    Ok(backup) => (last, not_before) = (Some(backup.made), None),
+                    Err(error) => not_before = Some(now() + after(&error)),
                 }
             }
         }
@@ -147,15 +159,18 @@ mod tests {
             every_hours: 24,
             started: 1000 * HOUR,
             last: None,
-            failed: None,
+            not_before: None,
         };
         assert_eq!(clock.due(), Some(1000 * HOUR + AFTER_START));
         clock.last = Some(990 * HOUR);
         assert_eq!(clock.due(), Some(1014 * HOUR));
-        clock.failed = Some(1014 * HOUR);
+        let failed = 1014 * HOUR;
+        clock.not_before = Some(failed + after(&anyhow::anyhow!("the disk is full")));
         assert_eq!(clock.due(), Some(1015 * HOUR));
+        clock.not_before = Some(failed + after(&LittleMemory.into()));
+        assert_eq!(clock.due(), Some(failed + AFTER_LITTLE_MEMORY));
         clock.last = Some(10 * HOUR);
-        clock.failed = None;
+        clock.not_before = None;
         assert_eq!(clock.due(), Some(1000 * HOUR + AFTER_START), "long overdue");
         clock.every_hours = 0;
         assert_eq!(clock.due(), None);
