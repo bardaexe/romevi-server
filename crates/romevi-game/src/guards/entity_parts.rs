@@ -164,8 +164,9 @@ pub(crate) fn bone(back: usize, none: usize, counter: usize) -> Vec<u8> {
 /// place for that frame.
 ///
 /// `mov rcx,[rcx+0x78]; mov dword [rcx+r14+0x3C],0`: 13 bytes, under a far jump's 14, so only a
-/// near jump fits. The stub changes the flags; the `cmp` after the site sets them again. Whether
-/// a branch of the per-bone loop lands on the second instruction needs reading.
+/// near jump fits. The stub changes the flags; the `cmp` after the site sets them again. The
+/// per-bone loop begins before the site (`+0x2F033`) and no branch of the function lands inside it; the
+/// way out is the one a car without a skeleton takes, and it sets the stack from `rbp`.
 pub(crate) const BONES_AT: usize = 0x2_F045;
 pub(crate) const BONES_FAULT: usize = 0x2_F049;
 pub(crate) const BONES_BYTES: [u8; 13] = [
