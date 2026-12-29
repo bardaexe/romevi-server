@@ -39,6 +39,7 @@ use std::time::Instant;
 
 use crate::game::Game;
 use crate::game::natives::script_camera;
+use crate::platform::join::{self, Cover};
 
 use live::facts;
 use rule::{Act, Rule};
@@ -56,6 +57,8 @@ struct Sky {
     placed: bool,
     /// They are on their way there.
     travels: bool,
+    /// A spawn alone raised it ([`rise_alone`]): it comes down once that landed.
+    alone: bool,
     /// What the server's resources hold of it.
     taken: Taken,
 }
@@ -65,6 +68,7 @@ static SKY: Mutex<Sky> = Mutex::new(Sky {
     to: None,
     placed: false,
     travels: false,
+    alone: false,
     taken: Taken::new(),
 });
 
@@ -75,6 +79,7 @@ fn sky() -> MutexGuard<'static, Sky> {
 /// The camera pulls out from the player, then the loading screen goes up. `short`: the game ends soon.
 pub(crate) fn rise(game: &Game, short: bool) {
     let mut sky = sky();
+    sky.alone = false;
     let covered = sky.rule.wants_the_screen();
     sky.taken.give_back(game, covered);
     if !sky.rule.rise(short, Instant::now()) {
@@ -87,6 +92,16 @@ pub(crate) fn rise(game: &Game, short: bool) {
         tracing::info!("sky: the camera pulls out");
         live::pull_out(game, from);
     }
+}
+
+/// The same for a spawn far away that nothing covers yet (the player came back after a lost connection,
+/// or was in the world before their first spawn): nobody waits for it but the spawn, so the camera comes
+/// down by itself once that has landed.
+pub(crate) fn rise_alone(game: &Game) {
+    join::set_covered(true);
+    join::set_cover(Cover::Line);
+    rise(game, false);
+    sky().alone = true;
 }
 
 /// The player is put at `to`, with this heading in radians: there the camera comes down.
@@ -109,7 +124,7 @@ fn land() {
 pub(crate) fn landed() {
     let mut sky = sky();
     (sky.placed, sky.travels) = (true, false);
-    if sky.rule.is_open() || sky.rule.is_arriving() {
+    if sky.rule.is_open() || sky.rule.is_arriving() || std::mem::take(&mut sky.alone) {
         sky.rule.land(Instant::now());
     }
 }
@@ -158,7 +173,11 @@ pub(crate) fn takes_the_arrival() -> bool {
 
 /// The way there ended before the player landed: they stand where they are.
 pub(crate) fn stopped() {
-    sky().travels = false;
+    let mut sky = sky();
+    sky.travels = false;
+    if std::mem::take(&mut sky.alone) {
+        sky.rule.land(Instant::now());
+    }
 }
 
 /// Whether the world is hidden behind the loading screen.

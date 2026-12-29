@@ -118,9 +118,9 @@ pub(super) fn handle(hand: &Hand, failed: bool, chosen: &mut usize) -> Done {
 }
 
 /// Which of `buttons` the place `x`, `y` of the frame is on.
-pub(super) fn over(buttons: Option<[Panel; 2]>, (x, y): (i32, i32)) -> Option<usize> {
+pub(in crate::pages) fn over(buttons: &[Panel], (x, y): (i32, i32)) -> Option<usize> {
     let (x, y) = (u32::try_from(x).ok()?, u32::try_from(y).ok()?);
-    buttons?.iter().position(|button| {
+    buttons.iter().position(|button| {
         (button.x..button.x + button.width).contains(&x)
             && (button.y..button.y + button.height).contains(&y)
     })
@@ -182,12 +182,12 @@ mod tests {
             width: 50,
             height: 20,
         };
-        let both = Some([button(10), button(80)]);
+        let both = &[button(10), button(80)];
         assert_eq!(over(both, (10, 100)), Some(TRY_AGAIN));
         assert_eq!(over(both, (129, 119)), Some(CLOSE));
         for beside in [(60, 100), (130, 100), (80, 120), (-1, 100)] {
             assert_eq!(over(both, beside), None, "{beside:?}");
         }
-        assert_eq!(over(None, (10, 100)), None);
+        assert_eq!(over(&[], (10, 100)), None);
     }
 }

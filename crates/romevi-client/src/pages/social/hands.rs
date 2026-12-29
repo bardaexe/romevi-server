@@ -19,15 +19,15 @@ const F4: u32 = 0x73;
 
 /// What one poll holds.
 #[derive(Clone, Copy, Default)]
-pub(super) struct Poll<'a> {
+pub(in crate::pages) struct Poll<'a> {
     /// The keys and mouse buttons held, as the runtime gives them.
-    pub(super) keys: &'a [u32],
+    pub(in crate::pages) keys: &'a [u32],
     /// The game is in front and nothing of the runtime's own is over it.
-    pub(super) front: bool,
-    pub(super) pointer: (i32, i32),
-    pub(super) size: (u32, u32),
-    pub(super) wheel: i32,
-    pub(super) pad: Pad,
+    pub(in crate::pages) front: bool,
+    pub(in crate::pages) pointer: (i32, i32),
+    pub(in crate::pages) size: (u32, u32),
+    pub(in crate::pages) wheel: i32,
+    pub(in crate::pages) pad: Pad,
 }
 
 /// Whether one of `keys` is held.
@@ -35,7 +35,7 @@ fn holds(held: &BTreeMap<u32, Option<char>>, keys: &[u32]) -> bool {
     keys.iter().any(|key| held.contains_key(key))
 }
 
-pub(super) struct Hands {
+pub(in crate::pages) struct Hands {
     /// The keys and buttons the host was told are down, with what each types.
     held: BTreeMap<u32, Option<char>>,
     /// Keys held since before the overlay opened: the game's, not the overlay's, until let go.
@@ -50,7 +50,7 @@ pub(super) struct Hands {
 }
 
 impl Hands {
-    pub(super) const fn new() -> Self {
+    pub(in crate::pages) const fn new() -> Self {
         Self {
             held: BTreeMap::new(),
             before: BTreeSet::new(),
@@ -63,14 +63,14 @@ impl Hands {
     }
 
     /// The player asks for the overlay with this poll: what is held now does nothing in its place.
-    pub(super) fn waits(&mut self, poll: &Poll) {
+    pub(in crate::pages) fn waits(&mut self, poll: &Poll) {
         self.seen = waiting(poll);
         self.pointer = poll.pointer;
     }
 
     /// The keys and buttons pressed since the last poll while its page is not there, and whether the
     /// pointer moved.
-    pub(super) fn pressed(&mut self, poll: &Poll) -> (Vec<u32>, bool) {
+    pub(in crate::pages) fn pressed(&mut self, poll: &Poll) -> (Vec<u32>, bool) {
         if !poll.front {
             return (Vec::new(), false);
         }

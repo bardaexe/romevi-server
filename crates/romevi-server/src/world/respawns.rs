@@ -125,6 +125,10 @@ const UNSAFE: u16 = action::JUMPING
     | action::DEAD
     | action::IN_VEHICLE
     | action::CLIMBING;
+/// What a player is not doing where they may be put back after their connection was lost: a place in
+/// the air is none.
+const NOT_STANDING: u16 =
+    action::JUMPING | action::IN_AIR | action::RAGDOLL | action::DEAD | action::CLIMBING;
 
 /// How far a player walks on from a place, in metres, before it counts as ground: a game does not
 /// say that its player falls, or hangs in the air until the ground is loaded.
@@ -146,6 +150,8 @@ pub(crate) struct Trail {
     from: Option<Place>,
     /// The last spawn a resource gave them.
     given: Option<Place>,
+    /// Where they last were with something under them: on foot, in the water or in a vehicle.
+    stood: Option<Place>,
     /// This system ordered the spawn that is on its way.
     ordered: bool,
     /// When the player came back by this system, unless a resource spawned them since.
@@ -158,6 +164,7 @@ impl Trail {
     /// before a resource put them elsewhere is no place to come back to any more.
     pub(crate) fn placed(&mut self, place: Place, now: Instant) {
         self.from = None;
+        self.stood = Some(place);
         if std::mem::take(&mut self.ordered) {
             self.back = Some(now);
         } else {
@@ -165,6 +172,11 @@ impl Trail {
             self.back = None;
             self.kept.clear();
         }
+    }
+
+    /// Where the player last stood, to be put back there after their connection was lost.
+    pub(crate) fn stood(&self) -> Option<Place> {
+        self.stood
     }
 
     /// Whether one who died at `when` had only just come back by this system.
@@ -176,6 +188,12 @@ impl Trail {
     /// The player's accepted `pose`: where they stood safely is kept once they walked on from it,
     /// and moved on by [`STEP`] from the one before.
     pub(crate) fn walked(&mut self, pose: Transform) {
+        if !pose.action().has(NOT_STANDING) {
+            self.stood = Some(Place {
+                position: pose.position(),
+                heading: pose.heading(),
+            });
+        }
         if pose.action().has(UNSAFE) || pose.ride().is_some() {
             self.from = None;
             return;
@@ -394,6 +412,22 @@ mod tests {
             place(&[at(900.0), at(-50.0)], &mut trail, at(100.0), now),
             at(-50.0)
         );
+    }
+
+    #[test]
+    fn who_lost_the_connection_in_the_air_comes_back_where_they_last_stood() {
+        let mut trail = Trail::default();
+        assert_eq!(trail.stood(), None);
+        trail.placed(at(5.0), Instant::now());
+        assert_eq!(trail.stood(), Some(at(5.0)));
+        trail.walked(pose(40.0, action::IN_VEHICLE));
+        assert_eq!(trail.stood(), Some(at(40.0)));
+        for in_the_air in [action::IN_AIR, action::JUMPING, action::RAGDOLL] {
+            trail.walked(pose(60.0, in_the_air));
+            assert_eq!(trail.stood(), Some(at(40.0)));
+        }
+        trail.walked(pose(80.0, action::SWIMMING));
+        assert_eq!(trail.stood(), Some(at(80.0)));
     }
 
     #[test]

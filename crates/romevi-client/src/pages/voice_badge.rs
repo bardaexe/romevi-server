@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Graphics::Gdi::FW_BOLD;
 
-use super::notice::{Line, Panel, paint_lines};
+use super::notice::{Ground, Line, Panel, paint_lines};
 
 /// The sign to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,7 +106,7 @@ pub(crate) fn paint(badge: Badge, width: u32, height: u32) -> Option<Vec<u8>> {
         size: LETTERS,
         weight: FW_BOLD,
     };
-    paint_lines(&[line], width, height, DIM)
+    paint_lines(&[line], width, height, Ground::Panel(DIM))
 }
 
 #[cfg(test)]

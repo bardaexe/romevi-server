@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use crate::game::{Game, NamedNative, native};
 
 use super::arrival::{self, Arrival};
+use super::footing::{self, Next};
 use super::tick::{guid, place};
 use super::trip::{self, Asks, Progress, Step, Trip};
 
@@ -185,6 +186,35 @@ pub(super) fn line(progress: Progress) -> Option<&'static str> {
     }
 }
 
+/// Whether the body of `going`, held at its place with the ground there loaded, may be let go. When the
+/// player came back in mid-air it goes down first, held: a new trip to there begins ([`footing`]).
+fn has_footing(game: &Game, going: &mut Going) -> bool {
+    let Some(arrival) = going.arrival.as_mut() else {
+        return true;
+    };
+    let Some(search) = arrival.footing.as_mut() else {
+        return true;
+    };
+    let under = footing::under(game, &going.body, search.place());
+    let to = match search.next(under) {
+        Next::Stay => return true,
+        Next::GiveUp => {
+            tracing::warn!("spawn: nothing was found under the place the player came back to");
+            return true;
+        }
+        Next::Go(to) => to,
+    };
+    tracing::info!(
+        "spawn: the player came back in mid-air ({under:?}); down to {:.1} m",
+        to[2]
+    );
+    crate::world::sky::aim(to, arrival.heading);
+    let (trip, steps) = Trip::arrive(to, Instant::now());
+    going.trip = trip;
+    run(game, &steps, &going.body);
+    false
+}
+
 /// Whether a trip is under way.
 pub(super) fn going() -> bool {
     GOING.lock().is_ok_and(|going| going.is_some())
@@ -220,11 +250,16 @@ pub(super) fn tick(game: &Game, in_world: bool) {
     }
     let loaded = reading(game, &going);
     let (steps, progress) = going.trip.step(Instant::now(), loaded);
-    run(game, &steps, &going.body);
-    if let Some(line) = line(progress) {
-        tracing::info!("{line}");
+    let landed = matches!(progress, Progress::Landed { .. });
+    // Found further down, the body stays held and goes there first.
+    let ends = landed && has_footing(game, &mut going);
+    if ends || !landed {
+        run(game, &steps, &going.body);
+        if let Some(line) = line(progress) {
+            tracing::info!("{line}");
+        }
     }
-    if !matches!(progress, Progress::Landed { .. }) {
+    if !ends {
         if let Ok(mut held) = GOING.lock() {
             *held = Some(going);
         }

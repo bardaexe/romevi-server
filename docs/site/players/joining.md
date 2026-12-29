@@ -40,7 +40,7 @@ Click a server's name to open its page: its description, **Players**, **24-hour 
    the ground around you. On a slow PC this can take up to a minute after the game itself has
    loaded. The server's screens and pages appear once the loading screen is gone. A server whose
    own screen comes before your spawn (choosing a character, for example) shows it as soon as
-   the loading screen goes; after it, the screen turns black for a moment and you stand at your
+   the loading screen goes; after it, the camera pulls out into the sky and comes down at your
    spawn. The pause menu and the map work as usual.
 
 **Without a restart** (from [single player](#joining-from-single-player), or from one server to another) the
@@ -48,7 +48,7 @@ camera pulls out into the sky, the game's own loading screen is up while you joi
 where the server puts you.
 
 **A server may hold you while you connect**: it checks your account, or you wait in its queue.
-Its words then show in a dark panel over the loading screen (`Position 4 of 12`, `Checking your
+Its words then show in a panel over the loading screen (`Position 4 of 12`, `Checking your
 account…`, or `Connecting to the server…` when it says nothing), with a percent below when it
 gives one. You take no slot while you wait, and you may wait as long as the server's queue
 lasts. Close the game to leave the queue. If your connection drops while you play and the
@@ -231,7 +231,7 @@ behind.
 
 With the developer setting **Switch servers in place** (see
 [Developer mode](developer-mode.md#switch-servers-in-place)), the game switches without
-closing: the screen goes black with "Joining *name*", the game leaves the old server and puts
+closing: the camera pulls out into the sky, the game leaves the old server and puts
 itself back as it was before any server, then joins the new one and shows it once you stand at
 its spawn. Some switches still restart the game:
 
@@ -271,9 +271,10 @@ start with another launcher goes [back to your story](other-launchers.md#joining
 
 ## When joining fails
 
-The game closes and the launcher says why: you never end up playing alone in a game that is
-not on the server. A game started by another launcher, with ROME VI in it as a mod, shows the
-reason and starts again in single player instead. Some reasons are known before the game starts (a server on another version
+A card over the game's loading screen says why, with **Try again** and **Leave**; it stays until you
+choose. You never end up playing alone in a game that is not on the server. **Leave** closes a game
+started by the ROME VI launcher, and the launcher says why again; a game started by another launcher,
+with ROME VI in it as a mod, starts again in single player. Some reasons are known before the game starts (a server on another version
 of ROME VI, the portal out of reach): the launcher says so at once, and the game is not started.
 
 | Message | What to do |

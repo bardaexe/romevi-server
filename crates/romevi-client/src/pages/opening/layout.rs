@@ -39,10 +39,10 @@ pub(super) const UNDER_FAILED: f32 = 8.0;
 const UNDER_NOTE: f32 = 28.0;
 
 /// The two buttons, and the gap between them.
-const BUTTON: (f32, f32) = (152.0, 36.0);
-const BUTTON_GAP: f32 = 16.0;
+pub(in crate::pages) const BUTTON: (f32, f32) = (152.0, 36.0);
+pub(in crate::pages) const BUTTON_GAP: f32 = 16.0;
 /// The widest words of a button.
-pub(super) const BUTTON_WORDS: f32 = BUTTON.0 - 2.0 * CONTROL_RADIUS;
+pub(in crate::pages) const BUTTON_WORDS: f32 = BUTTON.0 - 2.0 * CONTROL_RADIUS;
 
 /// The widest a note is, and the least room beside it.
 const NOTE_WIDTH: f32 = 440.0;
@@ -61,7 +61,7 @@ pub(super) static NOTE_HEIGHT: AtomicU32 = AtomicU32::new(0);
 
 /// The page's pixels as the frame's.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Scale(pub(super) f32);
+pub(crate) struct Scale(pub(in crate::pages) f32);
 
 impl Scale {
     pub(crate) fn of(size: (u32, u32)) -> Self {
@@ -73,7 +73,7 @@ impl Scale {
     }
 
     /// The width of a line one pixel wide on the page: never less than one of the frame's.
-    pub(super) fn line(self) -> f32 {
+    pub(in crate::pages) fn line(self) -> f32 {
         self.px(1.0).max(1.0)
     }
 }

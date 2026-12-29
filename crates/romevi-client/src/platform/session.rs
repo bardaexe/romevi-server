@@ -90,6 +90,8 @@ pub struct Session {
     pub(crate) stop: Arc<AtomicBool>,
     /// The session's thread has ended: everything it ran is finished and its lease given back.
     pub(crate) ended: Arc<AtomicBool>,
+    /// The server let the player in once.
+    pub(crate) entered: Arc<AtomicBool>,
     /// Whether the server is still heard from.
     pub(crate) watch: Arc<ServerWatch>,
 }
@@ -283,6 +285,12 @@ impl Session {
     /// Whether the session's thread has ended (it left, or never got on).
     pub(crate) fn has_ended(&self) -> bool {
         self.ended.load(Ordering::Acquire)
+    }
+
+    /// Whether the player was on the server at all: a session that never was left nothing of it in the
+    /// game, so another can take its place.
+    pub(crate) fn has_entered(&self) -> bool {
+        self.entered.load(Ordering::Acquire)
     }
 
     /// The session's thread ends now: its last step.

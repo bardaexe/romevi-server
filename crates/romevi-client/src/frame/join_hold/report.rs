@@ -69,8 +69,7 @@ pub(super) fn released(
     match missing {
         None => tracing::info!("{summary}; ended by {}", rule::ended_by(facts)),
         Some(missing) => tracing::warn!(
-            "{summary}: the limit of {} s passed still waiting for {}",
-            rule::JOIN_HOLD_LIMIT.as_secs(),
+            "{summary}: not waited for any longer: {}",
             missing.join(", ")
         ),
     }

@@ -1,11 +1,13 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The input poll handed round: to the player's own overlay first, then to the servers' pages, the
-//! in-game functions and voice. What the overlay has, none of them hears of: to them the player
+//! The input poll handed round: to the player's own overlay first, then to the framework's card, then to
+//! the servers' pages, the in-game functions and voice. What the first two have, none of the others hears
+//! of: to them the player
 //! is in another window.
 
 use crate::pages::capture::sight;
+use crate::pages::card;
 use crate::pages::host::{self, Input, KEYBOARD, POINTER};
 use crate::pages::social::{self, Share};
 
@@ -27,7 +29,9 @@ pub(super) unsafe fn poll(input: *const Input) -> u32 {
             sight::polled(at_the_game, std::time::Instant::now());
         }
         let share = social::poll(input);
-        shared(input, share)
+        let mine = matches!(share, Share::Rest { .. });
+        let answering = card::poll(input, mine).map(Share::Overlay);
+        shared(input, answering.unwrap_or(share))
     }
 }
 

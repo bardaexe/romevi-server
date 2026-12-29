@@ -66,8 +66,8 @@ menu, never on its own. Discord shows the build's name, not a server.
 ## Switch servers in place
 
 Off by default. With it on, pressing **Switch** on another server while you play
-([Switching servers](joining.md#switching-servers)) switches without closing the game: the screen
-goes black with "Joining *name*", the game leaves the old server, puts itself back as it was
+([Switching servers](joining.md#switching-servers)) switches without closing the game: the camera
+pulls out into the sky, the game leaves the old server, puts itself back as it was
 before any server (its vehicles and people, blips, pages, map and weather settings, your look, armour and ammunition,
 the camera), starts a fresh script thread for ROME VI, counts what is left,
 then joins the new server and shows it once you stand at its spawn. `framework.log` has a line

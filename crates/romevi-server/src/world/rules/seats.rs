@@ -63,6 +63,12 @@ impl<L> World<L> {
         self.pose_changed();
     }
 
+    /// Where a spawn ordered for `id` at `now` puts them instead of its own place: back to where they were
+    /// when their game lost the connection, once ([`crate::world::roster::Seat::put_back`]).
+    pub(crate) fn put_back(&mut self, id: PlayerId, now: Instant) -> Option<Place> {
+        self.seats.get_mut(&id)?.put_back(now)
+    }
+
     /// A confirmed spawn puts `id` at `spawn` if they are out of the world: their first pose,
     /// in the model of their last accepted sample, so the other games make them in it at once.
     /// One already in the world stays where they are. False when the movement check refuses the
@@ -79,7 +85,12 @@ impl<L> World<L> {
         if seat.spawned {
             return true;
         }
-        if !seat.motion.authorize_teleport(spawn, now) {
+        let authorized = if std::mem::take(&mut seat.resumed) {
+            seat.motion.authorize_return(spawn, now)
+        } else {
+            seat.motion.authorize_teleport(spawn, now)
+        };
+        if !authorized {
             return false;
         }
         seat.spawned = true;
@@ -90,7 +101,11 @@ impl<L> World<L> {
             position: spawn.position(),
             heading: spawn.heading(),
         };
-        seat.trail.placed(place, now);
+        // Where they were is no place a resource gave them, and may be in mid-air.
+        if seat.returned.take().map(|back| back.position) != Some(place.position) {
+            seat.trail.placed(place, now);
+        }
+        seat.returns = None;
         let first = spawn.with_model(seat.model);
         if let Some(player) = self.players.get_mut(&id) {
             player.motion = Some(Motion {

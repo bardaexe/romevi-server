@@ -7,7 +7,9 @@
 //! frame looks ([`ServerWatch::look`]). When nothing came for [`SILENT_AFTER`] the connection counts
 //! as lost from that look on, whatever became of the thread: it may wait on a server that is gone,
 //! be stuck, or have ended. When the thread finds the connection lost first, it says so
-//! ([`ServerWatch::returning`]) and works on getting back; the same time counts for both.
+//! ([`ServerWatch::returning`]) and works on getting back; the same time counts for both. When that time
+//! is over it stops trying ([`ServerWatch::gave_up`]) and waits for the player's word
+//! ([`ServerWatch::again`]).
 
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -21,12 +23,14 @@ pub(crate) const SILENT_AFTER: Duration = Duration::from_secs(8);
 const STOOD_STILL: Duration = Duration::from_secs(1);
 
 /// The connection is lost.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Loss {
     /// From when the time to get back counts.
     pub(crate) since: Instant,
     /// The session thread is trying to get back on.
     pub(crate) returning: bool,
+    /// It stopped trying, for this reason, until the player says otherwise.
+    pub(crate) gave_up: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -36,6 +40,7 @@ struct Watch {
     looked: Option<Instant>,
     lost: Option<Instant>,
     returning: bool,
+    gave_up: Option<String>,
 }
 
 /// One session's watch, shared by its thread, the frame and the launcher's line.
@@ -69,6 +74,24 @@ impl ServerWatch {
         if let Some(lost) = self.lock().lost.as_mut() {
             *lost += held;
         }
+    }
+
+    /// The session thread stopped trying to get back, for `reason`.
+    pub(crate) fn gave_up(&self, reason: String) {
+        self.lock().gave_up = Some(reason);
+    }
+
+    /// The player wants it tried again at `now`: the time counts anew.
+    pub(crate) fn again(&self, now: Instant) {
+        let mut watch = self.lock();
+        if watch.gave_up.take().is_some() {
+            watch.lost = Some(now);
+        }
+    }
+
+    /// Whether the session thread waits for the player's word.
+    pub(crate) fn has_given_up(&self) -> bool {
+        self.lock().gave_up.is_some()
     }
 
     /// Back on the server at `now`.
@@ -121,6 +144,7 @@ impl Watch {
         self.lost.map(|since| Loss {
             since,
             returning: self.returning,
+            gave_up: self.gave_up.clone(),
         })
     }
 }
@@ -163,7 +187,8 @@ mod tests {
             watch.look(since + FRAME),
             Some(Loss {
                 since,
-                returning: false
+                returning: false,
+                gave_up: None,
             })
         );
     }
@@ -212,5 +237,29 @@ mod tests {
         assert_eq!(watch.returning(lost + FRAME * 8), lost + FRAME * 8);
         watch.over();
         assert_eq!(looks(&watch, lost, lost + SILENT_AFTER * 2), None);
+    }
+
+    #[test]
+    fn who_gave_up_waits_for_the_player_and_then_has_the_whole_time_again() {
+        let watch = ServerWatch::default();
+        let start = Instant::now();
+        watch.heard(start);
+        assert_eq!(watch.returning(start), start);
+        // Said without a reason to: nothing changes.
+        watch.again(start + FRAME);
+        assert_eq!(watch.loss().unwrap().since, start);
+        watch.gave_up("The server is gone.".to_owned());
+        assert!(watch.has_given_up());
+        let loss = watch.loss().unwrap();
+        assert_eq!(loss.gave_up.as_deref(), Some("The server is gone."));
+        let later = start + Duration::from_secs(300);
+        watch.again(later);
+        let loss = watch.loss().unwrap();
+        assert_eq!(
+            (loss.since, loss.returning, loss.gave_up),
+            (later, true, None)
+        );
+        watch.back(later);
+        assert_eq!(watch.loss(), None);
     }
 }

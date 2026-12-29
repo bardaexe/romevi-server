@@ -23,22 +23,22 @@ const INK: COLORREF = COLORREF(0x00FF_FFFF);
 
 /// Words to paint.
 #[derive(Clone, Copy)]
-pub(super) struct Text<'a> {
-    pub(super) text: &'a str,
+pub(in crate::pages) struct Text<'a> {
+    pub(in crate::pages) text: &'a str,
     /// The size of its letters, in the frame's pixels.
-    pub(super) letters: f32,
+    pub(in crate::pages) letters: f32,
     /// The widest it may be.
-    pub(super) width: u32,
-    pub(super) weight: FONT_WEIGHT,
+    pub(in crate::pages) width: u32,
+    pub(in crate::pages) weight: FONT_WEIGHT,
     /// It may take more than one line; else what does not fit is left out.
-    pub(super) lines: bool,
+    pub(in crate::pages) lines: bool,
     /// It reads from right to left.
-    pub(super) rtl: bool,
+    pub(in crate::pages) rtl: bool,
 }
 
 impl Text<'_> {
     /// Its picture, as large as the words; none when the system cannot draw text.
-    pub(super) fn paint(&self) -> Option<Picture> {
+    pub(in crate::pages) fn paint(&self) -> Option<Picture> {
         // The system reads an empty text's place in memory all the same, where there is none.
         if self.text.is_empty() {
             return Some(Picture::default());

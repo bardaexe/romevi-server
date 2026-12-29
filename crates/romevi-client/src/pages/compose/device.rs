@@ -131,6 +131,8 @@ pub(super) struct Compose {
     /// The player's own overlay, and its place until its page is there.
     pub(super) overlay: super::overlay::Overlay,
     pub(super) opening: super::opening::Opening,
+    /// The framework's own card.
+    pub(super) card: super::card::Card,
     /// What draws the pages in the world, made the first time one shows; its error when it
     /// could not be made (not tried again).
     pub(super) quads: Option<Result<super::quads::Quads, String>>,
@@ -297,6 +299,7 @@ impl Compose {
                 badge_uploads: Uploads::default(),
                 overlay: super::overlay::Overlay::default(),
                 opening: super::opening::Opening::default(),
+                card: super::card::Card::default(),
                 quads: None,
             })
         }

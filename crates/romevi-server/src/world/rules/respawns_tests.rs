@@ -4,12 +4,13 @@
 //! The default respawn as the world decides it: when, for whom, and what ends the wait.
 use std::time::{Duration, Instant};
 
-use romevi_session::PlayerId;
+use romevi_session::{PlayerId, Transform};
 
 use super::tests::world;
 use crate::world::World;
 use crate::world::features::rules::Scope;
 use crate::world::respawns::{Place, Rule, SYSTEM};
+use crate::world::roster::RETURNS_FOR;
 use crate::world::routing::Sky;
 
 const ONE: PlayerId = PlayerId::new(1);
@@ -107,4 +108,63 @@ fn one_whose_connection_dropped_waits_for_their_return() {
     );
     world.seats.get_mut(&ONE).unwrap().loaded = Some(epoch);
     assert_eq!(world.respawns_due(&rule(true), over), [(ONE, POINT)]);
+}
+
+#[test]
+fn a_player_who_took_the_seat_back_is_spawned_where_they_were_once() {
+    let now = Instant::now();
+    let lost = || {
+        let mut world = world(&[(1, [10.0, 20.0, 5.0])], now);
+        let seat = world.seats.get_mut(&ONE).unwrap();
+        seat.spawned = true;
+        seat.trail
+            .walked(Transform::new([10.0, 20.0, 5.0], 1.0).unwrap());
+        world
+    };
+    let back = |world: &mut World<()>| {
+        world.seats.get_mut(&ONE).unwrap().restart((), 7, now);
+    };
+    let place = |place: Option<Place>| place.map(|place| place.position);
+    // Never lost: a spawn has its own place.
+    assert_eq!(place(lost().put_back(ONE, now)), None);
+    let mut world = lost();
+    back(&mut world);
+    // Lost once more before the spawn: still there.
+    back(&mut world);
+    assert_eq!(place(world.put_back(ONE, now)), Some([10.0, 20.0, 5.0]));
+    assert_eq!(place(world.put_back(ONE, now)), None);
+    // A spawn long after it is another matter.
+    let mut world = lost();
+    back(&mut world);
+    assert_eq!(place(world.put_back(ONE, now + RETURNS_FOR)), None);
+}
+
+#[test]
+fn a_place_in_mid_air_a_player_came_back_to_is_none_to_respawn_at() {
+    let now = Instant::now();
+    let mut world = world(&[(1, [10.0, 20.0, 900.0])], now);
+    let given = Transform::new([1.0, 2.0, 3.0], 0.0).unwrap();
+    let flown = Transform::new([10.0, 20.0, 900.0], 1.0).unwrap();
+    world.despawned(ONE);
+    assert!(world.placed(ONE, given, now));
+    let seat = world.seats.get_mut(&ONE).unwrap();
+    seat.trail.walked(flown);
+    let loaded = seat.loaded;
+    seat.restart((), 7, now);
+    seat.loaded = loaded;
+    let back = world.put_back(ONE, now).unwrap();
+    assert_eq!(back.position, flown.position());
+    let spawn = Transform::new(back.position, back.heading).unwrap();
+    assert!(world.placed(ONE, spawn, now));
+    // Their game set them down; they die there at once: back to the resource's spawn.
+    world.set_player_health(ONE, 0.0, now).unwrap();
+    let no_points = Rule {
+        points: Vec::new(),
+        ..rule(true)
+    };
+    assert!(world.respawns_due(&no_points, now).is_empty());
+    let over = now + no_points.after;
+    let due = world.respawns_due(&no_points, over);
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].1.position, given.position());
 }

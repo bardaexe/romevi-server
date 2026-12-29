@@ -12,6 +12,7 @@ use crate::game::disarm::{Step, Taking};
 use crate::game::{Game, NamedNative, native};
 
 use super::arrival::{self, Arrival, How};
+use super::footing::{self, Search};
 use super::orders::{DONE, GIVING, KEPT, ORDERS, Order, TAKING, WAIT_LOG_EVERY, WAIT_LOGGED};
 
 /// Put `entity` at `position`.
@@ -247,16 +248,20 @@ pub unsafe fn tick(image: &Image, in_world: bool) {
 }
 
 /// How `order` arrives: a spawn as [`arrival::how`] says, from where the player is now (far when
-/// the game does not say); anything else is carried out at once.
+/// the game does not say, or in mid-air after a lost connection); anything else is carried out at once.
 fn how(game: &Game, order: &Order) -> How {
     let Order::Spawn { position, .. } = order else {
         return How::Plain;
     };
-    let from = game
-        .ped()
-        .and_then(|ped| super::travel::whereabouts(game, &ped));
     let to = position.map(|value| value as f32);
-    arrival::how(from.is_none_or(|from| super::trip::far(from, to)))
+    let ped = game.ped();
+    let near = ped.as_ref().is_some_and(|ped| {
+        let from = super::travel::whereabouts(game, ped);
+        let near = from.is_some_and(|from| !super::trip::far(from, to));
+        // Back in mid-air: the way down to the ground is not to be seen.
+        near && (!arrival::is_back() || footing::stands(to, footing::under(game, ped, to)))
+    });
+    arrival::how(!near)
 }
 
 /// Carry out one order on the player's ped; `how`: how a spawn arrives ([`arrive`]).
@@ -287,7 +292,7 @@ unsafe fn carry_out(image: &Image, game: &Game, order: &Order, how: How) -> Resu
         Order::Teleport { position } => super::travel::start(game, &ped, *position),
         // SAFETY: as above.
         Order::Spawn { .. } if how != How::Plain => unsafe {
-            arrive(image, game, &ped, order, how == How::UnderFade)
+            arrive(image, game, &ped, order, how)
         },
         _ => {
             if matches!(order, Order::Spawn { .. }) {
@@ -304,7 +309,7 @@ unsafe fn carry_out(image: &Image, game: &Game, order: &Order, how: How) -> Resu
     }
 }
 
-/// Carry out a spawn that arrives ([`arrival`]): back to life, the screen black if `fade`, held at
+/// Carry out a spawn that arrives as `how` says ([`arrival`]): back to life, the world covered, held at
 /// the spawn until landed, and turned to its heading.
 ///
 /// # Safety
@@ -314,7 +319,7 @@ unsafe fn arrive(
     game: &Game,
     ped: &Value,
     order: &Order,
-    fade: bool,
+    how: How,
 ) -> Result<(), String> {
     let Order::Spawn {
         position,
@@ -331,7 +336,11 @@ unsafe fn arrive(
     // A trip under way lets go first: it may lift a fade of its own, not this spawn's.
     super::travel::end(game, "a spawn");
     // The camera waits in the sky for this spawn, or the loading screen is up: no fade of its own.
-    let fade = fade && !crate::world::sky::takes_the_arrival();
+    let uncovered = !crate::world::sky::takes_the_arrival();
+    let fade = uncovered && how == How::UnderFade;
+    if uncovered && how == How::UnderSky {
+        crate::world::sky::rise_alone(game);
+    }
     crate::world::sky::aim(position.map(|value| value as f32), *heading as f32);
     if fade {
         arrival::fade_out(game);
@@ -339,6 +348,8 @@ unsafe fn arrive(
     let arrival = Arrival {
         token: token.clone(),
         fade,
+        heading: *heading as f32,
+        footing: arrival::is_back().then(|| Search::new(position.map(|value| value as f32))),
     };
     super::travel::arrive(game, ped, *position, arrival);
     // The game's headings are radians.

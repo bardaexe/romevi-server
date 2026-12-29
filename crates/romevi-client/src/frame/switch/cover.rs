@@ -27,11 +27,6 @@ pub(crate) fn waiting(name: &str, why: &str) -> [String; 2] {
     [format!("Joining {name}"), why.to_owned()]
 }
 
-/// The cover's words when a join from single player did not come about, and why.
-pub(crate) fn back(reason: &str) -> [String; 2] {
-    [reason.to_owned(), "Your story goes on".to_owned()]
-}
-
 /// The cover's words once a switch to `name` failed: the launcher restarts the game.
 pub(crate) fn restarting(name: &str) -> [String; 2] {
     [
@@ -48,9 +43,9 @@ pub(crate) fn leaving() -> [String; 2] {
     ]
 }
 
-/// The cover's words once the game is not on its server any more, and why.
-pub(crate) fn dropped(reason: &str) -> [String; 2] {
-    [reason.to_owned(), "Going back to single player".to_owned()]
+/// The cover's words while the game tries once more to get on the server.
+pub(crate) fn again() -> [String; 2] {
+    ["Joining again".to_owned(), String::new()]
 }
 
 /// Hide the framework's UI and say `lines`, with the game's picture as it is: from any thread.
@@ -62,6 +57,7 @@ pub(crate) fn draw(lines: [String; 2]) {
 
 /// Take away what [`draw`] did.
 pub(crate) fn undraw() {
+    crate::pages::card::hide();
     crate::pages::notice::uncover();
     join::set_covered(false);
 }
@@ -78,6 +74,16 @@ pub(crate) fn raise_to_end(game: &Game, lines: [String; 2]) {
     sky::rise(game, true);
 }
 
+/// The same for a card (`crate::pages::card`), which says what there is to say. Up already, it stays.
+pub(crate) fn for_a_card(game: &Game) {
+    crate::pages::notice::uncover();
+    join::set_covered(true);
+    if !is_up(game) {
+        join::set_cover(Cover::Line);
+    }
+    sky::rise(game, false);
+}
+
 /// Change the cover's words.
 pub(crate) fn text(lines: [String; 2]) {
     crate::pages::notice::cover(lines);
@@ -92,6 +98,7 @@ pub(crate) fn is_up(game: &Game) -> bool {
 /// now; the UI and its input are back once it is there.
 pub(crate) fn lower(game: &Game) {
     if sky::runs() {
+        crate::pages::card::hide();
         sky::land_here(game);
     } else {
         undraw();

@@ -200,7 +200,11 @@ fn run() {
         let in_world = session.as_ref().is_some_and(|session| session.in_world());
         let (connection, seconds_left) = session
             .filter(|_| !single_player())
-            .map(|session| connection(&session, Instant::now()))
+            .map(|session| {
+                let now = Instant::now();
+                crate::frame::away::close_menus_when_lost(&session, now);
+                connection(&session, now)
+            })
             .unzip();
         let request = Request::Switch {
             protocol: romevi_session::VERSION.to_owned(),

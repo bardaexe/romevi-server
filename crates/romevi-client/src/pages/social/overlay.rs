@@ -205,7 +205,7 @@ impl Overlay {
         let hand = Hand {
             clicked: pressed.contains(&LEFT_BUTTON),
             pressed: &pressed,
-            over: over(buttons, poll.pointer),
+            over: over(buttons.as_ref().map_or(&[], |both| &both[..]), poll.pointer),
             moved,
         };
         self.cursor = match hand.over {

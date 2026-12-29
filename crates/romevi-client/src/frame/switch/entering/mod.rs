@@ -31,6 +31,7 @@ use super::{Way, cover, poll, switching};
 pub(super) use joining::Entering;
 use machine::Why;
 use ready::Offer;
+pub(crate) use ready::{close_menus, menu_open};
 
 /// What the launcher is told when the join did not come about and a restart would not help: the player is
 /// in their story and reads why.

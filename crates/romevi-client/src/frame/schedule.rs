@@ -31,7 +31,7 @@ pub fn tick(image: &Image, verified: Verified, owner: u32) {
     let session = &current;
     // What this frame reads of the session, under one lock: every step sees the same session.
     let view = session.frame_view();
-    close_when_lost(&game, session, &view);
+    super::away::tick(&game, session, &view);
     before_the_features(image, &view);
     let reading = crate::game::local::read(&game).map(held_aim);
     let ride = reading.as_ref().and_then(|reading| reading.ride.as_ref());
@@ -91,24 +91,6 @@ fn after_the_features(
 ) {
     crate::frame::telemetry::frame(session, reading);
     crate::game::model_hold::let_go(game);
-}
-
-/// The notice of a lost connection kept, whatever the session thread does. Not on the server for
-/// good (the join failed, the server removed the player, the launcher was lost, or the time to get
-/// back is over): the game leaves it rather than going on alone, and the player reads why. A
-/// switch under way says it itself.
-fn close_when_lost(game: &Game, session: &Session, view: &crate::platform::session::FrameView) {
-    if super::switch::under_way() {
-        return;
-    }
-    let time_over = crate::net::reconnect::follow(&session.watch, Instant::now());
-    let reason = match &view.status {
-        crate::platform::session::Status::Offline(reason) => Some(reason.as_str()),
-        _ => time_over,
-    };
-    if let Some(reason) = reason {
-        super::switch::drop_from_server(game, session, reason);
-    }
 }
 
 /// The camera the pages in the world are drawn from, resources' texts on the screen, then the

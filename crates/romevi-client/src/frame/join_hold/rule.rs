@@ -7,7 +7,7 @@
 //! notes the ask). From then the screen stays until the story is isolated, the player's look is
 //! not being made, and the join spawn is placed and landed (or a resource holds the spawn:
 //! then until its page has the keyboard, or a camera of its own shows, as [`Shows`] says). Past [`JOIN_HOLD_LIMIT`] it comes down all the same, naming what was
-//! still awaited. Until the server let the player in (a resource may hold the join for as long
+//! still awaited; past [`NO_SPAWN_LIMIT`] already when a spawn that nobody ordered is all that is. Until the server let the player in (a resource may hold the join for as long
 //! as it likes: a queue) the screen stays and the limit does not run: it counts from the later
 //! of the ask and the join. Without the gate (the screen could not be held) the game takes it down itself:
 //! the rule only notes when, which ends the UI's hiding.
@@ -22,6 +22,12 @@ pub(crate) const JOIN_HOLD_LIMIT: Duration = Duration::from_secs(60);
 /// The longest it is held for what a resource that holds the spawn shows, once nothing else is awaited:
 /// a resource may hold it and show nothing that counts.
 pub(crate) const SHOWS_LIMIT: Duration = Duration::from_secs(15);
+/// The longest it is held for a spawn alone, with nothing else awaited: a server whose resources spawn
+/// nobody would keep every player under it for [`JOIN_HOLD_LIMIT`]. A resource that takes longer to
+/// know the place holds the spawn meanwhile.
+pub(crate) const NO_SPAWN_LIMIT: Duration = Duration::from_secs(20);
+/// How [`missing`] names a spawn no resource ordered yet.
+const THE_SPAWN: &str = "the spawn";
 /// How [`missing`] names the camera over the sky.
 const THE_CAMERA: &str = "the camera";
 /// How [`missing`] names that screen.
@@ -102,8 +108,8 @@ pub(crate) struct Rule {
     asked_at: Option<Instant>,
     /// When the session was first seen online.
     joined_at: Option<Instant>,
-    /// Since when only the screen of a resource that holds the spawn is awaited.
-    screen_from: Option<Instant>,
+    /// The one thing awaited, while it is one alone that has a limit of its own, and since when.
+    alone: Option<(&'static str, Instant)>,
 }
 
 /// What is still awaited, in the words of the log: [`unready`], and once that is nothing, the camera.
@@ -137,7 +143,7 @@ pub(crate) fn unready(facts: &Facts) -> Vec<&'static str> {
             missing.push(ITS_SCREEN);
         }
     } else if !facts.spawn_placed {
-        missing.push("the spawn");
+        missing.push(THE_SPAWN);
     } else if !facts.spawn_landed {
         missing.push("the ground");
     }
@@ -163,7 +169,7 @@ impl Rule {
             seen_up: false,
             asked_at: None,
             joined_at: None,
-            screen_from: None,
+            alone: None,
         }
     }
 
@@ -177,7 +183,7 @@ impl Rule {
             seen_up: true,
             asked_at: Some(now),
             joined_at: None,
-            screen_from: None,
+            alone: None,
         }
     }
 
@@ -209,6 +215,24 @@ impl Rule {
         }
     }
 
+    /// Whether the one thing still in `missing` was awaited alone for as long as it may be, at `now`.
+    fn is_over_alone(&mut self, missing: &[&'static str], now: Instant) -> bool {
+        let (what, limit) = match missing {
+            [ITS_SCREEN] => (ITS_SCREEN, SHOWS_LIMIT),
+            [THE_SPAWN] => (THE_SPAWN, NO_SPAWN_LIMIT),
+            _ => {
+                self.alone = None;
+                return false;
+            }
+        };
+        let since = match self.alone {
+            Some((before, since)) if before == what => since,
+            _ => now,
+        };
+        self.alone = Some((what, since));
+        now.saturating_duration_since(since) >= limit
+    }
+
     /// One frame. Once shown, it stays shown and every later frame waits.
     pub(crate) fn step(&mut self, facts: Facts, now: Instant) -> Step {
         if self.stage == Stage::Shown {
@@ -232,18 +256,14 @@ impl Rule {
         };
         let waited = now.saturating_duration_since(ready);
         let mut missing = missing(&facts);
-        if missing == [ITS_SCREEN] {
-            let from = *self.screen_from.get_or_insert(now);
-            if now.saturating_duration_since(from) >= SHOWS_LIMIT {
-                missing.clear();
-            }
-        } else {
-            self.screen_from = None;
+        let over = self.is_over_alone(&missing, now);
+        if over && missing == [ITS_SCREEN] {
+            missing.clear();
         }
         if missing.is_empty() {
             self.stage = Stage::Shown;
             Step::Release { waited }
-        } else if waited >= JOIN_HOLD_LIMIT {
+        } else if over || waited >= JOIN_HOLD_LIMIT {
             self.stage = Stage::Shown;
             Step::ReleaseLate { waited, missing }
         } else {
@@ -403,6 +423,42 @@ mod tests {
             }
         );
         assert!(ended_by(&held_spawn()).starts_with("the time limit"));
+    }
+
+    #[test]
+    fn a_spawn_nobody_orders_is_not_waited_for_as_long_as_one_that_lands() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let nobody = Facts {
+            spawn_placed: false,
+            spawn_landed: false,
+            ..ready()
+        };
+        // While the look is made as well, the spawn's own time does not run.
+        let busy = Facts {
+            look_busy: true,
+            ..nobody
+        };
+        assert_eq!(rule.step(busy, start), Step::Wait);
+        let alone = start + Duration::from_secs(5);
+        assert_eq!(rule.step(nobody, alone), Step::Wait);
+        let just_before = alone + NO_SPAWN_LIMIT - Duration::from_millis(1);
+        assert_eq!(rule.step(nobody, just_before), Step::Wait);
+        // Ordered in time: the ground there has the whole limit.
+        let mut ordered = rule;
+        let landing = Facts {
+            spawn_placed: true,
+            ..nobody
+        };
+        assert_eq!(ordered.step(landing, just_before), Step::Wait);
+        assert_eq!(ordered.step(landing, alone + NO_SPAWN_LIMIT), Step::Wait);
+        assert_eq!(
+            rule.step(nobody, alone + NO_SPAWN_LIMIT),
+            Step::ReleaseLate {
+                waited: Duration::from_secs(5) + NO_SPAWN_LIMIT,
+                missing: vec![THE_SPAWN],
+            }
+        );
     }
 
     #[test]

@@ -472,7 +472,7 @@ and the camera comes down where the player stands then. Both are the game's:
 - **The loading screen** comes with a fade out that asks for it (`_INITIATE_SCREEN_FADE_OUT`, its flag
   `+0x28`) and goes with the fade's end: the game does the same between its own chapters. Its pictures,
   their movement and its sounds are the player's own game's. One small line at the bottom says what goes on.
-- Should the loading screen not come within 4 seconds, a plain dark cover stands in for it, with a warning
+- Should the loading screen not come within 4 seconds, a plain cover in the colours of dusk stands in for it, with a warning
   in `framework.log`. Every step is told there (`sky: ...`).
 
 A game that starts on a server (the launcher's own start of it) shows the second half alone. The loading

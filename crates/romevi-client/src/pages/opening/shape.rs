@@ -39,7 +39,7 @@ pub(crate) fn rounded(rect: [f32; 4], radii: [f32; 2], colour: Colour) -> Shape 
 
 /// `over` on `base`, `share` of it there: an opaque colour. Blended here and not by the graphics
 /// card, it is the same colour in SDR and in HDR.
-pub(super) fn blend(base: Colour, over: Colour, share: f32) -> Colour {
+pub(in crate::pages) fn blend(base: Colour, over: Colour, share: f32) -> Colour {
     let share = over[3] * share.clamp(0.0, 1.0);
     let mixed = |channel: usize| base[channel] + (over[channel] - base[channel]) * share;
     [mixed(0), mixed(1), mixed(2), 1.0]
