@@ -42,11 +42,17 @@ pub(super) fn plan(from: &mut Bulk, left_out: &mut Vec<String>) -> anyhow::Resul
     plan.before.extend(owned);
     for sql in [
         // The rules between tables come last: every row they speak of is there.
-        "SELECT format('ALTER TABLE %I ADD CONSTRAINT %I %s', c.relname, k.conname, pg_get_constraintdef(k.oid)) FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid WHERE c.relnamespace = HERE AND c.relkind = 'r' AND k.contype IN ('p', 'u', 'c', 'x', 'f') ORDER BY k.contype = 'f', k.oid",
-        "SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid WHERE c.relnamespace = HERE AND c.relkind = 'r' AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid AND k.contype IN ('p', 'u', 'x')) ORDER BY i.indexrelid",
-        "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relnamespace = HERE AND c.relkind = 'r' AND NOT t.tgisinternal ORDER BY t.oid",
+        format!(
+            "SELECT format('ALTER TABLE %I ADD CONSTRAINT %I %s', c.relname, k.conname, pg_get_constraintdef(k.oid)) FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid WHERE c.relnamespace = {HERE} AND c.relkind = 'r' AND k.contype IN ('p', 'u', 'c', 'x', 'f') ORDER BY k.contype = 'f', k.oid"
+        ),
+        format!(
+            "SELECT pg_get_indexdef(i.indexrelid) FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid WHERE c.relnamespace = {HERE} AND c.relkind = 'r' AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid AND k.contype IN ('p', 'u', 'x')) ORDER BY i.indexrelid"
+        ),
+        format!(
+            "SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relnamespace = {HERE} AND c.relkind = 'r' AND NOT t.tgisinternal ORDER BY t.oid"
+        ),
     ] {
-        let rows = from.texts(&sql.replace("HERE", HERE))?;
+        let rows = from.texts(&sql)?;
         plan.after.extend(rows.into_iter().flatten());
     }
     plan.after.extend(views);

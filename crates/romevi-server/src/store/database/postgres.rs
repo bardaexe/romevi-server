@@ -14,7 +14,11 @@ use futures_util::TryStreamExt;
 use serde_json::{Value as Json, json};
 use std::{collections::HashMap, time::Duration};
 use tokio::{runtime::Runtime, time::timeout};
-use tokio_postgres::{Client, Config, Error, NoTls, Row, config::SslMode, error::SqlState};
+use tokio_postgres::{
+    Client, Config, Error, NoTls, Row,
+    config::SslMode,
+    error::{Severity, SqlState},
+};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
 /// How long a new connection may take.
@@ -55,7 +59,14 @@ impl From<Error> for Fault {
         for more in [server.detail(), server.hint()].into_iter().flatten() {
             text.push_str(&format!(" ({more})"));
         }
-        Self::Refused(text)
+        // The server ends the connection after these: a restart, or an administrator.
+        let last = [Severity::Fatal, Severity::Panic];
+        match server.parsed_severity() {
+            Some(severity) if last.contains(&severity) => {
+                Self::Lost(format!("the connection to the database broke: {text}"))
+            }
+            _ => Self::Refused(text),
+        }
     }
 }
 
