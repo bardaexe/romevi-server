@@ -32,8 +32,8 @@ key, the world, money, vehicles, `Storage` and `Files` stay in the `db` folder.
    ```sql
    -- MySQL and MariaDB
    CREATE DATABASE romevi CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
-   CREATE USER 'romevi'@'%' IDENTIFIED BY 'a long password';
-   GRANT ALL PRIVILEGES ON romevi.* TO 'romevi'@'%';
+   CREATE USER 'romevi'@'localhost' IDENTIFIED BY 'a long password';
+   GRANT ALL PRIVILEGES ON romevi.* TO 'romevi'@'localhost';
    ```
 
    ```sql
@@ -41,6 +41,10 @@ key, the world, money, vehicles, `Storage` and `Files` stay in the `db` folder.
    CREATE USER romevi WITH PASSWORD 'a long password';
    CREATE DATABASE romevi OWNER romevi;
    ```
+
+   `localhost` is for a database on the same PC as the server. If it runs elsewhere, write the address
+   the server connects from in both lines instead, such as `'romevi'@'192.168.1.20'`, so that nobody can
+   log in from anywhere else.
 
    `utf8mb4_bin` makes text compare as it does in the other databases: `Bob` and `bob` are two names.
 
@@ -138,6 +142,9 @@ Each is one `.zip` file. It holds:
 | The world, money and vehicles | Your resources |
 | `Storage`, `Files` and the resources' tables, in whichever database they are | Recordings of players, and logs |
 
+A backup is refused when it would leave less than 1 GiB free on its disk. Remove old ones you made
+yourself with `backup remove`, or name a folder on another disk.
+
 **Keep copies somewhere else.** A backup on the same disk does not survive that disk. Copy the folder to
 another PC now and then, somewhere private: it has your players' data and the server's key in it.
 
@@ -148,9 +155,9 @@ another PC now and then, somewhere private: it has your players' data and the se
 | `backup` | What goes on, how the last one went, when the next is due |
 | `backup now [note]` | Makes one now, with a note to find it by. The server never removes these by itself |
 | `backup list` | Every backup, the latest first |
-| `backup check <name>` | Reads one from beginning to end and says whether it is whole |
+| `backup check <name>` | Reads one from beginning to end; the log says whether it is whole |
 | `backup remove <name>` | Deletes one |
-| `backup restore <name>` | Puts one back at the next start |
+| `backup restore <name>` | Checks one, and puts it back at the next start |
 | `backup cancel` | Takes that back |
 
 While the server is stopped, `romevi-server backup now`, `list`, `check`, `remove` and `restore` do the
@@ -158,13 +165,18 @@ same from a terminal in the server's folder.
 
 ### Restore one
 
+**Restore only backups your own server made.** A backup replaces the players' profiles, bans and the
+server's key, and for MySQL, MariaDB and PostgreSQL it holds SQL that runs in your database with
+everything your user may do there. The check says that a file is whole, not who made it.
+
 1. `backup list` shows the names.
-2. `backup restore <name>` checks it and notes it.
+2. `backup restore <name>` checks it. Wait until the log says that the next start puts it back.
 3. Restart the server. Before it opens anything it makes a backup of what is there now (its name ends
    in `before-restore`), then puts the chosen one in place.
 
 To undo it, restore the `before-restore` backup the same way. If the restore fails, the server starts
-with the data it had, and the log says why.
+with the data it had, and the log says why. If the server is cut off in the middle, its next start goes
+on with it, and after three times it gives up and puts the `before-restore` backup back.
 
 - **Everything since the backup is gone**, for every player.
 - A backup goes back into the kind of database it was made from.

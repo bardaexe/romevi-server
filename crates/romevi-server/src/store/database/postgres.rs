@@ -83,13 +83,13 @@ impl From<Error> for NoLink {
 
 impl Postgres {
     pub(crate) fn connect(options: &Options) -> Result<Self, NoLink> {
-        let tls = match tls::wanted(options)? {
+        let way = tls::way(options)?;
+        let tls = match way.encrypted {
             true => Some(MakeRustlsConnect::new(tls::client(options)?)),
             false => None,
         };
         let mut config = Config::new();
         config
-            .host(&options.host)
             .port(options.port)
             .user(&options.user)
             .dbname(&options.name)
@@ -98,6 +98,10 @@ impl Postgres {
                 Some(_) => SslMode::Require,
                 None => SslMode::Disable,
             });
+        for address in way.addresses {
+            // The certificate is checked against the name, whichever address answers.
+            config.host(&options.host).hostaddr(address);
+        }
         if let Some(password) = &options.password {
             config.password(password.text());
         }
@@ -224,7 +228,7 @@ impl Work<'_> {
 
     async fn one(&mut self, wants: Wants, statement: &Statement) -> Result<Json, Fault> {
         let (mut sql, _) = text::numbered(&statement.sql);
-        let own_returning = text::has_word(&statement.sql, "RETURNING");
+        let own_returning = text::has_word(Kind::Postgres, &statement.sql, "RETURNING");
         if wants == Wants::Id && !own_returning {
             // On a line of its own: a comment may end the statement.
             sql.truncate(sql.trim_end().trim_end_matches(';').len());
@@ -254,7 +258,7 @@ impl Work<'_> {
         match wants {
             Wants::Rows => Ok(answer.done()),
             Wants::First => Ok(answer.first()),
-            Wants::Changed if text::reads(&statement.sql) => Ok(json!(0)),
+            Wants::Changed if text::reads(Kind::Postgres, &statement.sql) => Ok(json!(0)),
             Wants::Changed => Ok(json!(rows.rows_affected().unwrap_or_default())),
             Wants::Id => match last {
                 Some(row) if own_returning => value_of(&row, 0),

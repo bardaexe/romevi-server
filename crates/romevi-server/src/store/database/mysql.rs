@@ -15,7 +15,7 @@ use mysql_async::{
     Conn, DriverError, Error, IoError, OptsBuilder, Params, SslOpts, prelude::Queryable,
 };
 use serde_json::{Value as Json, json};
-use std::time::Duration;
+use std::{net::IpAddr, time::Duration};
 use tokio::{runtime::Runtime, time::timeout};
 
 /// How long a new connection may take.
@@ -54,6 +54,13 @@ impl From<Error> for NoLink {
             Error::Server(server) => Self {
                 lasting: LASTING.contains(&server.code),
                 why: server.message,
+            },
+            // Asked for after a wrong password, when the user may also log in in another way.
+            Error::Driver(DriverError::UnknownAuthPlugin { name }) => Self {
+                why: format!(
+                    "the login was refused, or the user logs in with {name}, which this server cannot: check the password, or make a user with a password for the server"
+                ),
+                lasting: true,
             },
             Error::Io(IoError::Tls(error)) => Self {
                 why: tls::hint(&error.to_string()),
@@ -99,7 +106,8 @@ pub(super) fn silent(options: &Options) -> NoLink {
 impl Mysql {
     pub(crate) fn connect(options: &Options) -> Result<Self, NoLink> {
         tls::choose_provider();
-        let ssl = tls::wanted(options)?.then(|| {
+        let way = tls::way(options)?;
+        let ssl = way.encrypted.then(|| {
             let own = options.ca_file.iter().map(|path| path.clone().into());
             SslOpts::default().with_root_certs(own.collect())
         });
@@ -121,13 +129,13 @@ impl Mysql {
         let runtime = runtime()?;
         let opened = runtime.block_on(async {
             let connecting = async {
-                let mut connection = Conn::new(theirs.clone()).await?;
+                let (mut connection, theirs) = reached(&theirs, way.addresses).await?;
                 let version: Option<String> = connection.query_first("SELECT VERSION()").await?;
-                Ok::<_, Error>((connection, version.unwrap_or_default()))
+                Ok::<_, Error>((connection, theirs, version.unwrap_or_default()))
             };
             timeout(CONNECT_WITHIN, connecting).await
         });
-        let (connection, version) = opened.map_err(|_| silent(options))??;
+        let (connection, theirs, version) = opened.map_err(|_| silent(options))??;
         let version = match version.split_once("-MariaDB") {
             Some((number, _)) => format!("MariaDB {number}"),
             None => format!("MySQL {version}"),
@@ -157,6 +165,24 @@ impl Mysql {
                 "server",
                 "a statement that took too long could not be stopped"
             );
+        }
+    }
+}
+
+/// A connection to the first of `addresses` that answers, and the options that lead to that one:
+/// a statement can be stopped only where it runs.
+async fn reached(
+    options: &OptsBuilder,
+    addresses: Vec<IpAddr>,
+) -> Result<(Conn, OptsBuilder), Error> {
+    let mut addresses = addresses.into_iter().peekable();
+    loop {
+        let one = addresses.next().map(|address| vec![address]);
+        let options = options.clone().resolved_ips(one);
+        match Conn::new(options.clone()).await {
+            Ok(connection) => return Ok((connection, options)),
+            Err(Error::Io(IoError::Io(_))) if addresses.peek().is_some() => {}
+            Err(error) => return Err(error),
         }
     }
 }
@@ -203,7 +229,28 @@ async fn one(connection: &mut Conn, wants: Wants, statement: &Statement) -> Resu
         false => Params::Positional(values.into_iter().map(mysql_values::sent).collect()),
     };
     let mut result = connection.exec_iter(&prepared, values).await?;
+    // An answer with rows says nothing of rows changed or an id: the numbers are another
+    // statement's.
+    let answers_rows = result.columns().is_some_and(|columns| !columns.is_empty());
     let answer = match wants {
+        Wants::Id | Wants::Changed if answers_rows => {
+            let (mut rows, mut last) = (0, None);
+            while let Some(row) = result.next().await? {
+                (rows, last) = (rows + 1, Some(row));
+            }
+            let returning = text::has_word(Kind::Mysql, &statement.sql, "RETURNING");
+            match (wants, last) {
+                (Wants::Id, Some(row)) if returning => {
+                    let columns = row.columns();
+                    let first = row.unwrap().into_iter().zip(columns.iter()).next();
+                    first.map_or(Ok(json!(0)), |(value, column)| {
+                        mysql_values::received(value, column)
+                    })?
+                }
+                (Wants::Changed, _) if returning => json!(rows),
+                _ => json!(0),
+            }
+        }
         Wants::Id => json!(result.last_insert_id().unwrap_or_default()),
         Wants::Changed => json!(result.affected_rows()),
         Wants::Rows | Wants::First => {

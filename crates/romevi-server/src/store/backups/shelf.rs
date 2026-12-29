@@ -6,8 +6,8 @@
 
 use super::{
     Backup, Kind, Live, Outcome, Places, Running, State,
-    archive::{Archive, Writing},
-    local, now, remote, restore, settings, size,
+    archive::{Archive, Writing, plain},
+    local, now, private, remote, restore, room, settings, size,
 };
 use crate::store::database::{Kind as DatabaseKind, Options};
 use anyhow::{Context, bail, ensure};
@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
 
@@ -23,8 +23,6 @@ const ENDING: &str = ".zip";
 /// What the name of a backup under way ends in, and of its folder for copies.
 const PART: &str = ".part";
 const SCRATCH: &str = ".copies";
-/// The most characters of a note.
-const MAX_NOTE: usize = 200;
 
 /// The backups of a server.
 pub struct Backups {
@@ -33,6 +31,7 @@ pub struct Backups {
     pub(super) database: Options,
     pub(super) live: Live,
     keep: AtomicUsize,
+    reserve: AtomicU64,
     state: Mutex<State>,
 }
 
@@ -57,6 +56,7 @@ impl Backups {
             database,
             live,
             keep: AtomicUsize::new(settings::DEFAULT_KEEP as usize),
+            reserve: AtomicU64::new(room::RESERVE),
             state: Mutex::new(State {
                 restore,
                 ..State::default()
@@ -73,7 +73,17 @@ impl Backups {
         self.keep.store(count.max(1), Ordering::Release);
     }
 
-    fn now(&self) -> MutexGuard<'_, State> {
+    /// How many bytes stay free on the disks backups are written to and restored on.
+    pub(super) fn reserve(&self) -> u64 {
+        self.reserve.load(Ordering::Acquire)
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_reserve(&self, bytes: u64) {
+        self.reserve.store(bytes, Ordering::Release);
+    }
+
+    pub(super) fn now(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -138,8 +148,14 @@ impl Backups {
     pub fn remove(&self, name: &str) -> anyhow::Result<()> {
         let path = self.path(name)?;
         let name = name.strip_suffix(ENDING).unwrap_or(name);
-        if self.now().restore.as_deref() == Some(name) {
-            bail!("the next start puts this backup back; cancel that first");
+        {
+            let state = self.now();
+            let read = state.reading.as_ref().map(|reading| reading.name.as_str());
+            if [read, state.restore.as_deref()].contains(&Some(name)) {
+                bail!(
+                    "the next start puts this backup back, or it is being read; cancel that first"
+                );
+            }
         }
         std::fs::remove_file(&path).with_context(|| path.display().to_string())
     }
@@ -221,13 +237,17 @@ impl Backups {
     }
 
     fn write(&self, kind: Kind, note: &str) -> anyhow::Result<Backup> {
-        std::fs::create_dir_all(&self.folder)
+        // Those before give the best guess at the size of the next. Writing it looks again.
+        let last = self.list()?.first().map_or(0, |backup| backup.bytes);
+        let needed = last.saturating_add(self.places.largest());
+        room::ensure(&self.folder, needed, self.reserve())?;
+        private::folder(&self.folder)
             .with_context(|| format!("making {}", self.folder.display()))?;
         let made = now();
         let name = self.free_name(kind);
         let part = self.folder.join(format!("{name}{PART}"));
         let scratch = self.folder.join(format!("{name}{SCRATCH}"));
-        std::fs::create_dir_all(&scratch)?;
+        private::folder(&scratch)?;
         let done = self.write_to(&part, &scratch, (&name, made, kind, note));
         let _ = local::remove_any(&scratch);
         let path = self.folder.join(format!("{name}{ENDING}"));
@@ -250,7 +270,7 @@ impl Backups {
         scratch: &Path,
         (name, made, kind, note): (&str, u64, Kind, &str),
     ) -> anyhow::Result<Backup> {
-        let mut out = Writing::new(part)?;
+        let mut out = Writing::new(part, self.reserve())?;
         self.step("the server's files");
         let mut counted = local::save((&self.places, &self.live), scratch, &mut out)?;
         let mut left_out = Vec::new();
@@ -263,7 +283,7 @@ impl Backups {
             name: name.to_owned(),
             made,
             kind,
-            note: note.trim().chars().take(MAX_NOTE).collect(),
+            note: plain(note),
             bytes: 0,
             server_build: env!("CARGO_PKG_VERSION").to_owned(),
             database: self.database.kind.word().to_owned(),
@@ -323,8 +343,11 @@ impl Backups {
 
     /// Takes that back; whether there was one.
     pub fn cancel_restore(&self) -> anyhow::Result<bool> {
+        let mut state = self.now();
         restore::forget(&self.places)?;
-        Ok(self.now().restore.take().is_some())
+        let reading = state.reading.as_mut();
+        let awaited = reading.is_some_and(|reading| std::mem::take(&mut reading.restore));
+        Ok(state.restore.take().is_some() || awaited)
     }
 
     /// Whether a backup's tables go into the database the settings name.

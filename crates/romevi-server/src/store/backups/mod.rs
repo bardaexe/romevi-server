@@ -18,8 +18,11 @@ use std::time::SystemTime;
 
 mod archive;
 mod local;
+mod private;
+mod reading;
 mod remote;
 mod restore;
+mod room;
 pub mod settings;
 mod shelf;
 
@@ -75,6 +78,31 @@ pub struct Backup {
     pub left_out: Vec<String>,
 }
 
+impl Backup {
+    /// `1.2 MiB, 4 tables with 210 rows (sqlite)` and the note.
+    pub fn about(&self) -> String {
+        let note = match self.note.is_empty() {
+            true => String::new(),
+            false => format!(" · {}", self.note),
+        };
+        format!(
+            "{}, {} tables with {} rows ({}){note}",
+            size(self.bytes),
+            self.tables,
+            self.rows,
+            self.database
+        )
+    }
+}
+
+/// A backup being read from beginning to end.
+#[derive(Clone, Debug, Serialize)]
+pub struct Reading {
+    pub name: String,
+    /// Whether the next start puts it back once it is found whole.
+    pub restore: bool,
+}
+
 /// The backup under way.
 #[derive(Clone, Debug, Serialize)]
 pub struct Running {
@@ -97,6 +125,7 @@ pub struct Outcome {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct State {
     pub running: Option<Running>,
+    pub reading: Option<Reading>,
     /// Since the server started.
     pub last: Option<Outcome>,
     /// When the next one by the clock is due, in Unix seconds.
@@ -127,5 +156,7 @@ pub fn size(bytes: u64) -> String {
     format!("{size:.1} GiB")
 }
 
+#[cfg(test)]
+mod real_tests;
 #[cfg(test)]
 mod tests;

@@ -6028,6 +6028,7 @@ dependencies = [
  "romevi-voice",
  "roxmltree",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",

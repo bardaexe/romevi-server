@@ -4,7 +4,7 @@
 //! Backups by the clock (`[backups]` in server.toml), and the server's data opened for them.
 
 use crate::app::Hub;
-pub(crate) use crate::store::backups::{Backup, Backups, Kind, now, size};
+pub(crate) use crate::store::backups::{Backup, Backups, Kind, now};
 use crate::store::{
     backups::{
         Live, Places,

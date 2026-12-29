@@ -208,7 +208,7 @@ impl Database {
 
     fn give(&self, job: Job, first: bool) -> Ticket {
         let ticket = Ticket::default();
-        if let Err(why) = allowed(&job) {
+        if let Err(why) = allowed(self.options.kind, &job) {
             ticket.settle(Err(Fault::Refused(why)));
             return ticket;
         }
@@ -323,14 +323,14 @@ pub(crate) fn connect(options: &Options) -> Result<Box<dyn Link>, NoLink> {
 }
 
 /// Whether `job` may be run at all; else why not.
-fn allowed(job: &Job) -> Result<(), String> {
+fn allowed(kind: Kind, job: &Job) -> Result<(), String> {
     let statements = match job {
         Job::One(_, statement) => std::slice::from_ref(statement),
         Job::Together(statements) => statements,
         Job::Columns(_) | Job::Create(_) => &[],
     };
     for statement in statements {
-        if let Some(why) = text::refused(&statement.sql) {
+        if let Some(why) = text::refused(kind, &statement.sql) {
             return Err(why);
         }
         let long = |value: &Value| matches!(value, Value::Text(text) if text.len() > MAX_LENGTH);

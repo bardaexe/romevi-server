@@ -5,13 +5,13 @@
 //! backup is and names every other entry with its size and hash. So a file that was cut off or
 //! changed is told from a whole one.
 
-use super::Backup;
+use super::{Backup, private, room};
 use anyhow::{Context, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
     io::{BufRead, BufReader, BufWriter, Read, Write},
-    path::{Component, Path},
+    path::{Component, Path, PathBuf},
 };
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
@@ -35,12 +35,27 @@ struct Manifest {
     entries: Vec<Entry>,
 }
 
+/// How much is written between two looks at the room on the disk.
+const LOOK_AT_ROOM_EVERY: u64 = 64 * 1024 * 1024;
+/// The longest text about a backup that is shown, in bytes.
+const MAX_SHOWN: usize = 200;
+
+/// A text of a backup as it is kept and shown: one line that is not too long, with nothing in it
+/// that moves a console's cursor or begins a line of a log.
+pub(super) fn plain(text: &str) -> String {
+    romevi_session::text::shown(text.trim(), MAX_SHOWN)
+}
+
 /// A backup being written. What is written to it goes to the entry last begun.
 pub(super) struct Writing {
     zip: ZipWriter<BufWriter<File>>,
     entries: Vec<Entry>,
     hasher: blake3::Hasher,
     bytes: u64,
+    /// What stays free on the disk of the folder.
+    room: (PathBuf, u64),
+    /// Written since the room was looked at.
+    unlooked: u64,
 }
 
 fn options() -> SimpleFileOptions {
@@ -50,13 +65,16 @@ fn options() -> SimpleFileOptions {
 }
 
 impl Writing {
-    pub(super) fn new(path: &Path) -> anyhow::Result<Self> {
-        let file = File::create_new(path).with_context(|| format!("making {}", path.display()))?;
+    /// A new backup at `path`, which stops before less than `reserve` is free on its disk.
+    pub(super) fn new(path: &Path, reserve: u64) -> anyhow::Result<Self> {
+        let file = private::file(path).with_context(|| format!("making {}", path.display()))?;
         Ok(Self {
             zip: ZipWriter::new(BufWriter::new(file)),
             entries: Vec::new(),
             hasher: blake3::Hasher::new(),
             bytes: 0,
+            room: (path.parent().unwrap_or(path).to_owned(), reserve),
+            unlooked: 0,
         })
     }
 
@@ -111,6 +129,11 @@ impl Write for Writing {
         let count = self.zip.write(bytes)?;
         self.hasher.update(&bytes[..count]);
         self.bytes += count as u64;
+        self.unlooked += count as u64;
+        if self.unlooked >= LOOK_AT_ROOM_EVERY {
+            self.unlooked = 0;
+            room::ensure(&self.room.0, 0, self.room.1).map_err(std::io::Error::other)?;
+        }
         Ok(count)
     }
 
@@ -142,6 +165,17 @@ impl Archive {
         );
         let mut backup = manifest.backup;
         backup.bytes = bytes;
+        // Whoever wrote the file wrote these too.
+        for text in [
+            &mut backup.note,
+            &mut backup.server_build,
+            &mut backup.database,
+        ] {
+            *text = plain(text);
+        }
+        for text in &mut backup.left_out {
+            *text = plain(text);
+        }
         Ok(Self {
             zip,
             backup,
@@ -159,6 +193,12 @@ impl Archive {
 
     pub(super) fn names(&self) -> impl Iterator<Item = &str> {
         self.entries.iter().map(|entry| entry.name.as_str())
+    }
+
+    /// How much the entries whose names begin with `prefix` hold.
+    pub(super) fn holds(&self, prefix: &str) -> u64 {
+        let ours = self.entries.iter().filter(|e| e.name.starts_with(prefix));
+        ours.fold(0, |sum, entry| sum.saturating_add(entry.bytes))
     }
 
     fn known(&self, name: &str) -> anyhow::Result<Entry> {
@@ -205,9 +245,9 @@ impl Archive {
         );
         let entry = self.known(name)?;
         if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
+            private::folder(folder)?;
         }
-        let mut file = BufWriter::new(File::create_new(path)?);
+        let mut file = BufWriter::new(private::file(path)?);
         self.copy(&entry, &mut file)?;
         file.into_inner().map_err(|e| e.into_error())?.sync_all()?;
         Ok(())

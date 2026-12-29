@@ -6,7 +6,7 @@ use super::super::paint::{DIM, GREEN, RED, done, fail, heading, paint, say};
 use crate::{
     app::{
         Hub,
-        backups::{Backup, Backups, Kind, now, size},
+        backups::{Backups, Kind, now},
     },
     config::{Command, Param, Runs, Table},
 };
@@ -85,13 +85,11 @@ pub(super) fn backup(shared: &Hub, args: &[&str]) {
         }),
         (Some(_), "") => return fail("which backup? backup list shows their names"),
         (Some("check"), name) => backups
-            .check(name)
-            .map(|backup| format!("{} is whole: {}", backup.name, about(&backup))),
-        (Some("remove"), name) => backups
-            .remove(name)
-            .map(|()| format!("{name} is removed")),
-        (Some("restore"), name) => backups.restore_at_next_start(name).map(|()| {
-            format!("{name} is put back at the next start, after a backup of what is there then; backup cancel takes this back")
+            .start_check(name)
+            .map(|()| format!("{name} is being read; the log says whether it is whole")),
+        (Some("remove"), name) => backups.remove(name).map(|()| format!("{name} is removed")),
+        (Some("restore"), name) => backups.start_restore(name).map(|()| {
+            format!("{name} is being checked; the log says when the next start will put it back")
         }),
         _ => return fail("backup now, list, check, remove, restore or cancel"),
     };
@@ -114,6 +112,13 @@ fn state(backups: &Backups) {
         let (kind, step) = (running.kind.word(), running.step);
         row("now", format!("{kind} for {seconds} s: {step}"));
     }
+    if let Some(reading) = &state.reading {
+        let why = match reading.restore {
+            true => ", to be restored at the next start",
+            false => "",
+        };
+        row("checking", format!("{}{why}", reading.name));
+    }
     if let Some(last) = &state.last {
         let how = match (&last.name, &last.error) {
             (_, Some(error)) => paint(RED, &format!("failed: {error}")),
@@ -132,28 +137,13 @@ fn state(backups: &Backups) {
     }
 }
 
-/// `1.2 MiB, 4 tables with 210 rows (sqlite)` and the note.
-fn about(backup: &Backup) -> String {
-    let note = match backup.note.is_empty() {
-        true => String::new(),
-        false => format!(" · {}", backup.note),
-    };
-    format!(
-        "{}, {} tables with {} rows ({}){note}",
-        size(backup.bytes),
-        backup.tables,
-        backup.rows,
-        backup.database
-    )
-}
-
 fn list(backups: &Backups) {
     match backups.list() {
         Ok(list) if list.is_empty() => done("there is no backup yet; backup now makes one"),
         Ok(list) => {
             for backup in list {
                 let name = paint(GREEN, &format!("{:<NAME_COLUMN$}", backup.name));
-                say(&format!("  {name} {}", paint(DIM, &about(&backup))));
+                say(&format!("  {name} {}", paint(DIM, &backup.about())));
             }
         }
         Err(why) => fail(&format!("{why:#}")),

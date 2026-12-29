@@ -149,4 +149,6 @@ fn parameter(lua: &mlua::Lua, value: Value) -> mlua::Result<SqlValue> {
 }
 
 #[cfg(test)]
+mod real_tests;
+#[cfg(test)]
 mod tests;

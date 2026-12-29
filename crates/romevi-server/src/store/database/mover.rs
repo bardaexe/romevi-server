@@ -279,4 +279,6 @@ fn read_back(from: &mut Bulk, table: &Table) -> anyhow::Result<Sum> {
 }
 
 #[cfg(test)]
+mod real_tests;
+#[cfg(test)]
 mod tests;

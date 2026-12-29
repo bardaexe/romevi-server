@@ -15,21 +15,37 @@ use std::{
     sync::Arc,
 };
 
-/// Whether the connection is to be encrypted. With `tls = "auto"` it is unless every address of
-/// the database is on this PC or in a private network, where few databases have a certificate.
-pub(super) fn wanted(options: &Options) -> Result<bool, NoLink> {
-    match options.tls {
-        Tls::On => Ok(true),
-        Tls::Off => Ok(false),
-        Tls::Auto => {
-            let place = (options.host.as_str(), options.port);
-            let mut addresses = place.to_socket_addrs().map_err(|error| NoLink {
-                why: format!("the address {} was not found: {error}", options.host),
-                lasting: false,
-            })?;
-            Ok(!addresses.all(|address| is_near(address.ip())))
-        }
+/// How a database is reached.
+pub(super) struct Way {
+    /// The addresses its name stands for, at least one. The connection goes to one of these and
+    /// the name is not looked up again: another answer might be a place `encrypted` is wrong for.
+    pub addresses: Vec<IpAddr>,
+    pub encrypted: bool,
+}
+
+/// Looks the database's address up and says whether the connection is to be encrypted. With `tls
+/// = "auto"` it is unless every address of the database is on this PC or in a private network,
+/// where few databases have a certificate.
+pub(super) fn way(options: &Options) -> Result<Way, NoLink> {
+    let lost = |why: &str| NoLink {
+        why: format!("the address {} was not found: {why}", options.host),
+        lasting: false,
+    };
+    let place = (options.host.as_str(), options.port);
+    let found = place.to_socket_addrs().map_err(|e| lost(&e.to_string()))?;
+    let addresses: Vec<IpAddr> = found.map(|address| address.ip()).collect();
+    if addresses.is_empty() {
+        return Err(lost("the name stands for none"));
     }
+    let encrypted = match options.tls {
+        Tls::On => true,
+        Tls::Off => false,
+        Tls::Auto => !addresses.iter().copied().all(is_near),
+    };
+    Ok(Way {
+        addresses,
+        encrypted,
+    })
 }
 
 /// Whether `address` is this PC or in a private network.
@@ -85,6 +101,24 @@ pub(super) fn hint(why: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_address_that_was_judged_is_the_one_connected_to() {
+        let judged = |host: &str, tls: Tls| {
+            let way = way(&Options {
+                host: host.into(),
+                tls,
+                ..Options::sqlite(std::path::Path::new("unused"))
+            });
+            way.map(|way| (way.addresses, way.encrypted)).unwrap()
+        };
+        let (near, far) = ("10.0.0.5", "8.8.8.8");
+        let address = |text: &str| vec![text.parse::<IpAddr>().unwrap()];
+        assert_eq!(judged(near, Tls::Auto), (address(near), false));
+        assert_eq!(judged(far, Tls::Auto), (address(far), true));
+        assert_eq!(judged(near, Tls::On), (address(near), true));
+        assert_eq!(judged(far, Tls::Off), (address(far), false));
+    }
 
     #[test]
     fn only_this_pc_and_private_networks_go_without_tls() {

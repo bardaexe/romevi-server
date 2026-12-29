@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use std::{path::PathBuf, sync::Arc};
 
 /// A server's folder of a test's own, removed when dropped.
-struct Folder(PathBuf);
+pub(super) struct Folder(PathBuf);
 
 impl Drop for Folder {
     fn drop(&mut self) {
@@ -17,7 +17,7 @@ impl Drop for Folder {
 }
 
 impl Folder {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut random = [0u8; 8];
         getrandom::fill(&mut random).unwrap();
         let name = format!("romevi-backups-{}", u64::from_le_bytes(random));
@@ -26,7 +26,7 @@ impl Folder {
         folder
     }
 
-    fn places(&self) -> Places {
+    pub(super) fn places(&self) -> Places {
         let db = self.0.join("db");
         Places {
             profiles: db.join("profiles.redb"),
@@ -37,8 +37,12 @@ impl Folder {
     }
 
     fn backups(&self) -> Arc<Backups> {
+        self.backups_of(Options::sqlite(&self.places().scripts))
+    }
+
+    /// The same with the resources' tables in `database`.
+    pub(super) fn backups_of(&self, database: Options) -> Arc<Backups> {
         let places = self.places();
-        let database = Options::sqlite(&places.scripts);
         let live = Live::stopped(&places);
         Backups::new(self.0.join("backups"), places, database, live)
     }
@@ -65,12 +69,12 @@ impl Folder {
             .unwrap()
     }
 
-    fn sign_in(&self, account: &str) {
+    pub(super) fn sign_in(&self, account: &str) {
         let store = Store::open(&self.places().profiles, Default::default()).unwrap();
         store.sign_in(account, account, 1).unwrap();
     }
 
-    fn profiles(&self) -> usize {
+    pub(super) fn profiles(&self) -> usize {
         let store = Store::open(&self.places().profiles, Default::default()).unwrap();
         store.profiles().unwrap().len()
     }
@@ -172,6 +176,113 @@ fn only_the_newest_scheduled_ones_stay_and_all_that_were_asked_for() {
     let list = backups.list().unwrap();
     let count = |kind| list.iter().filter(|backup| backup.kind == kind).count();
     assert_eq!((count(Kind::Manual), count(Kind::Scheduled)), (3, 2));
+}
+
+fn until(what: &str, holds: impl Fn() -> bool) {
+    const GIVE_UP: std::time::Duration = std::time::Duration::from_secs(60);
+    let began = std::time::Instant::now();
+    while !holds() {
+        assert!(began.elapsed() < GIVE_UP, "never came: {what}");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_backup_is_checked_and_noted_while_nobody_waits() {
+    let folder = Folder::new();
+    folder.add_car();
+    let backups = folder.backups();
+    let made = backups.make_now(Kind::Manual, "").unwrap();
+    assert!(backups.start_check("nobody").is_err());
+    backups.start_check(&made.name).unwrap();
+    until("the check", || backups.state().reading.is_none());
+    assert!(backups.state().restore.is_none());
+    backups.start_restore(&made.name).unwrap();
+    until("the note", || backups.state().restore.is_some());
+    until("the end", || backups.state().reading.is_none());
+    assert_eq!(folder.backups().state().restore, Some(made.name));
+    assert!(backups.cancel_restore().unwrap());
+
+    // Taken back while it is read: it is not noted at the end.
+    backups.now().reading = Some(Reading {
+        name: "a".into(),
+        restore: true,
+    });
+    assert!(
+        backups
+            .start_check(&backups.list().unwrap()[0].name)
+            .is_err()
+    );
+    assert!(backups.cancel_restore().unwrap());
+    assert!(!backups.state().reading.unwrap().restore);
+}
+
+#[test]
+fn a_note_is_one_short_line() {
+    let folder = Folder::new();
+    let backups = folder.backups();
+    let note = format!("a\x1b[2J\nb{}", "é".repeat(500));
+    let made = backups.make_now(Kind::Manual, &note).unwrap();
+    assert!(made.note.starts_with("a [2J bé"), "{}", made.note);
+    assert!(made.note.len() <= 200);
+}
+
+#[test]
+fn no_backup_is_made_or_restored_where_there_is_no_room() {
+    let folder = Folder::new();
+    folder.add_car();
+    let backups = folder.backups();
+    let made = backups.make_now(Kind::Manual, "").unwrap();
+    backups.set_reserve(u64::MAX);
+    folder.add_car();
+    for kind in [Kind::Manual, Kind::Scheduled] {
+        let error = backups.make_now(kind, "").unwrap_err().to_string();
+        assert!(error.contains("too little room"), "{error}");
+    }
+    assert!(restore_now(&backups, &made.name).is_err());
+    assert_eq!((backups.list().unwrap().len(), folder.cars()), (1, 2));
+}
+
+/// What a start finds when the server died in the middle of restoring `name`.
+fn died(folder: &Folder, name: &str, before: Option<&str>, tries: u32) {
+    let note = serde_json::json!({ "name": name, "before": before, "tries": tries });
+    let path = folder.places().profiles.with_file_name("restore.json");
+    std::fs::write(path, note.to_string()).unwrap();
+}
+
+#[test]
+fn a_restore_the_server_dies_in_is_begun_again_and_given_up_after_a_few() {
+    let folder = Folder::new();
+    let count = || folder.backups().list().unwrap().len();
+    folder.add_car();
+    let wanted = folder.backups().make_now(Kind::Manual, "").unwrap().name;
+    folder.add_car();
+    folder.add_car();
+    let before = folder.backups().make_now(Kind::BeforeRestore, "").unwrap();
+    // What it left is in parts.
+    folder.scripts().execute("DELETE FROM cars", []).unwrap();
+    died(&folder, &wanted, Some(&before.name), 1);
+    restore_noted(&folder.backups());
+    assert_eq!((folder.cars(), count()), (1, 2), "no copy of the parts");
+    assert!(folder.backups().state().restore.is_none());
+
+    folder.scripts().execute("DELETE FROM cars", []).unwrap();
+    died(&folder, &wanted, Some(&before.name), 3);
+    restore_noted(&folder.backups());
+    assert_eq!(folder.cars(), 3, "as it was before the restore");
+    assert!(folder.backups().state().restore.is_none());
+
+    // It never got as far as the copy, so nothing was changed.
+    folder.add_car();
+    died(&folder, &wanted, None, 3);
+    restore_noted(&folder.backups());
+    assert_eq!((folder.cars(), count()), (4, 2));
+    assert!(folder.backups().state().restore.is_none());
+
+    // One that fails after it was cut off goes back too.
+    died(&folder, "gone", Some(&before.name), 1);
+    restore_noted(&folder.backups());
+    assert_eq!(folder.cars(), 3);
 }
 
 #[test]

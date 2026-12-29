@@ -7,13 +7,19 @@
 //! The order: the backup is checked; what is there now is backed up (`before-restore`); the
 //! files are unpacked beside the server's; the tables of a MySQL, MariaDB or PostgreSQL database
 //! are replaced; the files change places. When a step fails, everything is as it was before.
+//!
+//! A server that dies in the middle of it is started again by whatever keeps it running, and
+//! begins again. That is counted: after [`MAX_TRIES`] it gives up, and puts back the copy of what
+//! was there before.
 
 use super::{Backup, Backups, Kind, Places, archive::Archive, local, remote};
-use anyhow::{Context, bail};
+use anyhow::{Context, anyhow, bail};
 use serde::{Deserialize, Serialize};
 use std::{io::ErrorKind, path::PathBuf};
 
 const NOTE: &str = "restore.json";
+/// How often a restore is begun before it is given up.
+const MAX_TRIES: u32 = 3;
 
 /// What `db/restore.json` says.
 #[derive(Debug, Serialize, Deserialize)]
@@ -22,6 +28,12 @@ struct Note {
     /// The copy made of what was there, once it is.
     #[serde(default)]
     before: Option<String>,
+    /// How often it was begun.
+    #[serde(default)]
+    tries: u32,
+    /// Whether this is that copy being put back, after a restore that did not succeed.
+    #[serde(default)]
+    back: bool,
 }
 
 fn path(places: &Places) -> PathBuf {
@@ -47,8 +59,15 @@ pub(super) fn noted(places: &Places) -> Option<String> {
 }
 
 pub(super) fn note(places: &Places, name: &str) -> anyhow::Result<()> {
-    let name = name.to_owned();
-    write(places, &Note { name, before: None })
+    let note = Note {
+        name: name.to_owned(),
+        // One that was cut off left what is there now in parts: the copy it made stays the one
+        // to go back to.
+        before: read(places).and_then(|note| note.before),
+        tries: 0,
+        back: false,
+    };
+    write(places, &note)
 }
 
 pub(super) fn forget(places: &Places) -> anyhow::Result<()> {
@@ -64,7 +83,7 @@ pub(super) fn forget(places: &Places) -> anyhow::Result<()> {
 pub fn restore_now(backups: &Backups, name: &str) -> anyhow::Result<Backup> {
     // Checked before anything is noted: a wrong name changes nothing.
     backups.restore_at_next_start(name)?;
-    let done = carry_out(backups);
+    let done = attempt(backups);
     backups.cancel_restore()?;
     done
 }
@@ -75,7 +94,7 @@ pub fn restore_noted(backups: &Backups) {
     if backups.state().restore.is_none() {
         return;
     }
-    match carry_out(backups) {
+    match attempt(backups) {
         Ok(backup) => info!(
             "server",
             "the backup {} is back in place: {} tables with {} rows",
@@ -85,7 +104,7 @@ pub fn restore_noted(backups: &Backups) {
         ),
         Err(error) => error!(
             "server",
-            "THE BACKUP WAS NOT RESTORED, and the server starts with the data it had: {error:#}"
+            "THE BACKUP WAS NOT RESTORED. The server starts with the data it had, unless this says otherwise: {error:#}"
         ),
     }
     if let Err(error) = backups.cancel_restore() {
@@ -96,9 +115,53 @@ pub fn restore_noted(backups: &Backups) {
     }
 }
 
-fn carry_out(backups: &Backups) -> anyhow::Result<Backup> {
+/// Restores the backup that is noted, or gives up.
+fn attempt(backups: &Backups) -> anyhow::Result<Backup> {
+    let mut note = read(&backups.places).context("which backup to restore")?;
+    note.tries += 1;
+    write(&backups.places, &note)?;
+    let done = match note.tries > MAX_TRIES {
+        true => Err(anyhow!(
+            "the server stopped in the middle of it {MAX_TRIES} times, so it is given up"
+        )),
+        false => carry_out(backups, &mut note),
+    };
+    let Err(error) = done else { return done };
+    // A first try undid what it did itself. After one that was cut off there may be parts.
+    match note.before {
+        Some(before) if note.back => Err(error.context(format!(
+            "the data may be in parts: all of it is in the backup {before}"
+        ))),
+        Some(before) if note.tries > 1 => Err(go_back(backups, before, error)),
+        _ => Err(error),
+    }
+}
+
+/// Puts back the copy `before` of what was there; `error` is why.
+fn go_back(backups: &Backups, before: String, error: anyhow::Error) -> anyhow::Error {
+    warn!(
+        "server",
+        "the restore did not succeed ({error:#}); going back to {before}, the backup of what was there"
+    );
+    let mut note = Note {
+        name: before.clone(),
+        before: Some(before.clone()),
+        tries: 1,
+        back: true,
+    };
+    let done = write(&backups.places, &note).and_then(|()| carry_out(backups, &mut note));
+    match done {
+        Ok(_) => error.context(format!(
+            "everything is as it was, from the backup {before}"
+        )),
+        Err(second) => error.context(format!(
+            "the data may be in parts, and going back failed too ({second:#}): all of it is in the backup {before}"
+        )),
+    }
+}
+
+fn carry_out(backups: &Backups, note: &mut Note) -> anyhow::Result<Backup> {
     let places = &backups.places;
-    let mut note = read(places).context("which backup to restore")?;
     info!("server", "restoring the backup {}", note.name);
     // An error when a server runs on these files.
     drop((backups.live.profiles)()?);
@@ -112,12 +175,12 @@ fn carry_out(backups: &Backups) -> anyhow::Result<Backup> {
             let made = backups.make_now(Kind::BeforeRestore, &why);
             let made = made.context("the copy of what is there now")?;
             note.before = Some(made.name.clone());
-            write(places, &note)?;
+            write(places, note)?;
             made.name
         }
     };
     let mut archive = backups.opened(&backup.name)?;
-    let files = local::unpack(&mut archive, places)?;
+    let files = local::unpack(&mut archive, places, backups.reserve())?;
     let tables = remote::is_in(&archive);
     if tables && let Err(error) = remote::restore(&backups.database, &mut archive) {
         // PostgreSQL undid it by itself.

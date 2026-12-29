@@ -5,7 +5,10 @@
 //! the resources' files. Each database is copied as it is at one moment while the server goes on
 //! using it, and the copy is opened and looked through before it counts.
 
-use super::archive::{Archive, Writing};
+use super::{
+    archive::{Archive, Writing},
+    private, room,
+};
 use anyhow::{Context, ensure};
 use rusqlite::{Connection, OpenFlags};
 use std::{
@@ -14,7 +17,9 @@ use std::{
     time::Duration,
 };
 
-/// The entries of the databases, in `db/` of the backup.
+/// What the names of the entries here begin with.
+const LOCAL: &str = "db/";
+/// The entries of the databases.
 const PROFILES: &str = "db/profiles.redb";
 const WORLD: &str = "db/world.sqlite";
 const SCRIPTS: &str = "db/framework.sqlite";
@@ -46,6 +51,13 @@ impl Live {
 }
 
 impl Places {
+    /// The size of the largest database: each is copied beside the backup on its way into it.
+    pub(super) fn largest(&self) -> u64 {
+        let files = [&self.profiles, &self.world, &self.scripts];
+        let sizes = files.map(|file| std::fs::metadata(file).map_or(0, |meta| meta.len()));
+        sizes.into_iter().max().unwrap_or_default()
+    }
+
     /// The folder of the databases.
     pub(super) fn folder(&self) -> &Path {
         self.profiles.parent().unwrap_or(Path::new("."))
@@ -169,10 +181,15 @@ pub(super) struct Unpacked {
 
 /// Unpacks the server's files of `from` beside its own (on the same disk, so that they only have
 /// to be renamed), each compared with its hash on the way.
-pub(super) fn unpack(from: &mut Archive, places: &Places) -> anyhow::Result<Unpacked> {
+pub(super) fn unpack(
+    from: &mut Archive,
+    places: &Places,
+    reserve: u64,
+) -> anyhow::Result<Unpacked> {
     let folder = places.folder().join("restore.tmp");
     remove_any(&folder)?;
-    std::fs::create_dir_all(&folder)?;
+    room::ensure(places.folder(), from.holds(LOCAL), reserve)?;
+    private::folder(&folder)?;
     let names: Vec<String> = from.names().map(str::to_owned).collect();
     let mut parts = Vec::new();
     for (entry, target) in [
@@ -187,7 +204,7 @@ pub(super) fn unpack(from: &mut Archive, places: &Places) -> anyhow::Result<Unpa
         }
     }
     let files = folder.join(FILES);
-    std::fs::create_dir_all(&files)?;
+    private::folder(&files)?;
     for name in names.iter().filter(|name| name.starts_with(FILES)) {
         from.unpack(name, &folder.join(name))?;
     }

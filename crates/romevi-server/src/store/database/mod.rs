@@ -75,4 +75,6 @@ pub(crate) struct NoLink {
 }
 
 #[cfg(test)]
+pub(crate) mod real_tests;
+#[cfg(test)]
 mod tests;

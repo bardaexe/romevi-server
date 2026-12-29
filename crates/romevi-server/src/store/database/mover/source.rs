@@ -122,7 +122,7 @@ pub(super) fn sources(
         if name == STORAGE {
             continue;
         }
-        if what != "table" || has_word(&sql, "VIRTUAL") {
+        if what != "table" || has_word(Kind::Sqlite, &sql, "VIRTUAL") {
             let what = if what == "table" {
                 "virtual table"
             } else {
@@ -131,7 +131,7 @@ pub(super) fn sources(
             left_out.push(format!("the {what} {name}"));
             continue;
         }
-        if has_word(&sql, "CHECK") {
+        if has_word(Kind::Sqlite, &sql, "CHECK") {
             left_out.push(format!("the CHECK rules of the table {name}"));
         }
         let source = source(db, (&name, kind), left_out)
