@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::places::Found;
 use super::settings::Wanted;
+use super::source::renamed;
 
 pub(crate) const FILE: &str = "mods.lock.json";
 const FORMAT: u32 = 1;
@@ -110,10 +111,22 @@ impl Lock {
             }
             other => other.with_context(|| format!("reading {FILE}"))?,
         };
-        let lock: Self = serde_json::from_slice(&text)
+        let mut lock: Self = serde_json::from_slice(&text)
             .with_context(|| format!("{FILE} is broken: put a good copy back, or delete it (mods without a version in mods.toml then take their newest one)"))?;
         if lock.format != FORMAT {
             bail!("{FILE} is of another version of the server");
+        }
+        for kept in lock.mods.values_mut() {
+            let all = [
+                Some(&mut kept.now),
+                kept.before.as_mut(),
+                kept.newest.as_mut(),
+            ];
+            for pinned in all.into_iter().flatten() {
+                if let Some(source) = renamed(&pinned.source) {
+                    pinned.source = source;
+                }
+            }
         }
         Ok(lock)
     }

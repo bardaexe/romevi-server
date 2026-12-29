@@ -8,10 +8,10 @@
 use anyhow::{Context, bail};
 use romevi_mods::is_sha256;
 use romevi_mods::listing::ViceMods;
-use romevi_mods::manifest::Manifest;
 use serde_json::Value;
 
 use super::source::Source;
+use super::viper_mods::vipermods;
 use super::web::Web;
 
 /// The largest answer read of a site.
@@ -55,18 +55,18 @@ pub(crate) fn find(
         Source::GitHub(path) => github(web, path, version, file),
         Source::Codeberg(path) => codeberg(web, path, version, file),
         Source::GitLab(path) => gitlab(web, path, version, file),
-        Source::Keystone(path) => keystone(web, path, version),
         Source::ViceMods(path) => vicemods(web, path, version),
         Source::PortWatch(id) => find(web, &portwatch(web, id)?, version, file),
+        Source::ViperMods(id) => vipermods(web, id, version, file),
         Source::Own => bail!("the server's own file has no other versions"),
     }
 }
 
-fn json(web: &dyn Web, address: &str) -> anyhow::Result<Value> {
+pub(super) fn json(web: &dyn Web, address: &str) -> anyhow::Result<Value> {
     serde_json::from_slice(&web.read(address, MAX_REPLY)?).context("the answer is not JSON")
 }
 
-fn text(value: &Value) -> String {
+pub(super) fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
@@ -129,7 +129,7 @@ impl std::error::Error for NoFile {}
 
 /// The place among `names` of the file meant: the one `file` names, else the only one that can be
 /// a mod.
-fn pick(names: &[String], file: Option<&str>, tag: &str) -> Result<usize, NoFile> {
+pub(super) fn pick(names: &[String], file: Option<&str>, tag: &str) -> Result<usize, NoFile> {
     let version = plain(tag);
     let without = |why: String| NoFile {
         version: version.clone(),
@@ -260,42 +260,6 @@ fn gitlab(
     })
 }
 
-/// Keystone's `mod.json` at the top of a repository: it names the file and its hash.
-fn keystone(web: &dyn Web, path: &str, version: Option<&str>) -> anyhow::Result<Found> {
-    let at = |reference: &str| -> anyhow::Result<Manifest> {
-        let address = format!(
-            "https://raw.githubusercontent.com/{path}/{}/mod.json",
-            encoded(reference)
-        );
-        Manifest::read(&web.read(&address, MAX_REPLY)?).context("its mod.json cannot be read")
-    };
-    let manifest = match version {
-        None => at("HEAD")?,
-        Some(version) => at(&format!("v{version}"))
-            .or_else(|_| at(version))
-            .with_context(|| format!("version {version}"))?,
-    };
-    if version.is_some_and(|version| version != manifest.version) {
-        bail!("its mod.json says version {}", manifest.version);
-    }
-    let (url, sha256) = manifest
-        .release
-        .context("its mod.json names no file with a SHA-256 (release)")?;
-    let file = url.rsplit('/').next().unwrap_or_default();
-    Ok(Found {
-        file: file.split(['?', '#']).next().unwrap_or_default().to_owned(),
-        version: manifest.version,
-        url,
-        sha256: Some(sha256),
-        name: manifest.name,
-        // The account the repository is under, not what the manifest claims.
-        creator: parts(path).0,
-        license: manifest.license,
-        page: format!("https://github.com/{path}"),
-        ..Found::default()
-    })
-}
-
 /// Vice Mods' public API: name, creator, version and hashes, no file.
 fn vicemods(web: &dyn Web, path: &str, version: Option<&str>) -> anyhow::Result<Found> {
     let api = "https://api.vicemods6.com/v1";
@@ -365,17 +329,19 @@ fn portwatch(web: &dyn Web, id: &str) -> anyhow::Result<Source> {
         .unwrap_or_default();
     let one = mods.iter().find(|one| one["id"] == id);
     let repository = text(&one.with_context(|| format!("PortWatch lists no {id}"))?["repo"]);
-    let source = Source::of_page(&repository)
-        .or_else(|| Source::parse(&format!("github:{repository}")).ok());
-    let git = |source: &Source| {
+    self::repository(&repository)
+        .or_else(|| Source::parse(&format!("github:{repository}")).ok())
+        .context("PortWatch names no repository for it")
+}
+
+/// The project whose page is at `address`, when it is on a Git site.
+pub(super) fn repository(address: &str) -> Option<Source> {
+    Source::of_page(address).filter(|source| {
         matches!(
             source,
             Source::GitHub(_) | Source::GitLab(_) | Source::Codeberg(_)
         )
-    };
-    source
-        .filter(git)
-        .context("PortWatch names no repository for it")
+    })
 }
 
 #[cfg(test)]

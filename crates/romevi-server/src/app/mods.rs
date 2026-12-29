@@ -127,7 +127,18 @@ fn words(looked: &Looked) -> Vec<String> {
         ));
     }
     for one in &looked.newer {
-        let out = format!("  {} {} is in use, {} is out", one.id, one.now, one.newest);
+        let gone = if one.gone {
+            format!(
+                ", and players who do not have {} yet can no longer fetch it from ViperMods",
+                one.now
+            )
+        } else {
+            String::new()
+        };
+        let out = format!(
+            "  {} {} is in use, {} is out{gone}",
+            one.id, one.now, one.newest
+        );
         lines.push(match &one.refused {
             Some(why) => format!("{out}, but this server cannot take it now: {why}"),
             None => {
@@ -157,8 +168,12 @@ impl Server {
     /// or the server does not start. `portal` is where the list of blocked mods lies. The look for
     /// newer versions goes on beside the start.
     pub fn set_mods(&self, folder: &Path, portal: &str) -> anyhow::Result<NewerMods> {
-        if settings::read(folder)?.is_empty() {
+        let wanted = settings::read(folder)?;
+        if wanted.is_empty() {
             return Ok(NewerMods::default());
+        }
+        for warning in settings::warnings(&wanted) {
+            warn!("mods", "{warning}");
         }
         let mut office = Office::new(folder, portal, Box::new(Internet::new(portal)));
         office.read_list();
@@ -249,6 +264,7 @@ mod tests {
             newest: "1.5.0".into(),
             written,
             refused: refused.map(str::to_owned),
+            gone: id == "signs",
         };
         let mut looked = Looked {
             newer: vec![
@@ -264,7 +280,7 @@ mod tests {
             [
                 "newer versions of mods are out. None is taken by itself: write it in mods.toml, it counts from the next start",
                 "  benches 1.4.0 is in use, 1.5.0 is out: write below [mod.benches] version = \"1.5.0\"",
-                "  signs 1.4.0 is in use, 1.5.0 is out: change the line below [mod.signs] to version = \"1.5.0\"",
+                "  signs 1.4.0 is in use, 1.5.0 is out, and players who do not have 1.4.0 yet can no longer fetch it from ViperMods: change the line below [mod.signs] to version = \"1.5.0\"",
                 "  menu 1.4.0 is in use, 1.5.0 is out, but this server cannot take it now: blocked",
                 "no answer about newer versions of: lamps",
             ]

@@ -39,7 +39,7 @@ pub const KEYS: [ModKey; 9] = [
         name: "source",
         takes: Takes::Text,
         example: "source = \"github:someone/benches\"",
-        help: "Where the mod is published: github:owner/name, gitlab:, codeberg:, keystone:, portwatch:id, vicemods:owner/name, or the address of its page there. Left out for a file of your own (path).",
+        help: "Where the mod is published: github:owner/name, gitlab:, codeberg:, portwatch:id, vipermods:id, vicemods:owner/name, or the address of its page there. Left out for a file of your own (path).",
     },
     ModKey {
         name: "version",
@@ -75,7 +75,7 @@ pub const KEYS: [ModKey; 9] = [
         name: "second",
         takes: Takes::Text,
         example: "second = \"server\"",
-        help: "Where players get it when the first way fails: an https address on GitHub, GitLab or Codeberg, or \"server\".",
+        help: "Where players get it when the first way fails: an https address on GitHub, GitLab, Codeberg or ViperMods, or \"server\".",
     },
     ModKey {
         name: "entry",

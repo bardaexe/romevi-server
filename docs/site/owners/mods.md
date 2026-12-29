@@ -31,7 +31,8 @@ into the file and starts with it.
 | `source` | Where the mod is |
 | --- | --- |
 | `"github:owner/name"`, `"gitlab:owner/name"`, `"codeberg:owner/name"` | The project's releases |
-| `"keystone:owner/name"`, `"portwatch:id"` | The project those lists lead to. ROME VI loads the mod itself: Keystone's own loader is never used |
+| `"portwatch:id"` | The project PortWatch's list leads to |
+| `"vipermods:id"` | ViperMods: see [below](#vipermods) |
 | `"vicemods:owner/name"` | Vice Mods: see [below](#vice-mods) |
 | `"https://github.com/owner/name"` | The address of a mod's page on one of these sites does the same |
 
@@ -72,7 +73,7 @@ the page or the file's name says does not count.
 | Textures (`.ztd`), models of props (`.zdr`) and their archetypes (`.ztyp`) | Yes |
 | Cars, weapons, maps, animations, data files, single `.dds` pictures, sounds | Not yet. The server names the part it cannot use and does not start with the mod half working |
 | Programs: `.dll` and `.asi` for 64-bit Windows, loaded before the game begins | Yes, for players on Windows. They must work without another loader |
-| Scripts, `.exe` files, and mods that need Keystone or another loader to run | No |
+| Scripts, `.exe` files, and mods that need Keystone, VIper, VISE or another loader to run | No |
 
 At most 64 mods, 8 of them programs. A package has at most 256 MB, 4,096 files and 2 GB unpacked.
 
@@ -148,7 +149,7 @@ of your mods, or with another version than you wrote. That is so when:
 | `path` | A file in the server's folder: your own mod, or, beside `source`, your copy of that mod's file |
 | `permission` | `true`: you made it, or its creator allowed you to hand it on |
 | `deliver` | `"server"`: your server hands it to players. `"source"`: players fetch it where it is published. Without it: your server, where that is allowed |
-| `second` | Another `https` address on GitHub, GitLab or Codeberg, or `"server"`, for when the first way fails |
+| `second` | Another `https` address on GitHub, GitLab, Codeberg or ViperMods, or `"server"`, for when the first way fails |
 | `entry` | The `.dll` or `.asi` files of a program that are loaded, such as `["menu.asi"]`. Without it: every `.asi`, else its only `.dll` |
 | `without` | Mods it asks for that you do without, such as `["core"]` |
 
@@ -175,6 +176,20 @@ You choose the mods of your server, and you answer for them and for what they do
   is not their maker.
 - The player decides before each program runs for the first time, and again when it changes. They can take their yes back
   in the launcher; that does not undo what a program already did.
+
+## ViperMods
+
+The `id` is the last part of the mod's address on viper-mods.com: `https://viper-mods.com/mods/some-radio` is
+`"vipermods:some-radio"`. Neither you nor your players need an account there.
+
+- **Mods for VIper's own loader cannot be used.** Their page says *VIper Native* at *Framework*. The server says so and
+  does not start with one. Of the others, those work that need no other loader.
+- **A mod it only links to** comes from the releases of its project on GitHub, GitLab or Codeberg, and players see that
+  site as its source.
+- **Of most mods it has only the newest file.** When a newer version comes out, players who do not have yours yet can no
+  longer fetch it there. The server says so at its start. It concerns only mods your server does not hand out itself.
+  Take the newer version, or let your server hand out its file: `path = "my-mods/radio.zip"` and `permission = true`,
+  when its creator allowed that.
 
 ## Vice Mods
 
@@ -205,6 +220,7 @@ in their account there.
 
 | You see | Why |
 | --- | --- |
+| The server says that Keystone is no source any more | Keystone loads mods and does not publish them. The mod now comes from its GitHub project, in the version your server has. Write `github:owner/name` instead of `keystone:owner/name` |
 | The server does not start and names a line of `mods.toml` | See [When a mod cannot be used](#when-a-mod-cannot-be-used). `romevi-server check` says again what is wrong with the file, without starting and without the internet |
 | A player reads "The game has to be started again for this server's mods" | Another set of programs is in their game. Joining from the launcher starts it anew |
 | A player reads that their game did not get the mods ready in time | For five minutes it got no further with the mods' files, and it left so that everyone has the same. They join again |

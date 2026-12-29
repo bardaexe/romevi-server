@@ -10,12 +10,12 @@ pub(crate) enum Source {
     GitHub(String),
     GitLab(String),
     Codeberg(String),
-    /// A repository on GitHub whose `mod.json` (Keystone's form) names the file and its hash.
-    Keystone(String),
     /// An entry of PortWatch's list, which names a repository.
     PortWatch(String),
     /// `owner/slug` at Vice Mods.
     ViceMods(String),
+    /// An entry of ViperMods' list: a file there, or a project elsewhere.
+    ViperMods(String),
     /// A file in the server's own folder.
     Own,
 }
@@ -45,6 +45,30 @@ fn listed(id: &str) -> Option<Source> {
     fine.then(|| Source::PortWatch(id.to_owned()))
 }
 
+/// The entry `id` of ViperMods' list.
+fn at_vipermods(id: &str) -> Option<Source> {
+    let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_".contains(&byte);
+    let fine = !id.is_empty() && id.len() <= MAX_PART && id.bytes().all(plain);
+    fine.then(|| Source::ViperMods(id.to_ascii_lowercase()))
+}
+
+/// What sources named Keystone began with: it loads mods and publishes none.
+const KEYSTONE: &str = "keystone:";
+
+/// What to say of `text`, a source of Keystone's, which counts as the GitHub project it named.
+pub(crate) fn retired(text: &str) -> Option<String> {
+    let path = text.trim().strip_prefix(KEYSTONE)?;
+    Some(format!(
+        "Keystone loads mods and is no place they come from, so it is no source any more. This server takes the mod from the releases of its GitHub project: write source = \"github:{path}\""
+    ))
+}
+
+/// `source` as the lock file names it now: Keystone's entries were GitHub projects.
+pub(super) fn renamed(source: &str) -> Option<String> {
+    let path = source.strip_prefix(KEYSTONE)?;
+    Some(format!("github:{path}"))
+}
+
 impl Source {
     /// The source `text` names: `place:owner/name`, or the address of a page.
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
@@ -61,12 +85,15 @@ impl Source {
             Some(("github", path)) => of(path, 2).map(Self::GitHub),
             Some(("gitlab", path)) => of(path, MAX_PARTS).map(Self::GitLab),
             Some(("codeberg", path)) => of(path, 2).map(Self::Codeberg),
-            Some(("keystone", path)) => of(path, 2).map(Self::Keystone),
+            // Servers of 1.0.1 may still name it; `retired` says what to write.
+            Some(("keystone", path)) => of(path, 2).map(Self::GitHub),
             Some(("vicemods", path)) => of(path, 2).map(Self::ViceMods),
             Some(("portwatch", id)) => listed(id)
                 .ok_or_else(|| format!("{id:?} is not the id of a mod in PortWatch's list")),
+            Some(("vipermods", id)) => at_vipermods(id)
+                .ok_or_else(|| format!("{id:?} is not the id of a mod at ViperMods: it is the last part of its page's address")),
             _ => Err(
-                "a source is github:owner/name, gitlab:owner/name, codeberg:owner/name, keystone:owner/name, portwatch:id, vicemods:owner/name, or the address of its page there; a file of your own has path and no source"
+                "a source is github:owner/name, gitlab:owner/name, codeberg:owner/name, portwatch:id, vipermods:id, vicemods:owner/name, or the address of its page there; a file of your own has path and no source"
                     .to_owned(),
             ),
         }
@@ -93,6 +120,7 @@ impl Source {
                 repository(path, 2).map(Self::ViceMods)
             }
             "portwatch-vi.xyz" => listed(path.strip_prefix("mods/")?.trim_end_matches('/')),
+            "viper-mods.com" => at_vipermods(path.strip_prefix("mods/")?.trim_end_matches('/')),
             "codeberg.org" => two().map(Self::Codeberg),
             "gitlab.com" => {
                 let project = path.split("/-/").next().unwrap_or(path);
@@ -102,11 +130,13 @@ impl Source {
         }
     }
 
-    /// Where it really comes from: PortWatch's list leads to a repository, whose `page` is known
-    /// once it was looked up.
+    /// Where it really comes from: PortWatch's list, and part of ViperMods', leads to a
+    /// repository, whose `page` is known once it was looked up.
     pub(crate) fn origin(&self, page: &str) -> Self {
         match self {
-            Self::PortWatch(_) => Self::of_page(page).unwrap_or_else(|| self.clone()),
+            Self::PortWatch(_) | Self::ViperMods(_) => {
+                Self::of_page(page).unwrap_or_else(|| self.clone())
+            }
             other => other.clone(),
         }
     }
@@ -114,10 +144,11 @@ impl Source {
     /// The place as launchers and the block list name it.
     pub(crate) fn site(&self) -> &'static str {
         match self {
-            Self::GitHub(_) | Self::Keystone(_) => "github",
+            Self::GitHub(_) => "github",
             Self::GitLab(_) => "gitlab",
             Self::Codeberg(_) => "codeberg",
             Self::ViceMods(_) => romevi_mods::blocked::VICE_MODS,
+            Self::ViperMods(_) => "vipermods",
             Self::PortWatch(_) => "portwatch",
             Self::Own => "own",
         }
@@ -129,8 +160,8 @@ impl Source {
             Self::GitHub(path)
             | Self::GitLab(path)
             | Self::Codeberg(path)
-            | Self::Keystone(path)
             | Self::PortWatch(path)
+            | Self::ViperMods(path)
             | Self::ViceMods(path) => path,
             Self::Own => "",
         }
@@ -141,7 +172,6 @@ impl std::fmt::Display for Source {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let place = match self {
             Self::Own => return f.write_str("own"),
-            Self::Keystone(_) => "keystone",
             other => other.site(),
         };
         write!(f, "{place}:{}", self.path())

@@ -40,6 +40,12 @@
 # deliver = "source"
 # second = "server"
 
+# A mod of ViperMods: the last part of its page's address. Mods made for VIper's own loader cannot
+# be used.
+#
+# [mod.radio]
+# source = "vipermods:some-radio"
+
 # A mod of Vice Mods: each player fetches it with their own account there. "second" is the same
 # file somewhere else, for when that cannot be used.
 #

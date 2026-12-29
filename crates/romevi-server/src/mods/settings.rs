@@ -13,7 +13,7 @@ use toml::de::{DeString, DeTable, DeValue};
 
 use super::keys::{KEYS, MAX_TEXT, SERVER, TABLE, Takes, key};
 use super::places::plain;
-use super::source::Source;
+use super::source::{Source, retired};
 use super::web::file_address;
 use crate::config::{Document, Problems, closest};
 
@@ -27,6 +27,8 @@ pub(crate) struct Wanted {
     /// The line of its `[mod.<id>]`.
     pub line: usize,
     pub source: Source,
+    /// What its owner should change, though it still counts.
+    pub warning: Option<String>,
     /// Exactly this one; none: the one the lock file has, else the newest.
     pub version: Option<String>,
     /// Which file of a release, `{version}` standing for its version.
@@ -51,6 +53,15 @@ pub(crate) fn read(folder: &Path) -> anyhow::Result<Vec<Wanted>> {
     }
     let document = Document::read(&path, FILE);
     of(&document.map_err(|why| anyhow::anyhow!("{FILE}: {why}"))?)
+}
+
+/// What the owner of `mods` should change, a line each.
+pub(crate) fn warnings(mods: &[Wanted]) -> Vec<String> {
+    let line = |one: &Wanted| {
+        let warning = one.warning.as_ref()?;
+        Some(format!("{FILE}:{}: [mod.{}]: {warning}", one.line, one.id))
+    };
+    mods.iter().filter_map(line).collect()
 }
 
 /// The mods `text` names, in its order.
@@ -160,6 +171,7 @@ impl Reading<'_> {
             id: self.id.to_owned(),
             line: self.document.spot(self.at).at.map_or(1, |(line, _)| line),
             source: Source::Own,
+            warning: None,
             version: None,
             file: None,
             path: None,
@@ -277,7 +289,10 @@ fn set(wanted: &mut Wanted, name: &str, value: &DeValue<'_>) -> Result<(), Strin
         format!("{name} takes {takes}, such as {}", key.example)
     })?;
     match (name, given) {
-        ("source", Given::Text(text)) => wanted.source = Source::parse(&text)?,
+        ("source", Given::Text(text)) => {
+            wanted.source = Source::parse(&text)?;
+            wanted.warning = retired(&text);
+        }
         ("version", Given::Text(text)) => wanted.version = Some(plain(&text)),
         ("file", Given::Text(text)) => wanted.file = Some(text),
         ("path", Given::Text(text)) => wanted.path = Some(own_path(&text)?),

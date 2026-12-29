@@ -20,6 +20,7 @@ pub(crate) mod set;
 pub(crate) mod settings;
 pub(crate) mod source;
 pub(crate) mod store;
+mod viper_mods;
 pub(crate) mod web;
 
 #[cfg(test)]

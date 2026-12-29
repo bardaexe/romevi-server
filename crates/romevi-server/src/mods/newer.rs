@@ -10,11 +10,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use romevi_mods::listing::Deliver;
+
 use super::desk::{Desk, higher};
 use super::lock::{Lock, Pinned};
 use super::places::NoFile;
 use super::settings::{self, Wanted};
 use super::source::Source;
+use super::viper_mods::passes;
 
 /// After this no further mod is looked up: those left count as not answered.
 const LOOK_FOR: Duration = Duration::from_secs(45);
@@ -31,6 +34,8 @@ pub(crate) struct Newer {
     pub written: bool,
     /// Why this server could not take it, as its entry is.
     pub refused: Option<String>,
+    /// Players fetch the version in use where only the newest file is given.
+    pub gone: bool,
 }
 
 /// What came of the look.
@@ -107,12 +112,19 @@ fn look_up(desk: &Desk<'_>, wanted: &Wanted, lock: &Lock) -> One {
         return One::Silent;
     };
     let now = &kept.now;
+    let fetched_there = || {
+        let ready = desk.ready(wanted, now).map(|one| one.row);
+        ready.is_ok_and(|row| {
+            row.deliver == Deliver::Source && row.second.is_none() && passes(&row.url)
+        })
+    };
     let newer = |newest: &str, refused: Option<String>| Newer {
         id: wanted.id.clone(),
         now: now.version.clone(),
         newest: newest.to_owned(),
         written: wanted.version.is_some(),
         refused,
+        gone: fetched_there(),
     };
     let found = match desk.found(wanted, None) {
         Ok(found) => found,

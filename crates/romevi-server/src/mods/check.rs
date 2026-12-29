@@ -19,6 +19,11 @@ pub fn check_text(text: &str) -> anyhow::Result<()> {
     settings::parse(text).map(drop)
 }
 
+/// What the owner should change in the `mods.toml` of `folder`, though a server takes it.
+pub fn warnings(folder: &Path) -> Vec<String> {
+    settings::read(folder).map_or_else(|_| Vec::new(), |mods| settings::warnings(&mods))
+}
+
 /// Checks `mods.toml` in `folder`, its lock file and the files `path` names: how many mods there
 /// are. What lies elsewhere is looked at when the server starts.
 pub fn check_folder(folder: &Path) -> anyhow::Result<usize> {

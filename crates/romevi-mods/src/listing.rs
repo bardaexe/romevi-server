@@ -46,7 +46,7 @@ pub struct Row {
     pub version: String,
     pub creator: String,
     pub license: String,
-    /// `github`, `gitlab`, `codeberg`, `vicemods` or `own`.
+    /// `github`, `gitlab`, `codeberg`, `vipermods`, `vicemods` or `own`.
     pub source: String,
     /// An `https` address to show, or nothing.
     pub page: String,

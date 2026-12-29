@@ -19,8 +19,6 @@ pub struct Manifest {
     pub entry: Vec<String>,
     /// The ids of the mods it needs.
     pub requires: Vec<String>,
-    /// Where a Keystone mod is downloaded, and its SHA-256.
-    pub release: Option<(String, String)>,
 }
 
 /// The most mods a manifest's needs are read of.
@@ -64,9 +62,6 @@ impl Manifest {
         let value: Value = serde_json::from_slice(bytes).ok()?;
         value.is_object().then(|| {
             let mut creators = ["authors", "author"].iter().map(|key| names(&value[*key]));
-            let release = &value["release"];
-            let (url, sha256) = (text(&release["url"]), text(&release["sha256"]));
-            let sha256 = sha256.to_ascii_lowercase();
             Self {
                 id: first(&value, &["id", "slug"]),
                 name: first(&value, &["name", "displayName"]),
@@ -78,7 +73,6 @@ impl Manifest {
                 license: first(&value, &["license", "licence"]),
                 entry: names(&value["entry"]),
                 requires: names(&value["requires"]),
-                release: (!url.is_empty() && crate::is_sha256(&sha256)).then_some((url, sha256)),
             }
         })
     }
@@ -98,17 +92,12 @@ mod tests {
 
     #[test]
     fn a_manifest_is_read_in_the_forms_it_is_written_in() {
-        let json = format!(
-            r#"{{"id":"benches","name":"Benches","version":"1.2.0","authors":["one",{{"name":"two"}}],
-                "license":"MIT","entry":"b.dll","requires":{{"core":">=1"}},
-                "release":{{"url":"https://github.com/a/b/c.zip","sha256":"{}"}}}}"#,
-            "AB".repeat(32)
-        );
+        let json = r#"{"id":"benches","name":"Benches","version":"1.2.0","authors":["one",{"name":"two"}],
+                "license":"MIT","entry":"b.dll","requires":{"core":">=1"}}"#;
         let manifest = Manifest::read(json.as_bytes()).unwrap();
         assert_eq!(manifest.creator, "one, two");
         assert_eq!(manifest.entry, ["b.dll"]);
         assert_eq!(manifest.requires, ["core"]);
-        assert_eq!(manifest.release.unwrap().1, "ab".repeat(32));
         assert_eq!(Manifest::read(b"{}"), Some(Manifest::default()));
         assert_eq!(Manifest::read(b"[1]"), None);
         assert_eq!(Manifest::read(b"no"), None);

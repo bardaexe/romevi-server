@@ -16,7 +16,7 @@ use romevi_mods::sha256;
 use serde_json::{Value, json};
 
 use super::board::{Board, NEEDS_LAUNCHER, NOT_READY};
-use super::check::{check_folder, check_text};
+use super::check::{check_folder, check_text, warnings};
 use super::desk::{Desk, blocks, higher};
 use super::lock::Lock;
 use super::newer::{Looked, Newer, look};
@@ -173,6 +173,7 @@ fn newer(now: &str, newest: &str, written: bool, refused: Option<&str>) -> Looke
         newest: newest.into(),
         written,
         refused: refused.map(str::to_owned),
+        gone: false,
     };
     Looked {
         newer: vec![one],
@@ -435,6 +436,153 @@ fn a_mod_of_portwatch_comes_from_the_repository_its_list_names() {
     assert!(desk(&folder, &web, Some(&list(off))).prepare().is_err());
     folder.mods("[mod.odd]\nsource = \"portwatch:odd\"\n");
     assert!(desk(&folder, &web, None).prepare().is_err());
+}
+
+/// ViperMods' list with `benches` in `version`, whose file is `package`, and other entries.
+fn at_viper_mods(web: &Table, version: &str, license: &str, package: &[u8]) {
+    let url = format!("https://viper-mods.com/mods/benches.asi?v={version}");
+    web.put(&url, package);
+    let kept = library();
+    let lasting = "https://viper-mods.com/mods/v/benches/0.9.0/benches.asi";
+    web.put(lasting, &kept);
+    web.json(
+        "https://viper-mods.com/mods.json",
+        &json!({"version": 1, "mods": [
+            {"id": "benches", "name": "Benches", "version": version, "author": {"name": "someone"},
+                "file": "benches.asi", "url": url, "sha256": sha256(package), "size": package.len(),
+                "abi": 0, "framework": "vise", "license": license,
+                "history": [{"version": "0.9.0", "url": lasting, "sha256": sha256(&kept), "size": kept.len()}]},
+            {"id": "own-kind", "version": "1.0.0", "file": "a.dll", "abi": 2, "sha256": sha256(package),
+                "url": "https://viper-mods.com/mods/a.dll?v=1.0.0"},
+            {"id": "linked", "version": "1.0.0", "url": "", "sha256": "", "framework": "external",
+                "externalUrl": "https://github.com/someone/benches"},
+            {"id": "elsewhere", "url": "", "externalUrl": "https://example.com/a/b"}],
+            "replaced": [{"id": "old", "replacedBy": "benches"}],
+            "reservedSlugs": {"older": {"modId": "benches"}}}),
+    );
+}
+
+#[test]
+fn a_mod_of_viper_mods_is_its_file_there_or_the_project_it_links() {
+    let (folder, web) = (Folder::new(), Table::default());
+    let mut package = library();
+    package.push(1);
+    at_viper_mods(&web, "1.0.0", "No licence", &package);
+    let with = |id: &str, keys: &str| {
+        folder.mods(&format!("[mod.benches]\nsource = \"{id}\"\n{keys}"));
+        let _ = std::fs::remove_file(folder.0.join("mods.lock.json"));
+        desk(&folder, &web, None).prepare()
+    };
+    let row = |set: super::Set| set.mods[0].row.clone();
+    let one = row(with("https://viper-mods.com/mods/benches?ref=1", "").unwrap());
+    assert_eq!((one.source.as_str(), one.program), ("vipermods", true));
+    assert_eq!(one.page, "https://viper-mods.com/mods/benches");
+    assert_eq!(one.deliver, Deliver::Source, "no licence to hand it on");
+    assert!(one.url.ends_with("benches.asi?v=1.0.0"), "{}", one.url);
+    let older = row(with("vipermods:benches", "version = \"0.9.0\"\n").unwrap());
+    assert!(
+        older.url.contains("/mods/v/benches/0.9.0/"),
+        "{}",
+        older.url
+    );
+    web.release("1.0.0", "someone", &texture(1));
+    assert_eq!(row(with("vipermods:linked", "").unwrap()).source, "github");
+    for (id, keys, says) in [
+        (
+            "benches",
+            "version = \"0.8.0\"\n",
+            "no longer has version 0.8.0",
+        ),
+        ("own-kind", "", "VIper's own loader"),
+        ("elsewhere", "", "no project on GitHub"),
+        ("old", "", "source = \"vipermods:benches\""),
+        ("older", "", "source = \"vipermods:benches\""),
+        ("none", "", "lists no none"),
+    ] {
+        let why = with(&format!("vipermods:{id}"), keys).unwrap_err();
+        assert!(format!("{why:#}").contains(says), "{id}: {why:#}");
+    }
+    // Another file than its list says is not used.
+    web.put("https://viper-mods.com/mods/benches.asi?v=1.0.0", b"MZ");
+    std::fs::remove_dir_all(folder.0.join("mods")).unwrap();
+    let why = with("vipermods:benches", "").unwrap_err();
+    assert!(format!("{why:#}").contains("SHA-256"), "{why:#}");
+}
+
+#[test]
+fn the_block_list_stops_viper_mods_and_its_mods() {
+    let (folder, web) = (Folder::new(), Table::default());
+    at_viper_mods(&web, "1.0.0", "MIT", &library());
+    folder.mods("[mod.benches]\nsource = \"vipermods:benches\"\n");
+    for (key, entry) in [
+        (
+            "sources_off",
+            json!({"source": "vipermods", "why": "Stopped"}),
+        ),
+        (
+            "creators",
+            json!({"source": "vipermods", "creator": "Someone", "why": "Stopped"}),
+        ),
+        (
+            "pages",
+            json!({"page": "https://viper-mods.com/mods/benches", "why": "Stopped"}),
+        ),
+    ] {
+        let mut blocked = json!({"format": 1, "serial": 1, "issued": 0});
+        blocked[key] = json!([entry]);
+        let why = desk(&folder, &web, Some(&list(blocked))).prepare();
+        assert!(
+            format!("{:#}", why.unwrap_err()).contains("Stopped"),
+            "{key}"
+        );
+    }
+}
+
+/// ViperMods replaces a file by the next version's: the owner of a server whose players fetch it
+/// there is told so.
+#[test]
+fn a_newer_version_at_viper_mods_takes_the_old_file_from_players() {
+    for (license, gone) in [("No licence", true), ("MIT", false)] {
+        let (folder, web) = (Folder::new(), Table::default());
+        folder.mods("[mod.benches]\nsource = \"vipermods:benches\"\n");
+        at_viper_mods(&web, "1.0.0", license, &library());
+        desk(&folder, &web, None).prepare().unwrap();
+        let mut next = library();
+        next.push(1);
+        at_viper_mods(&web, "1.1.0", license, &next);
+        let looked = look(&desk(&folder, &web, None)).unwrap();
+        assert_eq!(
+            (looked.newer[0].gone, &looked.newer[0].refused),
+            (gone, &None)
+        );
+    }
+}
+
+/// Servers of 1.0.1 may name Keystone, which was a GitHub project and stays one.
+#[test]
+fn a_source_of_keystone_goes_on_as_its_github_project_and_says_so() {
+    let (folder, web) = (Folder::new(), Table::default());
+    folder.mods(BENCHES);
+    web.release("1.0.0", "someone", &texture(1));
+    let first = desk(&folder, &web, None).prepare().unwrap();
+    assert!(warnings(&folder.0).is_empty());
+    let lock = folder.0.join("mods.lock.json");
+    let old = std::fs::read_to_string(&lock).unwrap();
+    let old = old.replace("github:someone/benches", "keystone:someone/benches");
+    std::fs::write(&lock, old).unwrap();
+    folder.mods("[mod.benches]\nsource = \"keystone:someone/benches\"\n");
+    // The version it had stays, without the internet.
+    let offline = desk(&folder, &Table::default(), None).prepare().unwrap();
+    assert_eq!(offline, first);
+    let said = warnings(&folder.0);
+    assert!(
+        said[0].starts_with("mods.toml:1: [mod.benches]"),
+        "{said:?}"
+    );
+    assert!(
+        said[0].contains("source = \"github:someone/benches\""),
+        "{said:?}"
+    );
 }
 
 #[test]

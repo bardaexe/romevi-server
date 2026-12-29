@@ -10,20 +10,16 @@ use anyhow::{Context, anyhow, bail};
 use romevi_mods::judge::MAX_PACKAGE;
 
 /// Where a mod's file may lie, for the server and for launchers alike.
-const FILE_HOSTS: [&str; 5] = [
+const FILE_HOSTS: [&str; 6] = [
     "github.com",
     "objects.githubusercontent.com",
     "release-assets.githubusercontent.com",
     "gitlab.com",
     "codeberg.org",
+    "viper-mods.com",
 ];
 /// Where the server reads of mods.
-const NEWS_HOSTS: [&str; 4] = [
-    "api.github.com",
-    "raw.githubusercontent.com",
-    "api.vicemods6.com",
-    "portwatch-vi.xyz",
-];
+const NEWS_HOSTS: [&str; 3] = ["api.github.com", "api.vicemods6.com", "portwatch-vi.xyz"];
 const HTTPS: &str = "https://";
 const HTTPS_PORT: &str = "443";
 const MAX_REDIRECTS: usize = 5;

@@ -28,6 +28,9 @@ pub(crate) fn check(options: ServeOptions) -> Result<()> {
     if let Some(warning) = settings.open_secrets() {
         println!("Warning: {warning}");
     }
+    for warning in romevi_server::mods::check::warnings(&settings.config_directory) {
+        println!("Warning: {warning}");
+    }
     println!("{}", summary(&settings, relays, mods));
     Ok(())
 }
