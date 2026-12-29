@@ -241,7 +241,8 @@ The license key, the world weather, the relays and a few others are read at star
 refuses them, for example with
 `world_weather is read when the server starts; change weather under [world] in server.toml and restart`.
 A variable whose name contains `key`, `secret`, `token`, `password` or `connection_string`, and every
-variable of `secrets.toml`, is never shown.
+variable of `secrets.toml`, is never shown. The log hides the value too when you or a resource set one, and
+such a line is not kept in `db/console_history.txt`.
 
 `exec server.toml` applies a file you changed without a restart: its settings, its permissions, its
 variables and its boxes, and it starts the resources of its list that do not run. What is read at

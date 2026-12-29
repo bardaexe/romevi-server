@@ -12,6 +12,7 @@ const CHAT: &str = "
     Command.Register('type', function(_, args, raw)
         Player.Get(tonumber(args[1])):RunCommand(table.concat(args, ' ', 2))
     end)
+    Command.Register('keep', function() Command.Run('set api_key hunter2') end)
     Command.Register('status', function() return 'the status of the chat' end)
     Command.OnReply(function(player, text) seen(player.Id, text) end)";
 
@@ -136,4 +137,21 @@ fn the_password_is_not_taken_from_the_chat() {
     // Without a password set, nobody can sign in at all.
     assert!(scene.types(1, "rcon")[0].contains("no RCON password"));
     assert!(scene.types(1, "rcon out")[0].contains("not signed in"));
+}
+
+#[test]
+fn a_secret_a_resource_sets_is_not_in_the_log() {
+    let mut scene = Scene::new();
+    let mut run = |allowed: &str| {
+        let ((), heard) = crate::log::heard::listen(crate::log::Level::Trace, || {
+            scene.host.console("keep").unwrap();
+            scene.host.outgoing();
+        });
+        let said = format!("{:?}", heard.lines);
+        assert!(said.contains(allowed), "{said}");
+        assert!(!said.contains("hunter2"), "{said}");
+        grant(&scene.host, "add_ace resource.chat command.set allow");
+    };
+    run("refused");
+    run("chat ran set api_key");
 }

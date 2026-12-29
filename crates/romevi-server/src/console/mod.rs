@@ -21,6 +21,7 @@ mod editor;
 mod exec;
 #[cfg(test)]
 mod help_pins;
+mod history;
 pub mod operate;
 mod paint;
 #[cfg(test)]
@@ -31,7 +32,7 @@ pub use commands::REGISTRY;
 #[cfg(test)]
 use commands::builtins;
 pub(crate) use commands::{Builtin, builtin};
-pub(crate) use exec::{command_names, execute, spec_of};
+pub(crate) use exec::{command_names, execute, spec_of, unveiled};
 
 /// Closes the server (the `quit` command, Ctrl+C twice, Ctrl+D): given why.
 pub type Quit = Arc<dyn Fn(&str) + Send + Sync>;

@@ -86,7 +86,8 @@ pub(super) fn step(shared: &Arc<Hub>, line: &str) -> Step {
     Step::Ran(Flow::Continue)
 }
 
-/// `line` as the log may have it: the value `set` gives a secret variable is left out.
+/// `line` as the log may have it: the value `set` gives a secret variable is left out, and so is
+/// one written after the name of a secret setting, as if that were a command.
 pub(crate) fn unveiled(shared: &Hub, line: &str) -> String {
     let words: Vec<&str> = line.split_whitespace().collect();
     match words.as_slice() {
@@ -101,8 +102,20 @@ pub(crate) fn unveiled(shared: &Hub, line: &str) -> String {
                 format!("{command} {name} {seen}")
             }
         }
+        [name, _, ..]
+            if super::REGISTRY
+                .setting(name.trim_start_matches('/'))
+                .is_some_and(|setting| setting.secret) =>
+        {
+            format!("{name} (hidden)")
+        }
         _ => line.to_owned(),
     }
+}
+
+/// Whether `line` gives a secret its value, so that it is kept nowhere.
+pub(super) fn holds_secret(shared: &Hub, line: &str) -> bool {
+    unveiled(shared, line) != line
 }
 
 pub(super) fn forward(shared: &Hub, line: &str) {

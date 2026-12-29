@@ -11,10 +11,9 @@ use super::{Flow, Quit, builtin, command_names, execute, spec_of};
 use crate::{app::Hub, log};
 use nu_ansi_term::{Color as Ansi, Style};
 use reedline::{
-    DescriptionMode, Emacs, ExternalPrinter, FileBackedHistory, Hinter, History, IdeMenu, KeyCode,
-    KeyModifiers, MenuBuilder, Prompt, PromptEditMode, PromptHistorySearch,
-    PromptHistorySearchStatus, Reedline, ReedlineEvent, ReedlineMenu, Signal, StyledText,
-    default_emacs_keybindings,
+    DescriptionMode, Emacs, ExternalPrinter, Hinter, History, IdeMenu, KeyCode, KeyModifiers,
+    MenuBuilder, Prompt, PromptEditMode, PromptHistorySearch, PromptHistorySearchStatus, Reedline,
+    ReedlineEvent, ReedlineMenu, Signal, StyledText, default_emacs_keybindings,
 };
 use std::{
     borrow::Cow,
@@ -33,8 +32,6 @@ const MENU_HEIGHT: u16 = 12;
 const MENU_DESCRIPTION_WIDTH: u16 = 60;
 /// How often the editor looks for log lines to print above the prompt.
 const POLL_EVERY: Duration = Duration::from_millis(50);
-/// The lines of history kept in the history file.
-const HISTORY_LINES: usize = 1000;
 /// A second Ctrl+C within this stops the server.
 const CONFIRM_QUIT_WITHIN: Duration = Duration::from_secs(3);
 
@@ -83,7 +80,7 @@ pub(super) fn run(shared: Weak<Hub>, history: Option<PathBuf>, quit: Quit) {
         .with_external_printer(printer)
         .with_poll_interval(POLL_EVERY);
     if let Some(path) = history {
-        match FileBackedHistory::with_file(HISTORY_LINES, path) {
+        match super::history::Typed::at(path, shared.clone()) {
             Ok(history) => editor = editor.with_history(Box::new(history)),
             Err(error) => warn!("server", "the console keeps no history: {error}"),
         }
