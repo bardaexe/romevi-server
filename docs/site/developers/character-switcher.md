@@ -107,10 +107,10 @@ they are as at first again when the resource that set them stops.
 ## The portrait
 
 The player's own game makes the portrait, with its own portrait camera, of a person in the skin
-you give: face, hair and clothes. It is made once for each skin and kept while the game runs. One takes
-about ten seconds, one after another, those nearest to the highlighted character first. Until it is there, and for a character with no skin, an
-outline is shown. Now and then the outline stays, or the portrait
-is incomplete, until the game is started again: a `picture` of your own is always whole. No picture is sent to your server or to other players.
+you give: face, hair and clothes. It is made once for each skin and kept while the game runs. One
+takes about four seconds, many in a row about three each, those nearest to the highlighted character
+first. Right after the game has started the first ones can take ten seconds or more. Until it is there, and for a character with no skin, an outline is shown. No picture is sent to
+your server or to other players.
 
 Give a `picture` when you want your own instead. It is a PNG of at most 160 KB and 512 pixels a
 side; a square one is not stretched:

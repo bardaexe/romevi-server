@@ -618,20 +618,35 @@ there, then a key that the sprite natives take with the texture `0xA6700457`. Se
 - `name` is any number: it need not be a character of the story's.
 - Any ped works, the player's own too, and one that `SET_ENTITY_VISIBLE` hides.
 - The picture is square: head and shoulders in studio light, with nothing behind them.
-- Variant 1 gave one in seconds. The one order with variant 0 had given none after twenty.
+- Every variant from 0 to 3 gives one, each in a pose of its own.
 
 **The game holds eight of them and no more.** It draws each into one of eight pictures (128 bytes each from
 `+0x766AD08`, the state at `+0x78`: 3 is free or done, 5 held), which stays taken as long as the portrait is in its
 table (`+0x7666A28`). The ninth order waits for ever; seen in the game on 2026-12-29. No native gives one back. A
 portrait whose order names a folder goes another way: it is read back from the graphics card, its picture is free at
 once, and a job (`+0x2619E30`) writes a PNG. `romevi-game/src/ui/portraits.rs` gives our orders a folder's name as
-they enter the table (`+0x308240`) and takes the pixels in place of the job, so no file is written. The portrait is
-then a picture of ours in the game's picture store, which has room for 9000. The phone's owner has theirs the same way.
+they enter the table (`+0x308240`). Once the writer (the object at `+0x7666A48`, worked once a frame by `+0xE13020`)
+has read the picture back, a thread of ours takes the pixels and the job is never started, so no file is written. The
+job has a low priority: while the game streams it waited up to 15 seconds, and no other portrait was made meanwhile.
+The portrait is then a picture of ours in the game's picture store, which has room for 9000. The phone's owner has theirs the same way.
 
-A portrait covers 35 to 50 % of its picture (41 seen on 2026-12-29). Now and then the
-person made for it lacks parts, and stays so however often it is photographed. A picture with a few specks (0 to 3 %)
-is below the limit of 25 %, so another person is made, three at most; the one time seen, the second was whole. **One
-with only the hair covers 37 % and is not caught.** Why parts are missing is not known.
+**The studio works one order after another**, and up to eight wait in its queue (the object at `+0x875B5A0`: orders of
+160 bytes from `+0x60`, how many at `+0x568`; in an order the name at `+0x8` and the state at `+0x18`, set by
+`+0x58BEAB0`). State 3 waits until the person and the studio's own scene are ready: 1.3 seconds at least, 1.6 in the
+middle. The scene says so for about 0.16 seconds once a second, the first time after 1.5, so a person whose parts are
+not loaded then waits a whole second more; which one that will be cannot be told beforehand (the bit the studio asks,
+`+0x3D` of the drawing, goes on and off while a person waits). The variants 0 to 3 take equally long and differ in the
+pose. After five seconds it gives the order up (state 8), with no picture and no answer to the script. States 4 to 6
+photograph and read back in about 0.3 seconds. Measured in the game on 2026-12-29.
+
+**People without a body.** A portrait covers 35 to 50 % of its picture. About one person in ten came out as a few
+specks, the hair alone or the shoulders alone, and stayed so however often it was photographed, shown, or dressed again.
+What tells them apart is the count at `+0x2C4` of the ped's appearance: the parts left of the random clothes the game
+starts a person in, which the look's pieces take the place of one by one. When the last one goes the body is no longer
+drawn. It was 0 for all 57 bad pictures and for none of about 200 good ones, and is mostly 0 within 0.3 seconds of the
+dressing. The switcher makes another person at once (`world/look/sitter.rs`). As a second check a picture must be covered
+where the face and the shoulders are. Why the last part matters is not known, nor whether a person dressed in the world
+can lose it the same way.
 
 Where the pixels cannot be had, the game's own picture is shown and six looks at most have one. The switcher then
 asks for the texture again as it draws, says in the log when one is gone (`switcher: the game lost the portrait`), makes it again

@@ -6827,6 +6827,7 @@ src/outfit/mod.rs: 0x168
 src/outfit/mod.rs: 0x50
 src/outfit/mod.rs: 0x54
 src/outfit/mod.rs: 0x2C0
+src/outfit/mod.rs: 0x2C4
 src/outfit/mod.rs: 0xFF00FFFF
 src/outfit/mod.rs: 0x000F0000
 src/outfit/mod.rs: 0xFF
@@ -6850,6 +6851,7 @@ src/outfit/mod.rs: const RECORD_BYTES: u64 = 40
 src/outfit/mod.rs: const RECORD_ITEM: u64 = 0x50
 src/outfit/mod.rs: const RECORD_CATEGORY: u64 = 0x54
 src/outfit/mod.rs: const DRAWN_END: u64 = 0x2C0
+src/outfit/mod.rs: const BASE_PARTS: u64 = 0x2C4
 src/outfit/mod.rs: const MOST_DRAWN: usize = (DRAWN_END - DRAWN_BLOCKS) as usize / 8 * RECORDS_PER_BLOCK
 src/outfit/mod.rs: const STATE_KEEP: u32 = 0xFF00_FFFF
 src/outfit/mod.rs: const STATE_APPLY: u32 = 0x000F_0000
@@ -8790,10 +8792,12 @@ src/ui/pause/tree.rs: const WIDEST: u32 = 256
 src/ui/pause/tree.rs: const MOST_WIDGETS: usize = 1024
 src/ui/pause/tree.rs: const TABLES: std::ops::Range<u64> = 0x5F4_1000..0x67E_2000
 src/ui/portraits.rs: 0x308240
-src/ui/portraits.rs: 0x2619E30
+src/ui/portraits.rs: 0xE13020
+src/ui/portraits.rs: 0x58BEAB0
 src/ui/portraits.rs: 0x8
-src/ui/portraits.rs: 0x20
+src/ui/portraits.rs: 0x8
 src/ui/portraits.rs: 0x80
+src/ui/portraits.rs: 0x84
 src/ui/portraits.rs: 0x88
 src/ui/portraits.rs: 0x8C
 src/ui/portraits.rs: 0x98
@@ -8811,14 +8815,19 @@ src/ui/portraits.rs: 0x524F4D00
 src/ui/portraits.rs: 0x524FFFFF
 src/ui/portraits.rs: const ADDED: Code = Code { name: "a portrait taken into the table", rva: 0x30_8240, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 01 00 00", }
 src/ui/portraits.rs: const ADDED_MOVED: usize = 8
-src/ui/portraits.rs: const SAVED: Code = Code { name: "the job that saves a portrait", rva: 0x261_9E30, bytes: "41 57 41 56 41 54 56 57 55 53 48 81 EC 30 01 00 00 4C 8B 71 20 4D 85 F6", }
-src/ui/portraits.rs: const SAVED_MOVED: usize = 6
+src/ui/portraits.rs: const WRITTEN: Code = Code { name: "the frame of a portrait's saving", rva: 0xE1_3020, bytes: "56 48 83 EC 20 8B 81 80 00 00 00 83 F8 06 74 10 83 F8 01 74 51", }
+src/ui/portraits.rs: const WRITTEN_MOVED: usize = 5
+src/ui/portraits.rs: const STANDS: Code = Code { name: "how far a portrait's order is", rva: 0x58B_EAB0, bytes: "89 51 18 48 8B 41 70 48 85 C0 74 14 41 89 D0", }
+src/ui/portraits.rs: const STANDS_MOVED: usize = 7
 src/ui/portraits.rs: const ORDER_FOLDER: usize = 0x8
-src/ui/portraits.rs: const JOB_WRITER: usize = 0x20
+src/ui/portraits.rs: const PLACED_NAME: usize = 0x8
+src/ui/portraits.rs: const GIVEN_UP: u32 = 8
 src/ui/portraits.rs: const WRITER_STATE: usize = 0x80
+src/ui/portraits.rs: const WRITER_WAITS: usize = 0x84
 src/ui/portraits.rs: const WRITER_DOES: usize = 0x88
 src/ui/portraits.rs: const WRITER_NAME: usize = 0x8C
 src/ui/portraits.rs: const WRITER_PICTURE: usize = 0x98
+src/ui/portraits.rs: const STATE_READ_BACK: u32 = 1
 src/ui/portraits.rs: const STATE_TO_SAVE: u32 = 3
 src/ui/portraits.rs: const STATE_SAVED: u32 = 6
 src/ui/portraits.rs: const DOES_SAVE: u32 = 2
@@ -8838,6 +8847,8 @@ src/ui/portraits.rs: const FOLDER: &std::ffi::CStr = c"romevi"
 src/ui/portraits.rs: const SIDE: usize = 256
 src/ui/portraits.rs: const RGBA: usize = 4
 src/ui/portraits.rs: const LEAST_COVERED: usize = 25
+src/ui/portraits.rs: const LEAST_OF_PLACE: usize = 85
+src/ui/portraits.rs: const MOST_READY: usize = 16
 src/ui/portraits.rs: const SOLID: u8 = 128
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
 src/ui/screen_text/archive.rs: const MOST_PATH: u64 = 512

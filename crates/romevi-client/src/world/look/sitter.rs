@@ -4,6 +4,10 @@
 //! A person in a look, made out of sight for a moment (the character switcher's portraits):
 //! hidden, frozen, invincible and passed through, dressed, then taken away again. Only this game
 //! has it, and it is never the one a resource previews.
+//!
+//! The game starts every person in clothes of its own choice, and now and then loses the last of the parts
+//! it started with while the look's pieces take their places. Such a person wears everything and is never
+//! drawn but for specks or the hair, however long one waits, so another one is made at once.
 
 use std::time::Instant;
 
@@ -11,8 +15,12 @@ use romevi_session::Look;
 
 use super::orders::Wanted;
 use crate::game::making::{Body, step};
-use crate::game::{Game, every_style, height};
+use crate::game::{Game, dress, every_style, height};
 use romevi_game::outfit::Source;
+
+/// The people of one look that may lose their parts before the look counts as one that cannot be made: one
+/// in ten did.
+const MOST_SPOILT: u32 = 6;
 
 /// Where a person's making is.
 enum Stage {
@@ -26,12 +34,21 @@ enum Stage {
 pub(crate) struct Sitter {
     look: Look,
     stage: Stage,
+    /// The present person was seen with its model's parts (a model may have none).
+    was_whole: bool,
+    /// The people who lost theirs.
+    spoilt: u32,
 }
 
 impl Sitter {
     pub(crate) fn new(look: Look) -> Self {
         let stage = Stage::Making(Body::loading(look.model));
-        Self { look, stage }
+        Self {
+            look,
+            stage,
+            was_whole: false,
+            spoilt: 0,
+        }
     }
 
     pub(crate) fn look(&self) -> &Look {
@@ -59,6 +76,29 @@ impl Sitter {
             Stage::Ready(ped) if !game.valid(ped) => Stage::Failed,
             stage => stage,
         };
+        if let Stage::Dressing(ped) | Stage::Ready(ped) = self.stage {
+            match dress::whole(game, ped) {
+                Some(false) if self.was_whole => self.make_another(game, ped, now),
+                Some(whole) => self.was_whole = whole,
+                None => {}
+            }
+        }
+    }
+
+    /// `ped` lost its parts: it goes, and another one is made.
+    fn make_another(&mut self, game: &Game, ped: u128, now: Instant) {
+        super::leftovers::retire(game, ped, now);
+        self.was_whole = false;
+        self.spoilt += 1;
+        tracing::debug!(
+            "look: {ped:032X} lost its model's parts ({} of this look)",
+            self.spoilt
+        );
+        self.stage = if self.spoilt > MOST_SPOILT {
+            Stage::Failed
+        } else {
+            Stage::Making(Body::loading(self.look.model))
+        };
     }
 
     /// The look as the dresser takes it: no order of the server's.
@@ -84,14 +124,14 @@ impl Sitter {
             return Stage::Making(body);
         };
         super::preview::still(game, ped);
-        super::dress_in(ped, &self.wanted(), Source::Preview);
+        super::dress_in(ped, &self.wanted(), Source::Portrait);
         Stage::Dressing(ped)
     }
 
     fn dressed(&self, game: &Game, ped: u128, now: Instant) -> Stage {
         let Some(dressed) = every_style::take(ped) else {
             if !every_style::busy(ped) {
-                super::dress_in(ped, &self.wanted(), Source::Preview);
+                super::dress_in(ped, &self.wanted(), Source::Portrait);
             }
             return Stage::Dressing(ped);
         };

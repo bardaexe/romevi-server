@@ -369,3 +369,40 @@ fn a_piece_goes_on_in_its_colour_or_is_told_in_its_normal_one() {
         "a forgotten ped's colours go with it"
     );
 }
+
+#[test]
+fn a_person_to_be_photographed_is_dressed_at_once_and_not_kept_waiting_for_a_lost_piece() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.lost.insert(3);
+    let pieces: Vec<u32> = (1..=6).collect();
+    dresser.dress(PED, MODEL, &pieces, Source::Portrait);
+    dresser.dress(ME, MODEL, &[7, 8], Source::Own);
+    dresser.step(&mut game);
+    let of = |ped: Guid, game: &Fake| game.put.iter().filter(|(of, _)| *of == ped).count();
+    assert_eq!(of(PED, &game), pieces.len(), "every piece in one frame");
+    assert_eq!(of(ME, &game), 1, "this player's own pace is as ever");
+    let (mut frames, mut ended) = (0, Vec::new());
+    while ended.iter().all(|(ped, _)| *ped != PED) && frames < LANDING_TICKS {
+        ended.extend(dresser.step(&mut game));
+        frames += 1;
+    }
+    assert!(
+        (PORTRAIT_QUIET..LANDING_TICKS / 2).contains(&frames),
+        "{frames}"
+    );
+    let (_, dressed) = ended.iter().find(|(ped, _)| *ped == PED).unwrap();
+    assert!(dressed.done);
+    assert_eq!(dressed.missing, [3]);
+}
+
+#[test]
+fn a_person_to_be_photographed_who_wears_nothing_yet_gets_the_whole_time() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.lost.extend([1, 2]);
+    dresser.dress(PED, MODEL, &[1, 2], Source::Portrait);
+    assert!(run(&mut dresser, &mut game, LANDING_TICKS - 1).is_empty());
+    assert_eq!(
+        run(&mut dresser, &mut game, CHECK_EVERY)[0].1.missing,
+        [1, 2]
+    );
+}

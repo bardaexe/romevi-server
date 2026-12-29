@@ -20,8 +20,8 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 
 use romevi_game::outfit::{
-    ApplyOutcome, EnqueueResult, Guid, LANDING_TICKS, MetaPedItemQueue, MetaPedOps, PutOn, Source,
-    Stripped,
+    ApplyOutcome, ApplyStep, EnqueueResult, Guid, LANDING_TICKS, MetaPedItemQueue, MetaPedOps,
+    PutOn, Source, Stripped,
 };
 use serde_json::json;
 
@@ -29,6 +29,12 @@ use crate::game::{Game, entity, native};
 
 /// Frames between two readings of what a dressed ped wears while its pieces land.
 pub(crate) const CHECK_EVERY: u64 = 10;
+/// Pieces put on people made to be photographed in one frame, all of them together.
+const PORTRAIT_PIECES: usize = 8;
+/// Frames without another piece showing after which a person to be photographed counts as dressed.
+/// Pieces that others of the look took the place of never show; of 125 people, 9 in 10 had every
+/// piece they ever got after a quarter of a second.
+const PORTRAIT_QUIET: u64 = 20;
 
 /// What dressing a ped came to: `done` when the ped was there to the end (a build that cannot
 /// dress counts as done, with every piece missing: the ped keeps its model's own look), the
@@ -96,6 +102,9 @@ struct Job {
     /// The frame it started, and the frame a piece last went on.
     started: u64,
     last_put: Option<u64>,
+    /// How many pieces were missing when it was last read, and the frame that number changed.
+    lacked: usize,
+    changed: u64,
 }
 
 impl Job {
@@ -114,6 +123,8 @@ impl Job {
             plain: Vec::new(),
             started: frame,
             last_put: None,
+            lacked: 0,
+            changed: frame,
         }
     }
 }
@@ -152,7 +163,7 @@ impl<W: Wardrobe> MetaPedOps for Ops<'_, W> {
     fn is_preview(&mut self, ped: Guid) -> bool {
         self.jobs
             .get(&ped)
-            .is_some_and(|job| job.source == Source::Preview)
+            .is_some_and(|job| matches!(job.source, Source::Preview | Source::Portrait))
     }
 
     fn is_ped_live(&mut self, ped: Guid) -> bool {
@@ -320,6 +331,7 @@ impl Dresser {
                     Source::Other => self.queue.enqueue(ped, job.model, piece, None),
                     Source::Own => self.queue.enqueue_own(ped, job.model, piece, None),
                     Source::Preview => self.queue.enqueue_preview(ped, job.model, piece, None),
+                    Source::Portrait => self.queue.enqueue_portrait(ped, job.model, piece, None),
                 };
                 match queued {
                     EnqueueResult::Queued | EnqueueResult::Duplicate => job.next += 1,
@@ -347,27 +359,39 @@ impl Dresser {
             .collect()
     }
 
-    /// The queue's one step this frame; a ped it gave up on is finished, not done.
+    /// The queue's one step this frame, and the pieces of those made to be photographed; a ped
+    /// it gave up on is finished, not done.
     fn commit(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
         let frame = self.frame;
-        let (step, plain) = {
+        let (steps, plain) = {
             let mut ops = Ops {
                 wardrobe,
                 jobs: &self.jobs,
                 colours: &self.colours,
                 plain: Vec::new(),
             };
-            let step = self.queue.step(frame, &mut ops);
-            (step, ops.plain)
+            let mut steps: Vec<ApplyStep> = self.queue.step(frame, &mut ops).into_iter().collect();
+            for _ in 0..PORTRAIT_PIECES {
+                let Some(step) = self.queue.step_portraits(frame, &mut ops) else {
+                    break;
+                };
+                steps.push(step);
+            }
+            (steps, ops.plain)
         };
         for (ped, piece) in plain {
             if let Some(job) = self.jobs.get_mut(&ped) {
                 job.plain.push(piece);
             }
         }
-        let Some(step) = step else {
-            return Vec::new();
-        };
+        steps
+            .into_iter()
+            .flat_map(|step| self.stepped(step, frame))
+            .collect()
+    }
+
+    /// What became of one piece; a ped the queue gave up on is finished, not done.
+    fn stepped(&mut self, step: ApplyStep, frame: u64) -> Vec<(Guid, Dressed)> {
         let Some(job) = self.jobs.get_mut(&step.ped) else {
             return Vec::new();
         };
@@ -399,7 +423,8 @@ impl Dresser {
     }
 
     /// The peds whose every piece went to the game: read back every [`CHECK_EVERY`] frames;
-    /// done when all are on, or [`LANDING_TICKS`] after the last went on, with what is not.
+    /// done when all are on, or [`LANDING_TICKS`] after the last went on, with what is not. One to
+    /// be photographed is done as soon as nothing more shows ([`PORTRAIT_QUIET`]).
     fn read_back(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
         let frame = self.frame;
         let mut ended = Vec::new();
@@ -412,7 +437,7 @@ impl Dresser {
             .map(|(ped, _)| *ped)
             .collect();
         for ped in waiting {
-            let Some(job) = self.jobs.get(&ped) else {
+            let Some(job) = self.jobs.get_mut(&ped) else {
                 continue;
             };
             let since = job.last_put.unwrap_or(job.started);
@@ -454,7 +479,13 @@ impl Dresser {
                 .iter()
                 .any(|&piece| wardrobe.wearing(ped, piece) == Some(true));
             let settled = missing.len() == job.refused.len() + unknown && !still_on;
-            if landed || settled {
+            if missing.len() != job.lacked {
+                (job.lacked, job.changed) = (missing.len(), frame);
+            }
+            let quiet = job.source == Source::Portrait
+                && missing.len() < job.pieces.len()
+                && frame.saturating_sub(job.changed.max(since)) >= PORTRAIT_QUIET;
+            if landed || settled || quiet {
                 let plain = job
                     .plain
                     .iter()
@@ -619,6 +650,13 @@ impl Wardrobe for InGame<'_, '_> {
 pub(crate) fn worn(game: &Game, ped: Guid) -> Option<Vec<(u32, u32)>> {
     // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
     unsafe { romevi_game::outfit::drawn(game.image(), ped) }
+}
+
+/// Whether `ped` has the parts its model starts from: without them its body is never drawn. `None` when
+/// it cannot be read.
+pub(crate) fn whole(game: &Game, ped: Guid) -> Option<bool> {
+    // SAFETY: `Game` is only made inside the script scope, in the framework's tick.
+    unsafe { romevi_game::outfit::whole(game.image(), ped) }
 }
 
 /// Once a frame: the dresser's step in this game.
