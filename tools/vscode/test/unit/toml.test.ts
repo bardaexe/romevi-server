@@ -40,7 +40,7 @@ test('finds the two lists wherever TOML lets them be', () => {
 test('reads what it can of a file with a mistake in it', () => {
   assert.deepEqual(values('[resources]\nstart = ["a", "b', 'start'), ['a', 'b']);
   assert.deepEqual(values('[resources\nnonsense here\nstart = ["a"]', 'start'), ['a']);
-  assert.deepEqual(scan('= 5\n"""open'), {});
+  assert.deepEqual(scan('= 5\n"""open'), { modFiles: [] });
 });
 
 test('an entry is found from inside its quotes', () => {
@@ -85,6 +85,12 @@ test('resources, categories and files that are not there are said', () => {
   );
   assert.match(found[3]!.message, /did you mean `hud-demo`/);
   assert.deepEqual(checkLists(scan('[resources]\nstart = ["any"]'), {}), []);
+});
+
+test('a mod\'s own file that is not there is said', () => {
+  const text = '[mod.signs]\npath = "signs.zip"\n[mod.hud]\npath = "there.zip"\n[other]\npath = "x"';
+  const found = checkLists(scan(text), { exists: (file) => file === 'there.zip' });
+  assert.deepEqual(found.map((finding) => [covered(text, finding), finding.code]), [['"signs.zip"', 'missing-file']]);
 });
 
 test('the starters have no problems', () => {

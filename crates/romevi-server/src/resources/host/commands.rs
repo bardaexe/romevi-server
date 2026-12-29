@@ -139,9 +139,15 @@ impl Host {
             .and_then(|permissions| permissions.decision(principals, object))
     }
 
-    /// A command line (`/kick 3`) run by player `source`: `command.<name>` decides, a deny
-    /// wins, and a refused player is told.
+    /// [`Host::player_command_as`] for a player who did not sign in to the console.
+    #[cfg(test)]
     pub(in crate::resources) fn player_command(&mut self, source: u64, command: &str) {
+        self.player_command_as(source, command, false);
+    }
+
+    /// A command line (`/kick 3`) run by player `source`: `command.<name>` decides, a deny
+    /// wins, and a refused player is told. One who is `signed` in to the console may run all.
+    pub(super) fn player_command_as(&mut self, source: u64, command: &str, signed: bool) {
         let object = command_object(command);
         let principals = self
             .players
@@ -149,7 +155,7 @@ impl Host {
             .map(ace::player_principals)
             .unwrap_or_default();
         let decision = self.decision(&principals, &object);
-        let authorized = decision == Some(true);
+        let authorized = signed || decision == Some(true);
         if object == "command.money" {
             self.money_command(source, command, authorized);
             return;
@@ -170,7 +176,7 @@ impl Host {
             .get(&source)
             .map_or_else(|| format!("player {source}"), |player| player.name.clone());
         let shown = logged(command);
-        if decision == Some(false) {
+        if !signed && decision == Some(false) {
             debug!(
                 "command",
                 "{who} · #{source} ran {shown}: an ACE denies {object}"
@@ -232,9 +238,15 @@ impl Host {
             "command.{}",
             builtin.map_or(typed.as_str(), |found| found.name)
         );
+        let hub = self.world.as_ref().and_then(std::sync::Weak::upgrade);
+        let shown = hub.map_or_else(
+            || line.to_owned(),
+            |shared| crate::console::unveiled(&shared, line),
+        );
         let asked = Asked {
             resource,
             line,
+            shown,
             decision: self.decision(&[ace::resource_principal(resource)], &object),
             object,
         };
@@ -279,7 +291,7 @@ impl Host {
             .and_then(|mut permissions| permissions.apply(&change));
         match applied {
             Ok(what) => info!("admin", "{}: {what}", asked.resource),
-            Err(why) => debug!("admin", "{} ran {}: {why}", asked.resource, asked.line),
+            Err(why) => debug!("admin", "{} ran {}: {why}", asked.resource, asked.shown),
         }
     }
 
@@ -290,7 +302,7 @@ impl Host {
         asked: &Asked<'_>,
         builtin: Option<&'static crate::console::Builtin>,
     ) {
-        let (resource, line) = (asked.resource, asked.line);
+        let (resource, line, shown) = (asked.resource, asked.line, &asked.shown);
         let rest = line
             .split_once(char::is_whitespace)
             .map_or("", |(_, rest)| rest.trim());
@@ -302,18 +314,18 @@ impl Host {
                 if let Err(error) = self.console(&format!("{} {rest}", command.name)) {
                     asked.refuse(&format!("{error:#}"));
                 } else {
-                    info!("command", "{resource} ran {line}");
+                    info!("command", "{resource} ran {shown}");
                 }
             }
             Some(_) => match self.world.as_ref().and_then(std::sync::Weak::upgrade) {
                 Some(shared) => {
-                    info!("command", "{resource} ran {line}");
+                    info!("command", "{resource} ran {shown}");
                     crate::console::execute(&shared, line);
                 }
                 None => asked.refuse("the server's own commands are not available here"),
             },
             None => match self.runtime.command(0, line, true) {
-                Ok(()) => info!("command", "{resource} ran {line}"),
+                Ok(()) => info!("command", "{resource} ran {shown}"),
                 Err(error) => asked.refuse(&romevi_script::describe_failure(resource, &error)),
             },
         }
@@ -377,6 +389,8 @@ fn category_done(
 struct Asked<'a> {
     resource: &'a str,
     line: &'a str,
+    /// The line as the log may have it, without the value it gives a secret.
+    shown: String,
     /// `command.<name>`.
     object: String,
     decision: Option<bool>,
@@ -387,7 +401,7 @@ impl Asked<'_> {
     fn refuse(&self, why: &str) {
         warn!(
             "command",
-            "{} ran Command.Run(\"{}\"), refused: {why}", self.resource, self.line
+            "{} ran Command.Run(\"{}\"), refused: {why}", self.resource, self.shown
         );
     }
 

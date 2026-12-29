@@ -4,7 +4,9 @@
 //! `check`: the configuration read as `serve` reads it, and said to be good or not. It opens no
 //! database and no port, asks nobody, and prints no value.
 use anyhow::{Result, bail};
-use romevi_server::{ReachSettings, RelaySettings, ServerList, config::Settings, update::Options};
+use romevi_server::{
+    RconSettings, ReachSettings, RelaySettings, ServerList, config::Settings, update::Options,
+};
 
 use crate::{
     cli::ServeOptions,
@@ -36,6 +38,7 @@ fn start_checks(settings: &mut Settings) -> Result<(usize, usize)> {
     let mods = romevi_server::mods::check::check_folder(&settings.config_directory)?;
     let relays = RelaySettings::read(&settings.convars, settings.relay_secret.take())?;
     relays.check(settings.development, listen)?;
+    RconSettings::read(&settings.convars, settings.rcon_password.take())?.check()?;
     if !settings.development && settings.license_key.is_none() {
         bail!(
             "the files are good, but there is no license key: a server needs license_key under [server] in secrets.toml, or development = true under [server] in server.toml"

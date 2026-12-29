@@ -33,6 +33,7 @@ pub use resources::{Assets, asset_tools};
 pub mod config;
 pub mod identity;
 pub mod portal;
+pub mod rcon;
 #[doc(hidden)]
 pub mod reference;
 pub mod store;
@@ -44,3 +45,4 @@ pub use app::server::{Closer, Server, ServerOptions};
 pub use net::owner_relay::RelaySettings;
 pub use net::reach::ReachSettings;
 pub use net::server_list::{Reports, ServerList};
+pub use rcon::RconSettings;

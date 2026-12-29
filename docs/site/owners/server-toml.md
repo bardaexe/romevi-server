@@ -15,7 +15,7 @@ environment variables and no command-line options.
 | --- | --- |
 | `server.toml` | Everything but secrets. Nothing in it is private: show it to whoever helps you |
 | `permissions.toml` | Who may do what, on its own so it is easy to find. The starter `server.toml` includes it. See [Permissions](permissions.md) |
-| `secrets.toml` | The license key, the secret of your relays and your resources' passwords. Never share it |
+| `secrets.toml` | The license key, the secret of your relays, the RCON password and your resources' passwords. Never share it |
 
 `romevi-server init` writes all three, with every setting in them. Most settings can also be changed
 on the console while the server runs, under the console's own names. A few are read only at start:
@@ -95,8 +95,9 @@ population_crowd = 0.5
 - An included file may include others, at most 8 deep, and each file is read once.
 - `secrets.toml` is read by itself, last, and is never listed. It holds only
   [`license_key`](ref:setting/license_key) under `[server]`,
-  [`relay_secret`](ref:setting/sv_relay_secret) under `[network]`, and `[variables]`; in any other
-  file, the two keys are refused. On Linux, let only the server's user read it:
+  [`relay_secret`](ref:setting/sv_relay_secret) under `[network]`,
+  [`password`](ref:setting/rcon_password) under `[rcon]`, and `[variables]`; in any other
+  file, the three keys are refused. On Linux, let only the server's user read it:
   `chmod 600 secrets.toml`.
 
 ### While the server runs
@@ -391,6 +392,23 @@ must listen on every address (`0.0.0.0`), not `127.0.0.1`. A development server
 (`server.development = true`) takes a relay on this PC only, since it lets in players without an
 account. `relays` on the console lists each relay: linked or not and why, where players
 connect, the round trip, the players through it and what it refused.
+
+## The console from elsewhere (RCON)
+
+Tools, and players in the game's chat, can use the server's console with a password. Off until you set
+one. The whole guide: [The console from elsewhere](rcon.md).
+
+| Key | What it does | Console |
+| --- | --- | --- |
+| [`rcon.password = "..."`](ref:setting/rcon_password) | The password, in `secrets.toml`: at least 12 characters. Whoever has it may do everything the console may. Not set: nobody can sign in | restart |
+| [`rcon.listen = "ip:port"`](ref:setting/rcon_listen) | The address and TCP port for tools. `"127.0.0.1:46061"` when not set: this PC only. `""`: no port | restart |
+| [`rcon.players = true\|false`](ref:setting/rcon_players) | Whether players may sign in with it too, with `/rcon` in the chat. `true` when not set | `rcon_players` |
+
+```toml
+[rcon]
+listen = "127.0.0.1:46061"
+players = true
+```
 
 ## Players
 
@@ -1436,7 +1454,7 @@ verbosity = "debug"
 
 On the console, `verbosity debug resource` raises one topic only, and `verbosity default
 resource` puts it back. The topics are `server`, `portal`, `update`, `player`, `admin`,
-`resource`, `script`, `hook`, `event`, `command`, `setting` and `money`. See
+`resource`, `mods`, `script`, `hook`, `event`, `command`, `setting`, `reach`, `money` and `rcon`. See
 [The console](console.md).
 
 ## Resources and permissions

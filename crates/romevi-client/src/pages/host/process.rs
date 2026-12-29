@@ -18,7 +18,7 @@ use std::{
 
 use romevi_link::nui_cache::Page;
 use romevi_nui::{
-    ipc::{self, FromHost, PHONE_VIEW, ToHost},
+    ipc::{self, FromHost, ToHost},
     launch,
     shm::Shared,
 };
@@ -31,7 +31,6 @@ use super::talk::Waiting;
 use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
 use super::watchdog::{Ended, Failure, Heard, answers, supervise};
 use super::{HOST, HOST_FOLDER};
-use crate::pages::phone_apps;
 
 /// What the supervisor ([`supervise`]) does with the host.
 pub(super) enum Out {
@@ -524,12 +523,10 @@ fn listen(
                 body,
                 view,
             } => {
-                // What an app's page in the phone says to the framework itself.
-                if view == Some(PHONE_VIEW) && name.starts_with(phone_apps::CALLS) {
-                    phone_apps::called(&resource, &name, body);
+                let Some(body) = super::view::not_ours(view, (&resource, &name), body) else {
                     super::view::taken(nui, id);
                     continue;
-                }
+                };
                 crate::pages::stats::heard(id);
                 let callback = ToServer::NuiCallback {
                     resource,

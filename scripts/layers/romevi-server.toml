@@ -79,6 +79,8 @@ net = ["log", "config", "world", "identity", "resources/service", "heard", "mods
 "resources/service" = ["log", "config", "store", "world", "identity", "resources", "guard", "mods"]
 app = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "heard", "guard", "mods"]
 console = ["log", "config", "app", "guard", "mods"]
+# The console for tools elsewhere, over TLS.
+rcon = ["log", "config", "identity", "app", "console"]
 reference = ["log", "config", "store", "world", "identity", "portal", "update", "resources", "net", "app", "console"]
 
 # Where today's modules go (plan section 2.3). An entry leaves when its module has moved.

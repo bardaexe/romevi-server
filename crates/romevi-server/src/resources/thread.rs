@@ -7,7 +7,7 @@
 use super::api::{arrival, bucket, entity, voice, worldevent};
 use super::exchange::{PlayerList, Seen, apply, publish, respawn};
 use super::queue::Requests;
-use super::service::{Heard, Request};
+use super::service::{Heard, Operated, Request};
 use super::{hooks, host};
 use crate::app::Hub;
 use romevi_session::Error;
@@ -137,6 +137,14 @@ pub(super) fn serve(
             fresh.tell(host);
             fresh
         });
+        let request = match request {
+            Request::Operate(line, reply) => {
+                let _ = reply.try_send(operate(server, host, &line));
+                console_ran = true;
+                continue;
+            }
+            other => other,
+        };
         if handle(server, host, entity_hooks, (request, current)) {
             console_ran = true;
         }
@@ -209,6 +217,8 @@ fn handle(
             run_console(host, &line);
             return true;
         }
+        // Answered with what follows it (`serve`).
+        Request::Operate(..) => {}
         Request::Shutdown(done) => {
             shut_down(server, host);
             let _ = done.send(());
@@ -297,14 +307,29 @@ fn ask_street(server: &Hub, host: &mut host::Host, asked: crate::world::streets:
 }
 
 /// A console line for the resources; a refusal is logged with the command's usage.
-fn run_console(host: &mut host::Host, line: &str) {
-    if let Err(error) = host.console(line) {
-        match error
-            .downcast_ref::<romevi_script::mlua::Error>()
-            .and_then(romevi_script::refusal)
-        {
-            Some(usage) => warn!("command", "{usage}"),
-            None => error!("command", "{line}: {error:#}"),
-        }
+/// False when it was refused.
+pub(super) fn run_console(host: &mut host::Host, line: &str) -> bool {
+    let Err(error) = host.console(line) else {
+        return true;
+    };
+    match error
+        .downcast_ref::<romevi_script::mlua::Error>()
+        .and_then(romevi_script::refusal)
+    {
+        Some(usage) => warn!("command", "{usage}"),
+        None => error!("command", "{line}: {error:#}"),
     }
+    false
+}
+
+/// A console line for somebody elsewhere than the server's window: run and carried out, with all
+/// the log says of it meanwhile. What a command says later is in the log alone.
+fn operate(server: &Hub, host: &mut host::Host, line: &str) -> Operated {
+    let (ok, heard) = crate::log::heard::listen(crate::log::Level::Info, || {
+        let ok = run_console(host, line);
+        arrival::endings(&mut host.runtime, server);
+        apply(server, host);
+        ok
+    });
+    Operated { ok, heard }
 }

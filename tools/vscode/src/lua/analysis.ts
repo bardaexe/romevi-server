@@ -6,6 +6,7 @@
 import { Reference, Side } from '../api';
 import { Finding } from '../findings';
 import { ScriptKind } from '../manifest/parse';
+import { callFindings } from './calls';
 import { Range, inGameBodies } from './structure';
 import { Token, keywordOf, tokenAt, tokenize } from './tokens';
 
@@ -92,9 +93,8 @@ function lambdaParams(tokens: Token[], at: number, names: Set<string>): boolean 
 }
 
 /** What a global name is on a side: one it has, a server-only one, a native, or unknown. */
-function globalFindings(analysis: LuaAnalysis, ref: Reference): Finding[] {
+function globalFindings(analysis: LuaAnalysis, ref: Reference, declared: ReadonlySet<string>): Finding[] {
   const findings: Finding[] = [];
-  const declared = declaredNames(analysis.tokens);
   const { tokens } = analysis;
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i]!;
@@ -136,5 +136,6 @@ function globalFindings(analysis: LuaAnalysis, ref: Reference): Finding[] {
 }
 
 export function checkLua(analysis: LuaAnalysis, ref: Reference): Finding[] {
-  return globalFindings(analysis, ref);
+  const declared = declaredNames(analysis.tokens);
+  return [...globalFindings(analysis, ref, declared), ...callFindings(analysis, ref, declared)];
 }

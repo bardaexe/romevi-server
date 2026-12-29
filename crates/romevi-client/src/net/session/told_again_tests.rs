@@ -27,7 +27,9 @@ fn told_again(packet: &ToServer) -> Option<&'static str> {
         ToServer::EventReport(_) => Some("world::events, whether this game can host"),
         ToServer::VoiceRecordable { .. } => Some("capture"),
         ToServer::ScreenUsed { .. } => Some("world::model_screens, every few seconds"),
-        ToServer::NuiCallback { .. }
+        ToServer::ConsoleSupport { .. } => Some("pages::console"),
+        ToServer::ConsoleSignIn { .. }
+        | ToServer::NuiCallback { .. }
         | ToServer::NuiReleased { .. }
         | ToServer::NativeResult { .. }
         | ToServer::Done { .. }

@@ -431,6 +431,17 @@ pub enum ToServer {
     /// What this game says of the game's own street events (protocol 42).
     #[serde(rename = "event.report")]
     EventReport(EventReport),
+    /// This game knows the sign-in to the console the server announced
+    /// ([`crate::console::ANNOUNCED`]): sent once a session, `shows` when it can open the field.
+    #[serde(rename = "console.support")]
+    ConsoleSupport { shows: bool },
+    /// What the player typed into the field of opening `ask` ([`crate::console`]). For the server's
+    /// own code alone: never handed to a resource, the anti-cheat or the log.
+    #[serde(rename = "console.signIn")]
+    ConsoleSignIn {
+        ask: String,
+        password: crate::console::Typed,
+    },
 }
 
 /// What a game says of the game's own street events: whether it can host them, and the one it

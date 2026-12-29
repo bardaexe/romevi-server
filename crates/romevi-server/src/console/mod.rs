@@ -21,16 +21,20 @@ mod editor;
 mod exec;
 #[cfg(test)]
 mod help_pins;
+mod history;
+pub mod operate;
 mod paint;
 #[cfg(test)]
 mod tests;
 
 pub use crate::app::catalog::{Catalog, ResourceState, State};
+pub(crate) use commands::OPEN_TO_ADMINS;
 pub use commands::REGISTRY;
 #[cfg(test)]
 use commands::builtins;
+pub(crate) use commands::guarded::guard;
 pub(crate) use commands::{Builtin, builtin};
-pub(crate) use exec::{command_names, execute, spec_of};
+pub(crate) use exec::{command_names, execute, spec_of, unveiled};
 
 /// Closes the server (the `quit` command, Ctrl+C twice, Ctrl+D): given why.
 pub type Quit = Arc<dyn Fn(&str) + Send + Sync>;
@@ -44,6 +48,8 @@ impl crate::Server {
     /// Starts the console on its own thread. `history`: where the editor keeps typed lines.
     pub fn console(&self, history: Option<PathBuf>, quit: Quit) -> std::io::Result<()> {
         let shared = Arc::downgrade(&self.shared);
+        // For who runs `quit` from elsewhere (`operate`).
+        let _ = self.shared.operators.quit.set(Arc::clone(&quit));
         std::thread::Builder::new()
             .name("romevi-console".into())
             .spawn(move || {

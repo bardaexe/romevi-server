@@ -17,6 +17,7 @@ use std::sync::{Arc, OnceLock};
 
 mod anticheat;
 mod exec;
+pub(super) mod guarded;
 mod permissions;
 mod players;
 mod reach;
@@ -32,10 +33,8 @@ use permissions::{list_aces, list_principals, permission, test_ace};
 use players::{admin, admins, flight_record, players};
 use resources::resources;
 use server::{help, status, verbosity};
-pub(super) use settings::setting_names;
-#[cfg(test)]
-pub(super) use settings::shown;
 use settings::{hostname, set, slots, unset};
+pub(super) use settings::{setting_names, shown};
 
 /// Every command and every setting of the server: the one table, which the reader of
 /// server.toml, the console, the script host and the reference read.
@@ -54,6 +53,24 @@ pub static REGISTRY: Registry = Registry {
     settings: crate::app::SETTINGS,
     keys: crate::config::KEYS,
 };
+
+/// The commands a player may run from the game when all they are allowed is `command`, as every
+/// admin is: what they always could, and what only tells about players and resources. **Every
+/// other command, a new one too, needs a permission of its own (`command.<name>`) or the RCON
+/// password**, so an update never hands admins more of the server than they had. Add one here only
+/// when it changes nothing of the server (settings, permissions, secrets, files, what runs) and
+/// shows none of its addresses.
+pub(crate) const OPEN_TO_ADMINS: &[&str] = &[
+    "help",
+    "clear",
+    "players",
+    "admins",
+    "resources",
+    "kick",
+    "ban",
+    "unban",
+    "money",
+];
 
 /// A console command of the server's own, as the console uses it.
 pub(crate) struct Builtin {
@@ -96,7 +113,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "status" => status(shared),
         "verbosity" => verbosity(args),
         "clear" => {
-            if log::color() {
+            if log::color() && !log::heard::listening() {
                 print!("\x1b[2J\x1b[3J\x1b[H");
             }
         }

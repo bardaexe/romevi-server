@@ -12,18 +12,22 @@ pub(super) const BOLD: &str = "\x1b[1m";
 pub(super) const RESET: &str = "\x1b[0m";
 
 pub(super) fn paint(color: &str, text: &str) -> String {
-    if log::color() {
+    if log::color() && !log::heard::listening() {
         format!("{color}{text}{RESET}")
     } else {
         text.to_owned()
     }
 }
 
+/// Prints `text`, or hands it to who ran the command from elsewhere ([`super::operate`]).
 pub(super) fn say(text: &str) {
-    println!("{text}");
+    if !log::heard::say(text) {
+        println!("{text}");
+    }
 }
 
 pub(super) fn fail(text: &str) {
+    log::heard::failed();
     say(&paint(RED, &format!("✗ {text}")));
 }
 

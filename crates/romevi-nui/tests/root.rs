@@ -76,6 +76,9 @@ assert.ok(Number(menu.style.zIndex) > Number(hud.style.zIndex), 'the last given 
 assert.ok(Number(question.style.zIndex) > Number(menu.style.zIndex),
   'a resource\'s page never lies over a question of the framework');
 assert.strictEqual(question.style.pointerEvents, 'auto', 'and the question keeps its clicks');
+assert.deepStrictEqual([question.taken, menu.given], [0, 1], 'and its keys');
+nui.focus('__romevi-sites', false, false);
+assert.deepStrictEqual([question.taken, menu.given], [1, 2], 'until it gives them back');
 // A page given the mouse alone takes the clicks and lies above, and the keys stay where they were.
 nui.focus('hud', false, true);
 assert.strictEqual(hud.style.pointerEvents, 'auto', 'the mouse alone takes the clicks');

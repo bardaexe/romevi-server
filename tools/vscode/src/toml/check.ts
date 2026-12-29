@@ -33,6 +33,12 @@ export function checkLists(lists: ServerLists, context: TomlContext): Finding[] 
     }
   }
 
+  for (const file of lists.modFiles) {
+    if (file.value && context.exists && !context.exists(file.value)) {
+      add(file, 'error', 'missing-file', `there is no \`${file.value}\` in the server's folder`);
+    }
+  }
+
   const seen = new Set<string>();
   for (const entry of lists.start?.entries ?? []) {
     const name = entry.value;

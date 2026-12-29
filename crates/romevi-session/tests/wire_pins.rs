@@ -108,6 +108,8 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::Sky(_) => "sky",
         ToClient::Order(_) => "order",
         ToClient::GuardAsk { .. } => "guard_ask",
+        ToClient::ConsoleAsk { .. } => "console_ask",
+        ToClient::ConsoleTold { .. } => "console_told",
     }
 }
 
@@ -161,6 +163,8 @@ fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::PhoneAppsSupport { .. } => "phone_apps_support",
         ToServer::PhoneAct(_) => "phone_act",
         ToServer::SkySupport { .. } => "sky_support",
+        ToServer::ConsoleSupport { .. } => "console_support",
+        ToServer::ConsoleSignIn { .. } => "console_sign_in",
         ToServer::SkyTold(_) => "sky_told",
         ToServer::Spawned(_) => "spawned",
         ToServer::PhoneSupport(_) => "phone_support",
@@ -324,6 +328,14 @@ fn to_client() -> Vec<ToClient> {
         },
         ToClient::GuardAsk {
             data: "AQID".into(),
+        },
+        ToClient::ConsoleAsk {
+            ask: "9f".into(),
+            left: Some(4),
+        },
+        ToClient::ConsoleTold {
+            result: romevi_session::console::SignIn::Locked,
+            seconds: 900,
         },
     ]
 }

@@ -58,7 +58,8 @@ src/
   lib.rs              the module list and the public names
   bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, updates.rs, development.rs
                       (a server started with development_mode), bot.rs (the bot command)
-  log.rs
+  log.rs, log/        what the server says: heard.rs (what one thread says while a command runs,
+                      kept for its answer), kept.rs (the last lines, for who follows the log)
   config/             server.toml: registry.rs (what a command, a setting and its Place are,
                       the Registry), keys.rs (the file's keys that are no settings), files.rs
                       (includes, secrets.toml), document.rs (one file parsed, with places),
@@ -66,7 +67,8 @@ src/
                       typed.rs (TOML values to a setting's text and back), statement.rs (what
                       the files say, one thing at a time), values.rs (what a start keeps),
                       problems.rs
-  store/              what is on disk: accounts, bans, names, world, scripts, resources'
+  store/              what is on disk: accounts, bans, names, world, scripts, audit.rs (who did
+                      what on the console from elsewhere), resources'
                       files and recordings of players (the money store
                       stays in app/money: it keeps world::money's types, and store may not
                       use world). Read and changed in memory; writer.rs puts it on the disk
@@ -104,7 +106,8 @@ src/
                       cycle and depth checks, the orders (`rules/fastenings.rs` checks and ends)
   identity/           who may join and act: auth, tickets, tokens, launcher, moderation,
                       permissions, arrivals.rs (players connecting while resources hold
-                      them: pure, the cap and the clock given)
+                      them: pure, the cap and the clock given), rcon_password.rs (the
+                      password's rules and proofs), attempts.rs (wrong ones counted, pure)
   guard/              the anti-cheat's side here: host.rs (its process, started again when it
                       ends) and library.rs (that process: `guard-host`), feed.rs (what it is
                       told, a bounded queue), samples.rs, orders.rs, functions.rs, holds.rs
@@ -124,7 +127,13 @@ src/
                       files, capture (the recordings' parts), datagrams, voice, discovery,
                       load, reach and owner_relay (their settings; `owner_relay` is the owner's relays, apart from
                       voice's relay)
-  console/            editor, completion, painting, commands/
+  console/            editor, completion, painting, commands/, operate.rs (the one way to use the
+                      console from elsewhere: a line in, its answer out, and the resources, the
+                      status and the log for tools). RCON, players in the game
+                      (`resources/host/operators.rs`) and the portal's panel all go through it;
+                      `app/operators.rs` keeps the password and who signed in
+  rcon/               the port for tools: listen.rs (who may connect, and how many), tls.rs,
+                      session.rs (one tool: its sign-in and its requests), messages.rs
   app/                the composition root: server.rs, hub.rs (what every thread shares),
                       dispatch.rs (carries decisions out), lobby.rs (a seat's connection side),
                       sync.rs (a sync answered, its view made), questions.rs (what goes
@@ -266,6 +275,7 @@ src/
   net/          session/ (the thread), reconnect, telemetry/ (batches written and sent)
   pages/        host/, compose/ (with screen_swap: the device's view hook the phone's and the models'
                 screens share), dui/, files, notice, permissions (what the launcher says the player allows), voice_badge (the voice's sign),
+                console (the field for the RCON password, in a page of the framework's own),
                 phone_apps/ (the apps of a server on the phone's screen: `state` and `back` plain
                 code, `open` the view and its life, `list` the framework's list page, `pointer`
                 the mouse on the phone's screen),

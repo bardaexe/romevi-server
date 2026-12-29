@@ -195,7 +195,14 @@ pub(super) fn test_ace(shared: &Hub, principal: &str, object: &str) {
         .collect::<Vec<_>>()
         .join(", ");
     match permissions.decision(&principals, object) {
-        Some(true) => done(&format!("{principal} is allowed {object} (as {through})")),
+        Some(true) => {
+            done(&format!("{principal} is allowed {object} (as {through})"));
+            if !permissions.from_game(&principals, object) {
+                say(&format!(
+                    "from the game a player needs {object} itself; `command` does not cover it there"
+                ));
+            }
+        }
         Some(false) => fail(&format!("{principal} is denied {object} (as {through})")),
         None => fail(&format!(
             "{principal} is not allowed {object}: no ACE mentions it (as {through})"

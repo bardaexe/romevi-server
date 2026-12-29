@@ -232,7 +232,7 @@ fn a_secret_is_in_its_own_file_only() {
     );
     assert_eq!(
         other[0],
-        "secrets.toml:2:1: secrets.toml holds only license_key under [server], relay_secret under [network] and [variables]; server.name belongs in server.toml"
+        "secrets.toml:2:1: secrets.toml holds only license_key under [server], password under [rcon], relay_secret under [network] and [variables]; server.name belongs in server.toml"
     );
     assert_eq!(other.len(), 2);
 }

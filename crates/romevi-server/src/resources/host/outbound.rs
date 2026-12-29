@@ -128,10 +128,10 @@ impl Host {
                 player: None,
             } => self.resource_command(&resource, &line),
             Outbound::Command {
+                resource,
                 line,
                 player: Some(player),
-                ..
-            } => self.typed_in_page(player, &line),
+            } => self.typed_in_page(&resource, player, &line),
             Outbound::Reply { player, text, .. } => self.reply_to(player, &text),
             Outbound::Log { resource, message } => self.log(resource, message),
             Outbound::Debug { resource, message } => {
@@ -291,13 +291,6 @@ impl Host {
                 resource: Some(resource),
             },
         );
-    }
-
-    /// What a player typed into a page, run as that player.
-    fn typed_in_page(&mut self, player: u64, line: &str) {
-        if self.players.contains_key(&player) {
-            self.player_command(player, &format!("/{line}"));
-        }
     }
 
     /// A reply to the console (player 0) or to a player still on the server.

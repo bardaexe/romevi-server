@@ -1,8 +1,8 @@
 {
   "name": "romevi",
   "displayName": "ROME VI",
-  "description": "ROME VI resource development: Pluto scripts with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.toml checks, natives, snippets.",
-  "version": "0.2.0",
+  "description": "ROME VI resource development: Pluto scripts with IntelliSense per script kind (through LuaLS), Pluto's own syntax check, manifest and server.toml checks, natives, snippets, and the server's console with a restart on save.",
+  "version": "0.3.0",
   "publisher": "romevi",
   "license": "MIT AND CC-BY-4.0",
   "icon": "images/icon.png",
@@ -39,7 +39,11 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In an untrusted workspace the scripts are not checked with Pluto's parser; highlighting, the manifest checks and LuaLS still work."
+      "description": "In an untrusted workspace the scripts are not checked with Pluto's parser and the server's console is off; highlighting, the manifest checks and LuaLS still work.",
+      "restrictedConfigurations": [
+        "romevi.rcon.address",
+        "romevi.rcon.restartOnSave"
+      ]
     }
   },
   "contributes": {
@@ -133,6 +137,36 @@
         "command": "romevi.removeLuaSetup",
         "title": "Remove Lua IntelliSense Setup from Workspace",
         "category": "ROME VI"
+      },
+      {
+        "command": "romevi.rcon.signIn",
+        "title": "Sign In to Server",
+        "category": "ROME VI",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "romevi.rcon.signOut",
+        "title": "Sign Out of Server",
+        "category": "ROME VI",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "romevi.rcon.run",
+        "title": "Run Server Command",
+        "category": "ROME VI",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "romevi.rcon.restartResource",
+        "title": "Restart This Resource",
+        "category": "ROME VI",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "romevi.rcon.showLog",
+        "title": "Show Server Log",
+        "category": "ROME VI",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "menus": {
@@ -141,6 +175,11 @@
           "command": "romevi.newResource",
           "when": "explorerResourceIsFolder",
           "group": "navigation@90"
+        },
+        {
+          "command": "romevi.rcon.restartResource",
+          "when": "romevi.rcon.signedIn",
+          "group": "navigation@91"
         }
       ],
       "editor/context": [
@@ -187,7 +226,18 @@
         "romevi.lua.diagnostics": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Report what LuaLS cannot: server names used in in-game functions, and natives called by their bare name."
+          "markdownDescription": "Report what LuaLS cannot: names the API does not have, calls on the wrong side, arguments that are missing or of another kind, and natives called by their bare name."
+        },
+        "romevi.rcon.address": {
+          "type": "string",
+          "default": "127.0.0.1:46061",
+          "scope": "machine",
+          "markdownDescription": "Where the server takes tools: `listen` under `[rcon]` in its server.toml. The password is asked for by **ROME VI: Sign In to Server** and kept in VS Code's secret storage, never in a setting."
+        },
+        "romevi.rcon.restartOnSave": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Restart a resource on the server when you save one of its files. Only a resource the server runs, only saves made by hand, and never in an untrusted workspace."
         }
       }
     }

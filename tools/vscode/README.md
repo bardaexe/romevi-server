@@ -51,7 +51,15 @@ each with its signature and how its name is known (traced, corroborated, guessed
 parameter that takes flags or one of a fixed set of values offers the list of them by name.
 
 Which file is which comes from the resource's manifest. On top of LuaLS the extension
-reports what it cannot: a server name used where the game runs the code, and a bare native name
+reports what it cannot:
+
+- a name the API does not have (`Vehicle.Creat`), with the one you probably meant;
+- a call on the wrong side: a server function in an in-game function, or the other way round;
+- an argument that is missing, one too many, or written out as another kind than the function takes. A value
+  from a variable or another call is never judged;
+- a native a domain does not have.
+
+It also marks a server name used where the game runs the code, and a bare native name
 (`GET_ENTITY_HEALTH(...)`), with the form to write instead: `Native.Entity.GET_ENTITY_HEALTH(...)`
 in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the server.
 
@@ -75,7 +83,21 @@ in an in-game function, `player.Native.Entity.GET_ENTITY_HEALTH(...)` on the ser
   (`#:schema https://docs.romevi.net/schema/server.json`): it is what names the schema.
 - What a schema cannot know: resources and `[category]` folders in `start` that are not in
   `resources/` (with the name you probably meant), names two folders share, and files of `include`
-  that are not there. Their names complete inside the quotes.
+  and of a mod's `path` in `mods.toml` that are not there. Their names complete inside the quotes.
+
+### The server's console, and a restart on save
+
+The extension signs in to your server's console over RCON, which the owner turns on with a password
+(`password` under `[rcon]` in `secrets.toml`).
+
+- **ROME VI: Sign In to Server** asks for the password and keeps it in VS Code's secret storage, never in a
+  setting. **Sign Out of Server** forgets it.
+- With `romevi.rcon.restartOnSave` on, saving a file restarts its resource. Only a resource the server runs or
+  that failed to start, only when you save by hand, and not while the file has errors.
+- **Restart This Resource** and **Run Server Command** do it by hand, and **Show Server Log** follows the log.
+- The connection is encrypted, and the server has to prove that it knows the password too. The password itself is never
+  sent.
+- In an untrusted workspace all of this is off, and no workspace can change the address.
 
 ### Natives
 
@@ -135,6 +157,8 @@ What this means in practice:
 | `romevi.serverCheckout` | The romevi-server checkout for Regenerate Definitions. |
 | `romevi.lua.setup` | `ask`, `always` or `never` set up LuaLS in workspaces with resources. |
 | `romevi.lua.diagnostics` | The extension's own Lua checks. |
+| `romevi.rcon.address` | Where the server takes tools (`127.0.0.1:46061`). A setting of this machine, not of a workspace. |
+| `romevi.rcon.restartOnSave` | Restart a resource when one of its files is saved. Off by default. |
 
 ## Development
 

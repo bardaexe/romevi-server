@@ -22,6 +22,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) mod heard;
+mod kept;
+pub use kept::{Batch, Entry, Follower, MOST_KEPT, follow};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
 pub enum Level {
@@ -86,7 +90,7 @@ impl Level {
 }
 
 /// The topics lines are filed under, with what they cover.
-pub const TOPICS: [(&str, &str); 14] = [
+pub const TOPICS: [(&str, &str); 15] = [
     ("server", "starting, stopping, the address and slots"),
     ("portal", "the license, heartbeats, assets"),
     (
@@ -112,6 +116,10 @@ pub const TOPICS: [(&str, &str); 14] = [
     (
         "money",
         "balances changed on the console, refused changes, the money database",
+    ),
+    (
+        "rcon",
+        "the console from elsewhere: who signed in, what they ran, what was refused",
     ),
 ];
 
@@ -253,6 +261,11 @@ pub fn enabled(level: Level, topic: &str) -> bool {
 /// A line of `level` under the topic in `slot` of [`TOPICS`] ([`topic_slot`]; none for another
 /// topic) shows: what the log's macros ask, with the slot found when the server is built.
 pub fn enabled_in(level: Level, slot: Option<usize>) -> bool {
+    shows(level, slot) || (level <= Level::Info && heard::wants(level))
+}
+
+/// The console shows a line of `level` under the topic in `slot`.
+fn shows(level: Level, slot: Option<usize>) -> bool {
     !QUIET.load(Ordering::Relaxed) && LEVELS.enabled(level, slot)
 }
 
@@ -351,7 +364,16 @@ fn clock() -> String {
 }
 
 pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
-    let line = format_line(level, topic, &args.to_string(), color(), &clock());
+    let message = args.to_string();
+    if heard::wants(level) {
+        heard::say(&message);
+        // It may have come here for that alone.
+        if !shows(level, topic_slot(topic)) {
+            return;
+        }
+    }
+    kept::add(level, topic, &message);
+    let line = format_line(level, topic, &message, color(), &clock());
     let Some(lines) = LINES.get() else {
         return print(line);
     };

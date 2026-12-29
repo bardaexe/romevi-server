@@ -16,7 +16,9 @@ use crate::world::money::{Balances, Cause};
 
 /// A server without a world file and one player of `account` (none: signed in without one),
 /// connected, with a push stream whose orders the receiver gets.
-pub(super) fn with_player(account: Option<&str>) -> (crate::Server, Requester, PushReceiver) {
+pub(in crate::app) fn with_player(
+    account: Option<&str>,
+) -> (crate::Server, Requester, PushReceiver) {
     let server = crate::Server::bind(crate::ServerOptions {
         listen: "127.0.0.1:0".parse().unwrap(),
         capacity: 4,

@@ -18,6 +18,9 @@ the time, the topic, and what happened. You type commands at the prompt.
 romevi › status
 ```
 
+The same commands work from the game's chat and from tools, once you allow it: see
+[The console from elsewhere](rcon.md).
+
 A line is the time, the topic, then the message. Errors start with `error:`, warnings with
 `warning:`. A resource's own [`print`](ref:global/print) shows under the `script` topic as
 `<resource> · <text>`.
@@ -196,8 +199,8 @@ romevi › verbosity debug resource     # only the resource topic at debug
 romevi › verbosity default resource   # put that topic back
 ```
 
-The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `script`, `hook`,
-`event`, `command`, `setting` and `money`. `verbosity` under `[server]` in `server.toml` sets the level at start.
+The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `mods`, `script`, `hook`,
+`event`, `command`, `setting`, `reach`, `money` and `rcon`. `verbosity` under `[server]` in `server.toml` sets the level at start.
 
 ## Money
 
@@ -238,7 +241,8 @@ The license key, the world weather, the relays and a few others are read at star
 refuses them, for example with
 `world_weather is read when the server starts; change weather under [world] in server.toml and restart`.
 A variable whose name contains `key`, `secret`, `token`, `password` or `connection_string`, and every
-variable of `secrets.toml`, is never shown.
+variable of `secrets.toml`, is never shown. The log hides the value too when you or a resource set one, and
+such a line is not kept in `db/console_history.txt`.
 
 `exec server.toml` applies a file you changed without a restart: its settings, its permissions, its
 variables and its boxes, and it starts the resources of its list that do not run. What is read at

@@ -38,6 +38,12 @@ yours to make up for your resource: name it after the resource (`shop.discount`)
 
 Each returns a boolean, at once.
 
+`command` covers every command of your resources, but not the server's own commands that change
+it: `player:IsAllowed('command.quit')` is true only when the owner allowed `command.quit` by its
+name, as when the player types `/quit`. The same goes for `arrival:IsAllowed`, and for
+`Permission.IsAllowed` of any principal but a resource's. Ask for the command you are about to run,
+never for `command` in its place: a resource's own rights often reach further than the player's.
+
 ```lua
 Command.Register('car', function(player)
     if not player then return end
@@ -89,7 +95,7 @@ end, { restricted = true })
 | [`identifier.romevi:<profile>`](ref:principal/identifier.romevi:<profile>) | A player's ROME VI profile. |
 | [`player.<id>`](ref:principal/player.<id>) | A player, by their server id ([`player.Id`](ref:property/Player.Id)), while they are on. |
 | [`group.<name>`](ref:principal/group.<name>) | A group the owner makes up: `group.mod`, `group.vip`. |
-| [`group.admin`](ref:principal/group.admin) | Admins. The server's owner is always in it, and it is allowed every command. |
+| [`group.admin`](ref:principal/group.admin) | Admins. The server's owner is always in it, and it is allowed `command`. In the game that does not cover the server's own commands that change the server: those need `command.<name>` itself. |
 | [`resource.<name>`](ref:principal/resource.<name>) | A resource: what its [`Command.Run`](ref:function/Command.Run) runs as. |
 | [`builtin.everyone`](ref:principal/builtin.everyone) | Everyone. |
 

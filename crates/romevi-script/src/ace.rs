@@ -23,6 +23,8 @@ pub const EVERYONE: &str = "builtin.everyone";
 /// The admins' group: the server's owner is always in it.
 pub const ADMINS: &str = "group.admin";
 
+/// How a resource's principal starts.
+const RESOURCES: &str = "resource.";
 const MAX_ENTRIES: usize = 4096;
 /// The longest principal or object.
 const MAX_ACE_NAME: usize = 128;
@@ -42,6 +44,9 @@ pub struct Permissions {
     parents: BTreeMap<String, BTreeSet<String>>,
     /// The portal account that holds the license: always in `group.admin`.
     owner: Option<String>,
+    /// What a player from the game needs an ACE of its own for, by every name it is asked by, with
+    /// the object its ACE names ([`Permissions::from_game`]). The program's, not the owner's.
+    guarded: Arc<BTreeMap<String, String>>,
     /// Taken anew from [`REVISIONS`] when the permissions are made and at every change: what
     /// was read from them is current while it is the same ([`Permissions::revision`]).
     revision: u64,
@@ -80,6 +85,7 @@ impl Default for Permissions {
             aces: BTreeSet::new(),
             parents: BTreeMap::new(),
             owner: None,
+            guarded: Arc::default(),
             revision: next_revision(),
             changes: Arc::default(),
         };
@@ -231,8 +237,8 @@ impl Permissions {
         self.changes.fetch_add(1, Ordering::Release);
     }
 
-    /// Put `with`'s ACEs and principals' links in place of these. The owner stays, and so does
-    /// the store's count of changes, which goes up: what reads it sees the change.
+    /// Put `with`'s ACEs and principals' links in place of these. The owner and what is guarded
+    /// stay, and so does the store's count of changes, which goes up: what reads it sees the change.
     pub fn replace(&mut self, with: Permissions) {
         self.aces = with.aces;
         self.parents = with.parents;
@@ -385,6 +391,44 @@ impl Permissions {
         self.decision(principals, object) == Some(true)
     }
 
+    /// `principals` are allowed `object` by its own name, not only by a level above it, and no ACE
+    /// denies it.
+    pub fn granted(&self, principals: &[String], object: &str) -> bool {
+        let object = object.to_ascii_lowercase();
+        let everyone = self.expand(principals);
+        let mut named = self.aces.iter().filter(|ace| ace.object == object);
+        self.allowed(principals, &object)
+            && named.any(|ace| ace.allow && everyone.contains(&ace.principal))
+    }
+
+    /// Each name of `objects` needs an ACE for the object beside it, not only for a level above, in
+    /// [`Permissions::from_game`]: the server's own commands that change it.
+    pub fn guard(&mut self, objects: impl IntoIterator<Item = (String, String)>) {
+        self.changed();
+        self.guarded = Arc::new(objects.into_iter().collect());
+    }
+
+    /// Whether `principals`, a player's or a group's, are allowed `object` from the game:
+    /// [`Permissions::granted`] for what is guarded, [`Permissions::allowed`] for all else.
+    pub fn from_game(&self, principals: &[String], object: &str) -> bool {
+        match self.guarded.get(&object.to_ascii_lowercase()) {
+            Some(own) => self.granted(principals, own),
+            None => self.allowed(principals, object),
+        }
+    }
+
+    /// What a script that asks about `principal` by its name is told: a resource's rights are its
+    /// ACEs, anyone else's what they may do from the game.
+    pub fn named(&self, principal: String, object: &str) -> bool {
+        let resource = principal.starts_with(RESOURCES);
+        let principals = [principal];
+        if resource {
+            self.allowed(&principals, object)
+        } else {
+            self.from_game(&principals, object)
+        }
+    }
+
     /// `principals` are in `group`, directly or through their parents.
     pub fn member(&self, principals: &[String], group: &str) -> bool {
         self.expand(principals).contains(group)
@@ -433,7 +477,7 @@ pub fn identifier_principals(identifiers: &[String]) -> Vec<String> {
 
 /// A resource's principal.
 pub fn resource_principal(resource: &str) -> String {
-    format!("resource.{resource}")
+    format!("{RESOURCES}{resource}")
 }
 
 #[cfg(test)]
@@ -446,6 +490,20 @@ mod tests {
 
     fn who(list: &[&str]) -> Vec<String> {
         list.iter().map(|p| (*p).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_grant_names_the_object_itself() {
+        let mut permissions = Permissions::default();
+        let admin = who(&["identifier.account:a1"]);
+        let mut say = |line: &str| apply(&mut permissions, line).map(|_| permissions.clone());
+        say("add_principal identifier.account:a1 group.admin").unwrap();
+        let wide = say("add_ace group.admin command allow").unwrap();
+        assert!(wide.allowed(&admin, "command.quit") && !wide.granted(&admin, "command.quit"));
+        let own = say("add_ace group.admin command.quit allow").unwrap();
+        assert!(own.granted(&admin, "command.QUIT") && !own.granted(&admin, "command.set"));
+        let denied = say("add_ace group.admin command deny").unwrap();
+        assert!(!denied.granted(&admin, "command.quit"));
     }
 
     #[test]
@@ -566,5 +624,26 @@ mod tests {
             .is_err()
         );
         assert!(apply(&mut permissions, "remove_principal player.1 group.admin").is_err());
+    }
+
+    #[test]
+    fn a_guarded_object_needs_an_ace_of_its_own_from_the_game() {
+        let mut permissions = Permissions::default();
+        let quit = "command.quit";
+        permissions.guard(["command.quit", "command.exit"].map(|name| (name.into(), quit.into())));
+        let admin = [ADMINS.to_owned()];
+        assert!(permissions.allowed(&admin, quit), "the console's own rule");
+        assert!(!permissions.from_game(&admin, quit));
+        assert!(!permissions.from_game(&admin, "Command.Exit"));
+        assert!(permissions.from_game(&admin, "command.kick"));
+        // Other permissions put in place keep the guard.
+        permissions.replace(Permissions::default());
+        assert!(!permissions.named(ADMINS.into(), quit));
+        apply(&mut permissions, "add_ace resource.panel command allow").unwrap();
+        assert!(permissions.named("resource.panel".into(), quit));
+        apply(&mut permissions, "add_ace group.admin command.quit allow").unwrap();
+        assert!(permissions.from_game(&admin, "command.exit"));
+        apply(&mut permissions, "add_ace group.admin command.quit deny").unwrap();
+        assert!(!permissions.from_game(&admin, quit));
     }
 }

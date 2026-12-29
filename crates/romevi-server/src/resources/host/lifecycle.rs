@@ -21,6 +21,7 @@ fn runtime_of(world: Option<&std::sync::Weak<crate::app::Hub>>) -> Runtime {
     let mut runtime = Runtime::new();
     if let Some(shared) = world.and_then(std::sync::Weak::upgrade) {
         runtime.use_convars(Arc::clone(&shared.convars));
+        crate::console::guard(&shared.permissions);
         runtime.use_permissions(Arc::clone(&shared.permissions));
         let started = shared.started;
         runtime.use_server_clock(move || crate::app::clock_since(started));

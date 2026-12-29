@@ -92,6 +92,8 @@ pub struct Settings {
     /// `network.relay_secret`: the secret shared with the owner's relays. Never logged, never a
     /// variable.
     pub relay_secret: Option<romevi_relay::Secret>,
+    /// `rcon.password`: the password of the console from elsewhere. Never logged, never a variable.
+    pub rcon_password: Option<romevi_session::console::Typed>,
     /// `server.development`: a development server on this PC, without a license, that
     /// lets in players without an account (the `bot` command's headless players).
     pub development: bool,

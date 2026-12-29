@@ -17,6 +17,10 @@ use romevi_server::{
     reference::check_config,
 };
 
+/// What a resource is allowed to pass players' lines on to the server's own commands
+/// (`resources/host/operators.rs`).
+const CONSOLE_CHAT: &str = "console.chat";
+
 pub(super) fn settings(
     facts: &Facts,
     files: &[Loaded],
@@ -182,11 +186,22 @@ fn aces(facts: &Facts, problems: &mut Problems) -> Vec<model::Ace> {
         id: "ref:ace/command".into(),
         object: "command".into(),
         summary: "Every command: covers `command.<name>` for each one, the server's and the \
-                  resources'."
+                  resources'. A player in the game needs `command.<name>` itself for those of \
+                  the server's that change it."
             .into(),
         allowed_by_default: allowed("command"),
         command: None,
     }];
+    aces.push(model::Ace {
+        id: format!("ref:ace/{CONSOLE_CHAT}"),
+        object: CONSOLE_CHAT.into(),
+        summary: "Pass on what players write to the server's own commands, with \
+                  `player:RunCommand`: for the one resource that is the chat. Each player still \
+                  needs `command.<name>`, or the RCON password."
+            .into(),
+        allowed_by_default: allowed(CONSOLE_CHAT),
+        command: None,
+    });
     for command in &facts.commands {
         let object = format!("command.{}", command.name);
         aces.push(model::Ace {
@@ -196,8 +211,11 @@ fn aces(facts: &Facts, problems: &mut Problems) -> Vec<model::Ace> {
             summary: format!(
                 "Run the console command `{}` from a resource's `Command.Run`{}.",
                 command.name,
-                if facts.player_commands.contains(&command.name) {
+                if facts.admin_commands.contains(&command.name) {
                     ", or as a player"
+                } else if facts.player_commands.contains(&command.name) {
+                    ", or as a player, who needs this permission itself: `command` does not \
+                     cover it in the game"
                 } else {
                     ""
                 }

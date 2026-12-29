@@ -199,6 +199,23 @@ pub enum ToClient {
     /// unread ([`crate::guard`], protocol 39).
     #[serde(rename = "guard.ask")]
     GuardAsk { data: String },
+    /// Open the field for the server's RCON password ([`crate::console`]), only to a game that
+    /// answered `console.support`. `ask` names this opening: the answer carries it, once. `left`: the
+    /// last answer was wrong, and this many more may be.
+    #[serde(rename = "console.ask")]
+    ConsoleAsk {
+        ask: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        left: Option<u32>,
+    },
+    /// The sign-in is over and the field closes: how it ended, and for a locked one how many
+    /// seconds it stays so.
+    #[serde(rename = "console.told")]
+    ConsoleTold {
+        result: crate::console::SignIn,
+        #[serde(default)]
+        seconds: u64,
+    },
 }
 
 impl ToClient {

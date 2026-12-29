@@ -53,9 +53,14 @@ window.__nui = (function () {
     heard[name].forced = false;
     try { frames[name].contentWindow.postMessage({ __nui: 'focus' }, '*'); } catch (error) {}
   }
-  // The keys go to the last of the holders. The page that had them says what became of them.
+  function ours(name) { return name.indexOf(OURS) === 0; }
+  // The keys go to the last of the holders, and to the framework's own page while one holds them:
+  // what the player types into it is not another page's. The page that had them says what became
+  // of them.
   function turn() {
-    var next = holders.length ? holders[holders.length - 1] : null, before = focused;
+    var first = holders.filter(ours), before = focused;
+    var last = first.length ? first : holders;
+    var next = last.length ? last[last.length - 1] : null;
     focused = next;
     if (before !== next && before !== null && frames[before]) {
       heard[before].asked = Date.now();
@@ -161,7 +166,7 @@ window.__nui = (function () {
       var frame = frames[name];
       if (!frame) return;
       frame.style.pointerEvents = cursor ? 'auto' : 'none';
-      if (focus || cursor) frame.style.zIndex = String(++top + (name.indexOf(OURS) === 0 ? ABOVE : 0));
+      if (focus || cursor) frame.style.zIndex = String(++top + (ours(name) ? ABOVE : 0));
       without(name);
       if (focus) holders.push(name);
       if (focus || focused === name) turn();

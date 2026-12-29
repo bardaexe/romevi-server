@@ -4,7 +4,7 @@
 //! The values the server takes at start, and the limits the files and the console share.
 //!
 //! A few settings the server keeps itself, in fields of [`Settings`] (voice, weather, the
-//! license key, development mode, the relays' secret, the log's level); the others are kept
+//! license key, development mode, the relays' secret, the RCON password, the log's level); the others are kept
 //! with the variables, which resources read. Values are never written to the log or to a
 //! message: one may be a key or a password.
 use super::{
@@ -102,6 +102,11 @@ impl Settings {
                     )
                 })?;
                 self.relay_secret = Some(secret);
+            }
+            "rcon_password" => {
+                let given = !value.is_empty();
+                self.rcon_password =
+                    given.then(|| romevi_session::console::Typed::new(value.to_owned()));
             }
             "development_mode" => self.development = switch(value).unwrap_or(false),
             "verbosity" => {

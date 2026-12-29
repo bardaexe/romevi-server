@@ -174,6 +174,8 @@ impl Host {
             | ToServer::Seat { .. }
             | ToServer::Leave { .. }
             | ToServer::VoiceRecordable { .. }
+            | ToServer::ConsoleSupport { .. }
+            | ToServer::ConsoleSignIn { .. }
             | ToServer::Radio { .. }
             | ToServer::Alarm { .. }
             | ToServer::Dirt { .. }

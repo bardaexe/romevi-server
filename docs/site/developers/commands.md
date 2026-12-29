@@ -208,6 +208,26 @@ end)
 allow = ["command.restart"]
 ```
 
+### The server's own commands
+
+`player:RunCommand` also runs the server's own commands (`status`, `restart`, `set`...) for a player who is
+allowed `command.<name>` or signed in with the RCON password. `command` alone, which admins have, is enough only
+for the harmless ones (`players`, `resources`, `kick`...). Your resource then acts with that player's
+rights, so the owner has to allow it first:
+
+```toml
+[permissions.resource.my-chat]
+allow = ["console.chat"]
+```
+
+- Without it the player is told so, and the console says what to add. `kick`, `ban`, `unban`, `money` and the
+  resources' commands need no such permission.
+- Pass on only what the player wrote. A line your script makes up runs with their rights too.
+- A long answer comes to `Command.OnReply` one line at a time, 100 lines at most.
+- `/rcon` opens a field of ROME VI's own for the password, and your resource never sees what is typed there.
+  Do not ask for that password yourself.
+- A command of a resource goes before one of the server's by the same name, except for `rcon`.
+
 ## Replies
 
 ROME VI has no chat of its own. What the server answers a player's command (a refusal, a usage,
