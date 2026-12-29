@@ -8,6 +8,7 @@ use std::{
     fs,
     io::Write,
     path::{Component, Path, PathBuf},
+    sync::{Mutex, MutexGuard},
 };
 
 use serde::Serialize;
@@ -25,6 +26,17 @@ pub(crate) const MAX_FILE: u64 = 256 * 1024;
 /// Who may read a new file where files have such permissions: the server's own user.
 #[cfg(unix)]
 const OWNER_ONLY: u32 = 0o600;
+/// Settings that are changed on the server's machine only, as the portal's own rights are: where
+/// the database's password and the backups go.
+const KEPT: [&str; 5] = [
+    "database_host",
+    "database_port",
+    "database_tls",
+    "database_ca_file",
+    "backup_folder",
+];
+/// How the names of the settings of the other way to control the server begin.
+const OTHER_CONTROL: &str = "rcon_";
 /// The most files listed.
 const MAX_LISTED: usize = 5000;
 /// How deep resources' folders are listed.
@@ -33,6 +45,14 @@ const MAX_DEPTH: usize = 12;
 const TEXTS: [&str; 9] = [
     "toml", "lua", "json", "html", "css", "js", "txt", "md", "sql",
 ];
+
+/// Held while files are checked and written.
+static CHANGES: Mutex<()> = Mutex::new(());
+
+/// The right to change files: one order at a time, so what was checked is what is written.
+pub(crate) fn alone() -> MutexGuard<'static, ()> {
+    CHANGES.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// A file of the list.
 #[derive(Debug, Serialize)]
@@ -123,7 +143,7 @@ impl Folder {
                 .into_iter()
                 .collect());
         }
-        if path.contains('/') || !self.counts(path) {
+        if !self.counts(path) {
             let document = Document::of(path, text);
             let parsed = document.parse().err().unwrap_or_default();
             let lines = parsed
@@ -154,12 +174,27 @@ impl Folder {
         }
     }
 
+    /// Who may do what as if the files had the texts of `instead`; none when they do not read.
+    pub(crate) fn permissions(
+        &self,
+        instead: &[(String, String)],
+    ) -> Option<romevi_script::ace::Permissions> {
+        let settings = Settings::look_with(&self.config, self.registry, instead).ok()?;
+        Some(settings.permissions)
+    }
+
     /// Whether the portal would be allowed something else once the files had the texts of
-    /// `instead`: never done for the portal.
+    /// `instead`, or would reach further than it lets them ([`KEPT`]): never done for the portal.
     pub(crate) fn changes_control(&self, instead: &[(String, String)]) -> bool {
         let of = |instead: &[(String, String)]| {
             let settings = Settings::look_with(&self.config, self.registry, instead).ok()?;
-            Some((Control::read(&settings.convars).ok()?, settings.development))
+            let control = Control::read(&settings.convars).ok()?;
+            let mut kept = settings.convars;
+            kept.retain(|(name, _)| {
+                KEPT.contains(&name.as_str()) || name.starts_with(OTHER_CONTROL)
+            });
+            kept.sort();
+            Some((control, settings.development, kept))
         };
         // Files that do not read now: only the owner can say what they allow.
         let now = of(&[]);
@@ -169,6 +204,7 @@ impl Folder {
     /// Writes `text` as the file `path`, when what is there is still what `seen` names
     /// ([`fingerprint`]; none for a new file). What was there is kept ([`history`]).
     pub(crate) fn write(&self, path: &str, text: &str, seen: Option<&str>) -> Result<(), Refusal> {
+        let _alone = alone();
         let place = self.place(path)?;
         if text.len() as u64 > MAX_FILE {
             return Err(Refusal::bad(format!(
@@ -199,9 +235,15 @@ impl Folder {
         Ok(())
     }
 
-    /// Whether `path` is a file of the folder itself that the configuration may read.
+    /// Whether `path` is a file of the configuration: one of the folder itself, or any other that
+    /// is included now.
     fn counts(&self, path: &str) -> bool {
-        !path.contains('/') && path.ends_with(".toml") && path != MODS_FILE
+        let beside = !path.contains('/') && path != MODS_FILE;
+        let included = || {
+            let read = Settings::files_read(&self.config, self.registry);
+            read.map_or(true, |files| files.iter().any(|file| file == path))
+        };
+        path.ends_with(".toml") && (beside || included())
     }
 
     /// Where `path` is, when the portal's page may reach it.
@@ -211,14 +253,36 @@ impl Folder {
             return Err(refused());
         }
         let place = self.root.join(path);
-        // The nearest folder that is there decides where the path really leads.
-        let mut there = place.as_path();
-        while !there.exists() {
-            there = there.parent().ok_or_else(refused)?;
-        }
-        match there.canonicalize()?.starts_with(&self.root) {
+        match self.leads_there(&place)? {
             true => Ok(place),
             false => Err(refused()),
+        }
+    }
+
+    /// Where the new folder `path` goes: nothing is there yet.
+    pub(crate) fn new_folder(&self, path: &str) -> Result<PathBuf, Refusal> {
+        let place = self.root.join(path);
+        if fs::symlink_metadata(&place).is_ok() {
+            return Err(Refusal::failed(format!(
+                "there is a folder {path} already, and it would be written over"
+            )));
+        }
+        match self.leads_there(&place)? {
+            true => Ok(place),
+            false => Err(Refusal::forbidden(format!(
+                "{path} is not a folder the panel may make"
+            ))),
+        }
+    }
+
+    /// Whether `place`, below the root, is where it says and nowhere else. The nearest of its folders that is
+    /// there decides: no link leads it away, and its names are spelled as the disk has them, since
+    /// some disks take `Server.toml` for `server.toml`.
+    fn leads_there(&self, place: &Path) -> std::io::Result<bool> {
+        let there = place.ancestors().find(|folder| folder.exists());
+        match there {
+            Some(there) => Ok(there.starts_with(&self.root) && there.canonicalize()? == there),
+            None => Ok(false),
         }
     }
 }
@@ -226,7 +290,7 @@ impl Folder {
 /// The refusal of a change to `[portal_control]`.
 pub(crate) fn control_kept() -> Refusal {
     Refusal::forbidden(
-        "[portal_control] and development are changed on the server's machine only, never from the portal",
+        "[portal_control], [rcon], development, where the database is and the folder of the backups are changed on the server's machine only, never from the portal",
     )
 }
 

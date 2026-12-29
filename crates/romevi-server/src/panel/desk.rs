@@ -15,7 +15,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde_json::json;
 
-use super::folder::{Folder, fingerprint};
+use super::folder::{Folder, alone, fingerprint};
 use super::logs::{self, Search};
 use super::order::{Order, Outcome, Refusal};
 use super::{history, pieces, secrets, template};
@@ -129,7 +129,8 @@ impl Desk {
 
     fn secret(&self, order: &Order) -> Outcome {
         let (table, key) = (order.text("table")?, order.text("key")?);
-        secrets::set(&self.0, table, key, order.text("value")?)?;
+        let value = order.text("value")?;
+        secrets::set(&self.0, &order.by.name, (table, key), value)?;
         Ok(json!({}))
     }
 
@@ -150,6 +151,11 @@ impl Desk {
             return Err(Refusal::bad("that name is taken"));
         }
         let folder = template::waiting(self.0.root(), id)?;
+        let _alone = alone();
+        if at == 0 {
+            // One waits at a time: none is left behind for good.
+            template::forget_waiting(self.0.root())?;
+        }
         fs::create_dir_all(&folder)?;
         let zip = folder.join("template.zip");
         let mut file = OpenOptions::new()
@@ -166,7 +172,10 @@ impl Desk {
         if order.args["last"].as_bool() != Some(true) {
             return Ok(json!({}));
         }
-        Ok(json!({ "template": template::take_apart(&self.0, id, &zip)? }))
+        let taken = template::take_apart(&self.0, id, &zip);
+        // Its files are out of it, or it was no good.
+        let _ = fs::remove_file(&zip);
+        Ok(json!({ "template": taken? }))
     }
 
     fn template_file(&self, order: &Order) -> Outcome {
@@ -177,7 +186,7 @@ impl Desk {
     fn apply(&self, order: &Order) -> Outcome {
         let choice = serde_json::from_value(order.args.clone())
             .map_err(|_| Refusal::bad("the choice does not read"))?;
-        let stay: Vec<String> = template::apply(&self.0, &choice)?;
+        let stay: Vec<String> = template::apply(&self.0, &choice, &order.by.name)?;
         Ok(json!({ "stay": stay, "restart": true }))
     }
 }

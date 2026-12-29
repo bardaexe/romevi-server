@@ -28,7 +28,7 @@ Using a template writes `server.toml` and `permissions.toml` anew. The versions 
 under **Settings**, in the file's history. Three things stay as they are:
 
 - your `secrets.toml` with the license key;
-- the tables `[network]`, `[portal_control]`, `[restarts]` and `[database]`;
+- the tables `[network]`, `[portal_control]`, `[restarts]`, `[database]`, `[backups]` and `[rcon]`;
 - every resource you have already. A resource of the same name in the template is not copied.
 
 ## A template from somebody else
@@ -37,6 +37,8 @@ You can upload a template as a `.zip`. **Its scripts will run on your server**, 
 shows every file, and marks the ones that are code. Nothing is put in place and nothing runs until you
 press **Use this template**, and it takes exactly the files you were shown. Use only templates from
 people you trust.
+
+One uploaded template waits at a time: a new upload takes its place, and using it removes it.
 
 ## Make one
 
@@ -62,9 +64,12 @@ author = "Your name"
 needs = ["chat", "garage"]
 ```
 
-- `server.toml` is a normal one, but without `[network]`, `[portal_control]`, `[restarts]` and
-  `[database]`. A template that has one of them is refused.
-- `resources/` holds the resources it brings, each with its manifest.
+- `server.toml` is a normal one, but without `[network]`, `[portal_control]`, `[restarts]`,
+  `[database]`, `[backups]` and `[rcon]`. A template that has one of them is refused.
+- `permissions.toml` gives rights to groups. A template that names single players, or lets everyone run
+  every command, is refused.
+- `resources/` holds the resources it brings, each with its manifest. None may be inside another. A
+  template is refused when a folder it would make is there already without being that resource.
 - Files may be scripts, pages, pictures, fonts, sounds and `.toml`, `.json`, `.sql`, `.md` and `.txt` files. A
   template with a program in it is refused.
 - At most 2,000 files, and 128 MiB unpacked.

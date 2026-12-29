@@ -3,6 +3,7 @@
 
 //! Small changes to a TOML file's text that leave the rest of it, comments and order included, as
 //! the owner wrote it.
+use std::collections::BTreeMap;
 use toml::{
     Spanned,
     de::{DeTable, DeValue},
@@ -65,6 +66,34 @@ pub(crate) fn tables(text: &str, table: &str) -> String {
         kept.push('\n');
     }
     kept
+}
+
+/// What `text` says, by its tables and keys at the top: each value in one form, however it was
+/// written, to be compared.
+pub(crate) fn top_level(text: &str) -> Result<BTreeMap<String, String>, String> {
+    let parsed = DeTable::parse(text).map_err(|error| error.message().to_owned())?;
+    let entries = parsed.get_ref().iter();
+    let entries = entries.map(|(key, value)| (key.get_ref().to_string(), plain(value.get_ref())));
+    Ok(entries.collect())
+}
+
+/// `value` in one form, whatever the order of its keys and the way they are written.
+fn plain(value: &DeValue<'_>) -> String {
+    match value {
+        DeValue::Table(table) => {
+            let entries = table.iter();
+            let entries: BTreeMap<String, String> = entries
+                .map(|(key, value)| (key.get_ref().to_string(), plain(value.get_ref())))
+                .collect();
+            format!("{entries:?}")
+        }
+        DeValue::Array(list) => {
+            let list: Vec<String> = list.iter().map(|value| plain(value.get_ref())).collect();
+            format!("{list:?}")
+        }
+        DeValue::String(text) => format!("{text:?}"),
+        other => format!("{other:?}"),
+    }
 }
 
 /// The keys of `text`, each with its table (`network.relay_secret`), and whether each has a value

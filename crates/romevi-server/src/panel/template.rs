@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use toml::de::DeTable;
 
 use super::edit;
-use super::folder::{Folder, RESOURCES, control_kept, fingerprint, replace};
+use super::folder::{Folder, RESOURCES, alone, control_kept, fingerprint, replace};
 use super::history::{self, PANEL};
 use super::order::Refusal;
 use super::unpack::{fits, unpack};
@@ -26,9 +26,19 @@ use crate::config::{CONFIG_FILE, PERMISSIONS_FILE, typed};
 /// What describes a template.
 const ABOUT: &str = "template.toml";
 /// The tables of server.toml that stay as they are; a template that has one is refused.
-const KEPT: [&str; 4] = ["network", "portal_control", "restarts", "database"];
+const KEPT: [&str; 6] = [
+    "network",
+    "portal_control",
+    "restarts",
+    "database",
+    "backups",
+    "rcon",
+];
 /// What says that a folder is a resource, in this order.
 const MANIFESTS: [&str; 2] = ["manifest.toml", "manifest.lua"];
+/// What the principals of single players begin with, and the one of all players.
+const SOMEONE: [&str; 2] = ["identifier.", "player."];
+const EVERYONE: &str = "builtin.everyone";
 /// How deep a resource may be in category folders.
 const MAX_DEPTH: usize = 6;
 /// The largest text of a waiting template shown.
@@ -212,7 +222,7 @@ impl Template {
     }
 
     /// The resources it brings: their names and their folders in it.
-    fn resources(&self) -> Vec<(String, String)> {
+    fn resources(&self) -> Result<Vec<(String, String)>, Refusal> {
         let mut found: Vec<(String, String)> = Vec::new();
         for (path, _) in &self.files {
             let Some((folder, file)) = path.rsplit_once('/') else {
@@ -226,15 +236,27 @@ impl Template {
                 found.push((name.to_owned(), folder.to_owned()));
             }
         }
-        found
+        for (_, folder) in &found {
+            let inside = |(_, other): &&(String, String)| {
+                let rest = folder.strip_prefix(other.as_str());
+                rest.is_some_and(|rest| rest.starts_with('/'))
+            };
+            if let Some((_, outer)) = found.iter().find(inside) {
+                return Err(Refusal::bad(format!(
+                    "the template has the resource {folder} inside another one, {outer}"
+                )));
+            }
+        }
+        Ok(found)
     }
 
     fn shown(&self, root: &Path) -> Result<Shown, Refusal> {
         let about = self.about()?;
         let here = resources_here(&root.join(RESOURCES));
-        let brought = self.resources();
-        let known =
-            |name: &String| here.contains(name) || brought.iter().any(|(own, _)| own == name);
+        let brought = self.resources()?;
+        // Some disks take `Chat` for `chat`.
+        let is_here = |name: &String| here.iter().any(|one| one.eq_ignore_ascii_case(name));
+        let known = |name: &String| is_here(name) || brought.iter().any(|(own, _)| own == name);
         Ok(Shown {
             missing: about
                 .needs
@@ -245,7 +267,7 @@ impl Template {
             here: brought
                 .iter()
                 .map(|(name, _)| name.clone())
-                .filter(|name| here.contains(name))
+                .filter(is_here)
                 .collect(),
             id: self.id.clone(),
             name: about.name,
@@ -274,6 +296,14 @@ pub(super) fn waiting(root: &Path, id: &str) -> Result<PathBuf, Refusal> {
     match plain {
         true => Ok(root.join(PANEL).join("templates").join(id)),
         false => Err(Refusal::bad("that is no template")),
+    }
+}
+
+/// Removes every template that waits.
+pub(super) fn forget_waiting(root: &Path) -> std::io::Result<()> {
+    match fs::remove_dir_all(root.join(PANEL).join("templates")) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 
@@ -354,10 +384,11 @@ pub(super) fn file(folder: &Folder, id: &str, path: &str) -> Result<Option<Strin
         .flatten())
 }
 
-/// Sets the server up as `choice` says: the resources that are not here yet, then server.toml and
+/// Sets the server up as `choice` of `who` says: the resources that are not here yet, then server.toml and
 /// permissions.toml, whose texts before are kept. Gives back the names of the resources that were
 /// here and stay as they are. It counts from the next start.
-pub(super) fn apply(folder: &Folder, choice: &Choice) -> Result<Vec<String>, Refusal> {
+pub(super) fn apply(folder: &Folder, choice: &Choice, who: &str) -> Result<Vec<String>, Refusal> {
+    let _alone = alone();
     let root = folder.root();
     let template = Template::open(root, &choice.template)?;
     if template.checksum() != choice.checksum {
@@ -381,13 +412,23 @@ pub(super) fn apply(folder: &Folder, choice: &Choice) -> Result<Vec<String>, Ref
     if folder.changes_control(&instead) {
         return Err(control_kept());
     }
-    for (name, place) in template.resources() {
-        if !shown.here.contains(&name) {
-            copy(&template, &place, root)?;
-        }
+    if let Some(why) = opens(folder, &instead) {
+        return Err(Refusal::bad(why));
     }
+    let mut files = Vec::new();
     for (name, text) in &instead {
-        let path = root.join(name);
+        files.push((name, text, folder.place(name)?));
+    }
+    let mut brought = template.resources()?;
+    brought.retain(|(name, _)| !shown.here.contains(name));
+    // All of them first: nothing is copied when one cannot be.
+    for (_, place) in &brought {
+        folder.new_folder(place)?;
+    }
+    for (_, place) in &brought {
+        copy(&template, place, root)?;
+    }
+    for (name, text, path) in files {
         if let Ok(before) = fs::read_to_string(&path)
             && fingerprint(&before) != fingerprint(text)
         {
@@ -395,11 +436,30 @@ pub(super) fn apply(folder: &Folder, choice: &Choice) -> Result<Vec<String>, Ref
         }
         replace(&path, text.as_bytes())?;
     }
+    if !shown.built_in {
+        let _ = forget_waiting(root);
+    }
     info!(
         "setting",
-        "the server was set up from the template \"{}\"", shown.name
+        "the server was set up from the template {:?} by {who}", shown.name
     );
     Ok(shown.here)
+}
+
+/// Why nobody may be set up with the permissions `instead` has: a template from elsewhere says what
+/// groups may do, never who is in them, nor that every player may run every command.
+fn opens(folder: &Folder, instead: &[(String, String)]) -> Option<String> {
+    let permissions = folder.permissions(instead)?;
+    let someone = |name: &str| SOMEONE.iter().any(|kind| name.starts_with(kind));
+    let named = permissions.aces().any(|ace| someone(&ace.principal))
+        || permissions
+            .links()
+            .any(|(one, other)| someone(one) || someone(other));
+    if named {
+        return Some("the template's permissions name single players; a template gives rights to groups only".to_owned());
+    }
+    let everyone = permissions.allowed(&[EVERYONE.to_owned()], "command");
+    everyone.then(|| "the template's permissions let every player run every command".to_owned())
 }
 
 /// server.toml and permissions.toml as the template has them, with what stays the server's own.
@@ -411,10 +471,8 @@ fn configuration(
     let text = template
         .text(CONFIG_FILE)
         .ok_or_else(|| Refusal::bad(format!("a template needs a {CONFIG_FILE}")))?;
-    if let Some(table) = KEPT
-        .iter()
-        .find(|table| !edit::tables(text, table).is_empty())
-    {
+    let brought = edit::top_level(text).map_err(Refusal::bad)?;
+    if let Some(table) = KEPT.iter().find(|table| brought.contains_key(**table)) {
         return Err(Refusal::bad(format!(
             "the template sets [{table}], which stays as the server has it"
         )));
@@ -435,6 +493,17 @@ fn configuration(
             text.push('\n');
             text.push_str(&kept);
         }
+    }
+    // Text that says it in another way than `[table]` lines would be lost without a word.
+    let (now, after) = (edit::top_level(&now), edit::top_level(&text));
+    if let (Ok(now), Ok(after)) = (now, after)
+        && let Some(table) = KEPT
+            .iter()
+            .find(|table| now.get(**table) != after.get(**table))
+    {
+        return Err(Refusal::failed(format!(
+            "your {own} writes {table} in a way that would not stay; write it as a table, [{table}], first"
+        )));
     }
     let mut instead = vec![(own, text)];
     if let Some(permissions) = template.text(PERMISSIONS_FILE) {

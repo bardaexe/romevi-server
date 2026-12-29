@@ -142,6 +142,12 @@ impl Settings {
         Ok(Self::in_folder(root).take_all(reading)?)
     }
 
+    /// The files of the server's folder that the configuration beginning at `path` reads now, those
+    /// it includes among them, by name.
+    pub(crate) fn files_read(path: &Path, registry: &Registry) -> anyhow::Result<Vec<String>> {
+        Ok(Self::reading(path, registry, &[])?.1.files)
+    }
+
     /// The server's folder and what the configuration that begins at `path` says.
     fn reading(
         path: &Path,

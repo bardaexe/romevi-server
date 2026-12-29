@@ -8,7 +8,7 @@ use std::fs;
 use serde_json::{Value, json};
 
 use super::edit;
-use super::folder::{Folder, control_kept, replace};
+use super::folder::{Folder, alone, control_kept, replace};
 use super::order::Refusal;
 use crate::config::{SECRETS_FILE, typed};
 
@@ -16,6 +16,8 @@ use crate::config::{SECRETS_FILE, typed};
 const VARIABLES: &str = "variables";
 /// The license key's place.
 const LICENSE: (&str, &str) = ("server", "license_key");
+/// The table of the other way to control the server.
+const RCON: &str = "rcon";
 /// The longest secret taken, in bytes.
 const MAX_SECRET: usize = 4096;
 
@@ -34,19 +36,28 @@ pub(crate) fn list(folder: &Folder) -> Result<Value, Refusal> {
     let secrets: Vec<Value> = keys
         .into_iter()
         .map(|(table, key, set)| {
-            let locked = (table.as_str(), key.as_str()) == LICENSE;
+            let locked = (table.as_str(), key.as_str()) == LICENSE || table == RCON;
             json!({ "table": table, "key": key, "set": set, "locked": locked })
         })
         .collect();
     Ok(json!({ "secrets": secrets }))
 }
 
-/// Gives the secret `key` of `[table]` a new `value`; it counts from the next start.
-pub(crate) fn set(folder: &Folder, table: &str, key: &str, value: &str) -> Result<(), Refusal> {
+/// Gives the secret `key` of `[table]` a new `value`, as `who` asked; it counts from the next start.
+pub(crate) fn set(
+    folder: &Folder,
+    who: &str,
+    (table, key): (&str, &str),
+    value: &str,
+) -> Result<(), Refusal> {
+    let _alone = alone();
     if (table, key) == LICENSE {
         return Err(Refusal::forbidden(
             "the license key is written in secrets.toml on the server's machine only",
         ));
+    }
+    if table == RCON {
+        return Err(control_kept());
     }
     if value.len() > MAX_SECRET || key.is_empty() {
         return Err(Refusal::bad("that is no secret this server can keep"));
@@ -75,7 +86,7 @@ pub(crate) fn set(folder: &Folder, table: &str, key: &str, value: &str) -> Resul
     replace(&folder.root().join(SECRETS_FILE), after.as_bytes())?;
     info!(
         "setting",
-        "{table}.{key} in {SECRETS_FILE} was replaced from the portal"
+        "{table}.{key} in {SECRETS_FILE} was replaced from the portal by {who}"
     );
     Ok(())
 }

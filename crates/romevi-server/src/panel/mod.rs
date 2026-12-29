@@ -26,6 +26,8 @@ pub(crate) mod template;
 pub(crate) mod unpack;
 
 #[cfg(test)]
+mod guard_tests;
+#[cfg(test)]
 mod tests;
 
 pub(crate) use settings::SETTINGS;

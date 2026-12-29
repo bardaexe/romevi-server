@@ -86,8 +86,12 @@ statistics = true
 - `enabled = false` turns control from the portal off. The page then shows only what every server's
   page shows.
 - `rights` is the most the portal may be used for on this server, by you or anyone else.
-- `accounts` lists the only people besides you whose orders count. Empty: everyone you added.
+- `accounts` lists, by their usernames on the portal, the only people besides you whose orders count. Empty: everyone you added.
 - `statistics = false` sends the portal no statistics.
+
+A few other settings are changed on the server's machine only too: `development`, the table `[rcon]` with
+its password, where the database is (`host`, `port`, `tls` and `ca_file` under `[database]`), and `folder`
+under `[backups]`.
 
 Restart the server after a change here. Each key: [server.toml](server-toml.md#the-portals-panel-and-planned-restarts).
 
@@ -130,7 +134,8 @@ take back, or a crash:
 - `quit` on the console, Ctrl+C and stopping the service end both.
 
 If the server does not start because of a mistake in a file, the panel still opens the console and the
-settings: correct the file there and start it.
+settings: correct the file there and start it. A configuration file that is no valid TOML at all is
+corrected on the server's machine: the server cannot tell what it lets the portal do.
 
 In Docker, or under a hosting company's own panel, this works the same; a restart there also starts
 both again.
