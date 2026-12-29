@@ -6,7 +6,12 @@ Server
   verbosity [error|warn|info|debug|trace|default] [topic]  How much the log shows, overall or for one topic
   clear                               Clear the screen
   quit                                Stop the resources, tell the portal, and close the server
+  restart_server                      Stop the resources, close the server and start it again at once; players get no notice
   exec <file>                         Apply a .toml file of the server's folder now
+
+Data
+  backup [now|list|check|remove|restore|cancel] [backup...]  What the backups are at, or: make one, list, check or remove them, restore one at the next start
+  database                            The resources' database: where it is, its connections, what waits, the last error
 
 Players
   players                             Who is on the server
@@ -35,6 +40,7 @@ Resources
   restart <resource>                  Stop a resource (or a [category]) and start it again from its files
   ensure <resource>                   Start a resource (or a [category]), or restart it when it runs
   refresh                             Restart every resource from its files
+  profiler [start|stop] [resource] [seconds]  What each resource costs now; start and stop record the functions they run, into a file for speedscope.app
 
 Server
   reach                               How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
@@ -87,10 +93,24 @@ clear
 quit
   Stop the resources, tell the portal, and close the server
 
+# help restart_server
+restart_server
+  Stop the resources, close the server and start it again at once; players get no notice
+
 # help exec
 exec <file>
   Apply a .toml file of the server's folder now
   file          A file beside server.toml, such as permissions.toml
+
+# help backup
+backup [now|list|check|remove|restore|cancel] [backup...]
+  What the backups are at, or: make one, list, check or remove them, restore one at the next start
+  action        What to do; without one, what goes on and when the next is due (now, list, check, remove, restore, cancel)
+  backup        A backup's name from the list; for now, a note to find it by
+
+# help database
+database
+  The resources' database: where it is, its connections, what waits, the last error
 
 # help players
 players
@@ -210,6 +230,13 @@ ensure <resource>
 refresh
   Restart every resource from its files
 
+# help profiler
+profiler [start|stop] [resource] [seconds]
+  What each resource costs now; start and stop record the functions they run, into a file for speedscope.app
+  action        start or stop a recording; without one, the table (start, stop)
+  resource      Record this resource only; without one, all that run
+  seconds       How long, 1 to 300; 30 when not given
+
 # help reach
 reach
   How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front
@@ -291,7 +318,10 @@ status | Server |  | here
 verbosity | Server | loglevel | here
 clear | Server | cls | here
 quit | Server | exit shutdown | here
+restart_server | Server |  | here
 exec | Server |  | here
+backup | Data | backups | here
+database | Data |  | here
 players | Players | who | here
 kick | Players |  | forwarded
 ban | Players |  | forwarded
@@ -314,6 +344,7 @@ stop | Resources |  | forwarded
 restart | Resources |  | forwarded
 ensure | Resources |  | forwarded
 refresh | Resources |  | forwarded
+profiler | Resources |  | here
 reach | Server |  | here
 relays | Server |  | here
 sv_hostname | Settings |  | here

@@ -236,6 +236,11 @@ src/world/peds/copies.rs::kill: SET_ENTITY_INVINCIBLE/2 SET_ENTITY_HEALTH/6
 src/world/peds/copies.rs::state: GET_ENTITY_COORDS/2 GET_ENTITY_HEADING GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH IS_PED_DEAD_OR_DYING/2
 src/world/peds/detail.rs::apply: SET_PED_MAX_HEALTH/2 ADD_RELATIONSHIP_GROUP/1 SET_PED_RELATIONSHIP_GROUP_HASH/2 FREEZE_ENTITY_POSITION/2 SET_ENTITY_INVINCIBLE/2
 src/world/peds/falls.rs::out: CLEAR_PED_TASKS_IMMEDIATELY/3
+src/world/peds/fights.rs::style: _RESET_PED_BRAWLING_STYLE _SET_PED_BRAWLING_STYLE/2
+src/world/peds/fights.rs::freeze: FREEZE_ENTITY_POSITION/2
+src/world/peds/fights.rs::release: SET_PED_CAN_RAGDOLL/2
+src/world/peds/fights.rs::getting_up: IS_PED_GETTING_UP
+src/world/peds/lying.rs::apart: GET_ENTITY_COORDS
 src/world/peds/records.rs::whole: SET_PED_MAX_HEALTH/2
 src/world/peds/riding.rs::board: SET_PED_INTO_VEHICLE/3
 src/world/peds/riding.rs::get_out: GET_VEHICLE_PED_IS_USING/2 TASK_LEAVE_VEHICLE/6
@@ -259,7 +264,6 @@ src/world/peds/tick.rs::hand_over: SET_ENTITY_AS_MISSION_ENTITY/3 SET_BLOCKING_O
 src/world/peds/tick.rs::seat: SET_PED_INTO_VEHICLE/3
 src/world/peds/tick.rs::take_health: SET_ENTITY_HEALTH/6 SET_PED_ARMOUR/2
 src/world/peds/tick.rs::walk_copy: SET_PED_ARMOUR/2
-src/world/peds/tick.rs::apart: GET_ENTITY_COORDS
 src/world/phone/diagnostic.rs::opened: PLAYER_ID/0 PLAYER_PED_ID/0 VI_GET_PLAYER_CHARACTER_HASH/1 _IS_CURRENT_GAME_MODE_USING_AVATAR/0 GET_ENTITY_MODEL/1
 src/world/phone/model.rs::probe: _GET_MOBILE_PHONE_MODEL_FOR_PED/1
 src/world/photo_camera.rs::shown: CREATE_CAMERA/2 SET_CAM_COORD POINT_CAM_AT_COORD/2 SET_CAM_FOV/2 SET_CAM_ACTIVE/2
@@ -401,6 +405,7 @@ src/world/vehicles/body.rs::let_go: FREEZE_ENTITY_POSITION/2
 src/world/vehicles/body.rs::take_up: SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2 SET_VEHICLE_ENGINE_ON/4
 src/world/vehicles/body.rs::owned: SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER/2 SET_VEHICLE_IS_STOLEN/2
 src/world/vehicles/body.rs::wreck: SET_ENTITY_INVINCIBLE/2 EXPLODE_VEHICLE/3
+src/world/vehicles/condition_game.rs::away: GET_ENTITY_COORDS/2
 src/world/vehicles/condition_game.rs::break_each: SET_VEHICLE_DOOR_BROKEN/3 SET_VEHICLE_TYRE_BURST/5 REMOVE_VEHICLE_WINDOW/2
 src/world/vehicles/condition_game.rs::invincible: SET_ENTITY_INVINCIBLE/2
 src/world/vehicles/condition_game.rs::door_off: _IS_VEHICLE_DOOR_BROKEN/2
@@ -409,6 +414,7 @@ src/world/vehicles/condition_game.rs::tyre_burst: IS_VEHICLE_TYRE_BURST/3
 src/world/vehicles/condition_game.rs::every_window_whole: _ARE_ALL_VEHICLE_WINDOWS_UNBROKEN/1
 src/world/vehicles/condition_game.rs::window_intact: IS_VEHICLE_WINDOW_INTACT/2
 src/world/vehicles/condition_game.rs::repair: SET_VEHICLE_FIXED SET_VEHICLE_ENGINE_HEALTH/2 SET_VEHICLE_BODY_HEALTH/2
+src/world/vehicles/condition_game.rs::health: GET_VEHICLE_ENGINE_HEALTH GET_VEHICLE_BODY_HEALTH
 src/world/vehicles/doors_there.rs::count: GET_NUMBER_OF_VEHICLE_DOORS/1
 src/world/vehicles/doors_there.rs::has_door: _DOES_VEHICLE_HAVE_DOOR/2
 src/world/vehicles/emergency.rs::write: SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON/2

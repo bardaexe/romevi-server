@@ -12,6 +12,7 @@
 ---| 'bucket' # The two are in different routing buckets.
 ---| 'dead' # The player or ped is dead.
 ---| 'destroyed' # The vehicle is a wreck, and stays one.
+---| 'down' # The ped is down from `ped:KnockDown` and has not got up yet.
 ---| 'empty' # The player has no characters to choose from.
 ---| 'engine-locked' # The vehicle's engine is locked (`vehicle:SetEngineLocked`): it cannot be started.
 ---| 'exists' # There is one with that id already.
@@ -44,7 +45,7 @@
 ---| 'unarmed' # The server gave the player no weapon (player:GiveWeapon), so there is nothing to put it on.
 ---| 'unknown' # There is no such entry.
 ---| 'unknown-item' # The name or hash is no item the game locks.
----| 'unsupported' # The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.
+---| 'unsupported' # The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), the player's game cannot give a skin's height, or the game that simulates the ped cannot make it fall.
 
 ---What `Player.OnAmmoChanged` and `Player.OnAmmoChanging` hand over about one kind of ammunition.
 ---@class AmmoChange
@@ -150,6 +151,17 @@
 ---@field type? string Its declared type as written (`INTEGER`, `TEXT`); nil when it declares none.
 ---@field notNull boolean Whether it is declared `NOT NULL`.
 ---@field primaryKey boolean Whether it is part of the table's primary key.
+
+---One column of `Database.CreateTable`.
+---@class DatabaseColumnOptions
+---@field name string Small letters, digits and `_`.
+---@field type string `id` (counts up by itself, the table's key), `integer`, `number`, `text`, `boolean` (1 or 0) or `time` (UTC, `2026-12-31 23:59:59`).
+---@field length? integer The most characters of a text; needed, up to 512, when it is a key, unique or indexed.
+---@field notNull? boolean Every row has to have a value.
+---@field primaryKey? boolean Part of the table's key.
+---@field unique? boolean No two rows have the same value.
+---@field index? boolean Finding rows by it is fast.
+---@field default? any What a row has that does not say; `'now'` for a time.
 
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
@@ -2808,25 +2820,27 @@ function Command.Run(line) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Command.OnReply(fn) end
 
----SQL on the server's SQLite database.
+---SQL on the resources' database.
 ---
----The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:
----name your tables after your resource (`bank_accounts`) so they do not meet another's.
+---It is SQLite, in the server's folder (`db/framework.sqlite`), unless the owner chose a MySQL,
+---MariaDB or PostgreSQL database. Every resource shares it: name your tables after your resource
+---(`bank_accounts`) so they do not meet another's.
 ---
----Every call returns at once, with its result: there is no callback and nothing to await. Values go
----in through `?` placeholders, one value each, in order: never put a player's text in the SQL
+---A call gives its result back: there is no callback and nothing to await. The thread that calls waits
+---for the answer, and other threads run meanwhile. While a resource's scripts load, and in a handler
+---that may still refuse what happens, the call is answered on the spot instead. Values go in through `?` placeholders, one value each, in order: never put a player's text in the SQL
 ---itself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so
 ---`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which
 ---must then match. A statement with `?`s and no values at all raises.
 ---
 ---- SQL is up to 64 KiB.
----- A statement has 100 ms; one that runs longer is stopped, and raises.
+---- A statement has 2 seconds, or what the owner set; one that runs longer is stopped, and raises.
 ---- A query gives at most 4096 rows; more raises.
 ---- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.
 ---  Blobs are not supported.
----- Attaching another database, pragmas and loading extensions are refused. `HasTable` and
----  `Columns` read the schema instead.
----- An SQL error raises, with SQLite's message. `pcall` catches it.
+---- What changes the connection is refused: `BEGIN`, `SET`, `PRAGMA`, `ATTACH` and the like. Use
+---  `Transaction`, and `HasTable` and `Columns` to read the schema.
+---- An SQL error raises, with the database's message. `pcall` catches it.
 ---
 ---**Make a table and save each joining player's name**
 ---```lua
@@ -2883,7 +2897,7 @@ function Database.Scalar(sql, params) end
 ---```
 ---@param sql string An `INSERT`, with `?` for each value.
 ---@param params? any[] The values for the `?`s, in order; a `?` past the last is `NULL`.
----@return integer # The `rowid` of the row it made.
+---@return integer # The value of the column that counts up. In a table without one: the `rowid` in SQLite, 0 in the others.
 function Database.Insert(sql, params) end
 
 ---Runs any other statement; how many rows it changed.
@@ -2905,7 +2919,7 @@ function Database.Execute(sql, params) end
 ---Runs statements together: all of them, or none.
 ---
 ---Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the
----error. They share one 100 ms.
+---error. They share one statement's time.
 ---
 ---**Make a table and save two rows together**
 ---```lua
@@ -2920,6 +2934,59 @@ function Database.Execute(sql, params) end
 ---@param statements DatabaseStatement[]
 ---@return boolean # True.
 function Database.Transaction(statements) end
+
+---Saves a row: a new one, or over the one that has the same keys.
+---
+---Works alike in every database. Columns the row does not name keep what they had, or get their default
+---in a new row. The `keys` have to be the table's key or `unique`.
+---
+---**Save how much fuel a car has**
+---```lua
+---Database.CreateTable('demo_cars', {
+---    { name = 'plate', type = 'text', length = 16, primaryKey = true },
+---    { name = 'fuel', type = 'number', default = 100 },
+---})
+---Command.Register('refuel', function()
+---    -- The first time this makes the row, after that it changes it.
+---    Database.Save('demo_cars', { plate = 'ROME 6', fuel = 80 }, 'plate')
+---end)
+---```
+---@param table string The table's name.
+---@param row table The values by column name. A nil is not there, so it changes nothing.
+---@param keys string | string[] The column, or columns, that tell which row it is.
+function Database.Save(table, row, keys) end
+
+---Makes a table that works in every database; whether it made one.
+---
+---Does nothing when there is a table of that name, whatever its columns are. Names are small letters,
+---digits and `_`, at most 63.
+---
+---**Make a table of cars that works in every database**
+---```lua
+---local made = Database.CreateTable('demo_cars', {
+---    { name = 'plate', type = 'text', length = 16, primaryKey = true },
+---    { name = 'fuel', type = 'number', default = 100 },
+---    { name = 'bought', type = 'time', default = 'now' },
+---})
+---print(made and 'Made demo_cars' or 'demo_cars is there already')
+---```
+---@param name string The table's name.
+---@param columns DatabaseColumnOptions[] Its columns, in order: 1 to 256.
+---@return boolean # False when there was one already.
+function Database.CreateTable(name, columns) end
+
+---Which database it is.
+---
+---For the few statements that have to differ. Everything of this class works in all of them.
+---
+---**Print which database the server uses**
+---```lua
+---Command.Register('tables', function()
+---    return 'The tables are in ' .. Database.GetType()
+---end)
+---```
+---@return string # `sqlite`, `mysql` (MariaDB too) or `postgres`.
+function Database.GetType() end
 
 ---Whether the database has a table of this name.
 ---
@@ -8265,7 +8332,7 @@ function PausePage.OnOpened(fn) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function PausePage.OnClosed(fn) end
 
----A shared ped the server keeps: its health, armour, weapon and task.
+---A shared ped the server keeps: its health, armour, weapon, fight style and task.
 ---
 ---An `Entity`. The server decides what happens to it; the game of the player who simulates it
 ---shows it and carries out its orders.
@@ -8274,6 +8341,9 @@ function PausePage.OnClosed(fn) end
 ---`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
 ---else's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a
 ---vehicle and the order is one on foot.
+---
+---A fall (`ped:KnockDown`) is not a task: the ped gets up by itself and goes on with the task it
+---had.
 ---
 ---**Create a guard ped and print its health**
 ---```lua
@@ -8577,6 +8647,63 @@ function Ped_methods:GetGroup() end
 ---@return reason?
 function Ped_methods:SetGroup(group) end
 
+---Gives it a fight style for hand-to-hand fights, or its own back.
+---
+---Kept by the server: every game that shows the ped gives it the style, and gives it again to a
+---ped a game makes again. A player with an older ROME VI sees it fight its own way. A dead ped keeps it. The styles' names are not listed yet;
+---a style's hash can be read in a game with the native `PED._GET_PED_BRAWLING_STYLE`. Raises on
+---an empty name or 0.
+---
+---**Give a new ped the fight style whose hash the command names, or its own back**
+---```lua
+---Command.Register('pedstyle', function(player, args)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    local style = tonumber(args[1])
+---    if style then
+---        print(ped:SetFightStyle(math.tointeger(style)))
+---    else
+---        print(ped:SetFightStyle(nil))
+---    end
+---end)
+---```
+---@param style? string|integer A fight style's name or its 32-bit hash; nil gives the ped its own back.
+---@return boolean
+---@return reason?
+function Ped_methods:SetFightStyle(style) end
+
+---The fight style a resource gave it.
+---
+---**Print a new ped's fight style: nil until a resource gives it one**
+---```lua
+---Command.Register('pedstyleof', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    print('Style:', ped:GetFightStyle())
+---end)
+---```
+---@return integer? # The style's hash. Nil when it fights its own way, or it is gone.
+function Ped_methods:GetFightStyle() end
+
+---Makes it fall, lie for a while, and get up by itself.
+---
+---The game that simulates the ped lets it go limp for `duration`, and every other game shows it
+---lying; then it gets up and goes on with the task it had. A task given meanwhile starts once it is
+---up. Asking again while it is down changes nothing (`'down'`). `'in-vehicle'` when it sits in a
+---vehicle; `'unsupported'` when no game simulates it, or the player whose game does has an older
+---ROME VI: handle it. Raises when `duration` is not a whole number from 250 to 10000.
+---
+---**Knock a new ped down for three seconds and print the answer**
+---```lua
+---Command.Register('pedfall', function(player)
+---    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)
+---    local ok, why = ped:KnockDown(3000)
+---    print(ok, why)
+---end)
+---```
+---@param duration integer Milliseconds, 250 to 10000.
+---@return boolean
+---@return reason?
+function Ped_methods:KnockDown(duration) end
+
 ---The vehicle it sits in.
 ---
 ---**Print whether a driver ped sits in a vehicle**
@@ -8867,7 +8994,7 @@ function Ped_methods:ClearTask() end
 ---@return boolean? # Whether it ended.
 function Ped_methods:GetTask() end
 
----A shared ped the server keeps: its health, armour, weapon and task.
+---A shared ped the server keeps: its health, armour, weapon, fight style and task.
 ---@class romevi.class.Ped
 Ped = {}
 
@@ -9012,6 +9139,10 @@ function Ped.OnTaskEnded(fn) end
 Permission = {}
 
 ---Whether a principal is allowed an object.
+---
+---For a resource's principal, what its ACEs say. For any other, what a player with it may do in the
+---game: the server's own commands that change it need an ACE of their own, as
+---`player:IsAllowed` describes.
 ---
 ---**Ask whether the moderators group may kick**
 ---```lua
@@ -11477,6 +11608,11 @@ function Player_methods:IsAdmin() end
 
 ---Whether they are allowed an ACE object.
 ---
+---For the server's own commands that change it (`command.quit`, `command.set`...) the answer is what
+---the server does with a line they type in the game: `command`, which every admin has, is not enough,
+---and an ACE must name the command itself. Someone signed in with the RCON password has no more
+---rights here than before: `player:RunCommand` runs the line with them.
+---
 ---**Let only players allowed to kick use a command**
 ---```lua
 ---Command.Register('boot', function(player, args)
@@ -12504,7 +12640,7 @@ function Player_methods:GetHeldWeapon() end
 ---`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,
 ---`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,
 ---`body_loot`, `weapon_drops`, `world_loot`,
----`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,
+---`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`, `vehicle_repair_service`,
 ---`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as
 ---`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type
 ---(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml

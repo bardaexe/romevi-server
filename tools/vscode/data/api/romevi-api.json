@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 41,
+    "aces": 46,
     "classes": 86,
-    "commands": 40,
-    "convars": 194,
+    "commands": 44,
+    "convars": 199,
     "globals": 2,
     "manifest": 16,
-    "members": 1110,
+    "members": 1116,
     "natives": 6829,
     "page": 5,
     "principals": 7,
-    "reasons": 38,
-    "settings": 223,
-    "shapes": 124
+    "reasons": 39,
+    "settings": 247,
+    "shapes": 125
   },
   "classes": [
     {
@@ -3608,8 +3608,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "SQL on the server's SQLite database.",
-      "description": "The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:\nname your tables after your resource (`bank_accounts`) so they do not meet another's.\n\nEvery call returns at once, with its result: there is no callback and nothing to await. Values go\nin through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so\n`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which\nmust then match. A statement with `?`s and no values at all raises.\n\n- SQL is up to 64 KiB.\n- A statement has 100 ms; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- Attaching another database, pragmas and loading extensions are refused. `HasTable` and\n  `Columns` read the schema instead.\n- An SQL error raises, with SQLite's message. `pcall` catches it.",
+      "summary": "SQL on the resources' database.",
+      "description": "It is SQLite, in the server's folder (`db/framework.sqlite`), unless the owner chose a MySQL,\nMariaDB or PostgreSQL database. Every resource shares it: name your tables after your resource\n(`bank_accounts`) so they do not meet another's.\n\nA call gives its result back: there is no callback and nothing to await. The thread that calls waits\nfor the answer, and other threads run meanwhile. While a resource's scripts load, and in a handler\nthat may still refuse what happens, the call is answered on the spot instead. Values go in through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so\n`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which\nmust then match. A statement with `?`s and no values at all raises.\n\n- SQL is up to 64 KiB.\n- A statement has 2 seconds, or what the owner set; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- What changes the connection is refused: `BEGIN`, `SET`, `PRAGMA`, `ATTACH` and the like. Use\n  `Transaction`, and `HasTable` and `Columns` to read the schema.\n- An SQL error raises, with the database's message. `pcall` catches it.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -3725,7 +3725,7 @@
           "returns": [
             {
               "type": "integer",
-              "doc": "The `rowid` of the row it made."
+              "doc": "The value of the column that counts up. In a table without one: the `rowid` in SQLite, 0 in the others."
             }
           ],
           "reasons": [],
@@ -3789,7 +3789,7 @@
             "server"
           ],
           "summary": "Runs statements together: all of them, or none.",
-          "description": "Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the\nerror. They share one 100 ms.",
+          "description": "Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the\nerror. They share one statement's time.",
           "params": [
             {
               "name": "statements",
@@ -3813,6 +3813,119 @@
             {
               "title": "Make a table and save two rows together",
               "lua": "Command.Register('seed', function()\n    Database.Transaction({\n        { sql = 'CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)' },\n        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'first' } },\n        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'second' } },\n    })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Save",
+          "name": "Save",
+          "sides": [
+            "server"
+          ],
+          "summary": "Saves a row: a new one, or over the one that has the same keys.",
+          "description": "Works alike in every database. Columns the row does not name keep what they had, or get their default\nin a new row. The `keys` have to be the table's key or `unique`.",
+          "params": [
+            {
+              "name": "table",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The table's name."
+            },
+            {
+              "name": "row",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The values by column name. A nil is not there, so it changes nothing."
+            },
+            {
+              "name": "keys",
+              "type": "string | string[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "The column, or columns, that tell which row it is."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Save how much fuel a car has",
+              "lua": "Database.CreateTable('demo_cars', {\n    { name = 'plate', type = 'text', length = 16, primaryKey = true },\n    { name = 'fuel', type = 'number', default = 100 },\n})\nCommand.Register('refuel', function()\n    -- The first time this makes the row, after that it changes it.\n    Database.Save('demo_cars', { plate = 'ROME 6', fuel = 80 }, 'plate')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.CreateTable",
+          "name": "CreateTable",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes a table that works in every database; whether it made one.",
+          "description": "Does nothing when there is a table of that name, whatever its columns are. Names are small letters,\ndigits and `_`, at most 63.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The table's name."
+            },
+            {
+              "name": "columns",
+              "type": "DatabaseColumnOptions[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its columns, in order: 1 to 256."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was one already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a table of cars that works in every database",
+              "lua": "local made = Database.CreateTable('demo_cars', {\n    { name = 'plate', type = 'text', length = 16, primaryKey = true },\n    { name = 'fuel', type = 'number', default = 100 },\n    { name = 'bought', type = 'time', default = 'now' },\n})\nprint(made and 'Made demo_cars' or 'demo_cars is there already')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.GetType",
+          "name": "GetType",
+          "sides": [
+            "server"
+          ],
+          "summary": "Which database it is.",
+          "description": "For the few statements that have to differ. Everything of this class works in all of them.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`sqlite`, `mysql` (MariaDB too) or `postgres`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print which database the server uses",
+              "lua": "Command.Register('tables', function()\n    return 'The tables are in ' .. Database.GetType()\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/database.api.toml"
@@ -16057,8 +16170,8 @@
       ],
       "extends": "Entity",
       "global": true,
-      "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
-      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot.",
+      "summary": "A shared ped the server keeps: its health, armour, weapon, fight style and task.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot.\n\nA fall (`ped:KnockDown`) is not a task: the ped gets up by itself and goes on with the task it\nhad.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -16936,6 +17049,119 @@
             {
               "title": "Put a new ped in the group guards",
               "lua": "Command.Register('groupped', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    ped:SetGroup('guards')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:SetFightStyle",
+          "name": "SetFightStyle",
+          "sides": [
+            "server"
+          ],
+          "summary": "Gives it a fight style for hand-to-hand fights, or its own back.",
+          "description": "Kept by the server: every game that shows the ped gives it the style, and gives it again to a\nped a game makes again. A player with an older ROME VI sees it fight its own way. A dead ped keeps it. The styles' names are not listed yet;\na style's hash can be read in a game with the native `PED._GET_PED_BRAWLING_STYLE`. Raises on\nan empty name or 0.",
+          "params": [
+            {
+              "name": "style",
+              "type": "string|integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "A fight style's name or its 32-bit hash; nil gives the ped its own back."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Give a new ped the fight style whose hash the command names, or its own back",
+              "lua": "Command.Register('pedstyle', function(player, args)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local style = tonumber(args[1])\n    if style then\n        print(ped:SetFightStyle(math.tointeger(style)))\n    else\n        print(ped:SetFightStyle(nil))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:GetFightStyle",
+          "name": "GetFightStyle",
+          "sides": [
+            "server"
+          ],
+          "summary": "The fight style a resource gave it.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "The style's hash. Nil when it fights its own way, or it is gone."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print a new ped's fight style: nil until a resource gives it one",
+              "lua": "Command.Register('pedstyleof', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    print('Style:', ped:GetFightStyle())\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:KnockDown",
+          "name": "KnockDown",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes it fall, lie for a while, and get up by itself.",
+          "description": "The game that simulates the ped lets it go limp for `duration`, and every other game shows it\nlying; then it gets up and goes on with the task it had. A task given meanwhile starts once it is\nup. Asking again while it is down changes nothing (`'down'`). `'in-vehicle'` when it sits in a\nvehicle; `'unsupported'` when no game simulates it, or the player whose game does has an older\nROME VI: handle it. Raises when `duration` is not a whole number from 250 to 10000.",
+          "params": [
+            {
+              "name": "duration",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "Milliseconds, 250 to 10000."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "in-vehicle",
+            "down",
+            "unsupported"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Knock a new ped down for three seconds and print the answer",
+              "lua": "Command.Register('pedfall', function(player)\n    local ped = Ped.Create('s_m_x_aa_securityguard_00', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local ok, why = ped:KnockDown(3000)\n    print(ok, why)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
@@ -17871,7 +18097,7 @@
             "server"
           ],
           "summary": "Whether a principal is allowed an object.",
-          "description": "",
+          "description": "For a resource's principal, what its ACEs say. For any other, what a player with it may do in the\ngame: the server's own commands that change it need an ACE of their own, as\n`player:IsAllowed` describes.",
           "params": [
             {
               "name": "principal",
@@ -24029,7 +24255,7 @@
             "server"
           ],
           "summary": "Whether they are allowed an ACE object.",
-          "description": "",
+          "description": "For the server's own commands that change it (`command.quit`, `command.set`...) the answer is what\nthe server does with a line they type in the game: `command`, which every admin has, is not enough,\nand an ACE must name the command itself. Someone signed in with the RCON password has no more\nrights here than before: `player:RunCommand` runs the line with them.",
           "params": [
             {
               "name": "object",
@@ -26048,7 +26274,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `reduced_vehicle_damage`, `vehicle_repair_service`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -41894,6 +42120,65 @@
       "defined_in": "crates/romevi-script/src/api/database.api.toml"
     },
     {
+      "id": "ref:shape/DatabaseColumnOptions",
+      "name": "DatabaseColumnOptions",
+      "summary": "One column of `Database.CreateTable`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Small letters, digits and `_`."
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "optional": false,
+          "doc": "`id` (counts up by itself, the table's key), `integer`, `number`, `text`, `boolean` (1 or 0) or `time` (UTC, `2026-12-31 23:59:59`)."
+        },
+        {
+          "name": "length",
+          "type": "integer",
+          "optional": true,
+          "doc": "The most characters of a text; needed, up to 512, when it is a key, unique or indexed."
+        },
+        {
+          "name": "notNull",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Every row has to have a value."
+        },
+        {
+          "name": "primaryKey",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Part of the table's key."
+        },
+        {
+          "name": "unique",
+          "type": "boolean",
+          "optional": true,
+          "doc": "No two rows have the same value."
+        },
+        {
+          "name": "index",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Finding rows by it is fast."
+        },
+        {
+          "name": "default",
+          "type": "any",
+          "optional": true,
+          "doc": "What a row has that does not say; `'now'` for a time."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/database.api.toml"
+    },
+    {
       "id": "ref:shape/DatabaseStatement",
       "name": "DatabaseStatement",
       "summary": "One statement of `Database.Transaction`.",
@@ -46119,6 +46404,12 @@
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {
+      "id": "ref:reason/down",
+      "name": "down",
+      "summary": "The ped is down from `ped:KnockDown` and has not got up yet.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
       "id": "ref:reason/empty",
       "name": "empty",
       "summary": "The player has no characters to choose from.",
@@ -46313,7 +46604,7 @@
     {
       "id": "ref:reason/unsupported",
       "name": "unsupported",
-      "summary": "The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), or the player's game cannot give a skin's height.",
+      "summary": "The player's game cannot show this part of the game's own interface or is older than the loading screen's and the sky camera's calls, the server has no voice (`set voice_radius` was never set), it keeps no money (`set money_enabled off`), the player's game cannot give a skin's height, or the game that simulates the ped cannot make it fall.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     }
   ],
@@ -46514,7 +46805,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Allow or deny a principal an object (until restart)",
@@ -46562,7 +46854,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Make a principal inherit another's ACEs (until restart)",
@@ -46599,7 +46892,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Settings",
       "summary": "Keep a part of the map free of the game's street events (until restart)",
@@ -46658,7 +46952,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Players",
       "summary": "Let a portal account run admin commands, or stop it (until restart)",
@@ -46695,7 +46990,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Players",
       "summary": "Who may run admin commands",
@@ -46714,7 +47010,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Anti-cheat",
       "summary": "How the anti-cheat stands; `anticheat flags [player]`, `anticheat clear <player> [category]`, `anticheat exempt <player> <what> [seconds]`",
@@ -46759,6 +47056,53 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/anticheat.rs"
+    },
+    {
+      "id": "ref:command/backup",
+      "name": "backup",
+      "aliases": [
+        "backups"
+      ],
+      "contexts": [
+        "console",
+        "resource",
+        "player"
+      ],
+      "group": "Data",
+      "summary": "What the backups are at, or: make one, list, check or remove them, restore one at the next start",
+      "description": "Alone, it shows what goes on, how the last backup went and when the next is due. `now` makes one while\nthe server runs, with a note; `list` names them; `check` reads one from beginning to end; `remove`\ndeletes one. `restore` has the next start put one back, after a backup of what is there then, and\n`cancel` takes that back.",
+      "usage": "backup [now|list|check|remove|restore|cancel] [backup...]",
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "now",
+            "list",
+            "check",
+            "remove",
+            "restore",
+            "cancel"
+          ],
+          "doc": "What to do; without one, what goes on and when the next is due"
+        },
+        {
+          "name": "backup",
+          "type": "text",
+          "optional": true,
+          "choices": [],
+          "doc": "A backup's name from the list; for now, a note to find it by"
+        }
+      ],
+      "options": [],
+      "ace": "command.backup",
+      "example": "backup now before the event",
+      "see": [
+        "ref:setting/backup_every_hours",
+        "ref:setting/backup_keep"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
       "id": "ref:command/ban",
@@ -46810,7 +47154,8 @@
       ],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "Clear the screen",
@@ -46824,12 +47169,36 @@
       "defined_in": "crates/romevi-server/src/console/commands/server.rs"
     },
     {
+      "id": "ref:command/database",
+      "name": "database",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource",
+        "player"
+      ],
+      "group": "Data",
+      "summary": "The resources' database: where it is, its connections, what waits, the last error",
+      "description": "What waits for a connection and the slowest statement tell whether the database keeps up.",
+      "usage": "database",
+      "params": [],
+      "options": [],
+      "ace": "command.database",
+      "example": null,
+      "see": [
+        "ref:setting/database_type",
+        "ref:class/Database"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:command/ensure",
       "name": "ensure",
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Resources",
       "summary": "Start a resource (or a [category]), or restart it when it runs",
@@ -46858,7 +47227,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "Apply a .toml file of the server's folder now",
@@ -46887,7 +47257,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Players",
       "summary": "Ask a player's game (or every game) to write its flight recorder: the last 90 s of where it put the other players and vehicles",
@@ -46916,7 +47287,8 @@
       ],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "List commands, or explain one",
@@ -46978,7 +47350,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Every ACE: principal, object, allow or deny",
@@ -46997,7 +47370,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Which principal inherits from which",
@@ -47072,7 +47446,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Visibility",
       "summary": "A box that blocks sight and cover, in every bucket; the same name replaces it",
@@ -47152,7 +47527,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Visibility",
       "summary": "Take a box of server.toml or the console away",
@@ -47183,7 +47559,8 @@
       ],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Players",
       "summary": "Who is on the server",
@@ -47197,6 +47574,51 @@
       "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
+      "id": "ref:command/profiler",
+      "name": "profiler",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource",
+        "player"
+      ],
+      "group": "Resources",
+      "summary": "What each resource costs now; start and stop record the functions they run, into a file for speedscope.app",
+      "description": "",
+      "usage": "profiler [start|stop] [resource] [seconds]",
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "start",
+            "stop"
+          ],
+          "doc": "start or stop a recording; without one, the table"
+        },
+        {
+          "name": "resource",
+          "type": "string",
+          "optional": true,
+          "choices": [],
+          "doc": "Record this resource only; without one, all that run"
+        },
+        {
+          "name": "seconds",
+          "type": "integer",
+          "optional": true,
+          "choices": [],
+          "doc": "How long, 1 to 300; 30 when not given"
+        }
+      ],
+      "options": [],
+      "ace": "command.profiler",
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/profiler.rs"
+    },
+    {
       "id": "ref:command/quit",
       "name": "quit",
       "aliases": [
@@ -47204,7 +47626,8 @@
         "shutdown"
       ],
       "contexts": [
-        "console"
+        "console",
+        "player"
       ],
       "group": "Server",
       "summary": "Stop the resources, tell the portal, and close the server",
@@ -47223,7 +47646,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "How players reach the server: the home network, UPnP, and the address outside (punchable or not) or the relay in front",
@@ -47242,7 +47666,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Resources",
       "summary": "Restart every resource from its files",
@@ -47261,7 +47686,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "The relays in front of the server (sv_relay): each one's link, where players connect, the round trip, its players and what it refused",
@@ -47280,7 +47706,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Remove an ACE added before",
@@ -47326,7 +47753,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Stop a principal inheriting from another",
@@ -47362,7 +47790,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Settings",
       "summary": "Take back a zone added before",
@@ -47393,7 +47822,8 @@
       ],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Resources",
       "summary": "Every resource, running or not, with its script time",
@@ -47412,7 +47842,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Resources",
       "summary": "Stop a resource (or a [category]) and start it again from its files",
@@ -47434,6 +47865,30 @@
       "defined_in": "crates/romevi-server/src/console/commands/resources.rs"
     },
     {
+      "id": "ref:command/restart_server",
+      "name": "restart_server",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource",
+        "player"
+      ],
+      "group": "Server",
+      "summary": "Stop the resources, close the server and start it again at once; players get no notice",
+      "description": "Restarts the whole server program, not a resource (`restart <resource>` does that). The server\ncloses as with `quit`: every resource stops, what is kept is saved, the license lease is given\nback and the players' connections close; then the program starts again with the same arguments,\nin the same folder. Players get no notice, and their games reconnect by themselves once the\nserver is up. A newer build that waits to be installed is installed by that start. A resource runs\nit with `Command.Run` when the owner allows it `command.restart_server` by its own name (`command`\nalone is not enough), and only once the server has run for a minute.",
+      "usage": "restart_server",
+      "params": [],
+      "options": [],
+      "ace": "command.restart_server",
+      "example": null,
+      "see": [
+        "ref:function/Command.Run",
+        "ref:ace/command",
+        "ref:setting/sv_autoupdate_restart"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:command/set",
       "name": "set",
       "aliases": [
@@ -47442,7 +47897,8 @@
       ],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Settings",
       "summary": "List variables and settings, show one, or set it",
@@ -47479,7 +47935,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Players",
       "summary": "Remove the skin this server keeps for a player's account, or every kept skin",
@@ -47506,7 +47963,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Resources",
       "summary": "Start a resource, or every resource in a [category], from its files",
@@ -47535,7 +47993,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "The server at a glance: name, address, server key, connections, players, bytes by lane, resources",
@@ -47554,7 +48013,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Resources",
       "summary": "Stop a resource, or every resource in a [category]",
@@ -47581,7 +48041,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Settings",
       "summary": "The server's name, or change it",
@@ -47610,7 +48071,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Settings",
       "summary": "Player slots, or change them",
@@ -47639,7 +48101,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Permissions",
       "summary": "Whether a principal is allowed an object, and why",
@@ -47701,7 +48164,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Settings",
       "summary": "Remove a variable",
@@ -47730,7 +48194,8 @@
       ],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Server",
       "summary": "How much the log shows, overall or for one topic",
@@ -47771,7 +48236,8 @@
       "aliases": [],
       "contexts": [
         "console",
-        "resource"
+        "resource",
+        "player"
       ],
       "group": "Visibility",
       "summary": "What hides what: boxes, pairs shown and hidden, rays, cover; `visibility why <viewer> <target>` says why",
@@ -48398,6 +48864,81 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/backup_every_hours",
+      "name": "backup_every_hours",
+      "table": "backups",
+      "key": "every_hours",
+      "summary": "How often the server makes a backup of all it keeps, in hours, 0 to 720; 0 makes none by the clock.",
+      "description": "The first is made a minute after the start when the last one is older than that. One that fails is tried again after an hour.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 0 to 720 hours",
+      "range": {
+        "min": 0.0,
+        "max": 720.0,
+        "unit": "hours"
+      },
+      "default": "24",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[backups]\nevery_hours = 24",
+      "console_example": "set backup_every_hours 24",
+      "see": [
+        "ref:command/backup",
+        "ref:setting/backup_keep"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/backup_folder",
+      "name": "backup_folder",
+      "table": "backups",
+      "key": "folder",
+      "summary": "The folder the backups are in, seen from the server's folder. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"backups\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[backups]\nfolder = \"backups\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/backup_every_hours"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/backup_keep",
+      "name": "backup_keep",
+      "table": "backups",
+      "key": "keep",
+      "summary": "How many backups made by the clock are kept, and how many made before a restore.",
+      "description": "The oldest over that number are deleted. Those made with `backup now` stay until you remove them.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 1000 backups",
+      "range": {
+        "min": 1.0,
+        "max": 1000.0,
+        "unit": "backups"
+      },
+      "default": "7",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[backups]\nkeep = 7",
+      "console_example": "set backup_keep 7",
+      "see": [
+        "ref:setting/backup_every_hours"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/banks",
       "name": "banks",
       "table": "places",
@@ -48698,6 +49239,241 @@
       "example": "[places]\nconvenience_stores = false",
       "console_example": "set convenience_stores off",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_ca_file",
+      "name": "database_ca_file",
+      "table": "database",
+      "key": "ca_file",
+      "summary": "The certificate file (PEM) of the authority that signed the database's certificate, when it is not a public one; seen from the server's folder.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nca_file = \"database-ca.pem\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_tls"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_connections",
+      "name": "database_connections",
+      "table": "database",
+      "key": "connections",
+      "summary": "How many statements a MySQL, MariaDB or PostgreSQL database works on at once for this server: 1 to 32.",
+      "description": "Further ones wait their turn. More help only when `database` on the console shows statements waiting. SQLite has one. Read at start.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 32 connections",
+      "range": {
+        "min": 1.0,
+        "max": 32.0,
+        "unit": "connections"
+      },
+      "default": "4",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nconnections = 4",
+      "console_example": null,
+      "see": [
+        "ref:command/database"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_host",
+      "name": "database_host",
+      "table": "database",
+      "key": "host",
+      "summary": "The address of the MySQL, MariaDB or PostgreSQL server, without the port. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"127.0.0.1\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nhost = \"db.example.com\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_type",
+        "ref:setting/database_port"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_name",
+      "name": "database_name",
+      "table": "database",
+      "key": "name",
+      "summary": "The name of the database the resources' tables are in. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"romevi\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nname = \"romevi\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_type"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_password",
+      "name": "database_password",
+      "table": "database",
+      "key": "password",
+      "summary": "The database user's password, in `secrets.toml` only.",
+      "description": "It is never shown in the log, on the console or to resources. Read at start.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": true,
+      "convar": false,
+      "example": "[database]\npassword = \"a long password\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_user"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_port",
+      "name": "database_port",
+      "table": "database",
+      "key": "port",
+      "summary": "The database server's port; when not set, 3306 for MySQL and MariaDB and 5432 for PostgreSQL. Read at start.",
+      "description": "",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 65535",
+      "range": {
+        "min": 1.0,
+        "max": 65535.0,
+        "unit": null
+      },
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nport = 3306",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_host"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_timeout_ms",
+      "name": "database_timeout_ms",
+      "table": "database",
+      "key": "timeout_ms",
+      "summary": "How long one statement, or the statements of one transaction together, may take, in milliseconds.",
+      "description": "One that takes longer is stopped and raises in the script. It counts for SQLite too. Read at start.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 100 to 60000 ms",
+      "range": {
+        "min": 100.0,
+        "max": 60000.0,
+        "unit": "ms"
+      },
+      "default": "2000",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\ntimeout_ms = 2000",
+      "console_example": null,
+      "see": [
+        "ref:class/Database"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_tls",
+      "name": "database_tls",
+      "table": "database",
+      "key": "tls",
+      "summary": "Whether the connection to the database is encrypted: `auto`, `on` or `off`.",
+      "description": "`auto` encrypts it unless the database is on this PC or in a private network. The certificate is always\nchecked. `off` sends everything readable by whoever is on the way. Read at start.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "`\"auto\"`, `\"on\"` or `\"off\"`",
+      "range": null,
+      "default": "\"auto\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\ntls = \"auto\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_ca_file"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_type",
+      "name": "database_type",
+      "table": "database",
+      "key": "type",
+      "summary": "Where the resources' tables (`Database`) are: `sqlite` in the server's own file, `mysql` or `mariadb`, or `postgres`.",
+      "description": "SQLite needs no setup. The other three are a database server of yours or your host's, reached with the\nother settings of `[database]`. Everything else the server keeps stays in its `db` folder. Tables that\nexist already are moved with `romevi-server database move`. Read at start.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "`\"sqlite\"`, `\"mysql\"`, `\"mariadb\"` or `\"postgres\"`",
+      "range": null,
+      "default": "\"sqlite\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\ntype = \"mysql\"",
+      "console_example": null,
+      "see": [
+        "ref:class/Database",
+        "ref:setting/database_host",
+        "ref:setting/database_password"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_user",
+      "name": "database_user",
+      "table": "database",
+      "key": "user",
+      "summary": "The user the server signs in to the database as. It needs every right in that database. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"romevi\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nuser = \"romevi\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_password"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -49014,7 +49790,7 @@
       "table": "places",
       "key": "gas_stations",
       "summary": "Gas stations in every player's game: off, no blip, no refuelling, no prompt and no payment there; the pumps stay as props. On, players fill up there and pay your `fuel_price` with the money the server keeps. Off unless you turn it on.",
-      "description": "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs.",
+      "description": "Not yet active: the game does not offer its pumps on a server so far, so nobody can fill up there either way. The server decides everything about a fill-up itself: whether the vehicle stands at a gas station, how much it took and what it costs. The station's Repair needs this on too, and has its own switch, `vehicle_repair_service`.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",
@@ -49028,7 +49804,8 @@
       "see": [
         "ref:setting/fuel_price",
         "ref:setting/vehicle_fuel_use",
-        "ref:hook/Vehicle.OnFilledUp"
+        "ref:hook/Vehicle.OnFilledUp",
+        "ref:setting/vehicle_repair_service"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -49919,7 +50696,7 @@
       "table": "",
       "key": "permissions",
       "summary": "Who may do what: a table for each principal, `[permissions.<principal>]`.",
-      "description": "`members` lists who belongs to the principal, `inherits` the principals whose permissions it has\ntoo, `allow` and `deny` the objects it may and may not use. A deny wins, wherever it comes from. A\nname with `:` is quoted: `[permissions.identifier.\"account:3f2a-77\"]`. The owner's account is\nalways in `group.admin`, which may run every command. Usually in `permissions.toml`, which the\nstarter `server.toml` includes.",
+      "description": "`members` lists who belongs to the principal, `inherits` the principals whose permissions it has\ntoo, `allow` and `deny` the objects it may and may not use. A deny wins, wherever it comes from. A\nname with `:` is quoted: `[permissions.identifier.\"account:3f2a-77\"]`. The owner's account is\nalways in `group.admin`, which is allowed `command`. Usually in `permissions.toml`, which the\nstarter `server.toml` includes.",
       "type": "table",
       "file_type": "table",
       "takes": "a table for each principal",
@@ -50550,6 +51327,95 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/portal_control",
+      "name": "portal_control",
+      "table": "portal_control",
+      "key": "enabled",
+      "summary": "Whether the server can be controlled from its page on the portal.",
+      "description": "On, the server and the small process beside it ask the portal for orders over https, with the license key; nothing\nconnects to the server for it. Only the license's owner and the people they add there give orders. The\nportal itself can never change this setting.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[portal_control]\nenabled = false",
+      "console_example": null,
+      "see": [
+        "ref:setting/portal_control_rights",
+        "ref:setting/portal_control_accounts"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/portal_control_accounts",
+      "name": "portal_control_accounts",
+      "table": "portal_control",
+      "key": "accounts",
+      "summary": "The portal accounts, by username, whose orders the server takes besides its owner's. None: everyone the owner added on the portal.",
+      "description": "",
+      "type": "list",
+      "file_type": "array",
+      "takes": "a list of up to 64 words in quotes (on the console with spaces between)",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[portal_control]\naccounts = [\"anna\", \"ben\"]",
+      "console_example": null,
+      "see": [
+        "ref:setting/portal_control"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/portal_control_rights",
+      "name": "portal_control_rights",
+      "table": "portal_control",
+      "key": "rights",
+      "summary": "What the portal may be used for on this server, whoever gives the order.",
+      "description": "Any of `view`, `players`, `resources`, `console`, `settings`, `power`, `backups` and `setup`. The server\nrefuses every order that needs another right, whatever the portal says.",
+      "type": "list",
+      "file_type": "array",
+      "takes": "a list of up to 8 words in quotes (on the console with spaces between)",
+      "range": null,
+      "default": "[\"view\", \"players\", \"resources\", \"console\", \"settings\", \"power\", \"backups\", \"setup\"]",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[portal_control]\nrights = [\"view\", \"players\", \"resources\"]",
+      "console_example": null,
+      "see": [
+        "ref:setting/portal_control"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/portal_control_statistics",
+      "name": "portal_control_statistics",
+      "table": "portal_control",
+      "key": "statistics",
+      "summary": "Whether the server sends the portal its hourly statistics.",
+      "description": "Sums of the whole server for its page on the portal (players, time played, joins, ways of leaving, speed, memory, crashes); never a name or an account.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[portal_control]\nstatistics = false",
+      "console_example": null,
+      "see": [
+        "ref:setting/portal_control"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/radio_station_name",
       "name": "radio_station_name",
       "table": "radio",
@@ -50591,6 +51457,73 @@
       "see": [
         "ref:setting/radio_station_name",
         "ref:method/Vehicle:SetRadioStation"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/rcon_listen",
+      "name": "rcon_listen",
+      "table": "rcon",
+      "key": "listen",
+      "summary": "The address and TCP port where tools connect to the console (RCON), once `rcon_password` is set. The default is this PC only; empty: no port, only the sign-in in the game.",
+      "description": "Encrypted with TLS 1.3. `0.0.0.0:46061` takes tools from other machines: open the TCP port in the firewall for the addresses you work from and no others. A development server takes this PC only.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"127.0.0.1:46061\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[rcon]\nlisten = \"127.0.0.1:46061\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/rcon_password"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/rcon_password",
+      "name": "rcon_password",
+      "table": "rcon",
+      "key": "password",
+      "summary": "The password of the server's console from elsewhere: tools sign in with it over RCON, and players with `/rcon` in the game. It goes in `secrets.toml`. Unset (the default): nobody can sign in, and no port is opened.",
+      "description": "At least 12 characters, at least 6 of them different, and not one of those people try first; up to\n128. The server refuses a weaker one and leaves RCON off. Whoever has it may do everything the\nconsole may, so give it to nobody you would not give the server's window. Changing it needs a\nrestart.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": true,
+      "convar": false,
+      "example": "[rcon]\npassword = \"...\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/rcon_listen",
+        "ref:setting/rcon_players"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/rcon_players",
+      "name": "rcon_players",
+      "table": "rcon",
+      "key": "players",
+      "summary": "Whether players may sign in to the console from the game with the RCON password (`/rcon`). Off: only their permissions count. It changes nothing while no password is set.",
+      "description": "",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[rcon]\nplayers = false",
+      "console_example": "set rcon_players off",
+      "see": [
+        "ref:setting/rcon_password"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -50909,6 +51842,54 @@
         "ref:class/Bucket",
         "ref:method/Bucket:SetWeather",
         "ref:method/Bucket:SetTimeSpeed"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/restart_at",
+      "name": "restart_at",
+      "table": "restarts",
+      "key": "at",
+      "summary": "The times of day at which the server restarts, by the clock of its machine.",
+      "description": "Players are warned before it (`restart_warn_minutes`). A server that runs in one process, without the small one beside it, plans none.",
+      "type": "list",
+      "file_type": "array",
+      "takes": "a list of up to 24 words in quotes (on the console with spaces between)",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[restarts]\nat = [\"05:00\", \"17:00\"]",
+      "console_example": null,
+      "see": [
+        "ref:setting/restart_warn_minutes"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/restart_warn_minutes",
+      "name": "restart_warn_minutes",
+      "table": "restarts",
+      "key": "warn_minutes",
+      "summary": "How many minutes before a planned restart players are first told of it; 0: only in its last seconds.",
+      "description": "",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 0 to 60 minutes",
+      "range": {
+        "min": 0.0,
+        "max": 60.0,
+        "unit": "minutes"
+      },
+      "default": "15",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[restarts]\nwarn_minutes = 15",
+      "console_example": null,
+      "see": [
+        "ref:setting/restart_at"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -51700,6 +52681,30 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sync_rate",
+      "name": "sync_rate",
+      "table": "network",
+      "key": "sync_rate",
+      "summary": "How many times a second each game sends its player's state and is sent what is near them: 20 to 60, 40 when not set.",
+      "description": "A higher rate shows the others sooner and takes more of everyone's connection. Where nothing moves\nnear a player, or a crowd is around them, they are sent 20 views a second whatever the rate is.\nFrom 128 players on, every game is asked for 20 until fewer than 112 are on.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 20 to 60 a second",
+      "range": {
+        "min": 20.0,
+        "max": 60.0,
+        "unit": "a second"
+      },
+      "default": "40",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[network]\nsync_rate = 20",
+      "console_example": "set sync_rate 20",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/talk_prompt",
       "name": "talk_prompt",
       "table": "prompts",
@@ -52225,7 +53230,7 @@
       "table": "world",
       "key": "vehicle_repair_from_game",
       "summary": "Whether a player's game may repair a shared vehicle by itself: `on`, `log` (it may, and the server's log says so; the default) or `off`.",
-      "description": "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value.",
+      "description": "`off`: only your resources repair (`vehicle:SetEngineHealth`, `vehicle:SetBodyHealth`). The player's own car stays as their game has it, and the others see the server's value. A repair bought at a gas station (`vehicle_repair_service`) that the server takes is its own, not a game's: it is never logged here, also while its report is on the way.",
       "type": "text",
       "file_type": "string",
       "takes": "`\"on\"`, `\"log\"` or `\"off\"`",
@@ -52239,7 +53244,34 @@
       "see": [
         "ref:method/Vehicle:SetEngineHealth",
         "ref:method/Vehicle:SetBodyHealth",
-        "ref:setting/entity_report_check"
+        "ref:setting/entity_report_check",
+        "ref:setting/vehicle_repair_service"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/vehicle_repair_service",
+      "name": "vehicle_repair_service",
+      "table": "game",
+      "key": "vehicle_repair_service",
+      "summary": "The game's own Repair at its gas stations: on (the default), a player at a station buys it as in single player, with the game's own price from the game's own money, which the server keeps and saves. Off: the Repair row is not offered, and no repair at a station counts.",
+      "description": "Not yet active: the game does not offer its stations on a server so far, so nobody can repair there either way. It needs `gas_stations` on as well. The server decides whether a repair counts: the vehicle stands still at a station of its own list with the player in it or beside it, at most once in 10 seconds. A repair that counts is the server's own, as `vehicle:Repair`: every game shows the car whole, and `Vehicle.OnConditionChanged` hears of its parts. The payment is a `spend` of the game's money (`Player.OnMoneyChanging`); a resource that refuses it gets the money put back, but the car stays repaired, so to have no repairs turn this off, for everyone or (`player:SetGameSystem`) for one player.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[game]\nvehicle_repair_service = false",
+      "console_example": "set vehicle_repair_service off",
+      "see": [
+        "ref:setting/gas_stations",
+        "ref:method/Vehicle:Repair",
+        "ref:hook/Vehicle.OnConditionChanged",
+        "ref:hook/Player.OnMoneyChanging",
+        "ref:method/Player:SetGameSystem"
       ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
@@ -53128,6 +54160,22 @@
       "setting": "ref:setting/atms"
     },
     {
+      "id": "ref:convar/backup_every_hours",
+      "name": "backup_every_hours",
+      "summary": "How often the server makes a backup of all it keeps, in hours, 0 to 720; 0 makes none by the clock.",
+      "type": "whole",
+      "default": "24",
+      "setting": "ref:setting/backup_every_hours"
+    },
+    {
+      "id": "ref:convar/backup_keep",
+      "name": "backup_keep",
+      "summary": "How many backups made by the clock are kept, and how many made before a restore.",
+      "type": "whole",
+      "default": "7",
+      "setting": "ref:setting/backup_keep"
+    },
+    {
       "id": "ref:convar/banks",
       "name": "banks",
       "summary": "Bank branches in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -53848,6 +54896,14 @@
       "setting": "ref:setting/radio_station_url"
     },
     {
+      "id": "ref:convar/rcon_players",
+      "name": "rcon_players",
+      "summary": "Whether players may sign in to the console from the game with the RCON password (`/rcon`). Off: only their permissions count. It changes nothing while no password is set.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/rcon_players"
+    },
+    {
       "id": "ref:convar/real_estate",
       "name": "real_estate",
       "summary": "Property for sale in every player's game. Off by default: buying a home needs the server to keep who owns which house, which is a feature of its own. Off takes their icons off the map; buying is not yet active.",
@@ -54120,6 +55176,14 @@
       "setting": "ref:setting/sv_connecting_max"
     },
     {
+      "id": "ref:convar/sync_rate",
+      "name": "sync_rate",
+      "summary": "How many times a second each game sends its player's state and is sent what is near them: 20 to 60, 40 when not set.",
+      "type": "whole",
+      "default": "40",
+      "setting": "ref:setting/sync_rate"
+    },
+    {
       "id": "ref:convar/talk_prompt",
       "name": "talk_prompt",
       "summary": "The game's own prompt for talking to someone, in every player's game. Off: the game's action behind it is switched off.",
@@ -54302,6 +55366,14 @@
       "type": "text",
       "default": "log",
       "setting": "ref:setting/vehicle_repair_from_game"
+    },
+    {
+      "id": "ref:convar/vehicle_repair_service",
+      "name": "vehicle_repair_service",
+      "summary": "The game's own Repair at its gas stations: on (the default), a player at a station buys it as in single player, with the game's own price from the game's own money, which the server keeps and saves. Off: the Repair row is not offered, and no repair at a station counts.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/vehicle_repair_service"
     },
     {
       "id": "ref:convar/visibility",
@@ -54710,7 +55782,7 @@
     {
       "id": "ref:ace/command",
       "object": "command",
-      "summary": "Every command: covers `command.<name>` for each one, the server's and the resources'.",
+      "summary": "Every command: covers `command.<name>` for each one, the server's and the resources'. A player in the game needs `command.<name>` itself for those of the server's that change it.",
       "allowed_by_default": [
         "group.admin"
       ],
@@ -54719,44 +55791,51 @@
     {
       "id": "ref:ace/command.add_ace",
       "object": "command.add_ace",
-      "summary": "Run the console command `add_ace` from a resource's `Command.Run`.",
+      "summary": "Run the console command `add_ace` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/add_ace"
     },
     {
       "id": "ref:ace/command.add_principal",
       "object": "command.add_principal",
-      "summary": "Run the console command `add_principal` from a resource's `Command.Run`.",
+      "summary": "Run the console command `add_principal` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/add_principal"
     },
     {
       "id": "ref:ace/command.add_world_event_free_zone",
       "object": "command.add_world_event_free_zone",
-      "summary": "Run the console command `add_world_event_free_zone` from a resource's `Command.Run`.",
+      "summary": "Run the console command `add_world_event_free_zone` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/add_world_event_free_zone"
     },
     {
       "id": "ref:ace/command.admin",
       "object": "command.admin",
-      "summary": "Run the console command `admin` from a resource's `Command.Run`.",
+      "summary": "Run the console command `admin` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/admin"
     },
     {
       "id": "ref:ace/command.admins",
       "object": "command.admins",
-      "summary": "Run the console command `admins` from a resource's `Command.Run`.",
+      "summary": "Run the console command `admins` from a resource's `Command.Run`, or as a player.",
       "allowed_by_default": [],
       "command": "ref:command/admins"
     },
     {
       "id": "ref:ace/command.anticheat",
       "object": "command.anticheat",
-      "summary": "Run the console command `anticheat` from a resource's `Command.Run`.",
+      "summary": "Run the console command `anticheat` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/anticheat"
+    },
+    {
+      "id": "ref:ace/command.backup",
+      "object": "command.backup",
+      "summary": "Run the console command `backup` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
+      "allowed_by_default": [],
+      "command": "ref:command/backup"
     },
     {
       "id": "ref:ace/command.ban",
@@ -54768,35 +55847,42 @@
     {
       "id": "ref:ace/command.clear",
       "object": "command.clear",
-      "summary": "Run the console command `clear` from a resource's `Command.Run`.",
+      "summary": "Run the console command `clear` from a resource's `Command.Run`, or as a player.",
       "allowed_by_default": [],
       "command": "ref:command/clear"
     },
     {
+      "id": "ref:ace/command.database",
+      "object": "command.database",
+      "summary": "Run the console command `database` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
+      "allowed_by_default": [],
+      "command": "ref:command/database"
+    },
+    {
       "id": "ref:ace/command.ensure",
       "object": "command.ensure",
-      "summary": "Run the console command `ensure` from a resource's `Command.Run`.",
+      "summary": "Run the console command `ensure` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/ensure"
     },
     {
       "id": "ref:ace/command.exec",
       "object": "command.exec",
-      "summary": "Run the console command `exec` from a resource's `Command.Run`.",
+      "summary": "Run the console command `exec` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/exec"
     },
     {
       "id": "ref:ace/command.flightrecord",
       "object": "command.flightrecord",
-      "summary": "Run the console command `flightrecord` from a resource's `Command.Run`.",
+      "summary": "Run the console command `flightrecord` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/flightrecord"
     },
     {
       "id": "ref:ace/command.help",
       "object": "command.help",
-      "summary": "Run the console command `help` from a resource's `Command.Run`.",
+      "summary": "Run the console command `help` from a resource's `Command.Run`, or as a player.",
       "allowed_by_default": [],
       "command": "ref:command/help"
     },
@@ -54810,14 +55896,14 @@
     {
       "id": "ref:ace/command.list_aces",
       "object": "command.list_aces",
-      "summary": "Run the console command `list_aces` from a resource's `Command.Run`.",
+      "summary": "Run the console command `list_aces` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/list_aces"
     },
     {
       "id": "ref:ace/command.list_principals",
       "object": "command.list_principals",
-      "summary": "Run the console command `list_principals` from a resource's `Command.Run`.",
+      "summary": "Run the console command `list_principals` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/list_principals"
     },
@@ -54831,140 +55917,154 @@
     {
       "id": "ref:ace/command.occluder",
       "object": "command.occluder",
-      "summary": "Run the console command `occluder` from a resource's `Command.Run`.",
+      "summary": "Run the console command `occluder` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/occluder"
     },
     {
       "id": "ref:ace/command.occluder_remove",
       "object": "command.occluder_remove",
-      "summary": "Run the console command `occluder_remove` from a resource's `Command.Run`.",
+      "summary": "Run the console command `occluder_remove` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/occluder_remove"
     },
     {
       "id": "ref:ace/command.players",
       "object": "command.players",
-      "summary": "Run the console command `players` from a resource's `Command.Run`.",
+      "summary": "Run the console command `players` from a resource's `Command.Run`, or as a player.",
       "allowed_by_default": [],
       "command": "ref:command/players"
     },
     {
+      "id": "ref:ace/command.profiler",
+      "object": "command.profiler",
+      "summary": "Run the console command `profiler` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
+      "allowed_by_default": [],
+      "command": "ref:command/profiler"
+    },
+    {
       "id": "ref:ace/command.quit",
       "object": "command.quit",
-      "summary": "Run the console command `quit` from a resource's `Command.Run`.",
+      "summary": "Run the console command `quit` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/quit"
     },
     {
       "id": "ref:ace/command.reach",
       "object": "command.reach",
-      "summary": "Run the console command `reach` from a resource's `Command.Run`.",
+      "summary": "Run the console command `reach` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/reach"
     },
     {
       "id": "ref:ace/command.refresh",
       "object": "command.refresh",
-      "summary": "Run the console command `refresh` from a resource's `Command.Run`.",
+      "summary": "Run the console command `refresh` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/refresh"
     },
     {
       "id": "ref:ace/command.relays",
       "object": "command.relays",
-      "summary": "Run the console command `relays` from a resource's `Command.Run`.",
+      "summary": "Run the console command `relays` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/relays"
     },
     {
       "id": "ref:ace/command.remove_ace",
       "object": "command.remove_ace",
-      "summary": "Run the console command `remove_ace` from a resource's `Command.Run`.",
+      "summary": "Run the console command `remove_ace` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/remove_ace"
     },
     {
       "id": "ref:ace/command.remove_principal",
       "object": "command.remove_principal",
-      "summary": "Run the console command `remove_principal` from a resource's `Command.Run`.",
+      "summary": "Run the console command `remove_principal` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/remove_principal"
     },
     {
       "id": "ref:ace/command.remove_world_event_free_zone",
       "object": "command.remove_world_event_free_zone",
-      "summary": "Run the console command `remove_world_event_free_zone` from a resource's `Command.Run`.",
+      "summary": "Run the console command `remove_world_event_free_zone` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/remove_world_event_free_zone"
     },
     {
       "id": "ref:ace/command.resources",
       "object": "command.resources",
-      "summary": "Run the console command `resources` from a resource's `Command.Run`.",
+      "summary": "Run the console command `resources` from a resource's `Command.Run`, or as a player.",
       "allowed_by_default": [],
       "command": "ref:command/resources"
     },
     {
       "id": "ref:ace/command.restart",
       "object": "command.restart",
-      "summary": "Run the console command `restart` from a resource's `Command.Run`.",
+      "summary": "Run the console command `restart` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/restart"
     },
     {
+      "id": "ref:ace/command.restart_server",
+      "object": "command.restart_server",
+      "summary": "Run the console command `restart_server` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
+      "allowed_by_default": [],
+      "command": "ref:command/restart_server"
+    },
+    {
       "id": "ref:ace/command.set",
       "object": "command.set",
-      "summary": "Run the console command `set` from a resource's `Command.Run`.",
+      "summary": "Run the console command `set` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/set"
     },
     {
       "id": "ref:ace/command.skin_clear",
       "object": "command.skin_clear",
-      "summary": "Run the console command `skin_clear` from a resource's `Command.Run`.",
+      "summary": "Run the console command `skin_clear` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/skin_clear"
     },
     {
       "id": "ref:ace/command.start",
       "object": "command.start",
-      "summary": "Run the console command `start` from a resource's `Command.Run`.",
+      "summary": "Run the console command `start` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/start"
     },
     {
       "id": "ref:ace/command.status",
       "object": "command.status",
-      "summary": "Run the console command `status` from a resource's `Command.Run`.",
+      "summary": "Run the console command `status` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/status"
     },
     {
       "id": "ref:ace/command.stop",
       "object": "command.stop",
-      "summary": "Run the console command `stop` from a resource's `Command.Run`.",
+      "summary": "Run the console command `stop` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/stop"
     },
     {
       "id": "ref:ace/command.sv_hostname",
       "object": "command.sv_hostname",
-      "summary": "Run the console command `sv_hostname` from a resource's `Command.Run`.",
+      "summary": "Run the console command `sv_hostname` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/sv_hostname"
     },
     {
       "id": "ref:ace/command.sv_maxclients",
       "object": "command.sv_maxclients",
-      "summary": "Run the console command `sv_maxclients` from a resource's `Command.Run`.",
+      "summary": "Run the console command `sv_maxclients` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/sv_maxclients"
     },
     {
       "id": "ref:ace/command.test_ace",
       "object": "command.test_ace",
-      "summary": "Run the console command `test_ace` from a resource's `Command.Run`.",
+      "summary": "Run the console command `test_ace` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/test_ace"
     },
@@ -54978,23 +56078,30 @@
     {
       "id": "ref:ace/command.unset",
       "object": "command.unset",
-      "summary": "Run the console command `unset` from a resource's `Command.Run`.",
+      "summary": "Run the console command `unset` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/unset"
     },
     {
       "id": "ref:ace/command.verbosity",
       "object": "command.verbosity",
-      "summary": "Run the console command `verbosity` from a resource's `Command.Run`.",
+      "summary": "Run the console command `verbosity` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/verbosity"
     },
     {
       "id": "ref:ace/command.visibility",
       "object": "command.visibility",
-      "summary": "Run the console command `visibility` from a resource's `Command.Run`.",
+      "summary": "Run the console command `visibility` from a resource's `Command.Run`, or as a player, who needs this permission itself: `command` does not cover it in the game.",
       "allowed_by_default": [],
       "command": "ref:command/visibility"
+    },
+    {
+      "id": "ref:ace/console.chat",
+      "object": "console.chat",
+      "summary": "Pass on what players write to the server's own commands, with `player:RunCommand`: for the one resource that is the chat. Each player still needs `command.<name>`, or the RCON password.",
+      "allowed_by_default": [],
+      "command": null
     }
   ],
   "principals": [
@@ -55013,7 +56120,7 @@
     {
       "id": "ref:principal/group.admin",
       "name": "group.admin",
-      "summary": "Admins: the server's owner is always in it, and may run every command on every server.",
+      "summary": "Admins: the server's owner is always in it, and may run every command of the resources and the server's for moderation. What changes the server needs `command.<name>` itself.",
       "defined_in": "crates/romevi-script/src/ace.api.toml"
     },
     {

@@ -282,6 +282,7 @@ At least 12 characters, at least 6 of them different, and not one of those peopl
 console may, so give it to nobody you would not give the server's window. Changing it needs a
 restart.
 """
+example = "..."
 see = ["ref:setting/rcon_listen", "ref:setting/rcon_players"]
 
 [[setting]]
@@ -294,6 +295,7 @@ see = ["ref:setting/rcon_password"]
 [[setting]]
 name = "rcon_players"
 summary = "Whether players may sign in to the console from the game with the RCON password (`/rcon`). Off: only their permissions count. It changes nothing while no password is set."
+example = "off"
 see = ["ref:setting/rcon_password"]
 
 [[setting]]

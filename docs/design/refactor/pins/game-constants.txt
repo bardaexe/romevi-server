@@ -7385,6 +7385,34 @@ src/pose/hooks.rs: const JOB_CREATURE: u64 = 0x40
 src/pose/hooks.rs: const JOB_MAP: u64 = 0x48
 src/pose/hooks.rs: const CREATURE_SKELETON: u64 = 0x40
 src/pose/hooks.rs: const MAP_START: u64 = 0x20
+src/pose/limp.rs: 0x4BE4600
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x57
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x56
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x55
+src/pose/limp.rs: 0x41
+src/pose/limp.rs: 0x54
+src/pose/limp.rs: 0x56
+src/pose/limp.rs: 0x57
+src/pose/limp.rs: 0x55
+src/pose/limp.rs: 0x53
+src/pose/limp.rs: 0x48
+src/pose/limp.rs: 0x81
+src/pose/limp.rs: 0xEC
+src/pose/limp.rs: 0xB8
+src/pose/limp.rs: 0x1D381118
+src/pose/limp.rs: 0x90
+src/pose/limp.rs: 0x0
+src/pose/limp.rs: 0x4
+src/pose/limp.rs: 0x8
+src/pose/limp.rs: const GIVE_NM_MESSAGE: u64 = 0x4BE_4600
+src/pose/limp.rs: const RELAX_TASK: u32 = 0x1D38_1118
+src/pose/limp.rs: const MESSAGE_BYTES: usize = 0x90
+src/pose/limp.rs: const TASK_AT: usize = 0x0
+src/pose/limp.rs: const SHORTEST_AT: usize = 0x4
+src/pose/limp.rs: const LONGEST_AT: usize = 0x8
 src/pose/math.rs: const UNIT_RANGE: std::ops::Range<f32> = 0.8..1.2
 src/pose/math.rs: const SHORTEST_BLEND: f32 = 0.001
 src/pose/sample.rs: const SHIFTED: f32 = 0.005
@@ -7539,6 +7567,20 @@ src/render_targets/prologue.rs: const MODE_DISP8: u8 = 0b01
 src/render_targets/prologue.rs: const RM_SIB: u8 = 0b100
 src/render_targets/prologue.rs: const SIB_RSP: u8 = 0x24
 src/render_targets/queue.rs: const EVENTS_MOST: usize = 64
+src/repair_service.rs: 0x3E8E030
+src/repair_service.rs: 0x20A0480
+src/repair_service.rs: 0x3E8E056
+src/repair_service.rs: 0xE8
+src/repair_service.rs: 0x25
+src/repair_service.rs: 0x24
+src/repair_service.rs: 0x21
+src/repair_service.rs: 0xFE
+src/repair_service.rs: 0xC0381474
+src/repair_service.rs: const HANDLER: u64 = 0x3E8_E030
+src/repair_service.rs: const KEY_VALID: u64 = 0x20A_0480
+src/repair_service.rs: const SITE: u64 = 0x3E8_E056
+src/repair_service.rs: const REPAIR_ITEM: u32 = 0xC038_1474
+src/repair_service.rs: const OTHER_BYTES: i32 = -1
 src/respawn.rs: 0x08D17348
 src/respawn.rs: 0x9D2547
 src/respawn.rs: 0x7F9480
