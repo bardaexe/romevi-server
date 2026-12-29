@@ -386,10 +386,12 @@ impl Session {
         match way {
             Way::Resume => {
                 connection.resume().map_err(Entry::Session)?;
+                crate::world::came_back(true);
                 tracing::info!("took the seat back");
             }
             Way::Join => {
                 *connection = self.join_again(seat, window)?;
+                crate::world::came_back(false);
                 tracing::info!(
                     "joined again as player {} (the seat was gone)",
                     connection.player_id

@@ -100,7 +100,8 @@ second. The launcher, the overlay and your Discord status also stop saying that 
   join. A card says how many seconds are left of the 60 the game has to get back on. You do not need
   to do anything; **Leave** ends it earlier.
 - **Back within 60 seconds:** the camera comes down where you were, if the server still holds your
-  place, which it does for 60 seconds. If the server restarted, you join it again as a new player, at
+  place, which it does for 60 seconds. Were you flying, you stand on the ground, the roof or the water
+  below; you are not put back into the vehicle. If the server restarted, you join it again as a new player, at
   its spawn. Either way its pages start afresh.
 - **Not back after 60 seconds:** the card says why: "The connection to the server was lost.", or that
   the portal could not be reached, or that your internet connection is down. Choose **Try again** for

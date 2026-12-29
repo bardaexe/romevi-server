@@ -71,6 +71,9 @@ const AIM_REACH: f32 = 500.0;
 pub(crate) struct MotionCheck {
     /// The pose last accepted or authorised, and when.
     baseline: Option<(Transform, Instant)>,
+    /// The baseline is where the player came back to after a lost connection, maybe in mid-air: their
+    /// game sets them down below it before it shows them.
+    comes_down: bool,
 }
 
 impl MotionCheck {
@@ -90,7 +93,9 @@ impl MotionCheck {
         if !on_map(pose) || lost_body(pose) {
             return false;
         }
-        if let Some((last, then)) = self.baseline {
+        if let Some((last, then)) = self.baseline
+            && !(self.comes_down && is_below(last, pose))
+        {
             let gap = now
                 .saturating_duration_since(then)
                 .clamp(MIN_INTERVAL, MAX_INTERVAL);
@@ -99,6 +104,7 @@ impl MotionCheck {
             }
         }
         self.baseline = Some((pose, now));
+        self.comes_down = false;
         true
     }
 
@@ -122,13 +128,31 @@ impl MotionCheck {
             return false;
         }
         self.baseline = Some((pose, now));
+        self.comes_down = false;
         true
+    }
+
+    /// [`MotionCheck::authorize_teleport`] for the first spawn after a lost connection: the first pose
+    /// after it may be any way straight below `pose`.
+    pub(crate) fn authorize_return(&mut self, pose: Transform, now: Instant) -> bool {
+        self.comes_down = self.authorize_teleport(pose, now);
+        self.comes_down
     }
 
     /// Forget the baseline: the next pose on the map is taken wherever it is.
     pub(crate) fn restart(&mut self) {
         self.baseline = None;
+        self.comes_down = false;
     }
+}
+
+/// How far to the side of the place a player came back to they may be set down, in metres.
+const SET_DOWN_WITHIN: f32 = 10.0;
+
+/// Whether `pose` is straight below `place`.
+fn is_below(place: Transform, pose: Transform) -> bool {
+    let ([x, y, top], [east, north, height]) = (place.position(), pose.position());
+    (east - x).hypot(north - y) <= SET_DOWN_WITHIN && height <= top
 }
 
 /// Whether something but their own feet moves the player in `pose`.
@@ -398,6 +422,24 @@ mod tests {
         assert!(check.accept(east(0.0), start));
         assert!(!check.authorize_teleport(at(0.0, 20_000.0), secs(start, 1.0)));
         assert!(check.accept(east(3.0), secs(start, 1.05)));
+    }
+
+    #[test]
+    fn who_came_back_in_mid_air_is_believed_on_the_ground_below_once() {
+        let start = Instant::now();
+        let at = |east: f32, height: f32| Transform::new([east, 0.0, height], 0.0).unwrap();
+        let soon = secs(start, 0.05);
+        let mut check = MotionCheck::default();
+        assert!(check.authorize_return(at(0.0, 2000.0), start));
+        assert!(!check.accept(Some(at(500.0, 30.0)), soon), "not elsewhere");
+        assert!(check.accept(Some(at(1.0, 30.0)), soon));
+        assert!(
+            !check.accept(Some(at(1.0, -900.0)), secs(start, 0.1)),
+            "once"
+        );
+        // Any other spawn or teleport is where the server said.
+        assert!(check.authorize_teleport(at(0.0, 2000.0), start));
+        assert!(!check.accept(Some(at(0.0, 30.0)), soon));
     }
 
     #[test]

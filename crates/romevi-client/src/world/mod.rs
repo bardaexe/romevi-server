@@ -95,6 +95,8 @@ pub(crate) unsafe fn tick(
     others::fastened::tick(&game, view.me, reading, in_world);
 }
 
+pub(crate) use spawn::came_back;
+
 /// A seat taken back starts outside the world again: everything the server ordered before is
 /// forgotten, the fight's, the game's UI's and the blasts' among it, in this order.
 pub(crate) fn clear() {

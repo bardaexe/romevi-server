@@ -98,6 +98,10 @@ pub(crate) struct Seat<L> {
     /// Where they were when their game lost its connection, alive and in the world: their first
     /// spawn after that puts them there ([`Seat::put_back`]).
     pub(crate) returns: Option<Place>,
+    /// Where [`Seat::put_back`] said, until a spawn is confirmed.
+    pub(crate) returned: Option<Place>,
+    /// The game took the seat back and was not spawned since.
+    pub(crate) resumed: bool,
     /// Whether resources made the player invincible or frozen
     /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
     /// `RESUME`.
@@ -138,6 +142,8 @@ impl<L> Seat<L> {
             trail: Trail::default(),
             died_at: None,
             returns: None,
+            returned: None,
+            resumed: false,
             condition: 0,
             aim: None,
             held: None,
@@ -160,7 +166,8 @@ impl<L> Seat<L> {
     /// they were when the connection was lost, for [`RETURNS_FOR`] after their game took the seat back.
     pub(crate) fn put_back(&mut self, now: Instant) -> Option<Place> {
         let lately = now.saturating_duration_since(self.waiting) < RETURNS_FOR;
-        self.returns.take().filter(|_| lately)
+        self.returned = self.returns.take().filter(|_| lately);
+        self.returned
     }
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
@@ -180,6 +187,7 @@ impl<L> Seat<L> {
         } else {
             self.returns
         };
+        fresh.resumed = true;
         fresh.standing = std::mem::take(&mut self.standing);
         fresh.trail = std::mem::take(&mut self.trail);
         fresh.died_at = self.died_at;

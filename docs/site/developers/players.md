@@ -166,6 +166,9 @@ end)
 - A player whose game reconnects needs a new spawn. When it is ordered within 30 seconds of their
   return, the server puts them **where they were** instead of at the place you give, if they were
   alive in the world. Every later spawn goes where you say.
+- **The first spawn after a reconnect never leaves them in mid-air**: with nothing within 4 metres
+  below, their game sets them down on the floor, roof, ground or water under the place before they are
+  shown. They are on foot: seat them again with `player:PutInVehicle` if you want that.
 - A spawn waits while a resource holds the player
   ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold)), for a screen before they enter the
   world, and while the player's kept look is made (up to 20 seconds). See

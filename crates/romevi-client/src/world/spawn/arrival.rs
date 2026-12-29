@@ -18,7 +18,7 @@
 //!   back.
 //!
 //! Any other spawn near the player is placed at once, a first one too: a game that got its connection
-//! back is put where it stands, and the player sees nothing of it; without the join hold
+//! back is put where it stands, and the player sees nothing of it, unless that is in mid-air; without the join hold
 //! (`ROMEVI_JOIN_HOLD=0`) every spawn is. The fade is the framework's own request: it never goes
 //! through resources' fade bookkeeping, and it never outlives its spawn ([`clear`], leaving the
 //! world).
@@ -31,6 +31,7 @@ use serde_json::json;
 use crate::game::{Game, native};
 use crate::platform::join;
 
+use super::footing::Search;
 use super::orders::DONE;
 
 /// The owner the framework's arrival fade is asked and taken back under: the name hash of
@@ -58,10 +59,14 @@ pub(super) enum How {
 }
 
 /// A spawn arriving: its token, answered once it landed, and whether the screen is faded.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct Arrival {
     pub token: String,
     pub fade: bool,
+    /// Which way the player faces, in radians.
+    pub heading: f32,
+    /// What is under the place is looked for before the body is let go ([`super::footing`]).
+    pub footing: Option<Search>,
 }
 
 /// A spawn arrived in this session (since [`clear`]): later spawns are respawns.
@@ -69,6 +74,8 @@ static FIRST_DONE: AtomicBool = AtomicBool::new(false);
 /// The join's spawn was placed, and it landed (this game run).
 static PLACED: AtomicBool = AtomicBool::new(false);
 static LANDED: AtomicBool = AtomicBool::new(false);
+/// The game got its seat back: until its next spawn is placed, that is where the player was.
+static BACK: AtomicBool = AtomicBool::new(false);
 /// The framework's fade is up.
 static FADED: AtomicBool = AtomicBool::new(false);
 /// The session ended with the fade up: it is taken back on the next frame.
@@ -76,7 +83,18 @@ static REVOKE: AtomicBool = AtomicBool::new(false);
 /// Answers kept until the player sees the world.
 static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// How the next spawn arrives; `far`: its place is far from where the player is.
+/// The game is back on the server after its connection was lost: on its old seat (`same`), so that its
+/// next spawn puts the player where they were, or as a new player. From any thread.
+pub(crate) fn came_back(same: bool) {
+    BACK.store(same, Ordering::Release);
+}
+
+/// Whether the next spawn is the first after the game got its seat back.
+pub(super) fn is_back() -> bool {
+    BACK.load(Ordering::Acquire)
+}
+
+/// How the next spawn arrives; `far`: its place is far from where the player is, or in mid-air.
 pub(super) fn how(far: bool) -> How {
     let first = !FIRST_DONE.load(Ordering::Acquire);
     arrives(Facts {
@@ -165,11 +183,13 @@ pub(super) fn fade_in(game: &Game) {
 
 /// A spawn was placed at once: later spawns of this session are respawns.
 pub(super) fn placed_at_once() {
+    came_back(false);
     FIRST_DONE.store(true, Ordering::Release);
 }
 
 /// The arrival is placed: later spawns of this session are respawns.
 pub(super) fn begun() {
+    came_back(false);
     FIRST_DONE.store(true, Ordering::Release);
     LANDED.store(false, Ordering::Release);
     PLACED.store(true, Ordering::Release);
@@ -218,10 +238,10 @@ pub(super) fn faded() -> bool {
 }
 
 /// Leaving the server for another (a switch), after the fade was lifted: every one of the
-/// arrival's six facts starts over, so the next server's first spawn is a join's (the join's
+/// arrival's seven facts starts over, so the next server's first spawn is a join's (the join's
 /// spawn placed and landed again, for the switch's hold).
 pub(super) fn reset() {
-    for fact in [&FIRST_DONE, &PLACED, &LANDED, &FADED, &REVOKE] {
+    for fact in [&FIRST_DONE, &PLACED, &LANDED, &BACK, &FADED, &REVOKE] {
         fact.store(false, Ordering::Release);
     }
     if let Ok(mut kept) = KEPT.lock() {

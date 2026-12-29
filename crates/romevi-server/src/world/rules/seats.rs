@@ -85,7 +85,12 @@ impl<L> World<L> {
         if seat.spawned {
             return true;
         }
-        if !seat.motion.authorize_teleport(spawn, now) {
+        let authorized = if std::mem::take(&mut seat.resumed) {
+            seat.motion.authorize_return(spawn, now)
+        } else {
+            seat.motion.authorize_teleport(spawn, now)
+        };
+        if !authorized {
             return false;
         }
         seat.spawned = true;
@@ -96,7 +101,10 @@ impl<L> World<L> {
             position: spawn.position(),
             heading: spawn.heading(),
         };
-        seat.trail.placed(place, now);
+        // Where they were is no place a resource gave them, and may be in mid-air.
+        if seat.returned.take().map(|back| back.position) != Some(place.position) {
+            seat.trail.placed(place, now);
+        }
         seat.returns = None;
         let first = spawn.with_model(seat.model);
         if let Some(player) = self.players.get_mut(&id) {
