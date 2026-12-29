@@ -90,7 +90,8 @@ struct Header {
     closes: AtomicU32,
     /// 1 while the host wants to hear of every frame presented. A host from before says 0.
     frames_wanted: AtomicU32,
-    spare: AtomicU32,
+    /// 1 while nobody can see the picture. A game from before says 0.
+    unseen: AtomicU32,
     /// When each slot's picture was begun ([`clock`]); 0: not said.
     begun: [AtomicU64; SLOTS],
     /// What of each slot's picture differs from the one before it ([`Part::packed`]); 0: not said.
@@ -358,6 +359,19 @@ impl Shared {
     /// Whether the host wants to hear of every frame presented (the game).
     pub fn frames_wanted(&self) -> bool {
         self.header().frames_wanted.load(Ordering::Acquire) == 1
+    }
+
+    /// Whether nobody can see the picture now, so that few are enough (the game).
+    pub fn set_unseen(&self, unseen: bool) {
+        if !self.read_only {
+            let word = &self.header().unseen;
+            word.store(u32::from(unseen), Ordering::Release);
+        }
+    }
+
+    /// Whether nobody can see the picture now (the host).
+    pub fn unseen(&self) -> bool {
+        self.header().unseen.load(Ordering::Acquire) == 1
     }
 
     /// The pictures written from now on are of `state` (the host; the numbers are its own).
@@ -936,6 +950,11 @@ mod tests {
         assert!(memory.frames_wanted());
         memory.want_frames(false);
         assert!(!memory.frames_wanted());
+        assert!(!memory.unseen(), "seen until the game says otherwise");
+        memory.set_unseen(true);
+        assert!(memory.unseen() && !memory.frames_wanted());
+        memory.set_unseen(false);
+        assert!(!memory.unseen());
     }
 
     #[test]

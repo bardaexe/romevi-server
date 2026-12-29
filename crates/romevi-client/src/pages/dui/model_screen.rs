@@ -83,6 +83,11 @@ pub(super) fn deleted(id: u32) {
     }
 }
 
+/// The DUIs claimed for a model.
+pub(super) fn claimed() -> Vec<u32> {
+    claims().keys().copied().collect()
+}
+
 /// The memory and size of DUI `id`, if it is claimed for a model and its page answers.
 pub(crate) fn memory(id: u32) -> Option<(Arc<Memory>, (u32, u32))> {
     if !claims().contains_key(&id) {

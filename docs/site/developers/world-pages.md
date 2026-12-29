@@ -55,7 +55,10 @@ files = [
 - `transparent`: `true` lets the world show through where the page draws nothing. By default
   the page is opaque, black behind its content, like a screen.
 - `fps`: how many times a second the page is drawn, 5 to 60; 30 by default. A page that does
-  not change is not drawn again, whatever its `fps`.
+  not change is not drawn again, whatever its `fps`. While the player cannot see it (it is behind the
+  camera, too far away, or on no quad) it is drawn about twice a second, and at its full rate as soon
+  as it shows. Its scripts, timers and sound go on meanwhile, but `requestAnimationFrame` is called
+  less often: move things by the time that has passed and not by a fixed step a frame.
 
 `dui:AddQuad` options:
 

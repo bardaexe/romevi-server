@@ -35,6 +35,9 @@ const MAX_VIEWS: usize = 16;
 const MAX_WAITING_MESSAGES: usize = 64;
 /// The fewest and most pictures a second a view is painted.
 const FPS: (u32, u32) = (1, 60);
+/// The most pictures a second of a view that nobody can see ([`Shared::unseen`]): enough for the
+/// one it shows first when it is seen again, until the next comes.
+const FPS_UNSEEN: u32 = 2;
 /// How long a closed view lives on after its page was told to stop its sound (the holder
 /// takes a page away in 600 ms).
 const CLOSE_GRACE: Duration = Duration::from_millis(700);
@@ -120,6 +123,7 @@ pub(super) struct View {
     scripts: VecDeque<String>,
     /// When its frames start: at most `fps` a second.
     frames: Rc<Frames>,
+    fps: u32,
     stats: Option<Stats>,
     /// The player's hands on it, while it has them ([`Views::focus`]).
     hands: Hands,
@@ -187,6 +191,7 @@ impl View {
             pages,
             scripts,
             frames,
+            fps: order.fps,
             stats,
             hands: Hands::new(),
         };
@@ -503,6 +508,11 @@ impl Views {
     /// Whether a view wants to hear of the frames the game presents.
     pub(super) fn keep_pace(&self, now: Instant) -> bool {
         self.open.values().fold(false, |wanted, view| {
+            view.frames.limit(if view.canvas.picture.unseen() {
+                view.fps.min(FPS_UNSEEN)
+            } else {
+                view.fps
+            });
             if let Some(said) = view.frames.turn(now) {
                 view.delegate.note(said);
             }
@@ -521,9 +531,13 @@ impl Views {
         })
     }
 
-    /// Whether a view has a picture to make.
+    /// Whether a view has a picture to make soon. One that nobody can see and that made its last a
+    /// moment ago is not waited for turn by turn.
     pub(super) fn dirty(&self) -> bool {
-        self.open.values().any(|view| view.delegate.dirty.get())
+        let now = Instant::now();
+        self.open.values().any(|view| {
+            view.delegate.dirty.get() && (!view.canvas.picture.unseen() || view.frames.may(now))
+        })
     }
 
     /// What the views have to say for the game's log.

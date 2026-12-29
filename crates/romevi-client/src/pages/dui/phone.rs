@@ -87,6 +87,11 @@ fn phone_open(id: u32) {
     }
 }
 
+/// Whether DUI `id` is on the phone's screen, or the page of an app of it.
+pub(super) fn is_on(id: u32) -> bool {
+    id == PHONE_VIEW || ON_PHONE.load(Ordering::Acquire) == id
+}
+
 /// The memory of the page on the phone's screen, if one is and it answers: the open app's, else
 /// the DUI's.
 pub(crate) fn on_phone() -> Option<Arc<Memory>> {

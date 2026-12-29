@@ -254,12 +254,8 @@ impl Pace {
     /// version that says none, or presents nothing now.
     pub fn alone(&self, asked: Instant) -> Instant {
         let told = self.last.is_some_and(|last| last + APART >= asked);
-        let wait = if told {
-            APART
-        } else {
-            Duration::from_secs(1) / ALONE.min(self.limit)
-        };
-        asked + wait
+        let least = Duration::from_secs(1) / ALONE.min(self.limit);
+        asked + if told { APART.max(least) } else { least }
     }
 }
 
@@ -319,6 +315,17 @@ mod tests {
             }
             (pictures, most, fewest)
         }
+    }
+
+    #[test]
+    fn a_page_of_few_pictures_does_not_begin_more_by_itself() {
+        let start = Instant::now();
+        let mut pace = Pace::new(2);
+        pace.presented(start, start, false);
+        assert_eq!(pace.alone(start), start + Duration::from_millis(500));
+        // More again: it waits no longer than any other page.
+        pace.limit(60);
+        assert_eq!(pace.alone(start), start + APART);
     }
 
     #[test]

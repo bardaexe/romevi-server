@@ -921,7 +921,11 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    with the same struct, when the back buffer has only the game's picture and not yet its HUD and
    menus: the pages in the world are drawn there, behind what the game drew nearer
    (`pages/compose/depth/`), unless they already are in the game's own picture
-   (`pages/compose/scene/`). `romevi_input_v1`, on every input poll, gives the
+   (`pages/compose/scene/`). A page in the world that nobody can see (behind the camera, out of the
+   distance it is drawn at, on no surface) is painted twice a second at most: the game says so in the
+   page's shared memory each frame (`pages/dui/unseen.rs`, `Shared::set_unseen`), and the host goes
+   back to the full rate the moment it does not. What is just beside the picture counts as seen, and
+   so does a page for a second after it went out of sight. `romevi_input_v1`, on every input poll, gives the
    keys, mouse and wheel; the DLL forwards them to the host while a page has the focus and
    answers who has them: `Nui.SetFocus(player, true)` gives the keyboard,
    `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their
