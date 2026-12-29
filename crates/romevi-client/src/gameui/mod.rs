@@ -433,6 +433,20 @@ impl Backend for Live<'_, '_> {
         groups::person(self.game, entity)
     }
 
+    fn beside(&mut self, entity: u128) -> Option<([[f32; 3]; 2], [f32; 3])> {
+        let vehicle = crate::game::entity(entity);
+        let one = std::slice::from_ref(&vehicle);
+        if !self.game.bool("IS_ENTITY_A_VEHICLE", one) {
+            return None;
+        }
+        let model = self.game.int("GET_ENTITY_MODEL", one)? as u64;
+        let image = self.game.image();
+        let body = romevi_game::entities::model::size(image, image.base, model)?;
+        let player = crate::game::motion::vector(self.player?);
+        let from = "GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS";
+        Some((body, self.game.vector(from, &[vehicle, player])?))
+    }
+
     fn open(&mut self, style: Style, spot: &Spot) -> Option<Group> {
         let id = match style {
             Style::Alone | Style::Buttons => 0,

@@ -26,6 +26,8 @@ use super::slots::{Had, Of, Use, arrange};
 pub(crate) const HYSTERESIS: f32 = 0.75;
 /// How often a made group is checked.
 pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(1);
+/// How far out of a vehicle's side its options stand, clear of its body.
+const CLEAR_OF_THE_SIDE: f32 = 0.15;
 /// How far an object of a model moves before its options are made again where it is now.
 pub(crate) const MOVED: f32 = 0.1;
 /// The words of the button that turns the page.
@@ -107,6 +109,8 @@ pub(crate) trait Backend {
     fn locate(&mut self, target: &Target) -> Option<Located>;
     /// Whether the player can focus on `entity`: a living person not in a vehicle.
     fn person(&mut self, entity: u128) -> bool;
+    /// For a vehicle: its box (the low and the high corner) and the player's place, both in its frame.
+    fn beside(&mut self, entity: u128) -> Option<([[f32; 3]; 2], [f32; 3])>;
     fn open(&mut self, style: Style, spot: &Spot) -> Option<Group>;
     /// Make button `button` of `group`.
     fn button(&mut self, group: &Group, button: usize, line: &Line) -> Option<Handle>;
@@ -200,6 +204,18 @@ fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     let difference = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
     (difference[0] * difference[0] + difference[1] * difference[1] + difference[2] * difference[2])
         .sqrt()
+}
+
+/// The middle of the side of `body` (the low and the high corner) that `player` stands at: in the middle of
+/// a vehicle its options would be behind its own body, where the game shows none.
+pub(super) fn side([low, high]: [[f32; 3]; 2], player: [f32; 3]) -> [f32; 3] {
+    let middle = |axis: usize| (low[axis] + high[axis]) / 2.0;
+    let half = |axis: usize| ((high[axis] - low[axis]) / 2.0).max(f32::EPSILON);
+    let out = |axis: usize| (player[axis] - middle(axis)) / half(axis);
+    let axis = usize::from(out(0).abs() < out(1).abs());
+    let mut place = [middle(0), middle(1), middle(2)];
+    place[axis] += (half(axis) + CLEAR_OF_THE_SIDE).copysign(out(axis));
+    place
 }
 
 fn bits(place: [f32; 3]) -> [u32; 3] {
@@ -333,7 +349,8 @@ impl Made {
         }
         self.checked = now;
         let handles = self.handles();
-        !game.alive(&self.group, &handles)
+        // The player went round to another side of a vehicle.
+        self.group.spot.offset != wanted.spot.offset || !game.alive(&self.group, &handles)
     }
 
     /// What each button is for now.
@@ -528,10 +545,18 @@ impl Interactions {
                 (_, None) => Key::Thing(0, bits(at.position)),
             };
             let title = offers.as_ref().and_then(|offers| offers.title.clone());
-            let group = groups.entry(key).or_insert_with(|| Wanted {
-                spot: Spot { at, offset },
-                title: None,
-                offered: Vec::new(),
+            let group = groups.entry(key).or_insert_with(|| {
+                let on_its_middle = matches!(key, Key::Thing(..)) && offset == [0.0; 3];
+                let beside = at.entity.filter(|_| on_its_middle);
+                let beside = beside.and_then(|entity| game.beside(entity));
+                Wanted {
+                    spot: Spot {
+                        at,
+                        offset: beside.map_or(offset, |(body, player)| side(body, player)),
+                    },
+                    title: None,
+                    offered: Vec::new(),
+                }
             });
             group.title = group.title.take().or(title);
             group.offered.extend(offered);

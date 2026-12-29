@@ -66,6 +66,7 @@ Players see them the game's own way, each option on a button of its own:
   focus button, and the options stand there. That holds for a single option too. Someone who is dead or
   in a vehicle cannot be focused on: their options show as on a thing.
 - **On a vehicle, an object or at a place** the options stand there directly, with nothing to hold.
+  On a vehicle they stand on the side the player is at, unless you give an `offset`.
 
 The player presses a button to choose, or holds it when the option has a `hold`. Options come and go while
 they are looked at, and each keeps its button.

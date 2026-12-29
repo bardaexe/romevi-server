@@ -9,6 +9,8 @@ use super::*;
 /// The entity a target with this shared id is in the fake game.
 const PERSON: u32 = 7;
 const CAR: u32 = 8;
+/// The car's box.
+const BODY: [[f32; 3]; 2] = [[-1.0, -2.4, -0.5], [1.0, 2.6, 0.9]];
 
 #[derive(Default)]
 struct Fake {
@@ -28,6 +30,8 @@ struct Fake {
     till: Option<[f32; 3]>,
     /// The person died.
     dead: bool,
+    /// Where the player is in the car's frame.
+    beside: [f32; 3],
 }
 
 fn number(handle: Handle) -> i32 {
@@ -74,6 +78,9 @@ impl Backend for Fake {
     }
     fn person(&mut self, entity: u128) -> bool {
         entity == u128::from(PERSON) && !self.dead
+    }
+    fn beside(&mut self, entity: u128) -> Option<([[f32; 3]; 2], [f32; 3])> {
+        (entity == u128::from(CAR)).then_some((BODY, self.beside))
     }
     fn open(&mut self, style: Style, spot: &Spot) -> Option<Group> {
         self.next += 1;
@@ -362,6 +369,28 @@ fn a_person_has_them_in_the_focus_and_a_car_on_its_buttons() {
     assert_eq!(fake.styles(), [Style::Things]);
     let (fake, ..) = showing(CAR, six()[..3].to_vec());
     assert_eq!(fake.styles(), [Style::Things]);
+}
+
+#[test]
+fn a_car_has_them_on_the_side_the_player_stands_at() {
+    let places = [
+        ([-3.0, 0.5, 0.0], [-1.15, 0.1, 0.2]),
+        ([1.6, 1.0, 0.0], [1.15, 0.1, 0.2]),
+        ([0.4, 5.0, 0.0], [0.0, 2.75, 0.2]),
+        ([0.4, -5.0, 0.0], [0.0, -2.55, 0.2]),
+    ];
+    for (player, wanted) in places {
+        let place = side(BODY, player);
+        assert!(distance(place, wanted) < 0.001, "{player:?}: {place:?}");
+    }
+    // They follow the player round it.
+    let (mut fake, mut ui, now) = showing(CAR, six()[..3].to_vec());
+    let made = fake.made;
+    fake.beside = [0.0, 6.0, 0.0];
+    ui.step(&mut fake, at(0.0), now, false);
+    assert_eq!(fake.made, made, "not while one just looked");
+    ui.step(&mut fake, at(0.0), now + CHECK_EVERY, false);
+    assert_eq!(fake.made, made + 1);
 }
 
 #[test]
