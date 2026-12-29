@@ -68,6 +68,8 @@
   // How long "Signed in" stays, and how long the field takes to go.
   var READ_MS = 900;
   var LEAVE_MS = 180;
+  // How long the field may be without the keyboard: it is given back at once as a page opens.
+  var AWAY_MS = 300;
   var form = document.querySelector('form');
   var field = document.getElementById('password');
   var said = document.getElementById('said');
@@ -120,6 +122,16 @@
   cancel.addEventListener('click', leave);
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') { event.preventDefault(); leave(); }
+  });
+  // The keys went to another page: nothing more is typed for this one, and what was typed goes.
+  window.addEventListener('blur', function (event) {
+    if (event.target !== window || field.disabled) return;
+    field.value = '';
+    setTimeout(function () {
+      if (!field.disabled && !document.hasFocus()) {
+        over('Another page took the keyboard. Write /rcon again.');
+      }
+    }, AWAY_MS);
   });
   Nui.onMessage(function (words) {
     if (words.action === 'open') open(words.left);
