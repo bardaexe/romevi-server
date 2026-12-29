@@ -308,3 +308,34 @@ fn what_a_player_typed_is_one_plain_line_in_the_log() {
     assert_eq!(logged(typed), "/wave12:00:00  admin[2J");
     assert_eq!(logged(&"a".repeat(100_000)).len(), 256);
 }
+
+/// `restart_server` reaches the server only when an ACE allows the resource
+/// `command.restart_server`, and never while one denies it.
+#[test]
+fn a_resource_restarts_the_server_only_when_its_aces_allow() {
+    use crate::resources::host::WorldAction;
+    let fixture = Fixture::new();
+    fixture.resource(
+        "oxlib",
+        "scripts = ['server.lua']",
+        "Command.Register('run', function(_, args, raw) Command.Run(raw:sub(5)) end)",
+    );
+    let mut host = fixture.host(&["oxlib"]);
+    let asked = |host: &mut Host| {
+        host.console("run restart_server").unwrap();
+        host.outgoing()
+            .into_iter()
+            .filter_map(|action| match action {
+                WorldAction::RestartServer(resource) => Some(resource),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(asked(&mut host).is_empty(), "not allowed yet");
+    grant(&host, "add_ace resource.oxlib command allow");
+    assert!(asked(&mut host).is_empty(), "all of command is not enough");
+    grant(&host, "add_ace resource.oxlib command.restart_server allow");
+    assert_eq!(asked(&mut host), ["oxlib"]);
+    grant(&host, "add_ace resource.oxlib command.restart_server deny");
+    assert!(asked(&mut host).is_empty(), "a deny wins");
+}

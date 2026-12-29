@@ -111,6 +111,7 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         scope: Default::default(),
         streams: Default::default(),
         started: Instant::now(),
+        restarts: Default::default(),
         reach: Default::default(),
         owner_relays: Default::default(),
     }

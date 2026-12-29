@@ -29,3 +29,8 @@
 # Each player still needs the command allowed, or the RCON password:
 # [permissions.resource.chat]
 # allow = ["console.chat"]
+
+# Let a resource restart the whole server (Command.Run('restart_server')). Players get no notice;
+# their games reconnect by themselves:
+# [permissions.resource.admin-menu]
+# allow = ["command.restart_server"]

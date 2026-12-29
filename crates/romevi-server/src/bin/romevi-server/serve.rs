@@ -22,11 +22,9 @@ use crate::keeper::Wanted;
 use crate::keys::{open_accounts, server_identity};
 use crate::mind;
 use crate::orders::Orders;
+use crate::shutdown::Shutdown;
 use crate::updates::{Program, Updates, portal_is_away, restarted};
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
-
-/// How long the resources have to stop when the server closes.
-const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// The file of who used the console from elsewhere, beside the databases.
 const RCON_AUDIT: &str = "rcon_audit.log";
@@ -191,11 +189,11 @@ fn report_elsewhere(
 pub(crate) struct Outside {
     /// What the portal's panel and the planned restarts need.
     orders: Option<Orders>,
-    license: Option<Arc<portal::Portal>>,
+    pub(crate) license: Option<Arc<portal::Portal>>,
     /// The port the router forwards (`upnp = true`), taken back on the way out.
-    router: Option<RouterPort>,
+    pub(crate) router: Option<RouterPort>,
     /// The reports to a list other than the portal's.
-    reports: Option<Arc<Reports>>,
+    pub(crate) reports: Option<Arc<Reports>>,
     /// The portal's list does not show this server.
     unlisted: bool,
 }
@@ -449,6 +447,8 @@ pub(crate) fn run_until_stopped(
             Arc::new(move |build| on_update.restart(build)),
         )?;
     }
+    let on_restart = Arc::clone(&shutdown);
+    server.restart_with(Arc::new(move |why: &str| on_restart.start_again(why)));
     let on_signal = Arc::clone(&shutdown);
     ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
         .context("installing the shutdown handler")?;
@@ -486,84 +486,6 @@ pub(crate) fn run_until_stopped(
             error!("server", "{error:#}");
             shutdown.close("it failed", 1)
         }
-    }
-}
-
-/// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing).
-pub(crate) struct Shutdown {
-    resources: romevi_server::console::Handle,
-    /// Closes every player's connection with "the server is stopping", so games reconnect at
-    /// once when it comes back.
-    connections: romevi_server::Closer,
-    outside: Outside,
-    /// None on a development server, which never updates itself.
-    updates: Option<Arc<Updates>>,
-    started: std::sync::atomic::AtomicBool,
-}
-
-impl Shutdown {
-    fn close(&self, why: &str, code: i32) -> ! {
-        self.stop(why);
-        if let Some(updates) = &self.updates {
-            updates.closed(code);
-        }
-        std::process::exit(code);
-    }
-
-    /// Closes the server in the ordinary way, with the `code` that tells the process that minds it
-    /// what comes next.
-    pub(crate) fn close_for_keeper(&self, why: &str, code: i32) -> ! {
-        self.stop(why);
-        if let Some(updates) = &self.updates {
-            updates.closed(0);
-        }
-        romevi_server::log::flush();
-        std::process::exit(code);
-    }
-
-    /// Closes the server, then runs the build staged in its place (the same program when that
-    /// fails to be put in place); exits when the program cannot be started.
-    fn restart(&self, build: u64) {
-        self.stop(&format!("restarting into build {build}"));
-        if let Some(updates) = &self.updates {
-            updates.restart();
-        }
-        std::process::exit(1);
-    }
-
-    /// Stops the resources, releases the license, closes every connection and saves, once: a second
-    /// caller waits for the first to end the process.
-    fn stop(&self, why: &str) {
-        use std::sync::atomic::Ordering;
-        if self.started.swap(true, Ordering::AcqRel) {
-            // Someone else is closing it; wait for them to exit.
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(1));
-            }
-        }
-        info!("server", "stopping ({why})");
-        // Windows gives a closing console window about five seconds: free the license first,
-        // while the resources stop.
-        let reports = self.outside.reports.clone();
-        let told = std::thread::spawn(move || reports.map(|reports| reports.close()));
-        let license = self.outside.license.clone();
-        let released = std::thread::spawn(move || {
-            if let Some(license) = license {
-                license.release();
-            }
-        });
-        let router = self.outside.router.clone();
-        let unforwarded = std::thread::spawn(move || router.map(|router| router.close()));
-        if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
-            warn!("resource", "not every resource stopped in time");
-        }
-        let _ = told.join();
-        let _ = released.join();
-        let _ = unforwarded.join();
-        self.connections.close();
-        self.resources.finish_saves();
-        info!("server", "stopped");
-        romevi_server::console::restore_terminal();
     }
 }
 

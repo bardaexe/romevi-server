@@ -56,7 +56,8 @@ and the page host has no QUIC, rustls or aws-lc in its build.
 ```
 src/
   lib.rs              the module list and the public names
-  bin/romevi-server/  main.rs, cli.rs, serve.rs, keys.rs, inspect.rs, updates.rs, development.rs
+  bin/romevi-server/  main.rs, cli.rs, serve.rs, shutdown.rs (closing the server,
+                      once, and starting it again), keys.rs, inspect.rs, updates.rs, development.rs
                       (a server started with development_mode), bot.rs (the bot command)
   log.rs, log/        what the server says: heard.rs (what one thread says while a command runs,
                       kept for its answer), kept.rs (the last lines, for who follows the log)
@@ -148,7 +149,8 @@ src/
                       arrivals.rs (the arrivals' desk: what each waiting join is told),
                       reach.rs (the home network, UPnP, STUN and punches), owner_relay/ (each
                       relay's link thread and what the hub keeps of it),
-                      update.rs (the updater's worker), tests/ (the server's tests of the rules over loopback)
+                      update.rs (the updater's worker), restart.rs (the program started again
+                      on `restart_server`), tests/ (the server's tests of the rules over loopback)
   reference.rs        typed tables for romevi-api
 ```
 
@@ -1034,7 +1036,7 @@ Filled in as code moves; parked branches are ported by it.
 | `romevi-server/src/accounts/moderation.rs` (bans, `Reason`) | `src/store/bans.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`main`) | `src/bin/romevi-server/main.rs` (the `[[bin]]` keeps its name) |
 | `romevi-server/src/bin/romevi-server.rs` (`Cli`, `Command`, `ServeOptions`, `ACCOUNTS`, tests) | `src/bin/romevi-server/cli.rs` |
-| `romevi-server/src/bin/romevi-server.rs` (`serve`, `Shutdown`, `find_config`, `DEFAULT_NAME`) | `src/bin/romevi-server/serve.rs` |
+| `romevi-server/src/bin/romevi-server.rs` (`serve`, `Shutdown`, `find_config`, `DEFAULT_NAME`) | `src/bin/romevi-server/serve.rs`; `Shutdown` and `STOP_RESOURCES_WITHIN` then `src/bin/romevi-server/shutdown.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`open_accounts`, `server_identity`) | `src/bin/romevi-server/keys.rs` |
 | `romevi-server/src/bin/romevi-server.rs` (`inspect`) | `src/bin/romevi-server/inspect.rs` |
 | `romevi-server/src/world/service.rs`: `Service::open` (the world file) | `src/store/world.rs` (`store::world::open`, `Stored`); `world::Service::new` checks what it read |

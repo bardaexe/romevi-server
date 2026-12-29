@@ -13,7 +13,7 @@ use romevi_server::panel::settings::{Control, Restarts};
 use romevi_server::{After, PanelOptions, Server, info, portal};
 
 use crate::mind;
-use crate::serve::Shutdown;
+use crate::shutdown::Shutdown;
 use crate::updates::RESTART_CODE;
 
 /// What starts the portal's panel and the planned restarts.

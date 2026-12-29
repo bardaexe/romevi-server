@@ -163,6 +163,13 @@ Closing the first one closes the server.
 If the whole program crashes in its first start on Linux, nothing is left that could go back: a service with
 `Restart=on-failure` starts it again, and the third start brings the build before back.
 
+[`restart_server`](ref:command/restart_server), typed on the console or run by a resource you
+allow it, restarts the server the same way, and what started it sees no stop: with two processes the
+first one starts the server again, as after a restart from the [panel](panel.md); with one, the program
+runs again by itself. A newer build that waits to be installed is installed by that start. If the program
+cannot be started again, the server ends with exit code 1, so a service manager that restarts on failure
+brings it back.
+
 The `updates` folder must be writable by the user the server runs as. A server built by hand
 (not downloaded from the portal) has no build number: it names the newest build and installs
 nothing.

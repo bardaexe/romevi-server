@@ -286,6 +286,12 @@ impl Updates {
         put_back(&self.program, build, &format!("{error:#}"));
     }
 
+    /// The program this run started from (once a build was put in place, the running program's own
+    /// path may name the one it replaced).
+    pub(crate) fn path(&self) -> &Path {
+        &self.program.path
+    }
+
     /// The updater for this run; waits for the look that began with the start.
     pub(crate) fn updater(&self) -> Updater {
         let looking = self

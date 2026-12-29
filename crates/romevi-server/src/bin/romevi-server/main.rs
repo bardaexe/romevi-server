@@ -12,6 +12,7 @@ mod mind;
 mod occlusion;
 mod orders;
 mod serve;
+mod shutdown;
 mod tone;
 mod updates;
 

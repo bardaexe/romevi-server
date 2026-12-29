@@ -224,7 +224,7 @@ and the command line, and ends with what to add:
 refused: it is not allowed command.add_ace; add "command.add_ace" to allow under [permissions.resource.admin-menu] in permissions.toml
 ```
 
-### 6. Let a resource stop and start other resources
+### 7. Let a resource stop and start other resources
 
 A resource that runs the server's own commands (`stop`, `kick`, `set`...) needs
 `command.<name>` allowed:
@@ -235,6 +235,28 @@ allow = [
     "command.kick",
     "command.restart",
 ]
+```
+
+`command.restart` restarts a resource (`restart shops`), not the server.
+
+### 8. Let a resource restart the server
+
+[`restart_server`](ref:command/restart_server) stops every resource, closes the server and
+starts it again at once. Players get no notice and no countdown; their games reconnect by
+themselves once it is up. A resource may run it only when you allow it:
+
+```toml
+[permissions.resource.admin-menu]
+allow = ["command.restart_server"]
+```
+
+No resource has it by default, and all of `command` (`allow = ["command"]`) is not enough: name
+`command.restart_server` itself. A resource is refused in the first minute
+after the server starts, so a faulty script cannot keep it restarting. Without the permission the
+console logs:
+
+```text
+admin-menu ran Command.Run("restart_server"), refused: it is not allowed command.restart_server; add "command.restart_server" to allow under [permissions.resource.admin-menu] in permissions.toml
 ```
 
 ## How players run commands

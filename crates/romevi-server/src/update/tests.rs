@@ -17,6 +17,7 @@ use std::{
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+use super::apply::hold_restart_lock;
 use super::check::RETRY_EVERY;
 use super::options::build_number;
 use super::release::newest_in;
@@ -325,6 +326,18 @@ fn a_run_with_no_restart_lock_does_not_wait() {
     // Nobody holds it: it is taken at once and removed.
     wait_for_earlier_run(&scratch.0);
     assert!(!scratch.0.join("restart.lock").exists());
+}
+
+#[test]
+fn the_restart_lock_is_made_with_its_folder() {
+    let scratch = Scratch::new();
+    let updates = scratch.0.join(FOLDER);
+    let lock = hold_restart_lock(&updates).unwrap();
+    assert!(updates.join("restart.lock").exists());
+    drop(lock);
+    // The run that held it is gone: the next one goes on at once and removes it.
+    wait_for_earlier_run(&updates);
+    assert!(!updates.join("restart.lock").exists());
 }
 
 /// The build a test offers, with its package.

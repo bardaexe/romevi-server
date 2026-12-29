@@ -5,6 +5,7 @@
 //! command, moderation; who may run what.
 
 use super::{Host, NOT_PERMITTED, WorldAction, packets::short};
+use crate::app::restart::RESTART_SERVER;
 use crate::identity::moderation;
 use crate::resources::api::player;
 use crate::resources::catalog;
@@ -310,6 +311,14 @@ impl Host {
             Some(command) if command.name == "quit" => {
                 asked.refuse("resources cannot close the server");
             }
+            Some(command) if command.name == RESTART_SERVER => {
+                if !self.allowed_by_name(resource, &asked.object) {
+                    return asked.refuse(&asked.not_allowed());
+                }
+                info!("command", "{resource} ran {shown}");
+                self.actions
+                    .push(WorldAction::RestartServer(resource.to_owned()));
+            }
             Some(command) if command.forward => {
                 if let Err(error) = self.console(&format!("{} {rest}", command.name)) {
                     asked.refuse(&format!("{error:#}"));
@@ -329,6 +338,15 @@ impl Host {
                 Err(error) => asked.refuse(&romevi_script::describe_failure(resource, &error)),
             },
         }
+    }
+
+    /// Whether the owner allows `resource` the very `object`, and not only all of `command`.
+    fn allowed_by_name(&self, resource: &str, object: &str) -> bool {
+        let principals = [ace::resource_principal(resource)];
+        let permissions = self.runtime.permissions();
+        permissions
+            .read()
+            .is_ok_and(|known| known.granted(&principals, object))
     }
 
     /// A kick, a ban or an unban to carry out; a player removed leaves as `'kicked'`.

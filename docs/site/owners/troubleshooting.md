@@ -422,7 +422,7 @@ refused: it is not allowed command.kick; add "command.kick" to allow under [perm
 ```
 
 Write that in `permissions.toml`. See
-[Permissions](permissions.md#6-let-a-resource-stop-and-start-other-resources).
+[Permissions](permissions.md#7-let-a-resource-stop-and-start-other-resources).
 
 ## A console command is not found
 

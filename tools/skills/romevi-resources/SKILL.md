@@ -144,7 +144,7 @@ What not to assume from Pluto's own documentation:
 
 <!-- classes:begin -->
 - `Bucket` (class): a routing bucket, a separate copy of the world. `Bucket.Get(number)`, `Bucket.All()`; `bucket.Id`; `IsOpen`, `GetPlayers`, `SetPopulationEnabled`, `SetEntityLockdown`, `GetWeather`, `SetWeather`, `GetTime`, `SetTime`, `IsTimeFrozen`, `SetTimeFrozen`, `GetTimeSpeed`, `SetTimeSpeed`, `Close`; hook `Bucket.OnClosed`. Bucket 0's weather and time only with the owner's `resources_set_weather_time = true` under `[world]`.
-- `Command` (group): commands the console and players run. `Command.Register(name, handler, options?)` with `handler(player, args, raw, options)`, `Command.Run(line)`; hook `Command.OnReply`.
+- `Command` (group): commands the console and players run. `Command.Register(name, handler, options?)` with `handler(player, args, raw, options)`, `Command.Run(line)`; hook `Command.OnReply`. `Command.Run('restart_server')` restarts the whole server (no notice to players) when the owner allows the resource `command.restart_server`, and not in the server's first minute.
 - `Database` (group): SQL on the server's SQLite database, returning at once. `Query`, `Scalar`, `Insert`, `Execute`, `Transaction`.
 - `Discord` (group): what a player's Discord profile shows while they play here. `SetPresence(player, presence)`, `SetDefaultPresence(presence)`, `ClearPresence(player)`, `ClearDefaultPresence()`.
 - `Door` (class): a door of the map the server keeps locked or unlocked for everyone. `Door.Add(name, model, position)`, `Door.Get(name)`, `Door.All()`; `door.Name`; `IsLocked`, `SetLocked`, `Remove`.

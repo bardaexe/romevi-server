@@ -133,6 +133,19 @@ example = "exec permissions.toml"
 see = ["ref:setting/include"]
 
 [[command]]
+name = "restart_server"
+description = """
+Restarts the whole server program, not a resource (`restart <resource>` does that). The server
+closes as with `quit`: every resource stops, what is kept is saved, the license lease is given
+back and the players' connections close; then the program starts again with the same arguments,
+in the same folder. Players get no notice, and their games reconnect by themselves once the
+server is up. A newer build that waits to be installed is installed by that start. A resource runs
+it with `Command.Run` when the owner allows it `command.restart_server` by its own name (`command`
+alone is not enough), and only once the server has run for a minute.
+"""
+see = ["ref:function/Command.Run", "ref:ace/command", "ref:setting/sv_autoupdate_restart"]
+
+[[command]]
 name = "ensure"
 description = "Restarts a resource that is running, from its files, and starts one that is not."
 example = "ensure chat"
