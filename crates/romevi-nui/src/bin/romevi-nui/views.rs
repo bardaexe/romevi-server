@@ -13,6 +13,7 @@
 //! cannot hold up the screen.
 
 use romevi_nui::{
+    console,
     ipc::{FromHost, Press, ToHost},
     shm::Shared,
     web::{self, Pages},
@@ -155,6 +156,7 @@ impl View {
             .ok_or_else(|| format!("view {number}: {} cannot be shown", order.resource))?;
         let delegate = Rc::new(Delegate {
             pages: Rc::clone(&pages),
+            everything: console::everything(),
             ..Delegate::default()
         });
         let root = web::ROOT_URL

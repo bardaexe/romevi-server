@@ -9,6 +9,7 @@ pub(crate) use super::push_queue::{Behind, PushReceiver, PushSender, channel as 
 use crate::{world::streets::Asked, world::vehicles::Pending};
 use romevi_session::{Error, PlayerId};
 use std::{
+    cell::Cell,
     collections::BTreeSet,
     sync::{Arc, RwLock, mpsc},
     time::Duration,
@@ -22,10 +23,19 @@ pub(crate) use super::assets::pacing::Bucket as AssetPace;
 /// The recordings under way, for the capture streams: what became of a part, and the table.
 pub(crate) use super::recordings::{Kept as RecordingKept, lock as lock_recordings};
 
+use super::profiling::{ProfileStatus, Wish};
 use super::queue::{NotTaken, Queue};
 
 /// How long a caller waits for the service's answer.
 const ANSWER_WITHIN: Duration = Duration::from_secs(2);
+
+thread_local! {
+    /// Whether this is the resources' own thread, which cannot wait for an answer of its own.
+    pub(super) static ON_THE_RESOURCES_THREAD: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Where the answer to a wish about recordings goes.
+pub(super) type ProfileReply = mpsc::SyncSender<Result<ProfileStatus, String>>;
 
 /// What the resource service is asked.
 pub(super) enum Request {
@@ -61,6 +71,8 @@ pub(super) enum Request {
     Operate(String, mpsc::SyncSender<Operated>),
     /// The resources' database answered: a thread that waits for it goes on in the next turn.
     Answered,
+    /// A recording of the resources' functions, to start or to end.
+    Profile(Wish, ProfileReply),
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -305,6 +317,22 @@ impl Service {
         let (reply, answer) = mpsc::sync_channel(1);
         self.requests.put(Request::Operate(line, reply)).ok()?;
         answer.recv_timeout(within).ok()
+    }
+
+    /// Start or end a recording: what came of it, or none when the resources did not answer. For a
+    /// resource (its command runs on the thread that would have to answer) it is `expected`, and the
+    /// wish is carried out next.
+    pub(crate) fn profile(
+        &self,
+        wish: Wish,
+        expected: ProfileStatus,
+    ) -> Option<Result<ProfileStatus, String>> {
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.requests.put(Request::Profile(wish, reply)).ok()?;
+        if ON_THE_RESOURCES_THREAD.get() {
+            return Some(Ok(expected));
+        }
+        answer.recv_timeout(ANSWER_WITHIN).ok()
     }
 
     /// Stops every resource, before all that waits in the queue, waiting at most `timeout`. False

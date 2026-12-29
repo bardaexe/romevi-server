@@ -5,7 +5,7 @@
 //! feed it console lines.
 
 use super::queue::{NotTaken, queue};
-use super::service::{Heard, Request, Service};
+use super::service::{Heard, ON_THE_RESOURCES_THREAD, Request, Service};
 use super::thread::run;
 use super::{Assets, host};
 use crate::Server;
@@ -50,6 +50,7 @@ impl Server {
         thread::Builder::new()
             .name("romevi-resources".into())
             .spawn(move || {
+                ON_THE_RESOURCES_THREAD.set(true);
                 match host::Host::with_assets(root, database, starts, assets, Some(world.clone())) {
                     // Run only while someone is there to hear that it started.
                     Ok(host) => {

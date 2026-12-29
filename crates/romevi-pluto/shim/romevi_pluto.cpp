@@ -307,6 +307,115 @@ extern "C" void romevi_pluto_set_compatible (lua_State *L, int compatible) {
   G(L)->setCompatibilityMode(compatible != 0);
 }
 
+// ---- Recording which functions run (src/record/) ----
+//
+// A state has one hook, and the instruction limit has it. While a resource is recorded, its running
+// threads have `record_hook` instead: it hands the counted instructions on to the limit's own hook, and
+// tells Rust of every call and return. A coroutine takes the hook of the one that makes it.
+
+struct Moment {
+  const void *global;    // the state the thread belongs to
+  const void *thread;
+  const void *frame;     // the call that starts or ends
+  const void *caller;    // the one below it; null at the bottom of the thread
+  const void *function;  // what runs in it: the same address for the same function
+  int line;              // where the function begins; -1 for a function of the server
+  int kind;              // LUA_HOOKCALL, LUA_HOOKTAILCALL or LUA_HOOKRET
+};
+
+struct Described {
+  const char *source;
+  size_t source_size;
+  const char *name;  // null when the call has no name for it
+};
+
+using OnMoment = bool (*)(lua_State *L, const Moment *moment);
+static std::atomic<OnMoment> on_moment { nullptr };
+// The instruction limit's hook: mlua's, the same one in every state.
+static std::atomic<lua_Hook> limit_hook { nullptr };
+
+static constexpr int RECORDED = LUA_MASKCALL | LUA_MASKRET;
+
+static const void *function_of (const CallInfo *ci, int *line) {
+  const TValue *value = s2v(ci->func.p);
+  *line = -1;
+  if (ttisLclosure(value)) {
+    const Proto *proto = clLvalue(value)->p;
+    *line = proto->linedefined;
+    return proto;
+  }
+  if (ttisCclosure(value))
+    return clCvalue(value);
+  if (ttislcf(value))
+    return reinterpret_cast<const void *>(fvalue(value));
+  return nullptr;
+}
+
+static const void *caller_of (const lua_State *L, const CallInfo *ci) {
+  const CallInfo *below = ci->previous;
+  return below == &L->base_ci ? nullptr : below;
+}
+
+extern "C" void romevi_pluto_unrecord (lua_State *L);
+
+static void record_hook (lua_State *L, lua_Debug *ar) {
+  if (ar->event == LUA_HOOKCOUNT || ar->event == LUA_HOOKLINE) {
+    if (const lua_Hook limit = limit_hook.load(std::memory_order_relaxed))
+      limit(L, ar);  /* raises when the limit is reached */
+    return;
+  }
+  const CallInfo *ci = ar->i_ci;
+  Moment moment { G(L), L, ci, caller_of(L, ci), nullptr, -1, ar->event };
+  moment.function = function_of(ci, &moment.line);
+  const OnMoment tell = on_moment.load(std::memory_order_relaxed);
+  if (tell == nullptr || !tell(L, &moment))
+    romevi_pluto_unrecord(L);  /* a coroutine left over from a recording that ended */
+}
+
+extern "C" void romevi_pluto_on_moment (OnMoment tell) {
+  on_moment.store(tell, std::memory_order_relaxed);
+}
+
+// The thread on top of the stack is recorded from its next call on. Returns its state's address.
+extern "C" const void *romevi_pluto_record (lua_State *from) {
+  lua_State *L = lua_tothread(from, -1);
+  if (L == nullptr)
+    return nullptr;
+  if (L->hook != record_hook) {
+    if (L->hook != nullptr)
+      limit_hook.store(L->hook, std::memory_order_relaxed);
+    lua_sethook(L, record_hook, L->hookmask | RECORDED, L->basehookcount);
+  }
+  return G(L);
+}
+
+// Gives the thread the instruction limit's hook back.
+extern "C" void romevi_pluto_unrecord (lua_State *L) {
+  if (L->hook == record_hook)
+    lua_sethook(L, limit_hook.load(std::memory_order_relaxed), L->hookmask & ~RECORDED, L->basehookcount);
+}
+
+// The innermost call of a thread, and the one below a call; null when there is none.
+extern "C" const void *romevi_pluto_top_frame (lua_State *L) {
+  return L->ci == &L->base_ci ? nullptr : L->ci;
+}
+
+extern "C" const void *romevi_pluto_caller (lua_State *L, const void *frame) {
+  return caller_of(L, static_cast<const CallInfo *>(frame));
+}
+
+extern "C" const void *romevi_pluto_function (const void *frame, int *line) {
+  return function_of(static_cast<const CallInfo *>(frame), line);
+}
+
+extern "C" void romevi_pluto_describe (lua_State *L, const void *frame, Described *out) {
+  lua_Debug ar;
+  ar.name = nullptr;
+  ar.i_ci = const_cast<CallInfo *>(static_cast<const CallInfo *>(frame));
+  lua_getinfo(L, "Sn", &ar);
+  *out = Described { ar.source, ar.srclen, ar.name };
+}
+
 // ---- ROME VI's own compiled files ----
 
 // A chunk in memory, handed to Pluto's reader in one piece.

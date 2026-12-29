@@ -4,7 +4,7 @@
 //! The servers' pages' host: set up, and its main loop.
 
 use romevi_nui::{
-    guard, keys,
+    console, guard, keys,
     shm::{self, Shared},
     web::{self, Pages},
 };
@@ -80,6 +80,7 @@ fn pages_host(
     let pages = Rc::new(RefCell::new(Pages::default()));
     let delegate = Rc::new(Delegate {
         pages: Rc::clone(&pages),
+        everything: console::everything(),
         ..Delegate::default()
     });
     let webview = WebViewBuilder::new(&servo, context.clone())

@@ -118,6 +118,9 @@ pub(super) fn fire_in(
         .collect::<mlua::Result<Vec<_>>>()?;
     let primitives = primitives(lua)?;
     let mut said = Said::default();
+    if !entries.is_empty() {
+        resource.vm.counters().event_in();
+    }
     for entry in entries {
         if skipped(&entry, kind)? {
             continue;
@@ -408,6 +411,7 @@ impl Runtime {
             if let Some(resource) = self.resources.get(name)
                 && let Ok(mut state) = resource.state.lock()
             {
+                resource.vm.counters().events_out(state.emitted.len());
                 for (event, args) in state.emitted.drain(..) {
                     queued.push((name.clone(), resource.vm.lua.clone(), event, args));
                 }

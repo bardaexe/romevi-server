@@ -22,7 +22,7 @@ pub struct ResourceState {
     /// The category folders it is in (`[core]/[jobs]`), if any.
     pub category: Option<String>,
     /// While it runs: its scripts' time per second of real time lately, in microseconds
-    /// (`resources::script_time`). None until it has run long enough to tell.
+    /// (`resources::figures`). None until it has run long enough to tell.
     pub script_time: Option<u64>,
 }
 

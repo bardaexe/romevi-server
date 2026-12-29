@@ -270,7 +270,12 @@ fn run_as(name: &str, dui: &str, before: &str, after: &str) {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "page ok");
+    // The page's line, marked with its resource and the place of the call for the log.
+    let said = String::from_utf8_lossy(&output.stdout);
+    let marked: Vec<&str> = said.trim().split('\u{1}').collect();
+    assert_eq!(marked.len(), 4, "{said:?}");
+    assert_eq!((marked[1], marked[3]), ("hud", "page ok"));
+    assert!(marked[2].contains(name), "{said:?}");
 }
 
 const SMOOTH: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/smooth.js"));

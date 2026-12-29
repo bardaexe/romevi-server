@@ -313,6 +313,7 @@ fn replies(out: &[Outbound]) -> Vec<(u64, u64, u16, serde_json::Value)> {
                 id,
                 status,
                 body,
+                ..
             } => Some((*player, *id, *status, body.clone())),
             _ => None,
         })

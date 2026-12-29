@@ -113,6 +113,7 @@
       pages:
         - developers/example-game-mode.md
         - developers/debugging.md
+        - developers/profiler.md
         - developers/ai-dev-server.md
         - developers/security.md
         - developers/anti-cheat.md

@@ -84,6 +84,7 @@ impl Runtime {
     /// A run in `player`'s game ended with `results`.
     pub fn function_done(&mut self, player: u64, task: u64, results: &[serde_json::Value]) {
         if let Some(name) = self.take_run(player, task) {
+            self.count_received(&name);
             self.settle_api(&name, task, "ok", results);
         }
     }
@@ -97,6 +98,7 @@ impl Runtime {
         let Some(name) = self.take_run(player, task) else {
             return;
         };
+        self.count_received(&name);
         let error: String = error
             .chars()
             .take(crate::ingame::SHOWN_CHARS)
@@ -118,6 +120,7 @@ impl Runtime {
         let Some((name, group)) = found else {
             return;
         };
+        self.count_received(&name);
         let rate = crate::runtime::rate::run;
         // Both the run's own limit and its group's must allow it.
         if !self.within_rate(&name, &rate(task), player)

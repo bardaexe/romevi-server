@@ -116,6 +116,7 @@ Each takes a resource's name or a `[category]`. See [Resources](resources.md).
 | [`restart <resource>`](ref:command/restart) | Stop a resource (or a `[category]`) and start it again from its files |
 | [`refresh`](ref:command/refresh) | Restart every resource from its files |
 | [`resources`](ref:command/resources) (`res`) | Every resource, running or not, why one failed, and each running one's script time |
+| [`profiler`](ref:command/profiler), `profiler start [resource] [seconds]`, `profiler stop` | What each running resource costs; record which of its functions run, into a file |
 
 ### Which resource costs what
 
@@ -124,6 +125,10 @@ over the last two seconds or more, as `scripts 1.2 ms/s`: its events, timers, th
 commands together. The server runs every resource's scripts on one thread, so these figures add
 up to how busy that thread is. A resource at hundreds of ms/s slows every other one down. A
 resource shows no figure in its first two seconds.
+
+`profiler` shows more of each: its share of every turn of that thread, memory, events, bytes to and
+from players' games, database calls, timers and waiting threads. `profiler start` finds out which
+function of a resource is the slow one. See [The profiler](../developers/profiler.md).
 
 Resources add their own commands with [`Command.Register`](ref:function/Command.Register).
 They show in `help` with the arguments and `--options` their resource describes, and

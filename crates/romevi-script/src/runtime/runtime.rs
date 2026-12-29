@@ -151,6 +151,9 @@ pub struct Runtime {
     pub(super) players: Mutex<Arc<[ScriptPlayer]>>,
     /// The server's clock, as [`Runtime::use_server_clock`] gave it.
     pub(super) server_clock: Option<ServerClock>,
+    /// The size of the packet a game sent, until it is known which resource it is for
+    /// (`Runtime::arriving`).
+    pub(crate) arriving: usize,
 }
 
 impl Default for Runtime {
@@ -179,6 +182,7 @@ impl Runtime {
             outgoing: VecDeque::new(),
             players: Mutex::new(Arc::default()),
             server_clock: None,
+            arriving: 0,
         }
     }
 

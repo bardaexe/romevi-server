@@ -6,8 +6,9 @@
 
 use super::api::{arrival, bucket, entity, voice, worldevent};
 use super::exchange::{PlayerList, Seen, apply, publish, respawn};
+use super::profiling::Wish;
 use super::queue::Requests;
-use super::service::{Heard, Operated, Request};
+use super::service::{Heard, Operated, ProfileReply, Request};
 use super::{hooks, host};
 use crate::app::Hub;
 use crate::world::rules::events::EventAsked;
@@ -43,7 +44,6 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
         };
         let began = Instant::now();
         if console_ran || published.is_none_or(|at| at.elapsed() >= PUBLISH_EVERY) {
-            host.measure_script_time(Instant::now());
             publish(&server, &host);
             published = Some(Instant::now());
             console_ran = false;
@@ -96,6 +96,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
             console_ran = true;
         }
         finish(&server, &mut host);
+        host.turn_ended(&server, Instant::now());
         heard.publish(&host.runtime);
         server.load.scripts.worked(began, Instant::now());
     }
@@ -218,6 +219,7 @@ fn handle(
         Request::Operate(..) => {}
         // The turn it began is all it is for.
         Request::Answered => {}
+        Request::Profile(wish, reply) => profile(server, host, wish, &reply),
         Request::Shutdown(done) => {
             shut_down(server, host);
             let _ = done.send(());
@@ -232,6 +234,15 @@ fn start_event(server: &Hub, host: &mut host::Host, asked: EventAsked) {
         .event_named(asked.id)
         .is_some_and(|event| worldevent::starting(&mut host.runtime, &event, asked.player.get()));
     server.settle_event(asked.id, allowed);
+    }
+
+/// A recording started or ended, and what came of it told.
+fn profile(server: &Hub, host: &mut host::Host, wish: Wish, reply: &ProfileReply) {
+    let answer = reply.send(host.profile_wish(server, wish, Instant::now()));
+    // A resource asked, and did not wait for it.
+    if let Err(mpsc::SendError(Err(why))) = answer {
+        warn!("resource", "profiler: {why}");
+    }
 }
 
 /// Every resource stops, dependants first, and what their stop handlers asked for is carried out

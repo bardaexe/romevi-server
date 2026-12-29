@@ -172,6 +172,12 @@ An AI assistant can run this loop itself on a development server: see
 for one. A restarted resource does not hear `Player.OnJoining` for the players already on; loop
 over `Player.All()` at the top level to deal with them.
 
+## What is slow
+
+[`profiler`](ref:command/profiler) on the console shows what each resource costs, and
+`profiler start` records which of its functions run, how often and how long. See
+[The profiler](profiler.md).
+
 ## Looking at state
 
 There is no debugger. Print what you need, as JSON for tables, from a restricted command:
@@ -198,7 +204,9 @@ Console commands that help:
 Each game writes `framework.log`, in the game build's folder under `framework\home\`. In it:
 
 - in-game functions' `print` output and errors;
-- page script errors, and sites a page was refused;
+- pages' errors and warnings (`console.error`, `console.warn`, and errors no script caught), with the
+  resource, the file and the line, and sites a page was refused. See
+  [A page's console](#a-pages-console);
 - natives refused for a bad argument, naming the native, the parameter and the resource, and
   natives that were not made because the game does not have the entity they name;
 - each native your server script ran in that game (`player.Native...` and
@@ -242,6 +250,32 @@ Each game writes `framework.log`, in the game build's folder under `framework\ho
   callbacks took to reach the server and to be answered, and how much processor time the page
   program used of what it may use. A callback that takes long to be answered on a server on
   the same PC is usually its handler's own work.
+
+### A page's console
+
+What a page writes with `console.error` and `console.warn`, and every error its scripts do not catch,
+is a line in the player's `framework.log`:
+
+```text
+page: shop/ui/app.js:12 warning: no items to show
+page: shop/ui/app.js:40 error: ReferenceError: total is not defined
+```
+
+To see `console.log`, `console.info` and `console.debug` too, start your own game with the environment
+variable `ROMEVI_NUI_CONSOLE=1` (on Windows: `setx ROMEVI_NUI_CONSOLE 1` in a terminal, then start the
+launcher again; `setx ROMEVI_NUI_CONSOLE 0` turns it off). Those lines say `says`:
+
+```text
+page: shop/ui/app.js:8 says: opened with 14 items
+```
+
+It is a switch of the PC it is set on: a server or a resource can neither turn it on nor see it, and
+the lines stay in that PC's log. The same holds for pages drawn into the world and for apps on the
+phone.
+
+**There are no browser developer tools for pages in the game.** To work on a page's look, open its HTML
+file in a browser on your PC: `Nui` is not there, so guard the calls with `if (window.Nui)` and feed the
+page test data.
 
 An in-game function's failure is also printed on the server console with your file and line, and
 rejects its task, so you rarely need the player's log for that.

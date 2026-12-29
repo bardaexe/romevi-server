@@ -5,6 +5,24 @@
 // The page talks to its resource's server script with `Nui.call(name, data)`. The call goes to
 // the page's own address with its secret; its body travels in a header, which the host reads
 // (it sees a request's address and headers, not its body).
+// What the page writes to its console is marked with its resource and the place of the call, for the
+// log (`src/console.rs`): the engine says neither.
+(function () {
+  var name = __RESOURCE__, MARK = '\u0001', PERCENT = '\u0002';
+  // All of them, whatever the log shows: a page must not find out what the player switched on.
+  ['debug', 'log', 'info', 'warn', 'error'].forEach(function (level) {
+    var real = console[level];
+    if (typeof real !== 'function') return;
+    console[level] = function () {
+      var said = Array.prototype.slice.call(arguments), at = '';
+      try { at = (String(new Error().stack).split('\n')[1] || '').replace(/%/g, PERCENT); } catch (error) {}
+      var mark = MARK + name + MARK + at + MARK;
+      if (typeof said[0] === 'string') said[0] = mark + said[0];
+      else said.unshift(mark);
+      return real.apply(console, said);
+    };
+  });
+})();
 (function () {
   // `dui`: the number of the page drawn into the world this is (its DUI), or null over the screen.
   var resource = __RESOURCE__, token = __TOKEN__, dui = __DUI__;

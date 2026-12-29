@@ -237,6 +237,7 @@ impl Runtime {
                 return Ok(MultiValue::new());
             }
             let (state, once) = (Arc::clone(&state), Arc::clone(&answered));
+            let owner = resource.to_owned();
             let reply = lua.create_function(move |lua, (ok, data): (bool, Value)| {
                 let body: serde_json::Value = match crate::from_lua(lua, data) {
                     Ok(body) => body,
@@ -258,6 +259,7 @@ impl Runtime {
                     .map_err(|error| mlua::Error::runtime(error.to_string()))?;
                 if state.outgoing.len() < crate::runtime::RESOURCE_QUEUE {
                     state.outgoing.push_back(Outbound::NuiReply {
+                        resource: owner.clone(),
                         player,
                         id,
                         status,

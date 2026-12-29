@@ -72,14 +72,37 @@ fn create_in(instances: &mut BTreeMap<u64, Instance>, bridge: Option<NativeBridg
     let game =
         bridge.map(|bridge| Arc::new(native::Bridge::new(bridge)) as Arc<dyn romevi_script::Game>);
     let handle = NEXT.fetch_add(1, Ordering::Relaxed);
+    let mut runner = Runner::new(game);
+    if let Some(folder) = recordings_folder(|name| std::env::var_os(name)) {
+        runner.record(folder);
+    }
     instances.insert(
         handle,
         Instance {
-            runner: Runner::new(game),
+            runner,
             reply: Vec::new(),
         },
     );
     handle
+}
+
+/// `1` records the in-game functions of this game into files on this PC: a developer's own switch,
+/// which no server can reach.
+const PROFILE: &str = "ROMEVI_SCRIPT_PROFILE";
+/// The framework's home folder, and the folder of the recordings in it.
+const HOME: &str = "ROMEVI_HOME";
+const PROFILES: &str = "profiles";
+
+/// Where this game's in-game functions are recorded, as the environment (`get`) says; none: they
+/// are not.
+fn recordings_folder(
+    get: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<std::path::PathBuf> {
+    get(PROFILE).filter(|value| value == "1")?;
+    get(HOME)
+        .map(std::path::PathBuf::from)
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join(PROFILES))
 }
 
 /// One request (UTF-8 JSON) for instance `handle`: 0 when it was applied, 1 when it could not

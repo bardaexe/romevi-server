@@ -87,6 +87,7 @@ fn given(
     database: &Database,
     (job, now): (Job, bool),
 ) -> mlua::Result<MultiValue> {
+    let _counted = romevi_script::figures::database_call(lua);
     if now {
         return answer(lua, database.now(job));
     }
