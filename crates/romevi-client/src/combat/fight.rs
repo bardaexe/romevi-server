@@ -145,6 +145,11 @@ pub(crate) fn report(report: Report) {
     }
 }
 
+/// Whether shots wait to be sent.
+pub(crate) fn waiting() -> bool {
+    REPORTS.lock().is_ok_and(|reports| !reports.is_empty())
+}
+
 /// For the session thread: the shots to send, each stamped with `seen` of its target (the
 /// server's time of what the game shows now of that target: a player is drawn at their own
 /// delay; none for a shot that hit nothing).

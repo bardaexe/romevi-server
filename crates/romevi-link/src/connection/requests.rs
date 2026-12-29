@@ -98,25 +98,39 @@ impl Connection {
         told
     }
 
+    /// [`Connection::push_every`] without waiting for the server's word: for a game whose player's
+    /// state and views must not stand still for a round trip. What the server refuses is heard
+    /// later ([`Connection::refused`]).
+    pub fn tell_every(&mut self, mut packets: &[packet::ToServer]) -> Result<(), Error> {
+        while !packets.is_empty() {
+            let sent = self.tell(packets)?;
+            packets = &packets[sent..];
+        }
+        Ok(())
+    }
+
+    /// [`Connection::push_all`] without waiting for the server's word.
+    pub fn tell(&mut self, packets: &[packet::ToServer]) -> Result<usize, Error> {
+        let (sent, bytes) = together(packets)?;
+        if sent > 0 {
+            self.control
+                .tell_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
+        }
+        Ok(sent)
+    }
+
+    /// What the server refused of what it was told since the last call, as far as it said so.
+    pub fn refused(&mut self) -> Vec<Error> {
+        self.control.refused()
+    }
+
     /// The first of `packets`, as many as one `PUSH` holds: how many that were, and what the
     /// server says of them.
     fn push_some(
         &mut self,
         packets: &[packet::ToServer],
     ) -> Result<(usize, Result<(), Error>), Error> {
-        let mut bytes = Vec::new();
-        let mut sent = 0;
-        for packet in packets {
-            let encoded = packet.encode()?;
-            if sent > 0 && bytes.len() + 1 + encoded.len() > packet::MAX_PACKET {
-                break;
-            }
-            if sent > 0 {
-                bytes.push(b'\n');
-            }
-            bytes.extend_from_slice(&encoded);
-            sent += 1;
-        }
+        let (sent, bytes) = together(packets)?;
         if sent == 0 {
             return Ok((0, Ok(())));
         }
@@ -125,6 +139,24 @@ impl Connection {
             .ask_with_bytes(&format!("PUSH {}", bytes.len()), &bytes)?;
         Ok((sent, acknowledged(&answer)))
     }
+}
+
+/// The first of `packets`, as many as one `PUSH` holds, one a line: how many, and the bytes.
+fn together(packets: &[packet::ToServer]) -> Result<(usize, Vec<u8>), Error> {
+    let mut bytes = Vec::new();
+    let mut taken = 0;
+    for packet in packets {
+        let encoded = packet.encode()?;
+        if taken > 0 && bytes.len() + 1 + encoded.len() > packet::MAX_PACKET {
+            break;
+        }
+        if taken > 0 {
+            bytes.push(b'\n');
+        }
+        bytes.extend_from_slice(&encoded);
+        taken += 1;
+    }
+    Ok((taken, bytes))
 }
 
 /// The server's answer to a request that is either done or refused: `OK`, or `ERROR <code>`.

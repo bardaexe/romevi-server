@@ -164,6 +164,11 @@ pub(super) fn claim(pending: Pending) {
     }
 }
 
+/// Whether claims wait to be sent.
+pub(crate) fn waiting() -> bool {
+    CLAIMS.lock().is_ok_and(|claims| !claims.is_empty())
+}
+
 /// For the session thread: the claims to send, in order, explosions stamped with `seen` (the
 /// server's time of what the game shows now).
 pub(crate) fn claims(seen: u32) -> Vec<ToServer> {

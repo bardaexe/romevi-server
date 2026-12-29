@@ -288,7 +288,7 @@ fn push_guard_note(connection: &mut Connection) -> Result<(), Error> {
 fn push_function_answers(connection: &mut Connection) -> Result<(), Error> {
     let mut answers = crate::ingame::mailbox::answers();
     while !answers.is_empty() {
-        match connection.push_all(&answers) {
+        match connection.tell(&answers) {
             Ok(sent) => {
                 let sent = sent.max(1);
                 if crate::platform::settings::keys_log() {
@@ -316,7 +316,7 @@ fn push_function_answers(connection: &mut Connection) -> Result<(), Error> {
 fn push_native_answers(connection: &mut Connection) -> Result<(), Error> {
     let mut answers = crate::natives::answers();
     while !answers.is_empty() {
-        match connection.push_all(&answers) {
+        match connection.tell(&answers) {
             Ok(sent) => {
                 answers.drain(..sent.max(1));
             }

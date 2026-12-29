@@ -1,7 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Playing on the server: a synchronisation every [`SYNC_EVERY`], and what the server pushes in
+//! Playing on the server: a synchronisation every so often (as the server
+//! takes them, 50 ms from one that does not say), and what the server pushes in
 //! between.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,25 +10,22 @@ use std::time::{Duration, Instant};
 
 use romevi_link::{Connection, Listener};
 use romevi_session::Pushed;
+use romevi_session::datagram;
 use romevi_session::packet::ToServer;
 
 use crate::net::reconnect;
 use crate::platform::launcher;
 use crate::platform::session::{Session, Status};
 
-use super::inbox::{ViewLog, turn};
+use super::inbox::{ViewLog, send_shots, turn};
 use super::seat::Seat;
 
-/// How often the game sends its player's state and reads everyone else's.
-const SYNC_EVERY: Duration = Duration::from_millis(50);
-
-/// How often, between two synchronisations, the game looks whether a page made a callback: it
-/// goes to the server then, not at the next synchronisation (up to [`SYNC_EVERY`] later, on
-/// every click of a page the server drives).
-pub(super) const CALLBACK_LOOK: Duration = Duration::from_millis(5);
+/// How often, between two synchronisations, the game looks whether a page made a callback, a shot
+/// was fired or a view came: each goes on its way then, not at the next synchronisation.
+pub(super) const CALLBACK_LOOK: Duration = Duration::from_millis(2);
 
 /// How long the next wait for a push may be, with `left` until the next synchronisation: at
-/// most [`CALLBACK_LOOK`], so a page's callback waits no longer than that.
+/// most [`CALLBACK_LOOK`], so a page's callback or a shot waits no longer than that.
 pub(super) fn look(left: Duration) -> Duration {
     left.min(CALLBACK_LOOK)
 }
@@ -40,6 +38,8 @@ const LISTEN_AGAIN: Duration = Duration::from_secs(1);
 struct Playing {
     sequence: u32,
     epoch: u64,
+    /// When the next synchronisation is due.
+    due: Option<Instant>,
     /// The world the server was last told this game is in free roam in.
     reported: Option<u64>,
     /// What the server sends this player on its own; opened again when it ends, at most once a
@@ -68,7 +68,11 @@ impl Session {
             }
             listen(connection, &mut playing)?;
             self.report_free_roam(connection, &mut playing)?;
-            let started = Instant::now();
+            let every = crate::platform::features::current()
+                .map_or(datagram::SPACING, |features| features.sync_spacing());
+            connection.sync_every(every);
+            let next = next_due(playing.due, Instant::now(), every);
+            playing.due = Some(next);
             playing.sequence = playing.sequence.wrapping_add(1);
             // The state is sent only once the game is in the server's world.
             let pose = self
@@ -85,14 +89,13 @@ impl Session {
                         self.watch.heard(Instant::now());
                     }
                     self.synchronized(connection, updates, pages, &mut playing)?;
-                    take_body_poses(connection);
                 }
                 Err(error) if final_error(&error) => return Err(error.to_string()),
                 Err(error) => {
                     self.take_back(connection, seat, launcher_lost, pages, &mut playing, &error)?;
                 }
             }
-            self.pushes(connection, pages, &mut playing, started)?;
+            self.pushes(connection, pages, &mut playing, next)?;
         }
         self.ending(connection)
     }
@@ -176,16 +179,16 @@ impl Session {
         Ok(())
     }
 
-    /// Until the next synchronisation: what the server pushes, as it arrives, and the pages'
-    /// callbacks as soon as they are made (looked for every [`CALLBACK_LOOK`]).
+    /// Until the next synchronisation at `next`: what the server pushes, as it arrives, and the
+    /// pages' callbacks and this player's shots as soon as they are made (looked for every
+    /// [`CALLBACK_LOOK`]).
     fn pushes(
         &self,
         connection: &mut Connection,
         pages: &mut crate::pages::files::Pages,
         playing: &mut Playing,
-        started: Instant,
+        next: Instant,
     ) -> Result<(), String> {
-        let next = started + SYNC_EVERY;
         loop {
             let left = next.saturating_duration_since(Instant::now());
             let pushed = match &playing.listener {
@@ -211,6 +214,10 @@ impl Session {
                 }
             }
             self.views_now(connection, playing)?;
+            take_body_poses(connection);
+            if crate::combat::fight::waiting() || crate::combat::blasts::waiting() {
+                send_shots(connection, &self.shown())?;
+            }
             if crate::pages::host::callbacks_waiting() {
                 callbacks_now(connection, pages)?;
             }
@@ -221,7 +228,7 @@ impl Session {
     }
 
     /// The views that came since the last look, taken in now and not at the next synchronisation:
-    /// that would draw the others up to [`SYNC_EVERY`] later than they need to be.
+    /// that would draw the others later than they need to be.
     fn views_now(&self, connection: &mut Connection, playing: &mut Playing) -> Result<(), String> {
         match connection.arrived_views() {
             Ok(updates) if updates.is_empty() => Ok(()),
@@ -284,6 +291,14 @@ impl Session {
         }
         Ok(())
     }
+}
+
+/// When the synchronisation after the one that goes `now` is due, which itself was `due` then: the
+/// pace holds however late the look at the clock came. After a stall it starts anew.
+pub(super) fn next_due(due: Option<Instant>, now: Instant, every: Duration) -> Instant {
+    due.filter(|due| now.saturating_duration_since(*due) < every)
+        .unwrap_or(now)
+        + every
 }
 
 /// The pages' callbacks, sent between two synchronisations. Errors are handled as the

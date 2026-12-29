@@ -40,6 +40,7 @@ mod listening;
 mod lobby;
 mod names;
 mod quic;
+mod shooting;
 mod slow_disk;
 mod slow_games;
 mod speech;
