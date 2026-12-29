@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 764, unsafe fn 255, unsafe impl 19
+romevi-client: blocks 766, unsafe fn 257, unsafe impl 19
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -195,6 +195,7 @@ romevi-client: SAFETY: as above, once the transform gave what it held.
 romevi-client: SAFETY: as above, outside the owner's scope.
 romevi-client: SAFETY: as above, then the documented order of the types on the encoder.
 romevi-client: SAFETY: as above, with no keys.
+romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
 romevi-client: SAFETY: as above.
@@ -618,6 +619,7 @@ romevi-client: SAFETY: the caller's promise; only measured.
 romevi-client: SAFETY: the caller's promise; the bitmap is made and deleted here, its memory holds `columns` x `rows` pixels of 32 bits and is read only after `GdiFlush`.
 romevi-client: SAFETY: the caller's promise; the bytes are kept as long as the run.
 romevi-client: SAFETY: the caller's promise; the font is made and deleted here.
+romevi-client: SAFETY: the caller's promise; the game's own scripts run here.
 romevi-client: SAFETY: the caller's promise; the movie is ours and live.
 romevi-client: SAFETY: the caller's resource, borrowed for the call.
 romevi-client: SAFETY: the caller's resource, borrowed for the call.

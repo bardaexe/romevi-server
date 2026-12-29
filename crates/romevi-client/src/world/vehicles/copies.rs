@@ -14,6 +14,7 @@ use romevi_session::packet::ToServer;
 use serde_json::Value;
 
 use crate::game::{Game, making};
+use crate::platform::recycle::Ownership;
 use crate::platform::telemetry::Entity;
 use crate::world::registry;
 
@@ -115,6 +116,8 @@ pub(super) struct Vehicles {
     pub(super) conditions: super::condition::Conditions,
     /// What this game knows of each copy's alarm (`super::alarm`).
     pub(super) alarms: super::alarm::Alarms,
+    /// Under which framework script thread the copies were made its own ([`own_again`]).
+    pub(super) ownership: Ownership,
 }
 
 pub(super) static VEHICLES: LazyLock<Mutex<Vehicles>> = LazyLock::new(Mutex::default);
@@ -141,6 +144,17 @@ pub(super) fn publish(vehicles: &Vehicles) {
         vehicles.kept.iter().copied().collect(),
     );
     registry::write_ways(vehicles.ways.players());
+}
+
+/// The game ended the framework's script thread, and what the thread made its own went with it:
+/// each copy is made the new thread's own again, as when who simulates it changes.
+pub(super) fn own_again(vehicles: &mut Vehicles) {
+    if !vehicles.ownership.renewed() {
+        return;
+    }
+    for copy in vehicles.copies.values_mut() {
+        copy.simulating = None;
+    }
 }
 
 /// The shared vehicle a game entity is the copy of.

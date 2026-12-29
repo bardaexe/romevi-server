@@ -232,7 +232,8 @@ under any of the server's: nothing under it calls the server.
 ```
 src/
   lib.rs
-  attach/       the four `extern "C"` entry points, setup, tick
+  attach/       the four `extern "C"` entry points, setup, tick, lost (a script thread the game
+                ended: started again, or the session ends)
   selfhost/     the framework in another game runtime, as a mod
   platform/     settings.rs (every environment read), storage, log, fatal, launcher, session
                 (what the frame and the session thread share), telemetry (the records),

@@ -19,6 +19,7 @@ use crate::game::motion::Kept;
 use crate::game::native;
 use crate::game::settling::Settling;
 use crate::game::{Game, entity};
+use crate::platform::recycle::Ownership;
 use crate::world::registry;
 
 /// Frames a stand-in whose ped (or car) left the game rests before it is made again: a ped the
@@ -152,12 +153,28 @@ impl StandIn {
 pub(super) struct StandIns {
     pub(super) list: BTreeMap<PlayerId, StandIn>,
     pub(super) made: BTreeMap<PlayerId, u32>,
+    /// Under which framework script thread the stand-ins were made its own ([`own_again`]).
+    pub(super) ownership: Ownership,
 }
 
 pub(super) static STAND_INS: Mutex<StandIns> = Mutex::new(StandIns {
     list: BTreeMap::new(),
     made: BTreeMap::new(),
+    ownership: Ownership::new(),
 });
+
+/// The game ended the framework's script thread, and what the thread made its own went with it:
+/// each stand-in and the car it drives are made the new thread's own again ([`own`], and its
+/// seat taken again).
+pub(super) fn own_again(stand_ins: &mut StandIns) {
+    if !stand_ins.ownership.renewed() {
+        return;
+    }
+    for stand_in in stand_ins.list.values_mut() {
+        stand_in.owned = false;
+        stand_in.seated = None;
+    }
+}
 
 /// This feature's entries in the registry: each stand-in's ped, and its place while its ped or
 /// car is being made (the game may have an entity there that is not the framework's yet, and the

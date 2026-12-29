@@ -8,13 +8,19 @@ use std::sync::{Mutex, PoisonError};
 use romevi_game::image::Image;
 use romevi_game::natives::Verified;
 use romevi_game::player;
+use romevi_game::script::tick_failures::{FAILURE_LIMIT, FAILURE_WINDOW, TickFailures};
 use romevi_game::script::{self, Owner};
 
 pub(super) struct Tick {
     verified: Verified,
     owner: Option<Owner>,
-    /// The owner could not be started for a reason that will not change this session.
+    /// The owner could not be started for a reason that will not change this session, or
+    /// ROME VI's part of the game ended.
     failed: bool,
+    /// When the game ended the framework's script thread lately ([`super::lost`]).
+    lost: TickFailures,
+    /// The game ended the last thread, and no fresh one has started yet.
+    restarting: bool,
     /// When the wait for the owner was last logged, and how many frames it has lasted.
     waited: Option<std::time::Instant>,
     frames: u64,
@@ -31,6 +37,8 @@ impl Tick {
             verified,
             owner: None,
             failed: false,
+            lost: TickFailures::new(),
+            restarting: false,
             waited: None,
             frames: 0,
             from_single_player,
@@ -94,38 +102,84 @@ pub(super) fn tick() {
     if state.failed {
         return;
     }
-    let owner = match state.owner {
-        Some(owner) => owner,
-        // The game script the owner copies runs once the player is in the world.
-        None if player::local(image).is_none() => {
-            state.waiting(image, "the local player");
-            return;
-        }
-        // SAFETY: the frame driver runs after the game's script scheduler, where the game's
-        // own scripts run.
-        None => match unsafe { Owner::start(image, state.verified) } {
-            Ok(owner) => {
-                tracing::info!("framework script thread {} started", owner.id);
-                state.owner = Some(owner);
-                owner
-            }
-            Err(script::Error::NotReady) => {
-                state.waiting(image, "the game to report it is ready");
-                return;
-            }
-            Err(script::Error::NoHost) => {
-                state.waiting(image, "the game script the framework copies");
-                return;
-            }
-            Err(error) => {
-                tracing::error!(
-                    "framework script thread refused: {error}; online features stay off"
-                );
-                state.failed = true;
-                return;
-            }
-        },
+    // SAFETY: the frame driver runs after the game's script scheduler, where the game's own
+    // scripts run.
+    let ending = match unsafe { start(image, state) } {
+        // SAFETY: as above.
+        Started::Owner(owner) => unsafe { run(image, state, owner) },
+        Started::Waiting => None,
+        Started::Refused(why) => Some(why),
     };
+    if let Some(why) = ending {
+        state.failed = true;
+        drop(guard);
+        give_up(&why);
+    }
+}
+
+/// What [`start`] found of the framework's script thread.
+enum Started {
+    Owner(Owner),
+    /// Not yet: tried again next frame.
+    Waiting,
+    /// The game would not start it again after it lost one: why, to end with.
+    Refused(String),
+}
+
+/// The framework's script thread: the running one, or one started now.
+///
+/// # Safety
+/// From the frame driver, after the game's script scheduler.
+unsafe fn start(image: &Image, state: &mut Tick) -> Started {
+    if let Some(owner) = state.owner {
+        return Started::Owner(owner);
+    }
+    // The game script the owner copies runs once the player is in the world.
+    if player::local(image).is_none() {
+        state.waiting(image, "the local player");
+        return Started::Waiting;
+    }
+    // SAFETY: the caller's promise; the game's own scripts run here.
+    match unsafe { Owner::start(image, state.verified) } {
+        Ok(owner) => {
+            if crate::platform::recycle::owner_seen(owner.id) {
+                tracing::info!(
+                    "framework script thread {} started in place of the one the game ended; \
+                     the copies are made its own again",
+                    owner.id
+                );
+            } else {
+                tracing::info!("framework script thread {} started", owner.id);
+            }
+            state.owner = Some(owner);
+            state.restarting = false;
+            Started::Owner(owner)
+        }
+        Err(script::Error::NotReady) => {
+            state.waiting(image, "the game to report it is ready");
+            Started::Waiting
+        }
+        Err(script::Error::NoHost) => {
+            state.waiting(image, "the game script the framework copies");
+            Started::Waiting
+        }
+        Err(error) if state.restarting => Started::Refused(format!(
+            "the game ended the framework's script thread and refused a fresh one: {error}"
+        )),
+        Err(error) => {
+            tracing::error!("framework script thread refused: {error}; online features stay off");
+            state.failed = true;
+            Started::Waiting
+        }
+    }
+}
+
+/// The frame inside the framework's script thread `owner`. Why ROME VI's part of the game ends,
+/// when it does.
+///
+/// # Safety
+/// As [`start`].
+unsafe fn run(image: &Image, state: &mut Tick, owner: Owner) -> Option<String> {
     // The story's holds on place categories, released in their holders' own scopes: entered
     // from here, outside the framework's. Not while the player's own story still runs.
     if !romevi_game::story::left_alone() {
@@ -141,12 +195,34 @@ pub(super) fn tick() {
             crate::frame::tick(image, verified, owner.id)
         })
     } {
-        tracing::error!("framework tick stopped: {error}");
-        state.failed = true;
-        return;
+        return failed(state, owner, &error);
     }
     // SAFETY: as above, outside the owner's scope.
     unsafe { recycle(image, state) };
+    None
+}
+
+/// The frame could not run in `owner`: a thread the game ended is started afresh next frame,
+/// unless that keeps happening ([`super::lost`]). Why ROME VI's part of the game ends, when it
+/// does.
+fn failed(state: &mut Tick, owner: Owner, error: &script::Error) -> Option<String> {
+    match super::lost::after(error, &mut state.lost, std::time::Instant::now()) {
+        super::lost::Next::StartAgain { recent } => {
+            tracing::warn!(
+                "framework script thread {} is gone ({recent} of {FAILURE_LIMIT} allowed within \
+                 {FAILURE_WINDOW:?}); a fresh one starts next frame",
+                owner.id
+            );
+            state.owner = None;
+            state.restarting = true;
+            None
+        }
+        super::lost::Next::End if *error == script::Error::Lost => Some(format!(
+            "the game ended the framework's script thread {FAILURE_LIMIT} times within \
+             {FAILURE_WINDOW:?}"
+        )),
+        super::lost::Next::End => Some(format!("the framework's frame could not run: {error}")),
+    }
 }
 
 /// A switch to another server asked for a fresh script thread: this one ends now, and the next
@@ -169,6 +245,7 @@ unsafe fn end_owner(image: &Image, state: &mut Tick, why: &str) {
     let Some(owner) = state.owner.take() else {
         return;
     };
+    crate::platform::recycle::owner_ended();
     // SAFETY: the caller's promise.
     match unsafe { owner.end(image) } {
         Ok(()) => tracing::info!("framework script thread {} ended: {why}", owner.id),
@@ -180,19 +257,26 @@ unsafe fn end_owner(image: &Image, state: &mut Tick, why: &str) {
 }
 
 /// The frame driver gave up on the tick: it panicked too often in a short while
-/// (`romevi_game::script::tick_failures`). The player would stand in a world that no longer
-/// moves while the server still counts them in, so the session ends: the server is told why, the
-/// launcher shows the player, and the game closes. While the player's own story still runs it is left alone.
+/// (`romevi_game::script::tick_failures`).
 pub(super) fn stopped() {
+    give_up(&format!(
+        "the framework's frame failed {FAILURE_LIMIT} times within {FAILURE_WINDOW:?}"
+    ));
+}
+
+/// ROME VI's part of the game cannot run its frame, for `why`. The player would stand in a world
+/// that no longer moves while the server still counts them in, so the session ends: the server is
+/// told why, the launcher shows the player, and the game closes. While the player's own story
+/// still runs it is left alone.
+fn give_up(why: &str) {
     if crate::platform::host::current() != crate::platform::host::Role::Online {
+        tracing::error!("{why}; the game goes on without ROME VI");
         return crate::frame::switch::frames_ended();
     }
     crate::platform::fatal::end(crate::platform::fatal::Ending {
         reason: format!(
-            "the framework's frame failed {} times within {:?}; without it the game no longer \
-             takes part in the server's world, so the game ends instead",
-            romevi_game::script::tick_failures::FAILURE_LIMIT,
-            romevi_game::script::tick_failures::FAILURE_WINDOW,
+            "{why}; without it the game no longer takes part in the server's world, so the game \
+             ends instead"
         ),
         shown: "The game closed: ROME VI's part of the game kept failing, so you could no \
                 longer play on the server. Please send a problem report; framework.log has the \

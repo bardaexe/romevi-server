@@ -17,6 +17,7 @@ use crate::game::motion::Kept;
 use crate::game::native;
 use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, making};
+use crate::platform::recycle::Ownership;
 use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
@@ -79,9 +80,22 @@ pub(super) struct Peds {
     /// The copies this game simulated that went from the game, with the generation the server
     /// was told of (`making::lost`).
     pub(super) lost: BTreeMap<EntityId, u32>,
+    /// Under which framework script thread the copies were made its own ([`own_again`]).
+    pub(super) ownership: Ownership,
 }
 
 pub(super) static PEDS: LazyLock<Mutex<Peds>> = LazyLock::new(Mutex::default);
+
+/// The game ended the framework's script thread, and what the thread made its own went with it:
+/// each copy is made the new thread's own again, as when who simulates it changes.
+pub(super) fn own_again(peds: &mut Peds) {
+    if !peds.ownership.renewed() {
+        return;
+    }
+    for copy in peds.copies.values_mut() {
+        copy.simulating = None;
+    }
+}
 
 /// This feature's entries in the registry: every copy, its entity, whether this game simulates
 /// it, and its place while its body is being made ([`making::Body::making`]).
