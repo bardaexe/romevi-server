@@ -1,5 +1,6 @@
 **New**
 - When you lose the server, are kicked or cannot join, a card says why and stays until you answer. You can try again from there, without starting the game anew. Its buttons work with the mouse, the keyboard and a controller.
+- Every player sees a vehicle in the same colours, with the same livery, wheels, tints and body parts: also cars from the streets, and cars changed in the game's shops.
 - Players can sign in to a server's console with `/rcon`. You type the password into a hidden field of ROME VI's own.
 - Portraits of characters are kept on your PC, so they are there at once the next time you play. You can delete them; the launcher's guide says where they are.
 

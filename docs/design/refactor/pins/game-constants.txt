@@ -637,6 +637,34 @@ src/effects.rs: const GROUP: u64 = 0xEC
 src/effects.rs: const STOP: u64 = 0xB2_C820
 src/effects.rs: const MAX_EFFECTS: usize = 256
 src/effects.rs: const DEATH_GROUP: u32 = 0xC
+src/entities/fitted_parts.rs: 0x304
+src/entities/fitted_parts.rs: 0x308
+src/entities/fitted_parts.rs: 0x288
+src/entities/fitted_parts.rs: 0x290
+src/entities/fitted_parts.rs: 0xC
+src/entities/fitted_parts.rs: 0x20
+src/entities/fitted_parts.rs: 0x10
+src/entities/fitted_parts.rs: 0xC
+src/entities/fitted_parts.rs: 0x1244DE3
+src/entities/fitted_parts.rs: 0x1244E02
+src/entities/fitted_parts.rs: 0x1244E28
+src/entities/fitted_parts.rs: 0x3D1E5E0
+src/entities/fitted_parts.rs: 0x3D1E599
+src/entities/fitted_parts.rs: const COUNT: u64 = 0x304
+src/entities/fitted_parts.rs: const RECORDS: u64 = 0x308
+src/entities/fitted_parts.rs: const TO_ADD: u64 = 0x288
+src/entities/fitted_parts.rs: const TO_REMOVE: u64 = 0x290
+src/entities/fitted_parts.rs: const WAITING: u64 = 0xC
+src/entities/fitted_parts.rs: const PART: u64 = 0x20
+src/entities/fitted_parts.rs: const DEFINITION: u64 = 0x10
+src/entities/fitted_parts.rs: const SLOT: u64 = 0xC
+src/entities/fitted_parts.rs: const MOST: usize = 512
+src/entities/fitted_parts.rs: const POINTER: usize = 8
+src/entities/fitted_parts.rs: const LIST: Code = Code { name: "parts: the fitted list", rva: 0x124_4DE3, bytes: "44 8B B0 04 03 00 00 4D 85 F6 74 3D 4C 8B B8 08 03 00 00 49 C1 E6 03", }
+src/entities/fitted_parts.rs: const RECORD_SLOT: Code = Code { name: "parts: a part's slot", rva: 0x124_4E02, bytes: "4F 8B 2C 27 48 89 DA 49 8B 45 10 8B 48 0C", }
+src/entities/fitted_parts.rs: const RECORD_PART: Code = Code { name: "parts: a record's part", rva: 0x124_4E28, bytes: "41 8B 4D 20 89 0E", }
+src/entities/fitted_parts.rs: const ADDITIONS: Code = Code { name: "parts: the parts to fit", rva: 0x3D1_E5E0, bytes: "48 8B 86 88 02 00 00 48 85 C0 74 34 8B 48 0C", }
+src/entities/fitted_parts.rs: const REMOVALS: Code = Code { name: "parts: the parts to take off", rva: 0x3D1_E599, bytes: "48 8B 86 90 02 00 00 48 85 C0 0F 84 EC 03 00 00 8B 48 0C", }
 src/entities/map_objects.rs: 0xB0
 src/entities/map_objects.rs: 0xEE
 src/entities/map_objects.rs: 0x20

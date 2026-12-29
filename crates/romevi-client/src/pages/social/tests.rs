@@ -549,6 +549,9 @@ fn nothing_a_server_reaches_names_the_overlay() {
         [
             "attach/input.rs",
             "attach/setup.rs",
+            // The framework's own words over the game: of the overlay it uses how keys are read.
+            "pages/card/mod.rs",
+            "pages/card/table.rs",
             "pages/compose/draw.rs",
             "pages/compose/opening.rs",
             "pages/compose/opening_tests.rs",

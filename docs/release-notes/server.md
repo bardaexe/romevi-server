@@ -21,12 +21,14 @@
 - `restart_server` restarts the whole server, from the console or from a resource you allow it.
 - The extension for Visual Studio Code signs in to your server's console, restarts a resource when you save one of its files, and marks unknown names and wrong arguments while you type.
 - `profiler` shows what each resource costs, and `profiler start` records which of its functions take the time: https://docs.romevi.net/developers/profiler
+- Vehicles have the same paint, livery and parts for every player. Scripts change them by the game's own names, with `vehicle:SetPaint`, `vehicle:SetLivery` and `vehicle:AddParts`, and hear when a player changed one: https://docs.romevi.net/developers/vehicles
 - Resources can knock shared people down, who then get up by themselves, and give them a style for fist fights: https://docs.romevi.net/developers/peds-and-objects
 - Developers can see everything their pages write to the console, and record their in-game functions, in their own game: https://docs.romevi.net/developers/debugging
 
 **Improved**
 - Other players and vehicles are shown closer to where they really are, and shared vehicles, people and objects move more smoothly on uneven connections.
 - Scripts that only wait cost far less, and so do messages to pages.
+- Personal vehicles keep what their owner bought in the game's shops.
 - A slow database call no longer holds up other scripts: only the one that asked waits.
 - A server that crashes is started again by itself, a few times.
 - The console's log is kept in the folder `logs` for 30 days.
