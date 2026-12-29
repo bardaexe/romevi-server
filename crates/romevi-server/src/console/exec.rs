@@ -25,11 +25,30 @@ pub(crate) fn spec_of(shared: &Hub, name: &str) -> Option<(String, CommandSpec)>
     ))
 }
 
+/// What one console line came to.
+pub(super) enum Step {
+    /// It ran here.
+    Ran(Flow),
+    /// This line is for the resources' thread.
+    ForResources(String),
+}
+
 /// Runs one console line.
 pub(crate) fn execute(shared: &Arc<Hub>, line: &str) -> Flow {
+    match step(shared, line) {
+        Step::Ran(flow) => flow,
+        Step::ForResources(line) => {
+            forward(shared, &line);
+            Flow::Continue
+        }
+    }
+}
+
+/// Runs one console line, unless it is for the resources' thread.
+pub(super) fn step(shared: &Arc<Hub>, line: &str) -> Step {
     let line = line.trim();
     if line.is_empty() {
-        return Flow::Continue;
+        return Step::Ran(Flow::Continue);
     }
     let words: Vec<&str> = line.split_whitespace().collect();
     let name = words[0].trim_start_matches('/');
@@ -40,14 +59,13 @@ pub(crate) fn execute(shared: &Arc<Hub>, line: &str) -> Flow {
             .parse(command.name, &rest.join(" "), |id| player_here(shared, id))
         {
             fail(&why);
-            return Flow::Continue;
+            return Step::Ran(Flow::Continue);
         }
-        debug!("command", "console ran {line}");
+        debug!("command", "console ran {}", unveiled(shared, line));
         if command.forward {
-            forward(shared, &format!("{} {}", command.name, rest.join(" ")));
-            return Flow::Continue;
+            return Step::ForResources(format!("{} {}", command.name, rest.join(" ")));
         }
-        return run(shared, command.name, rest);
+        return Step::Ran(run(shared, command.name, rest));
     }
     let known = shared
         .console
@@ -55,18 +73,36 @@ pub(crate) fn execute(shared: &Arc<Hub>, line: &str) -> Flow {
         .map(|c| c.commands.iter().any(|c| c.name == name))
         .unwrap_or(false);
     if known {
-        forward(shared, line.trim_start_matches('/'));
-    } else {
-        match closest(shared, name) {
-            Some(near) => fail(&format!(
-                "there is no command {name}; did you mean {near}? Type help for the list"
-            )),
-            None => fail(&format!(
-                "there is no command {name}; type help for the list"
-            )),
-        }
+        return Step::ForResources(line.trim_start_matches('/').to_owned());
     }
-    Flow::Continue
+    match closest(shared, name) {
+        Some(near) => fail(&format!(
+            "there is no command {name}; did you mean {near}? Type help for the list"
+        )),
+        None => fail(&format!(
+            "there is no command {name}; type help for the list"
+        )),
+    }
+    Step::Ran(Flow::Continue)
+}
+
+/// `line` as the log may have it: the value `set` gives a secret variable is left out.
+pub(crate) fn unveiled(shared: &Hub, line: &str) -> String {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    match words.as_slice() {
+        [command, name, value @ ..]
+            if !value.is_empty() && builtin(command).is_some_and(|b| b.name == "set") =>
+        {
+            let value = value.join(" ");
+            let seen = super::commands::shown(shared, name, &value);
+            if seen == value {
+                line.to_owned()
+            } else {
+                format!("{command} {name} {seen}")
+            }
+        }
+        _ => line.to_owned(),
+    }
 }
 
 pub(super) fn forward(shared: &Hub, line: &str) {

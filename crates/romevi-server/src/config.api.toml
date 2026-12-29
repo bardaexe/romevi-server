@@ -245,6 +245,29 @@ owner from the portal. Changing it needs a restart.
 example = "on"
 
 [[setting]]
+name = "rcon_password"
+summary = "The password of the server's console from elsewhere: tools sign in with it over RCON, and players with `/rcon` in the game. It goes in `secrets.toml`. Unset (the default): nobody can sign in, and no port is opened."
+description = """
+At least 12 characters, at least 6 of them different, and not one of those people try first; up to
+128. The server refuses a weaker one and leaves RCON off. Whoever has it may do everything the
+console may, so give it to nobody you would not give the server's window. Changing it needs a
+restart.
+"""
+see = ["ref:setting/rcon_listen", "ref:setting/rcon_players"]
+
+[[setting]]
+name = "rcon_listen"
+summary = "The address and TCP port where tools connect to the console (RCON), once `rcon_password` is set. The default is this PC only; empty: no port, only the sign-in in the game."
+description = "Encrypted with TLS 1.3. `0.0.0.0:46061` takes tools from other machines: open the TCP port in the firewall for the addresses you work from and no others. A development server takes this PC only."
+example = "127.0.0.1:46061"
+see = ["ref:setting/rcon_password"]
+
+[[setting]]
+name = "rcon_players"
+summary = "Whether players may sign in to the console from the game with the RCON password (`/rcon`). Off: only their permissions count. It changes nothing while no password is set."
+see = ["ref:setting/rcon_password"]
+
+[[setting]]
 name = "world_weather"
 summary = "The weather when the server starts: a weather type's hash. The main world keeps it while its weather is the server's (`resources_set_weather_time` off, or until a resource sets another)."
 example = "669657108"

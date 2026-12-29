@@ -211,6 +211,7 @@ impl Pages {
     /// took the focus back from. Called between the session's turns too, as soon as a callback
     /// waits, so a click does not wait for the next turn.
     pub fn talk_now(&mut self, connection: &mut Connection) -> Result<(), Error> {
+        push_console(connection)?;
         push_callbacks(connection)?;
         push_released(connection)
     }
@@ -219,6 +220,7 @@ impl Pages {
 /// Every resource's page goes, and the phone's app that shows one.
 fn unload_all() {
     crate::pages::phone_apps::clear();
+    crate::pages::console::clear();
     for resource in crate::pages::host::pages().into_keys() {
         crate::pages::host::unload(&resource);
     }
@@ -266,6 +268,17 @@ fn push_callbacks(connection: &mut Connection) -> Result<(), Error> {
 fn push_released(connection: &mut Connection) -> Result<(), Error> {
     for resource in crate::pages::host::released() {
         match connection.push(&ToServer::NuiReleased { resource }) {
+            Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
+/// The sign-in to the server's console: never through the callbacks, which resources hear.
+fn push_console(connection: &mut Connection) -> Result<(), Error> {
+    for packet in crate::pages::console::said() {
+        match connection.push(&packet) {
             Ok(()) | Err(Error::Rate | Error::Resource | Error::BadFrame) => {}
             Err(error) => return Err(error),
         }
@@ -503,8 +516,9 @@ pub fn deliver(packets: Vec<ToClient>) {
                     tracing::debug!("the server's words for a framework page were dropped");
                     continue;
                 }
-                let Some(packet) =
-                    crate::pages::phone_apps::deliver(packet).and_then(crate::gameui::deliver)
+                let Some(packet) = crate::pages::phone_apps::deliver(packet)
+                    .and_then(crate::pages::console::deliver)
+                    .and_then(crate::gameui::deliver)
                 else {
                     continue;
                 };

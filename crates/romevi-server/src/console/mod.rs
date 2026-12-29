@@ -21,6 +21,7 @@ mod editor;
 mod exec;
 #[cfg(test)]
 mod help_pins;
+pub mod operate;
 mod paint;
 #[cfg(test)]
 mod tests;
@@ -44,6 +45,8 @@ impl crate::Server {
     /// Starts the console on its own thread. `history`: where the editor keeps typed lines.
     pub fn console(&self, history: Option<PathBuf>, quit: Quit) -> std::io::Result<()> {
         let shared = Arc::downgrade(&self.shared);
+        // For who runs `quit` from elsewhere (`operate`).
+        let _ = self.shared.operators.quit.set(Arc::clone(&quit));
         std::thread::Builder::new()
             .name("romevi-console".into())
             .spawn(move || {

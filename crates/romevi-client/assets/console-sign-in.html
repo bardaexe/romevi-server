@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Copyright (c) 2026 ROME VI and the ROME VI contributors. -->
+<!-- SPDX-License-Identifier: LicenseRef-ROMEVI-1.0 -->
+
+<!-- The field for the server's RCON password (crate::pages::console). What is typed goes to the
+     framework alone: no resource's page or script sees it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Server console</title>
+<style>
+  :root { --out: cubic-bezier(0.23, 1, 0.32, 1); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: transparent; }
+  body { display: grid; place-items: center; font: 400 16px/1.45 'Segoe UI', Arial, sans-serif;
+         color: #f4f4f5; }
+  form { width: min(400px, calc(100vw - 32px)); padding: 24px; border-radius: 16px;
+         background: #17171a; box-shadow: 0 0 0 1px rgb(255 255 255 / .08), 0 24px 64px rgb(0 0 0 / .5);
+         opacity: 0; transform: scale(.97); pointer-events: none;
+         transition: opacity 160ms var(--out), transform 160ms var(--out); }
+  form.open { opacity: 1; transform: none; pointer-events: auto;
+              transition-duration: 220ms; }
+  h1 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+  #about { margin-top: 4px; color: #a1a1aa; font-size: 14px; }
+  label { display: block; margin: 20px 0 6px; font-size: 14px; font-weight: 500; }
+  input { width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 10px;
+          background: #0c0c0e; color: inherit; font: inherit; outline: none;
+          box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+  input:focus { box-shadow: inset 0 0 0 2px #ff5a3c; }
+  input:disabled { color: #a1a1aa; }
+  /* Room for one line, so an answer moves nothing. */
+  #said { min-height: 21px; margin-top: 8px; font-size: 14px; color: #ff8a73; }
+  #said.good { color: #7ee2a8; }
+  .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  button { height: 40px; padding: 0 16px; border: 0; border-radius: 10px; font: inherit;
+           font-size: 15px; font-weight: 600; color: #f4f4f5; background: #2a2a2f;
+           transition: transform 160ms var(--out); }
+  button:active { transform: scale(.97); }
+  button:focus-visible { outline: 2px solid #f4f4f5; outline-offset: 2px; }
+  button[type=submit] { background: #ff5a3c; color: #1a0803; }
+  button:disabled { opacity: .5; }
+  [hidden] { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):hover { background: #35353b; }
+    button[type=submit]:not(:disabled):hover { background: #ff6f55; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    form { transform: none; }
+    button:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<form autocomplete="off" aria-labelledby="title" aria-describedby="about">
+  <h1 id="title">Sign in to the server console</h1>
+  <p id="about">Until you leave, you can run the server's commands from the chat.</p>
+  <label for="password">RCON password</label>
+  <input id="password" type="password" maxlength="128" autocomplete="off" spellcheck="false">
+  <p id="said" role="status"></p>
+  <div class="buttons">
+    <button type="button" id="cancel">Cancel</button>
+    <button type="submit" id="send">Sign in</button>
+  </div>
+</form>
+<script>
+(function () {
+  'use strict';
+  // How long "Signed in" stays, and how long the field takes to go.
+  var READ_MS = 900;
+  var LEAVE_MS = 180;
+  var form = document.querySelector('form');
+  var field = document.getElementById('password');
+  var said = document.getElementById('said');
+  var send = document.getElementById('send');
+  var cancel = document.getElementById('cancel');
+
+  function call(name, body) { Nui.call(name, body || {}).catch(function () {}); }
+  function say(text, good) { said.textContent = text; said.className = good ? 'good' : ''; }
+  function minutes(seconds) {
+    var count = Math.max(1, Math.ceil(seconds / 60));
+    return count === 1 ? 'a minute' : count + ' minutes';
+  }
+  function ready(on) { field.disabled = !on; send.disabled = !on; }
+
+  function open(left) {
+    ready(true);
+    send.hidden = false;
+    cancel.textContent = 'Cancel';
+    field.value = '';
+    say(left == null ? '' : 'That is not the password. ' +
+      (left === 1 ? 'One more try.' : left + ' tries left.'));
+    form.classList.add('open');
+    field.focus();
+  }
+  function leave() {
+    field.value = '';
+    form.classList.remove('open');
+    setTimeout(function () { call('close'); }, LEAVE_MS);
+  }
+  // It is over without a sign-in: the reason stays until the player closes it.
+  function over(text) {
+    ready(false);
+    field.value = '';
+    send.hidden = true;
+    say(text);
+    cancel.textContent = 'Close';
+    cancel.focus();
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (field.disabled) return;
+    if (!field.value) { say('Type the password first.'); return; }
+    var password = field.value;
+    field.value = '';
+    ready(false);
+    say('');
+    call('send', { password: password });
+  });
+  cancel.addEventListener('click', leave);
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { event.preventDefault(); leave(); }
+  });
+  Nui.onMessage(function (words) {
+    if (words.action === 'open') open(words.left);
+    else if (words.action === 'done') {
+      ready(false);
+      say('Signed in.', true);
+      setTimeout(leave, READ_MS);
+    } else if (words.action === 'locked') {
+      over('Too many wrong passwords. Try again in ' + minutes(words.seconds) + '.');
+    } else if (words.action === 'late') {
+      over('This took too long. Write /rcon again.');
+    }
+  });
+  call('ready');
+})();
+</script>
+</body>
+</html>

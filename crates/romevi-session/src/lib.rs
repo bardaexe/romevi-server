@@ -356,9 +356,13 @@ pub mod state;
 /// ([`photo::Camera`]), and a photo's parts say that it was taken from there; `nui.focus` with
 /// `focus: false, cursor: true` gives the resource's page the mouse alone
 /// ([`packet::ToClient::NuiFocus`]), where before it gave the page nothing.
+/// Protocol 42, since its second release: a player signs in to the server's console with its RCON
+/// password in a field of the framework's own ([`console`]): `console.support`, `console.signIn`,
+/// `console.ask` and `console.told`, said only between two sides that know them.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;
+pub mod console;
 pub mod datagram;
 pub mod dirt;
 pub mod discovery;

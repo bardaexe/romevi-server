@@ -20,6 +20,12 @@ use romevi_session::packet::ToServer;
 use romevi_session::{Duplex, Error, FREE_ROAM, MODE, PLAYER_ROLE, PlayerId, Wire};
 use std::{sync::atomic::Ordering, time::Instant};
 
+/// Whether `line` says anywhere that it is a sign-in to the console.
+fn names_sign_in(line: &[u8]) -> bool {
+    const KIND: &[u8] = b"console.signIn";
+    line.windows(KIND.len()).any(|part| part == KIND)
+}
+
 impl Hub {
     /// The requests of a control stream whose seat `member` holds.
     pub(crate) fn serve_requests<S: Duplex>(
@@ -111,7 +117,14 @@ impl Hub {
         let mut answer = Ok(());
         let mut theirs: Vec<&[u8]> = Vec::new();
         for line in romevi_session::packet::lines(bytes) {
+            // What was typed into the console's field is for the server alone, the anti-cheat
+            // not included.
+            let mut shown = Some(line);
             let handled = match ToServer::decode(line) {
+                Ok(packet @ ToServer::ConsoleSignIn { .. }) => {
+                    shown = None;
+                    self.own_packet(asking, packet).unwrap_or(Ok(()))
+                }
                 Ok(packet) if for_resources(&packet) => {
                     theirs.push(line);
                     continue;
@@ -121,11 +134,13 @@ impl Hub {
                     Ok(())
                 }),
                 Err(error) => {
+                    // A sign-in that cannot be read holds what was typed all the same.
+                    shown = shown.filter(|line| !names_sign_in(line));
                     self.unread(asking.id, line);
                     Err(error)
                 }
             };
-            self.observe_packet(asking.id, Some(line), (line.len(), &handled));
+            self.observe_packet(asking.id, shown, (line.len(), &handled));
             answer = answer.and(handled);
         }
         if theirs.is_empty() {
@@ -140,6 +155,17 @@ impl Hub {
         // The resources' packets are told by what they are, never by what they say.
         self.observe_packet(asking.id, None, (length, &handled));
         answer.and(handled)
+    }
+
+    /// What a game says about the field for the RCON password.
+    fn console_packet(&self, asking: &Requester, packet: &ToServer) {
+        match packet {
+            ToServer::ConsoleSupport { shows } => self.console_support(asking, *shows),
+            ToServer::ConsoleSignIn { ask, password } => {
+                self.console_sign_in(asking, ask, password);
+            }
+            _ => {}
+        }
     }
 
     /// Say that a message of `player`'s game was not understood, or that nothing took it.
@@ -317,6 +343,10 @@ impl Hub {
                 Ok(())
             }
             ToServer::EventReport(report) => self.event_report(member, &report),
+            packet @ (ToServer::ConsoleSupport { .. } | ToServer::ConsoleSignIn { .. }) => {
+                self.console_packet(member, &packet);
+                Ok(())
+            }
             ToServer::VoiceRecordable { on } => {
                 self.voice_talk(|talk| talk.recordable(member.id.get(), member.connection, on));
                 Ok(())

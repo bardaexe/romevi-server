@@ -77,7 +77,7 @@ verbosity [error|warn|info|debug|trace|default] [topic]
   info          and what happens: starts, joins, commands (the default)
   debug         and hooks, heartbeats, settings and resource output in detail
   trace         and every event handed to resources
-  topics: server, portal, update, player, admin, resource, mods, script, hook, event, command, setting, reach, money
+  topics: server, portal, update, player, admin, resource, mods, script, hook, event, command, setting, reach, money, rcon
 
 # help clear
 clear

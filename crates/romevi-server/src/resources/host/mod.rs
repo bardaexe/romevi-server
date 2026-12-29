@@ -24,6 +24,7 @@ mod marks;
 mod models;
 mod mods;
 mod old_manifests;
+mod operators;
 mod outbound;
 mod packets;
 mod pages;
@@ -156,6 +157,9 @@ mod lifecycle_tests;
 
 #[cfg(test)]
 mod movies_tests;
+
+#[cfg(test)]
+mod operators_tests;
 
 #[cfg(test)]
 mod outbound_tests;

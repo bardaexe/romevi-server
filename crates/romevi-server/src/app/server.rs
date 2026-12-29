@@ -93,6 +93,7 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         playing: Default::default(),
         permissions: Default::default(),
         console: Default::default(),
+        operators: Default::default(),
         convars: Default::default(),
         secret_variables: Default::default(),
         config_directory: Default::default(),

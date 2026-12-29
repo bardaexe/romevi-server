@@ -274,6 +274,17 @@ means nothing on the server or in another game. A handle in an in-game function'
 report is an error. Send ids and values, and find the object on the server with
 [`Entity.Get`](ref:function/Entity.Get) or [`Player.Get`](ref:function/Player.Get).
 
+**A chat holds its players' rights.** A resource the owner allows
+[`console.chat`](ref:ace/console.chat) passes lines on to the server's own commands as the player who wrote
+them, an admin among them. In such a resource:
+
+- run only lines that player sent, in the callback that brought them, and never one a page, another resource
+  or a script made up;
+- escape everything the page shows: script smuggled into an admin's page could write commands as them;
+- show replies to the player they are for and nobody else;
+- never ask for the RCON password. `/rcon` opens a field of ROME VI's own, and the server refuses a password
+  written into the chat.
+
 ## Pages and `ui_sites`
 
 A page is a site of its own, drawn over the game. It reaches only its resource's files and the

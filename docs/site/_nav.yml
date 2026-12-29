@@ -28,6 +28,7 @@
     - title: Running a server
       pages:
         - owners/console.md
+        - owners/rcon.md
         - owners/moderation.md
         - owners/updating.md
         - owners/troubleshooting.md

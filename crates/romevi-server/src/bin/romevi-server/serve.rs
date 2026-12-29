@@ -5,7 +5,7 @@
 use anyhow::{Context, Result, anyhow, bail};
 use romevi_server::update;
 use romevi_server::{
-    NewerMods, ReachSettings, RelaySettings, Reports, RouterPort, Server, ServerList,
+    NewerMods, RconSettings, ReachSettings, RelaySettings, Reports, RouterPort, Server, ServerList,
     ServerOptions, error, info, portal, warn,
 };
 use romevi_server::{
@@ -25,6 +25,9 @@ use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
 /// How long the resources have to stop when the server closes.
 const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The file of who used the console from elsewhere, beside the databases.
+const RCON_AUDIT: &str = "rcon_audit.log";
 
 /// How long a portal that does not answer is left alone after its client gave up.
 const PORTAL_AGAIN: std::time::Duration = std::time::Duration::from_secs(20);
@@ -354,6 +357,7 @@ pub(crate) fn configure(
     licensed: Option<(&portal::Lease, &Arc<portal::Portal>)>,
     assets: romevi_server::Assets,
 ) -> Result<NewerMods> {
+    let rcon = RconSettings::read(&settings.convars, settings.rcon_password.take())?;
     let lease = licensed.map(|(lease, _)| lease);
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
@@ -392,6 +396,7 @@ pub(crate) fn configure(
         std::mem::take(&mut settings.starts),
         assets,
     )?;
+    server.start_rcon(&rcon, &settings.accounts.with_file_name(RCON_AUDIT));
     if lease.is_some_and(|lease| lease.owner.is_none()) {
         warn!(
             "admin",

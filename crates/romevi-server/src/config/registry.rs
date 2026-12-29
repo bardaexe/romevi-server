@@ -558,7 +558,7 @@ mod tests {
             .settings()
             .filter(|setting| setting.secret)
             .collect();
-        assert_eq!(secrets.len(), 2);
+        assert_eq!(secrets.len(), 3);
         for setting in secrets {
             assert!(
                 setting.when == When::Start && !setting.variable,

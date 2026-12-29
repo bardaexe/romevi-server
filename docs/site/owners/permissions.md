@@ -70,7 +70,8 @@ Commands use `command.<name>`. Everything else is yours to make up for your reso
    allowed it. A command its resource did not restrict runs for anyone, unless an ACE
    denies it.
 4. **Admins** start with every command: `group.admin` is allowed `command` on every server. To take
-   one from them, `deny` it.
+   one from them, `deny` it. That holds in the game's chat too, for the server's own commands such as
+   `quit` and `set`.
 5. **The console** may always run everything.
 
 ## Where to write them
@@ -184,7 +185,21 @@ principals allowed `command.<name>`, which admins are by default:
 allow = ["command.tp"]
 ```
 
-### 5. Let a resource manage permissions
+### 5. The server's own commands from the chat
+
+`/status` and `/restart hud` work from the game's chat for players who are allowed `command.status` and
+`command.restart`, once your chat resource may pass lines on to the server's own commands:
+
+```toml
+[permissions.resource.chat]
+allow = ["console.chat"]
+```
+
+Allow [`console.chat`](ref:ace/console.chat) to the one resource that is your chat: what it passes on runs with
+the rights of the player it names. `kick`, `ban`, `unban` and `money` work without it. See
+[The console from elsewhere](rcon.md#in-the-game).
+
+### 6. Let a resource manage permissions
 
 Some resources add and remove ACEs themselves, for example an admin menu that makes someone
 a VIP. A resource runs commands with [`Command.Run`](ref:function/Command.Run) as

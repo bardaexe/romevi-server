@@ -45,6 +45,7 @@ fn every_setting_reads_as_the_console_writes_it() {
         let kept = [
             "license_key",
             "sv_relay_secret",
+            "rcon_password",
             "development_mode",
             "verbosity",
             "voice_radius",

@@ -68,6 +68,7 @@ impl Host {
             self.connections.remove(&id);
             self.asks_gone(id);
             self.listeners.remove(&id);
+            self.signed_out(id);
             self.in_world.remove(&id);
         }
         let joining: Vec<u64> = now

@@ -17,6 +17,8 @@ packet.to_client.ui_notice	{"t":"ui.notice","kind":"toast","title":"Bank","text"
 packet.to_client.ui_notice_clear	{"t":"ui.notice.clear","kind":"tip"}
 packet.to_client.ui_objective	{"t":"ui.objective","text":"Find the car"}
 packet.to_client.guard_ask	{"t":"guard.ask","data":"AQID"}
+packet.to_client.console_ask	{"t":"console.ask","ask":"9f","left":4}
+packet.to_client.console_told	{"t":"console.told","result":"locked","seconds":900}
 packet.to_client.ui_pause_entries	{"t":"ui.pause.entries","entries":[{"id":3,"label":"Garage","pages":[4,5],"in_settings":true}],"game":[{"name":"store","label":"Shop"}]}
 packet.to_client.ui_pause_page	{"t":"ui.pause.page","page":4,"serial":9,"title":"Garage","description":"Your cars","back":"Back","sections":[{"title":"My car","rows":[{"kind":"action","label":"Bring my car","description":"Costs $50.","disabled":true},{"kind":"choice","label":"Colour","value":2,"choices":["Red","Blue"]}]}],"tab":5}
 packet.to_client.ui_pause_forget	{"t":"ui.pause.forget","page":4}
@@ -156,6 +158,8 @@ packet.to_server.phone_support	{"t":"phone.support","apps":true,"pictures":false
 packet.to_server.phone_state	{"t":"phone.state","state":9}
 packet.to_server.phone_event	{"t":"phone.event","kind":"selected","app":{"app":2},"row":4,"album":1}
 packet.to_server.phone_apps_support	{"t":"phone.apps.support","shows":true}
+packet.to_server.console_support	{"t":"console.support","shows":true}
+packet.to_server.console_sign_in	{"t":"console.signIn","ask":"9f","password":"typed"}
 packet.to_server.phone_act	{"t":"phone.act","app":4,"serial":9,"act":{"row":12}}
 packet.to_server.look_made	{"t":"look.made","token":7,"made":true,"missing":[2522272380],"heightless":true}
 packet.to_server.assets_state	{"t":"assets.state","state":"downloading","bytes":1048576,"total":4194304}

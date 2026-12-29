@@ -495,7 +495,9 @@ Formatters and linters made for Lua do not read Pluto's own syntax, whatever the
 ## Editors
 
 **VS Code** with the ROME VI extension is the supported setup: colours, syntax errors and warnings
-from Pluto's own parser, and completion of the API. You do not need Pluto's own VS Code extension
+from Pluto's own parser, completion of the API, and warnings for names the API does not have, calls on the
+wrong side and arguments that do not fit. It can also restart a resource on your server when you save one of
+its files: see [In Visual Studio Code](../owners/rcon.md#in-visual-studio-code). You do not need Pluto's own VS Code extension
 beside it.
 
 **Other editors** can colour Pluto with its official integrations:

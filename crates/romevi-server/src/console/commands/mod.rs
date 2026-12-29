@@ -32,10 +32,8 @@ use permissions::{list_aces, list_principals, permission, test_ace};
 use players::{admin, admins, flight_record, players};
 use resources::resources;
 use server::{help, status, verbosity};
-pub(super) use settings::setting_names;
-#[cfg(test)]
-pub(super) use settings::shown;
 use settings::{hostname, set, slots, unset};
+pub(super) use settings::{setting_names, shown};
 
 /// Every command and every setting of the server: the one table, which the reader of
 /// server.toml, the console, the script host and the reference read.
@@ -96,7 +94,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "status" => status(shared),
         "verbosity" => verbosity(args),
         "clear" => {
-            if log::color() {
+            if log::color() && !log::heard::listening() {
                 print!("\x1b[2J\x1b[3J\x1b[H");
             }
         }

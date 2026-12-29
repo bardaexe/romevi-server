@@ -58,6 +58,18 @@ listen = "127.0.0.1:46060"
 # relays = ["203.0.113.5:46070"]
 # relay_direct = false
 
+# --- The console from elsewhere (RCON) ---------------------------------------------------
+
+[rcon]
+# Off until `password` under [rcon] is set in secrets.toml. Then tools (the editor's extension,
+# your own) sign in here over an encrypted connection and use the console: this PC only, unless
+# you give another address and open its TCP port in the firewall. "" opens no port.
+# listen = "127.0.0.1:46061"
+
+# Players may sign in too, with /rcon in the game's chat and the same password. Off: what a
+# player may do is what permissions.toml says.
+# players = true
+
 # --- Players ----------------------------------------------------------------------------
 
 [players]

@@ -17,6 +17,10 @@ use romevi_server::{
     reference::check_config,
 };
 
+/// What a resource is allowed to pass players' lines on to the server's own commands
+/// (`resources/host/operators.rs`).
+const CONSOLE_CHAT: &str = "console.chat";
+
 pub(super) fn settings(
     facts: &Facts,
     files: &[Loaded],
@@ -187,6 +191,16 @@ fn aces(facts: &Facts, problems: &mut Problems) -> Vec<model::Ace> {
         allowed_by_default: allowed("command"),
         command: None,
     }];
+    aces.push(model::Ace {
+        id: format!("ref:ace/{CONSOLE_CHAT}"),
+        object: CONSOLE_CHAT.into(),
+        summary: "Pass on what players write to the server's own commands, with \
+                  `player:RunCommand`: for the one resource that is the chat. Each player still \
+                  needs `command.<name>`, or the RCON password."
+            .into(),
+        allowed_by_default: allowed(CONSOLE_CHAT),
+        command: None,
+    });
     for command in &facts.commands {
         let object = format!("command.{}", command.name);
         aces.push(model::Ace {

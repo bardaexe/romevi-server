@@ -18,6 +18,9 @@ the time, the topic, and what happened. You type commands at the prompt.
 romevi › status
 ```
 
+The same commands work from the game's chat and from tools, once you allow it: see
+[The console from elsewhere](rcon.md).
+
 A line is the time, the topic, then the message. Errors start with `error:`, warnings with
 `warning:`. A resource's own [`print`](ref:global/print) shows under the `script` topic as
 `<resource> · <text>`.
@@ -196,8 +199,8 @@ romevi › verbosity debug resource     # only the resource topic at debug
 romevi › verbosity default resource   # put that topic back
 ```
 
-The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `script`, `hook`,
-`event`, `command`, `setting` and `money`. `verbosity` under `[server]` in `server.toml` sets the level at start.
+The topics are `server`, `portal`, `update`, `player`, `admin`, `resource`, `mods`, `script`, `hook`,
+`event`, `command`, `setting`, `reach`, `money` and `rcon`. `verbosity` under `[server]` in `server.toml` sets the level at start.
 
 ## Money
 

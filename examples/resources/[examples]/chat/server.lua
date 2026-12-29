@@ -89,6 +89,7 @@ Nui.OnCallback('send', function(player, data)
         return { sent = false }
     end
     if text:sub(1, 1) == '/' then
+        -- The server's own commands (/status) work once the owner allows this resource console.chat.
         player:RunCommand(text:sub(2))
     else
         send(nil, player.Name, text)

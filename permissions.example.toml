@@ -22,3 +22,8 @@
 #     "command.add_principal",
 #     "command.remove_principal",
 # ]
+
+# Let your chat pass on what players write to the server's own commands (/status, /restart hud).
+# Each player still needs the command allowed, or the RCON password:
+# [permissions.resource.chat]
+# allow = ["console.chat"]

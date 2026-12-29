@@ -133,12 +133,15 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::ScreenUsed { .. } => budget("screen.used", 1.0, 10.0),
         // Each step of the loading screen and of the camera over the sky, as it comes.
         ToServer::SkyTold(_) => budget("sky.told", 4.0, 40.0),
+        // Typed by hand, and wrong ones are limited besides (`identity::attempts`).
+        ToServer::ConsoleSignIn { .. } => budget("console.sign_in", 1.0, 10.0),
         // Once a session each.
         ToServer::UiSupport(_)
         | ToServer::SkySupport { .. }
         | ToServer::UiSwitcherSupport { .. }
         | ToServer::PhoneSupport(_)
         | ToServer::PhoneAppsSupport { .. }
+        | ToServer::ConsoleSupport { .. }
         | ToServer::Check { .. }
         | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
     }

@@ -271,6 +271,11 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             album: Some(1),
         }),
         ToServer::PhoneAppsSupport { shows: true },
+        ToServer::ConsoleSupport { shows: true },
+        ToServer::ConsoleSignIn {
+            ask: "9f".into(),
+            password: romevi_session::console::Typed::new("typed".into()),
+        },
         ToServer::PhoneAct(romevi_session::phone::apps::Done {
             app: 4,
             serial: 9,

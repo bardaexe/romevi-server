@@ -126,6 +126,8 @@ pub(crate) struct Hub {
     pub(crate) console: std::sync::RwLock<catalog::Catalog>,
     /// The server variables.
     pub(crate) convars: romevi_script::Convars,
+    /// Who may use the console from elsewhere than the server's window, and how they prove it.
+    pub(crate) operators: super::operators::Operators,
     /// The variables whose values the console never shows, whatever their names.
     pub(crate) secret_variables: std::sync::RwLock<std::collections::BTreeSet<String>>,
     /// The folder server.toml is in.

@@ -55,8 +55,17 @@ pub(super) enum Request {
     Arrive(u64),
     /// A console line.
     Console(String),
+    /// A console line from elsewhere than the server's window, and who waits for what it says.
+    Operate(String, mpsc::SyncSender<Operated>),
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
+}
+
+/// What a console line said, run for somebody elsewhere ([`Request::Operate`]).
+pub(crate) struct Operated {
+    /// The resources did not refuse it.
+    pub(crate) ok: bool,
+    pub(crate) heard: crate::log::heard::Heard,
 }
 
 impl Request {
@@ -65,7 +74,7 @@ impl Request {
         let held = match self {
             Request::Push(_, _, bytes, _) => bytes.len(),
             Request::Frame(_, _, frame, _) => frame.len(),
-            Request::Console(line) => line.len(),
+            Request::Console(line) | Request::Operate(line, _) => line.len(),
             Request::Events(events) => events.iter().map(|(_, event)| event_weight(event)).sum(),
             Request::Street(asked) => size_of_val(asked.proposals.as_slice()),
             Request::Harms(harms) => size_of_val(harms.as_slice()),
@@ -275,6 +284,15 @@ impl Service {
     /// A console line for the resources (start, stop, kick, a resource's command...).
     pub fn console(&self, line: String) -> bool {
         self.requests.put(Request::Console(line)).is_ok()
+    }
+
+    /// [`Service::console`] for somebody elsewhere than the server's window: what it said, waiting
+    /// at most `within` for it. None when no more can wait, or the resources are still busy then
+    /// (the line runs all the same).
+    pub(crate) fn operate(&self, line: String, within: Duration) -> Option<Operated> {
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.requests.put(Request::Operate(line, reply)).ok()?;
+        answer.recv_timeout(within).ok()
     }
 
     /// Stops every resource, before all that waits in the queue, waiting at most `timeout`. False

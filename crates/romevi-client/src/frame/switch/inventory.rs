@@ -260,6 +260,11 @@ pub(crate) const PARTS: &[Part] = &[
         holds: crate::pages::phone_apps::holds,
     },
     Part {
+        name: "console sign-in",
+        leave: |_| crate::pages::console::clear(),
+        holds: crate::pages::console::holds,
+    },
+    Part {
         name: "permissions",
         leave: |_| crate::pages::permissions::clear(),
         holds: crate::pages::permissions::holds,

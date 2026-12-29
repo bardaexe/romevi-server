@@ -5,7 +5,7 @@
 //! (`accounts`, `bans`, `names`), the resources' database (`scripts`) and their own files
 //! (`files`) and recordings (`recordings`), and the world file (`world`, and in it the players' persisted data, `player_data`,
 //! the character attribute ranks resources set, `attribute_ranks`, and the anti-cheat's flags,
-//! `flags`).
+//! `flags`). `audit` is the file of who used the console from elsewhere.
 //!
 //! Nobody who answers a player waits for the disk: what the profile store and the world file
 //! hold is in memory, and changes are written behind it in order (`writer`, `profile_file`,
@@ -13,6 +13,7 @@
 pub mod accounts;
 pub(crate) mod ammo;
 pub(crate) mod attribute_ranks;
+pub(crate) mod audit;
 pub(crate) mod bans;
 pub(crate) mod files;
 pub(crate) mod flags;

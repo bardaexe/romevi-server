@@ -4,13 +4,33 @@
 //! The pages drawn into pictures of their own (DUIs, the app open in the phone), as the host is told
 //! of them, and what the framework's list in the phone reads.
 
-use romevi_nui::ipc::ToHost;
+use romevi_nui::ipc::{PHONE_VIEW, ToHost};
 use romevi_nui::launch;
 
 use super::process::{Nui, nui, read};
+use crate::pages::{console, phone_apps};
 
 /// The answer to a page whose call was taken (HTTP's "ok").
 const DONE: u16 = 200;
+
+/// The `body` of a page's call that is for the server; none when it was for the framework itself,
+/// which has it then: an app's page in the phone, and the field for the server's RCON password,
+/// which no resource hears.
+pub(super) fn not_ours(
+    view: Option<u32>,
+    (resource, name): (&str, &str),
+    body: serde_json::Value,
+) -> Option<serde_json::Value> {
+    if resource == console::RESOURCE {
+        console::called(name, body);
+        return None;
+    }
+    if view == Some(PHONE_VIEW) && name.starts_with(phone_apps::CALLS) {
+        phone_apps::called(resource, name, body);
+        return None;
+    }
+    Some(body)
+}
 
 /// Call `id` of the page in the phone was taken here.
 pub(super) fn taken(nui: &Nui, id: u64) {

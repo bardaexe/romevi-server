@@ -147,12 +147,11 @@ pub fn console_commands() -> Vec<ConsoleCommand> {
         .collect()
 }
 
-/// The server's own commands a player may run, when an ACE allows them (`command.<name>`);
-/// the rest are the console's and resources'.
+/// The server's own commands a player may run, when an ACE allows them (`command.<name>`): all of
+/// them, through a chat the owner lets pass them on (`console.chat`).
 pub fn player_commands() -> Vec<&'static str> {
-    let mut commands = crate::identity::moderation::PLAYER_COMMANDS.to_vec();
-    commands.push("money");
-    commands
+    let commands = console_commands().into_iter();
+    commands.map(|command| command.name).collect()
 }
 
 /// The log's levels, lowest first, with what each adds.

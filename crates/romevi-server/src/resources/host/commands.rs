@@ -136,9 +136,15 @@ impl Host {
             .and_then(|permissions| permissions.decision(principals, object))
     }
 
-    /// A command line (`/kick 3`) run by player `source`: `command.<name>` decides, a deny
-    /// wins, and a refused player is told.
+    /// [`Host::player_command_as`] for a player who did not sign in to the console.
+    #[cfg(test)]
     pub(in crate::resources) fn player_command(&mut self, source: u64, command: &str) {
+        self.player_command_as(source, command, false);
+    }
+
+    /// A command line (`/kick 3`) run by player `source`: `command.<name>` decides, a deny
+    /// wins, and a refused player is told. One who is `signed` in to the console may run all.
+    pub(super) fn player_command_as(&mut self, source: u64, command: &str, signed: bool) {
         let object = command_object(command);
         let principals = self
             .players
@@ -146,7 +152,7 @@ impl Host {
             .map(ace::player_principals)
             .unwrap_or_default();
         let decision = self.decision(&principals, &object);
-        let authorized = decision == Some(true);
+        let authorized = signed || decision == Some(true);
         if object == "command.money" {
             self.money_command(source, command, authorized);
             return;
@@ -166,7 +172,7 @@ impl Host {
             .players
             .get(&source)
             .map_or_else(|| format!("player {source}"), |player| player.name.clone());
-        if decision == Some(false) {
+        if !signed && decision == Some(false) {
             debug!(
                 "command",
                 "{who} · #{source} ran {command}: an ACE denies {object}"
