@@ -35,6 +35,22 @@ A part your server cannot do yet is shown as unavailable.
 
 Most settings count from the next restart. The page says so after you save.
 
+## Your password again
+
+Before anything that can change or carry away the whole server, the portal asks for your password again:
+
+- saving a file under **Settings**, or a password of the server;
+- using a template;
+- running a console command;
+- downloading, putting back and deleting a backup;
+- adding people, changing their rights and removing them.
+
+It then does what you asked for, and does not ask again for 15 minutes in this browser. Signing out, or a new
+password for your account, ends that. This goes for the people you added too, each with their own password.
+Looking, restarting and stopping the server, work with players and making a backup need no password.
+
+If your account has no password, the portal offers to email you a link that sets one.
+
 ## Let others help
 
 Under **People**, add someone by their username on the portal and tick what they may do:

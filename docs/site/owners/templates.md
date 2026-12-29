@@ -57,6 +57,7 @@ resources/
 `template.toml` describes it:
 
 ```toml
+# template.toml
 name = "Freeroam"
 description = "A chat, cars, emotes and clothes in the whole of the map."
 author = "Your name"

@@ -5,7 +5,8 @@
 //! never shows a key that is gone or a value of the wrong kind.
 //!
 //! A block's first line may be a comment that names its file: `# secrets.toml`, `# relay.toml`,
-//! `# manifest.toml` or `# not server.toml` for TOML that is no file of a server. Any other block is server.toml.
+//! `# manifest.toml`, `# template.toml` or `# not server.toml` for TOML that is no file of a server.
+//! Any other block is server.toml.
 use romevi_script::manifest::Manifest;
 use std::path::{Path, PathBuf};
 
@@ -61,6 +62,7 @@ fn refused(block: &str) -> Option<String> {
         "# manifest.toml" => Manifest::parse(text.as_bytes())
             .err()
             .map(|error| error.to_string()),
+        "# template.toml" => romevi_server::reference::check_template(&text).err(),
         "# relay.toml" => romevi_relay::RelaySettings::parse(&text)
             .err()
             .map(|error| error.to_string()),

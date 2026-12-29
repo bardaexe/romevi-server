@@ -96,12 +96,41 @@ pub(super) const BUILT_IN: [(&str, Texts); 3] = [
 ];
 
 /// What `template.toml` says.
-struct About {
+pub(crate) struct About {
     name: String,
     description: String,
     author: String,
     /// Resources it uses and does not bring.
     needs: Vec<String>,
+}
+
+impl About {
+    /// The text of a `template.toml`.
+    pub(crate) fn read(text: &str) -> Result<Self, Refusal> {
+        let parsed = DeTable::parse(text)
+            .map_err(|error| Refusal::bad(format!("{ABOUT}: {}", error.message())))?;
+        let table = parsed.get_ref();
+        let word = |key: &str| {
+            let value = table.get(key).and_then(|value| value.get_ref().as_str());
+            value.unwrap_or_default().trim().to_owned()
+        };
+        let needs = table
+            .get("needs")
+            .and_then(|value| value.get_ref().as_array());
+        let needs = needs.into_iter().flat_map(|names| names.iter());
+        let about = Self {
+            name: word("name"),
+            description: word("description"),
+            author: word("author"),
+            needs: needs
+                .filter_map(|name| name.get_ref().as_str().map(str::to_owned))
+                .collect(),
+        };
+        match about.name.is_empty() {
+            true => Err(Refusal::bad(format!("{ABOUT} needs a name"))),
+            false => Ok(about),
+        }
+    }
 }
 
 /// One file of a template.
@@ -183,29 +212,7 @@ impl Template {
         let text = self
             .text(ABOUT)
             .ok_or_else(|| Refusal::bad(format!("a template needs a {ABOUT}")))?;
-        let parsed = DeTable::parse(text)
-            .map_err(|error| Refusal::bad(format!("{ABOUT}: {}", error.message())))?;
-        let table = parsed.get_ref();
-        let word = |key: &str| {
-            let value = table.get(key).and_then(|value| value.get_ref().as_str());
-            value.unwrap_or_default().trim().to_owned()
-        };
-        let needs = table
-            .get("needs")
-            .and_then(|value| value.get_ref().as_array());
-        let needs = needs.into_iter().flat_map(|names| names.iter());
-        let about = About {
-            name: word("name"),
-            description: word("description"),
-            author: word("author"),
-            needs: needs
-                .filter_map(|name| name.get_ref().as_str().map(str::to_owned))
-                .collect(),
-        };
-        match about.name.is_empty() {
-            true => Err(Refusal::bad(format!("{ABOUT} needs a name"))),
-            false => Ok(about),
-        }
+        About::read(text)
     }
 
     fn checksum(&self) -> String {

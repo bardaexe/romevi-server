@@ -574,7 +574,7 @@ mod tests {
             panic!("the features' order");
         };
         assert_eq!(sent.schema, romevi_session::features::SCHEMA);
-        assert_eq!(sent.systems.len(), SYSTEMS.len() + 4);
+        assert_eq!(sent.systems.len(), SYSTEMS.len() + 5);
         assert!(sent.system(romevi_session::sky::ANNOUNCED));
         assert!(sent.system(switcher::ANNOUNCED));
         assert!(sent.system(apps::ANNOUNCED));

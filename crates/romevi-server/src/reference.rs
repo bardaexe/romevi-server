@@ -178,6 +178,12 @@ pub fn check_config(name: &str, text: &str) -> Result<(), crate::config::Problem
     crate::config::Settings::check_text(name, text, &REGISTRY).map(drop)
 }
 
+/// Whether the set-up takes `text` as a template's template.toml.
+pub fn check_template(text: &str) -> Result<(), String> {
+    let about = crate::panel::template::About::read(text);
+    about.map(drop).map_err(|refusal| refusal.message)
+}
+
 /// The most entities the server keeps, all resources and players together.
 pub const MAX_ENTITIES: usize = crate::world::entities::MAX_ENTITIES;
 

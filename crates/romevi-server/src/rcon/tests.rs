@@ -286,7 +286,10 @@ fn an_oversized_line_ends_the_connection() {
 fn a_development_server_is_never_open_to_other_machines() {
     let (server, _) = server();
     server.develop().unwrap();
-    let error = server.open_rcon("0.0.0.0:0".parse().unwrap()).unwrap_err();
+    // An address no machine has: nothing is opened, whatever the answer.
+    let error = server
+        .open_rcon("192.0.2.1:0".parse().unwrap())
+        .unwrap_err();
     assert!(error.to_string().contains("this PC only"));
 }
 
