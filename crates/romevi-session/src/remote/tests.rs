@@ -1,8 +1,10 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
+use super::curve::body_at;
 use super::*;
 use crate::Action;
+use crate::entity::Body;
 
 fn at(x: f32, heading: f32, vx: f32) -> Option<Transform> {
     Transform::new([x, 0.0, 0.0], heading)
