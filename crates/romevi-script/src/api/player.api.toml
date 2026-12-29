@@ -109,6 +109,12 @@ returns = [{ type = "boolean" }]
 [[class.method]]
 name = "IsAllowed"
 summary = "Whether they are allowed an ACE object."
+description = """
+For the server's own commands that change it (`command.quit`, `command.set`...) the answer is what
+the server does with a line they type in the game: `command`, which every admin has, is not enough,
+and an ACE must name the command itself. Someone signed in with the RCON password has no more
+rights here than before: `player:RunCommand` runs the line with them.
+"""
 params = [{ name = "object", type = "string", doc = "Such as `'command.kick'`." }]
 returns = [{ type = "boolean", doc = "False once they left." }]
 

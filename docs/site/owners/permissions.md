@@ -72,7 +72,8 @@ Commands use `command.<name>`. Everything else is yours to make up for your reso
 4. **Admins** start with every command: `group.admin` is allowed `command` on every server. To take
    one from them, `deny` it. In the game, `command` does **not** open the server's own commands that
    change the server or show its addresses, such as `quit`, `set`, `exec`, `add_ace` and `restart`: each needs
-   its own permission (`command.restart`) or the [RCON password](rcon.md).
+   its own permission (`command.restart`) or the [RCON password](rcon.md). A resource that asks whether a
+   player is allowed one gets the same answer.
 5. **The console** may always run everything.
 
 ## Where to write them

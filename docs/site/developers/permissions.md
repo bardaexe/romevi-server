@@ -38,6 +38,12 @@ yours to make up for your resource: name it after the resource (`shop.discount`)
 
 Each returns a boolean, at once.
 
+`command` covers every command of your resources, but not the server's own commands that change
+it: `player:IsAllowed('command.quit')` is true only when the owner allowed `command.quit` by its
+name, as when the player types `/quit`. The same goes for `arrival:IsAllowed`, and for
+`Permission.IsAllowed` of any principal but a resource's. Ask for the command you are about to run,
+never for `command` in its place: a resource's own rights often reach further than the player's.
+
 ```lua
 Command.Register('car', function(player)
     if not player then return end

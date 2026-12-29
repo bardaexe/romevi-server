@@ -24,8 +24,13 @@ struct Scene {
 
 impl Scene {
     fn new() -> Self {
+        Self::with(CHAT)
+    }
+
+    /// A server whose chat is `chat`.
+    fn with(chat: &str) -> Self {
         let fixture = Fixture::new();
-        fixture.resource("chat", "scripts = ['server.lua']", CHAT);
+        fixture.resource("chat", "scripts = ['server.lua']", chat);
         let server = crate::Server::bind(crate::ServerOptions {
             listen: "127.0.0.1:0".parse().unwrap(),
             capacity: 4,
@@ -222,4 +227,29 @@ fn what_controls_the_server_is_never_open_to_every_admin() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn a_script_is_told_what_the_chat_would_do() {
+    const ASKS: &str = "
+        Command.Register('may', function(_, args)
+            local player = Player.Get(1)
+            seen(player:IsAllowed(args[1]), Permission.IsAllowed('group.admin', args[1]),
+                Permission.IsAllowed('resource.chat', args[1]))
+        end)";
+    let mut scene = Scene::with(&format!("{CHAT}\n{ASKS}"));
+    grant(&scene.host, "add_principal player.1 group.admin");
+    grant(&scene.host, "add_ace resource.chat command allow");
+    let may = |scene: &mut Scene, object: &str| {
+        scene.host.console(&format!("may {object}")).unwrap();
+        seen(&mut scene.host).remove(0)
+    };
+    for guarded in ["command.quit", "command.sets", "command.add_ace"] {
+        assert_eq!(may(&mut scene, guarded), [false, false, true], "{guarded}");
+    }
+    for open in ["command.kick", "command.of_a_resource"] {
+        assert_eq!(may(&mut scene, open), [true, true, true], "{open}");
+    }
+    grant(&scene.host, "add_ace player.1 command.set allow");
+    assert_eq!(may(&mut scene, "command.sets"), [true, false, true]);
 }

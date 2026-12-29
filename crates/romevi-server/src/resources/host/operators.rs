@@ -13,10 +13,7 @@
 use super::{Host, NOT_PERMITTED};
 use crate::{
     app::Hub,
-    console::{
-        OPEN_TO_ADMINS,
-        operate::{self, Answer, Operator, Way},
-    },
+    console::operate::{self, Answer, Operator, Way},
     identity::moderation::PLAYER_COMMANDS,
     resources::thread::run_console,
 };
@@ -134,7 +131,7 @@ impl Host {
     }
 
     /// Why `player` may not run the server's own command `name`, if they may not: `command` alone,
-    /// which every admin has, is enough for [`OPEN_TO_ADMINS`] only.
+    /// which every admin has, is enough for `console::OPEN_TO_ADMINS` only, as `player:IsAllowed` says.
     fn not_allowed(&self, player: u64, name: &str) -> Option<String> {
         let principals = self.players.get(&player).map(ace::player_principals);
         let principals = principals.unwrap_or_default();
@@ -142,12 +139,11 @@ impl Host {
         if self.decision(&principals, &object) != Some(true) {
             return Some(NOT_PERMITTED.to_owned());
         }
-        let granted = || {
-            let permissions = self.runtime.permissions();
-            let permissions = permissions.read().ok();
-            permissions.is_some_and(|known| known.granted(&principals, &object))
-        };
-        if OPEN_TO_ADMINS.contains(&name) || granted() {
+        let permissions = self.runtime.permissions();
+        let open = permissions
+            .read()
+            .is_ok_and(|known| known.from_game(&principals, &object));
+        if open {
             return None;
         }
         Some(format!(

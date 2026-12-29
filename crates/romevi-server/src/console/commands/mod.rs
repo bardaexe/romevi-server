@@ -17,6 +17,7 @@ use std::sync::{Arc, OnceLock};
 
 mod anticheat;
 mod exec;
+pub(super) mod guarded;
 mod permissions;
 mod players;
 mod reach;

@@ -114,7 +114,7 @@ fn lookups(resource: &Resource, primitives: &Table, aces: crate::ace::Aces) -> m
             let aces = aces
                 .read()
                 .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-            Ok((Some(aces.allowed(&principals, &object)), None))
+            Ok((Some(aces.from_game(&principals, &object)), None))
         })?,
     )?;
     Ok(())

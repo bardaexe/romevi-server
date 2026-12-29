@@ -32,6 +32,7 @@ pub(crate) use commands::OPEN_TO_ADMINS;
 pub use commands::REGISTRY;
 #[cfg(test)]
 use commands::builtins;
+pub(crate) use commands::guarded::guard;
 pub(crate) use commands::{Builtin, builtin};
 pub(crate) use exec::{command_names, execute, spec_of, unveiled};
 
