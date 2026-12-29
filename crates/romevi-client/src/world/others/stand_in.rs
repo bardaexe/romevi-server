@@ -100,6 +100,8 @@ pub(super) struct StandIn {
     pub(super) settling: Settling,
     /// The sit it plays of its player's (`super::sit`).
     pub(super) sitting: super::sit::Sitting,
+    /// Its wait while the game has it getting up or falling (`super::waits`).
+    pub(super) waiting: super::waits::Waiting,
 }
 
 impl StandIn {
@@ -135,6 +137,7 @@ impl StandIn {
             worn: None,
             settling: Settling::default(),
             sitting: super::sit::Sitting::default(),
+            waiting: super::waits::Waiting::default(),
         }
     }
 
@@ -321,6 +324,7 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.phone = None;
     stand_in.phone_at = None;
     stand_in.sitting = super::sit::Sitting::default();
+    stand_in.waiting = super::waits::Waiting::default();
     stand_in.car.take().map(|(_, car)| car)
 }
 

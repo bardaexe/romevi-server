@@ -5,8 +5,9 @@
 //! the rising edge of their flag, reloads, melee swings, a gun's shots drawn at a limited rate
 //! (no other weapon's: [`super::guns`]), crouching while its player stands crouched, and falling
 //! limp while its player is down. A stand-in whose player sits in a vehicle draws only its shots.
-//! While an action plays the stand-in is not walked (a walk task would end it).
-//! [`super::perform`] carries the acts out in the game.
+//! While an action plays the stand-in is not walked (a walk task would end it), and while the
+//! game has it limp or getting up it is given no act that would pull it out. [`super::perform`]
+//! carries the acts out in the game.
 
 use std::time::{Duration, Instant};
 
@@ -106,16 +107,20 @@ pub(super) fn due(last: Option<Instant>, now: Instant, every: Duration) -> bool 
 /// What a stand-in whose player has `pose` does this frame (`shots_left`: the frame's shots not
 /// drawn yet, taken from; `is_gun`: whether a weapon fires bullets, asked only for a shot). A
 /// dead player's acts nothing, and one in a vehicle only its shots. Only a gun's shots are drawn.
+/// While its body is `busy` (the game has it limp or getting up) it is given no jump, climb, swing,
+/// standing reload or crouch, which would pull it out: those are dropped, not given late, and a
+/// crouch comes on the first free frame.
 pub(super) fn decide(
     acting: &mut Acting,
     pose: &Transform,
     now: Instant,
+    busy: bool,
     shots_left: &mut usize,
     is_gun: &mut dyn FnMut(u32) -> bool,
 ) -> Vec<Act> {
     let motion = pose.action();
-    let (before, flags) = (acting.flags, motion.flags);
-    acting.flags = flags;
+    let before = acting.flags;
+    acting.flags = motion.flags;
     let mut acts = Vec::new();
     if motion.has(action::DEAD) {
         return acts;
@@ -127,14 +132,39 @@ pub(super) fn decide(
         }
         return acts;
     }
-    if rose(before, flags, action::RAGDOLL) {
+    if rose(before, motion.flags, action::RAGDOLL) {
         acts.push(Act::FallLimp);
-    } else if fell(before, flags, action::RAGDOLL) {
+    } else if fell(before, motion.flags, action::RAGDOLL) {
         acts.push(Act::GetUp);
     }
     if motion.has(action::RAGDOLL) {
         return acts;
     }
+    started(acting, pose, before, (now, busy), &mut acts);
+    if motion.has(action::SHOOTING) {
+        acts.extend(shot(acting, pose, now, shots_left, is_gun, false));
+    }
+    if !crouched_still(motion.flags, motion.gait) {
+        acting.ducked_at = None;
+    } else if !busy && due(acting.ducked_at, now, DUCK_EVERY) {
+        acting.ducked_at = Some(now);
+        acts.push(Act::Duck);
+    }
+    acts
+}
+
+/// The acts its player's flags start this frame (`before`: their flags last frame): climbs,
+/// jumps, reloads and swings, each holding the walk while it plays. While `busy` only a reload on
+/// the move (of the weapon alone) is given.
+fn started(
+    acting: &mut Acting,
+    pose: &Transform,
+    before: u16,
+    (now, busy): (Instant, bool),
+    acts: &mut Vec<Act>,
+) {
+    let motion = pose.action();
+    let flags = motion.flags;
     let still = motion.gait == Gait::Still;
     let mut hold = |acts: &mut Vec<Act>, act: Act, length: Duration| {
         acts.push(act);
@@ -144,34 +174,24 @@ pub(super) fn decide(
                 .map_or(now + length, |until| until.max(now + length)),
         );
     };
-    if rose(before, flags, action::CLIMBING) {
-        hold(&mut acts, Act::Climb, CLIMB_HOLD);
-    } else if rose(before, flags, action::JUMPING) {
-        hold(&mut acts, Act::Jump, JUMP_HOLD);
+    if !busy {
+        if rose(before, flags, action::CLIMBING) {
+            hold(acts, Act::Climb, CLIMB_HOLD);
+        } else if rose(before, flags, action::JUMPING) {
+            hold(acts, Act::Jump, JUMP_HOLD);
+        }
     }
     if rose(before, flags, action::RELOADING) {
-        if still {
-            hold(&mut acts, Act::Reload { standing: true }, RELOAD_HOLD);
-        } else {
+        if !still {
             acts.push(Act::Reload { standing: false });
+        } else if !busy {
+            hold(acts, Act::Reload { standing: true }, RELOAD_HOLD);
         }
     }
-    if rose(before, flags, action::MELEE) && due(acting.swung_at, now, SWING_EVERY) {
+    if !busy && rose(before, flags, action::MELEE) && due(acting.swung_at, now, SWING_EVERY) {
         acting.swung_at = Some(now);
-        hold(&mut acts, Act::Swing, SWING_HOLD);
+        hold(acts, Act::Swing, SWING_HOLD);
     }
-    if motion.has(action::SHOOTING) {
-        acts.extend(shot(acting, pose, now, shots_left, is_gun, false));
-    }
-    if crouched_still(flags, motion.gait) {
-        if due(acting.ducked_at, now, DUCK_EVERY) {
-            acting.ducked_at = Some(now);
-            acts.push(Act::Duck);
-        }
-    } else {
-        acting.ducked_at = None;
-    }
-    acts
 }
 
 /// The shot a stand-in whose player shoots draws this frame: none while the frame has no shot

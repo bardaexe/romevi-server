@@ -10,7 +10,7 @@ use std::time::Instant;
 use romevi_session::{DRIVER, PlayerId, Transform, action};
 use serde_json::Value;
 
-use super::acts::SHOTS_PER_FRAME;
+use super::acts::{self, SHOTS_PER_FRAME};
 use super::check::{check, check_due};
 use super::follow::follow;
 use super::model::{first_model, follow_model};
@@ -19,6 +19,7 @@ use super::stand_in::{
     REMAKE_FRAMES, STAND_INS, StandIn, StandIns, die, give_up, leave_car, next_making, own,
     publish, remove, restart,
 };
+use super::waits::{Posture, WaitKind, lie_limp, posture, wait};
 use crate::game::census::Population;
 use crate::game::making::{Body, Told, first, step};
 use crate::game::native;
@@ -246,7 +247,9 @@ fn held_still(stand_in: &mut StandIn, told: &'static str) {
 }
 
 /// A live stand-in out of any shared vehicle: what it acts out of its player's flags, then moved
-/// after its player unless the game has it limp or what it is fastened to carries it.
+/// after its player unless the game has it limp, what it is fastened to carries it, or it gets up
+/// or falls. What the game says of its body is asked first, so that a body that lies or gets up
+/// is given no act that would pull it out.
 fn act_and_follow(
     game: &Game,
     stand_in: &mut StandIn,
@@ -256,23 +259,28 @@ fn act_and_follow(
     (copies, round): (&[(u128, [f32; 3])], &mut Round),
     seen: &Seen,
 ) {
-    let held = act(
-        game,
-        (name, guid),
-        (&mut stand_in.acting, &mut stand_in.armed),
-        pose,
-        round,
-        seen.now,
-    );
+    let body = posture(game, ped, stand_in.acting.ragdoll_allowed);
+    let fastened = registry::fastened(id);
+    let waited = (!body.limp && !fastened && pose.ride().is_none() && stand_in.placed)
+        .then(|| {
+            let held = acts::held(&stand_in.acting, pose, seen.now);
+            wait(game, stand_in, ped, (pose, body), held, seen.now)
+        })
+        .flatten();
+    let busy = body.limp || waited == Some(WaitKind::GetUp);
+    let armed = (&mut stand_in.acting, &mut stand_in.armed);
+    let held = act(game, (name, guid), armed, pose, round, (seen.now, busy));
     // Limp in the game: never moved, seated or put (the game crashes when its ragdoll is
     // ended that way while it is in use); it gets up by itself.
-    if stand_in.acting.ragdoll_allowed
-        && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped))
-    {
+    if limp_after_acts(game, stand_in, ped, pose, body) {
+        lie_limp(&mut stand_in.waiting, seen.now);
         held_still(stand_in, "lie limp");
-    } else if registry::fastened(id) {
+    } else if fastened {
         // Fastened here ([`super::fastened`]): what it is attached to carries it.
         held_still(stand_in, "ride fastened");
+    } else if let Some(kind) = waited {
+        // Getting up or falling ([`super::waits`]): a walk task now would cut it.
+        held_still(stand_in, kind.told());
     } else {
         follow(game, stand_in, ped, pose, copies, &mut round.starts, held);
     }
@@ -297,8 +305,23 @@ fn act_seated(
         (&mut stand_in.acting, &mut stand_in.armed),
         pose,
         round,
-        seen.now,
+        (seen.now, false),
     );
+}
+
+/// Whether the game has a stand-in limp after its acts: as its `body` said before them, or,
+/// while its player is down, from the fall it may just have been given (asked again only then).
+fn limp_after_acts(
+    game: &Game,
+    stand_in: &StandIn,
+    ped: &Value,
+    pose: &Transform,
+    body: Posture,
+) -> bool {
+    body.limp
+        || (stand_in.acting.ragdoll_allowed
+            && pose.action().has(action::RAGDOLL)
+            && game.bool(native!("IS_PED_RAGDOLL"), std::slice::from_ref(ped)))
 }
 
 /// Whether the stand-in's look changed so that its ped must be made again: then the old ped is

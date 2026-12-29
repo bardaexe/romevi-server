@@ -47,15 +47,15 @@ pub(super) struct Round {
     pub me: Option<[f32; 3]>,
 }
 
-/// A stand-in's acting this frame: its weapon, then what its player's flags start. Whether its
-/// walk is held.
+/// A stand-in's acting this frame: its weapon, then what its player's flags start (`busy`: the
+/// game has its body limp or getting up, [`acts::decide`]). Whether its walk is held.
 pub(super) fn act(
     game: &Game,
     who: (&str, u128),
     stand_in: (&mut Acting, &mut Armed),
     pose: &Transform,
     round: &mut Round,
-    now: Instant,
+    (now, busy): (Instant, bool),
 ) -> bool {
     let (name, guid) = who;
     let (acting, armed) = stand_in;
@@ -67,7 +67,7 @@ pub(super) fn act(
     }
     let ped = entity(guid);
     let mut is_gun = |weapon: u32| super::guns::is_gun(game, weapon);
-    for act in acts::decide(acting, pose, now, &mut round.shots, &mut is_gun) {
+    for act in acts::decide(acting, pose, now, busy, &mut round.shots, &mut is_gun) {
         perform(game, name, (guid, &ped), act, acting, pose, round);
     }
     acts::held(acting, pose, now)
