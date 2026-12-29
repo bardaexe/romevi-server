@@ -523,7 +523,9 @@ fn main() {
     while Instant::now() < end {
         while let Ok((at, message)) = hearing.try_recv() {
             match message {
-                FromHost::Alive { turned_ms, phase } => {
+                FromHost::Alive {
+                    turned_ms, phase, ..
+                } => {
                     if first_word.is_none() {
                         first_word = Some(at - started);
                         println!("host's first word after {:?}", at - started);

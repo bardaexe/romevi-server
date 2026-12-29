@@ -103,6 +103,12 @@ pub enum ToHost {
         focus: bool,
         cursor: bool,
     },
+    /// Whether the page of view `view` can be seen now: on a surface in sight, on a screen of the
+    /// game's own, or with the player's hands on it. A view nobody sees is painted about once a
+    /// second, and as often as its `fps` again as soon as it is seen. A view starts seen. Said only
+    /// to a host that understands it ([`FromHost::Alive`]'s `views_seen`): an older one ends on a
+    /// word it does not know.
+    ViewSeen { view: u32, seen: bool },
     /// The server's answer to a callback.
     Reply { id: u64, status: u16, body: Value },
     /// The game's picture is this large now.
@@ -141,12 +147,15 @@ pub enum FromHost {
     /// last finished a turn (`turned_ms`) and which step of a turn it is in (`phase`, one of
     /// [`PHASES`]; `start` until its first turn is done). The game tells from them a host that gets no
     /// processor time (no word at all) from one whose loop is stuck (words, but an old turn).
-    /// An older host says neither: then the word itself is its loop's turn.
+    /// An older host says neither: then the word itself is its loop's turn. `views_seen`: the
+    /// host understands [`ToHost::ViewSeen`] (an older host does not say it, and is not told).
     Alive {
         #[serde(default)]
         turned_ms: u64,
         #[serde(default)]
         phase: String,
+        #[serde(default)]
+        views_seen: bool,
     },
     /// A page loads one of its files: answer with [`ToHost::File`].
     Read {
@@ -248,6 +257,10 @@ mod tests {
                 turned: true,
             },
             ToHost::ViewClose { view: 3 },
+            ToHost::ViewSeen {
+                view: 3,
+                seen: false,
+            },
             ToHost::Focus {
                 resource: "hud".into(),
                 focus: true,
@@ -305,6 +318,7 @@ mod tests {
         let alive = FromHost::Alive {
             turned_ms: 4200,
             phase: "paint".into(),
+            views_seen: true,
         };
         let mut wire = Vec::new();
         write(&mut wire, &alive).unwrap();
@@ -316,10 +330,37 @@ mod tests {
             read::<FromHost>(&mut input).unwrap(),
             Some(FromHost::Alive {
                 turned_ms: 0,
-                phase: String::new()
+                phase: String::new(),
+                views_seen: false,
             })
         );
         assert!(PHASES.contains(&"start") && PHASES.contains(&"read"));
+    }
+
+    #[test]
+    fn a_host_that_does_not_say_it_hears_of_views_seen_is_not_told_of_them() {
+        // A host from before the word: its age and step, nothing of views seen.
+        let older = b"{\"t\":\"alive\",\"turned_ms\":12,\"phase\":\"rest\"}\n";
+        let mut input = std::io::BufReader::new(&older[..]);
+        assert_eq!(
+            read::<FromHost>(&mut input).unwrap(),
+            Some(FromHost::Alive {
+                turned_ms: 12,
+                phase: "rest".into(),
+                views_seen: false,
+            })
+        );
+        // And the word itself is one such a host would end on.
+        let mut wire = Vec::new();
+        write(
+            &mut wire,
+            &ToHost::ViewSeen {
+                view: 2,
+                seen: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(wire, b"{\"t\":\"view_seen\",\"view\":2,\"seen\":true}\n");
     }
 
     #[test]

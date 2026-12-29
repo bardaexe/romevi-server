@@ -228,6 +228,7 @@ mod tests {
                 .map(|(name, quad)| ((*name).to_owned(), *quad))
                 .collect::<BTreeMap<_, _>>(),
             held: false,
+            watched: Default::default(),
         }
     }
 

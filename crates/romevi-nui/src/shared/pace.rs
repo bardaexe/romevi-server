@@ -509,4 +509,20 @@ mod tests {
             next > start + Duration::from_millis(8) && next < start + Duration::from_millis(10)
         );
     }
+
+    #[test]
+    fn a_page_slowed_while_unseen_is_due_at_its_own_rate_once_it_is_seen_again() {
+        let start = Instant::now();
+        let mut pace = Pace::new(30);
+        pace.limit(1);
+        pace.made(start, CHEAP);
+        let slow = pace.next().unwrap();
+        assert!(slow > start + Duration::from_millis(800));
+        // Seen again: the next picture is due a thirtieth of a second after the last, not a second.
+        pace.limit(30);
+        let next = pace.next().unwrap();
+        let thirtieth = Duration::from_secs(1) / 30;
+        // (A little sooner: the limit has its slack.)
+        assert!(next <= start + thirtieth && next > start + thirtieth / 2);
+    }
 }

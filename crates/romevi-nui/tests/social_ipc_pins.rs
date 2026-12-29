@@ -153,6 +153,7 @@ fn both_hosts_say_they_run_in_the_same_line() {
         &ipc::FromHost::Alive {
             turned_ms: 7,
             phase: "spin".into(),
+            views_seen: true,
         },
     )
     .unwrap();

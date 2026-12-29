@@ -57,6 +57,13 @@ files = [
 - `fps`: how many times a second the page is drawn, 5 to 60; 30 by default. A page that does
   not change is not drawn again, whatever its `fps`.
 
+A page that nobody can see (none of its surfaces is in sight or near enough to be drawn, for 2
+seconds) is drawn about once a second, whatever its `fps`, and at its `fps` again as soon as it
+comes into view: its picture catches up within a frame or two. Its scripts, timers, messages and
+sound run on as before; what runs with each picture (`requestAnimationFrame` callbacks, CSS
+animations) runs about once a second meanwhile. A page on the phone's screen or on a model's
+screen, and a page with the player's keyboard or mouse, always counts as seen.
+
 `dui:AddQuad` options:
 
 - `position`: the rectangle's centre, a `Vector3`.

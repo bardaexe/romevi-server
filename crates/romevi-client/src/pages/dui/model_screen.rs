@@ -6,7 +6,7 @@
 //! the rest of the framework through `crate::platform::model_screen`. A claim goes with its
 //! DUI.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use romevi_session::nui::dui::MAX_MODEL_SCREENS;
@@ -81,6 +81,11 @@ pub(super) fn deleted(id: u32) {
     if claims.remove(&id).is_some() {
         publish(&claims);
     }
+}
+
+/// The DUIs claimed for models' screens.
+pub(super) fn claimed() -> BTreeSet<u32> {
+    claims().keys().copied().collect()
 }
 
 /// The memory and size of DUI `id`, if it is claimed for a model and its page answers.

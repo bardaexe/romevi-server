@@ -114,6 +114,18 @@ pub(crate) fn view_close(id: u32) {
     }
 }
 
+/// Whether anybody sees DUI `id` changed ([`crate::pages::dui::watched`]): the host is told.
+pub(crate) fn view_seen(id: u32) {
+    if let Some(nui) = nui() {
+        nui.out(Out::Seen(id));
+    }
+}
+
+/// Whether the host running understands the word of whether anybody sees a DUI.
+pub(crate) fn hears_views_seen() -> bool {
+    nui().is_some_and(|nui| nui.views_seen.load(Ordering::Acquire))
+}
+
 /// The pages shown now (or left out), and their versions.
 pub fn pages() -> BTreeMap<String, String> {
     nui()
