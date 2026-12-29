@@ -107,7 +107,7 @@ jobs:
       publish: ${{ steps.pick.outputs.publish }}
       have: ${{ steps.pick.outputs.have }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       # Builds are numbered 1, 2, 3, ... (scripts/next-build.py, from the portal's list of every
@@ -135,7 +135,7 @@ jobs:
           echo "publish=$([ -n "$channel" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
           echo "Server build $(value version) (${channel:-not published}; already published for: $(value have))"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       # The notes are the ones each commit's message carries (AGENTS.md, Patch notes).
@@ -143,7 +143,7 @@ jobs:
         run: |
           python scripts/release-notes.py "ROME VI server" "build ${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" docs/release-notes/server.md > notes.md
           cat notes.md
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-notes
           path: notes.md
@@ -160,7 +160,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Look for it in an earlier run of this commit
         id: part
         env:
@@ -172,7 +172,7 @@ jobs:
         run: cargo fmt --all --check
       # What is compiled is kept when the tests fail too. Pull requests read these caches and write
       # none, so they never push a release's out of the 10 GB GitHub keeps.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true'
         with:
           cache-on-failure: true
@@ -183,7 +183,7 @@ jobs:
       - name: Note that this commit passed
         if: steps.part.outputs.have != 'true'
         run: python scripts/part.py pack romevi-server-tested part
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: romevi-server-tested
           path: part/
@@ -206,13 +206,13 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Look for it in an earlier run of this commit
         id: part
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/part.py find romevi-server-windows part --input "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true'
         with:
           cache-on-failure: true
@@ -223,7 +223,7 @@ jobs:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
         run: cargo build --release --locked -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
       # The package's THIRD-PARTY-LICENSES (scripts/Package-Server.ps1).
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         if: steps.part.outputs.have != 'true'
         with:
           tool: cargo-about
@@ -239,7 +239,7 @@ jobs:
         run: |
           python scripts/try-server.py romevi-server-windows.zip
           python scripts/part.py pack romevi-server-windows part romevi-server-windows.zip --input "version=$VERSION"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: romevi-server-windows
           path: part/
@@ -259,8 +259,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -275,7 +275,7 @@ jobs:
         run: |
           pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
           rustup target add x86_64-unknown-linux-musl
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true'
         with:
           cache-on-failure: true
@@ -285,7 +285,7 @@ jobs:
         env:
           ROMEVI_SERVER_BUILD: ${{ needs.version.outputs.version }}
         run: cargo zigbuild --release --locked --target x86_64-unknown-linux-musl -p romevi-server --bin romevi-server -p romevi-relay --bin romevi-relay
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         if: steps.part.outputs.have != 'true'
         with:
           tool: cargo-about
@@ -301,7 +301,7 @@ jobs:
         run: |
           python scripts/try-server.py romevi-server-linux.zip
           python scripts/part.py pack romevi-server-linux part romevi-server-linux.zip --input "version=$VERSION"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: romevi-server-linux
           path: part/
@@ -328,8 +328,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       CHANNEL: ${{ needs.version.outputs.channel }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       # The image carries its tags, the channel's among them.
@@ -338,11 +338,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/part.py find romevi-server-image part --input "version=$VERSION" --input "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.part.outputs.have != 'true'
       # Tags: the build's number, its channel, `latest` for the release channel, and the commit.
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
           flavor: latest=false
@@ -359,7 +359,7 @@ jobs:
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
       - name: Build
         if: steps.part.outputs.have != 'true'
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: deploy/server.Dockerfile
@@ -380,7 +380,7 @@ jobs:
           docker load --input "$RUNNER_TEMP/image.tar"
           python scripts/try-server.py --image "$IMAGE:sha-$GITHUB_SHA"
           python scripts/part.py pack romevi-server-image part "$RUNNER_TEMP/image.tar" --input "version=$VERSION" --input "channel=$CHANNEL"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.PUBLISH == 'true'
         with:
           name: romevi-server-image
@@ -401,16 +401,16 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: romevi-server-*
           path: parts
           merge-multiple: true
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: server-notes
       - name: Check every part
@@ -441,7 +441,7 @@ jobs:
           done
       - name: Sign in to GitHub's container registry
         if: needs.image.result == 'success'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

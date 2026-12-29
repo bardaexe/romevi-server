@@ -33,7 +33,7 @@ fn forget_old(times: &mut VecDeque<Instant>, now: Instant) {
 }
 
 /// `text` (`unknown` when none) without control characters, at most `length` of them.
-fn short(text: Option<&str>, length: usize) -> String {
+pub(super) fn short(text: Option<&str>, length: usize) -> String {
     text.unwrap_or("unknown")
         .chars()
         .filter(|c| !c.is_control())

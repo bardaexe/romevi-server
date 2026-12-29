@@ -159,6 +159,14 @@ fn a_recorded_proof_is_refused_on_a_new_link() {
 }
 
 #[test]
+fn one_address_leaves_places_for_the_game_server() {
+    let limits = relay_config().limits;
+    // A server that links again holds its old link until that one timed out.
+    assert!(limits.connections_per_ip >= 2);
+    assert!(limits.connections_per_ip * 2 <= limits.max_connections);
+}
+
+#[test]
 fn another_version_is_refused_with_its_reason() {
     let secret = Secret::generate();
     let (relay, _outcomes) = relay(&secret);

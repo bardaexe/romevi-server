@@ -42,7 +42,10 @@ pub const STATS_EVERY: Duration = Duration::from_secs(5);
 pub const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
 /// Links open at once at the relay's link port (one is in use; the rest are a restarted
 /// server's new link arriving before the old one timed out, or strangers).
-pub const MAX_LINK_CONNECTIONS: usize = 4;
+pub const MAX_LINK_CONNECTIONS: usize = 64;
+/// Links open at once from one address: the game server's old and new one, and two more that are
+/// still closing. Strangers at one address never take every place.
+pub const LINK_CONNECTIONS_PER_IP: usize = 4;
 /// Bytes either side may have in flight on the control stream: a few lines.
 const STREAM_WINDOW: u32 = 16 * 1024;
 
@@ -71,6 +74,7 @@ pub fn relay_config() -> Config {
     config.datagram_send_buffer = 0;
     config.alpn = ALPN.to_vec();
     config.limits.max_connections = MAX_LINK_CONNECTIONS;
+    config.limits.connections_per_ip = LINK_CONNECTIONS_PER_IP;
     config
 }
 

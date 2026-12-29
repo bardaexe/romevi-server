@@ -184,12 +184,15 @@ impl Reader {
             return self.skip(ring);
         }
         let mut stereo = Vec::new();
+        let mut left = FRAMES as u64;
         while self.read != written {
             let stretch = &ring.stretches[self.read as usize % STRETCHES];
             let frames = stretch.frames.load(Ordering::Relaxed);
-            if frames > FRAMES as u64 {
+            // The ring's memory is shared: its stretches together are at most what it holds.
+            let Some(after) = left.checked_sub(frames) else {
                 return self.skip(ring);
-            }
+            };
+            left = after;
             stereo.clear();
             for frame in 0..frames {
                 let at = self.frames.wrapping_add(frame) as usize;
@@ -308,5 +311,18 @@ mod tests {
             .store(4, Ordering::Relaxed);
         ring.written.store(next + 2, Ordering::Release);
         assert_eq!(drained(&mut reader, &ring).len(), 1);
+    }
+
+    #[test]
+    fn stretches_that_say_more_together_than_a_ring_holds_are_passed_over() {
+        let ring = Ring::new();
+        let mut reader = Reader::new(&ring);
+        for stretch in &ring.stretches[..3] {
+            stretch.frames.store(FRAMES as u64, Ordering::Relaxed);
+        }
+        ring.written.store(3, Ordering::Release);
+        assert_eq!(drained(&mut reader, &ring).len(), 1);
+        assert_eq!(reader.read, 3);
+        assert!(drained(&mut reader, &ring).is_empty());
     }
 }
