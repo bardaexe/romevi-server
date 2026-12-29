@@ -3,7 +3,7 @@
 
 //! Commands: who may run what, the aces resources change, and the answers players get.
 
-use crate::resources::host::Host;
+use crate::resources::host::{Host, commands::logged};
 use crate::resources::tests::{Fixture, grant, player, seen_named};
 use romevi_script::ScriptPlayer;
 
@@ -299,4 +299,12 @@ fn a_server_script_runs_a_command_as_the_player_who_typed_it() {
     assert!(refused.contains(&"shown".to_owned()), "{refused:?}");
     grant(&host, "add_ace player.1 command.secret allow");
     assert!(typed(&mut host, "/secret").contains(&"secret".to_owned()));
+}
+
+#[test]
+fn what_a_player_typed_is_one_plain_line_in_the_log() {
+    assert_eq!(logged("/wave 3 hello"), "/wave 3 hello");
+    let typed = "/wave\r\n12:00:00  admin\x1b[2J";
+    assert_eq!(logged(typed), "/wave12:00:00  admin[2J");
+    assert_eq!(logged(&"a".repeat(100_000)).len(), 256);
 }

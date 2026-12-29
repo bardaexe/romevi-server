@@ -4,11 +4,14 @@
 //! Console lines and players' commands: start, stop, refresh, a category, a resource's own
 //! command, moderation; who may run what.
 
-use super::{Host, NOT_PERMITTED, WorldAction};
+use super::{Host, NOT_PERMITTED, WorldAction, packets::short};
 use crate::identity::moderation;
 use crate::resources::api::player;
 use crate::resources::catalog;
 use romevi_script::ace;
+
+/// The most characters of a player's command line the log shows.
+const LOGGED_COMMAND: usize = 256;
 
 impl Host {
     /// One console line (also what a resource forwards): moderation, the commands on
@@ -166,26 +169,32 @@ impl Host {
             .players
             .get(&source)
             .map_or_else(|| format!("player {source}"), |player| player.name.clone());
+        let shown = logged(command);
         if decision == Some(false) {
             debug!(
                 "command",
-                "{who} · #{source} ran {command}: an ACE denies {object}"
+                "{who} · #{source} ran {shown}: an ACE denies {object}"
             );
             self.reply(source, NOT_PERMITTED);
             return;
         }
         match self.runtime.command(source, command, authorized) {
-            Ok(()) => info!("command", "{who} · #{source} ran {command}"),
+            Ok(()) => info!("command", "{who} · #{source} ran {shown}"),
             Err(error) => match romevi_script::refusal(&error) {
                 Some(usage) => {
                     let usage = usage.to_owned();
-                    debug!("command", "{who} · #{source} ran {command}: {usage}");
+                    debug!(
+                        "command",
+                        "{who} · #{source} ran {shown}: {}",
+                        logged(&usage)
+                    );
                     self.reply(source, &usage);
                 }
                 None => {
                     debug!(
                         "command",
-                        "{who} · #{source} ran {command}: refused ({error})"
+                        "{who} · #{source} ran {shown}: refused ({})",
+                        logged(&error.to_string())
                     );
                     self.reply(source, NOT_PERMITTED);
                 }
@@ -206,7 +215,7 @@ impl Host {
             |p| format!("{} · #{source}", p.name),
         );
         let args: Vec<&str> = command.split_whitespace().skip(1).collect();
-        info!("command", "{by} ran {command}");
+        info!("command", "{by} ran {}", logged(command));
         let answer = crate::app::money::command(&shared, &args, &by).unwrap_or_else(|why| why);
         self.reply(source, &answer);
     }
@@ -317,6 +326,11 @@ impl Host {
         }
         self.actions.push(WorldAction::Moderate(command));
     }
+}
+
+/// What a player typed as the log shows it: one line of plain text.
+pub(super) fn logged(command: &str) -> String {
+    short(Some(command), LOGGED_COMMAND)
 }
 
 /// `command.<name>`: the ACE object that guards a command line such as `/kick 3`.
