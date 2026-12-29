@@ -91,8 +91,15 @@ pub(super) fn done(result: Result<(), Problem>) -> (bool, Option<&'static str>) 
     }
 }
 
+/// The marks of a host's resources, with their primitives added to `runtime`.
+pub(super) fn installed(runtime: &mut Runtime, world: Option<Weak<Hub>>) -> Shared {
+    let marks = Shared::default();
+    install(runtime, Arc::clone(&marks), world);
+    marks
+}
+
 /// `P.marks` for resource `name`.
-pub(super) fn install(runtime: &mut Runtime, marks: Shared, world: Option<Weak<Hub>>) {
+fn install(runtime: &mut Runtime, marks: Shared, world: Option<Weak<Hub>>) {
     runtime.also_configure(move |name, lua| {
         let Ok(p) = romevi_script::primitives(lua) else {
             return Ok(());

@@ -93,6 +93,8 @@ pub(super) struct Host {
     /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, PushSender)>,
     in_world: std::collections::BTreeSet<u64>,
+    /// Who joined and was not spawned yet, for the console.
+    unspawned: spawners::Unspawned,
     /// Per game: the players whose looks it was told as they came into its view
     /// (`host::scope`).
     told: BTreeMap<u64, std::collections::BTreeSet<u64>>,

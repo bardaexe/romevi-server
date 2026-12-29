@@ -103,6 +103,7 @@ pub(in crate::resources) mod sky;
 mod sky_tests;
 use health::{set_armour, set_health};
 pub(in crate::resources) use money::{money_asked, money_changed};
+pub(in crate::resources) use spawning::{SpawnState, is_spawned, out_of_world, spawn_state};
 #[cfg(test)]
 mod combat_tests;
 #[cfg(test)]
@@ -111,11 +112,14 @@ mod money_tests;
 mod seat_tests;
 #[cfg(test)]
 mod server_tests;
+mod spawning;
 mod spectate;
 #[cfg(test)]
 mod spectate_tests;
 #[cfg(test)]
 mod start_tests;
+#[cfg(test)]
+mod starter_spawn_tests;
 mod systems;
 #[cfg(test)]
 mod systems_tests;
@@ -139,6 +143,8 @@ struct Kit {
 #[derive(Debug, Default)]
 pub(in crate::resources) struct Book {
     spawned: BTreeSet<u64>,
+    /// Players a spawn was ordered for and whose game did not confirm it yet.
+    spawning: BTreeSet<u64>,
     /// Each player's team, and the resource that set it (its teams go when it stops).
     teams: BTreeMap<u64, (String, String)>,
     kits: BTreeMap<u64, Kit>,
@@ -208,6 +214,7 @@ pub(in crate::resources) fn left(
     let mut book = book(players);
     book.stop_animation(id);
     book.spawned.remove(&id);
+    book.spawning.remove(&id);
     book.teams.remove(&id);
     book.attachments_left(id);
     book.kits.remove(&id);
@@ -229,22 +236,13 @@ pub(in crate::resources) fn departed(players: &Players, player: &ScriptPlayer, n
     book(players).departed.left(player, now);
 }
 
-/// Whether player `id`'s game confirmed a spawn (and they were not taken out since).
-pub(in crate::resources) fn is_spawned(players: &Players, id: u64) -> bool {
-    book(players).spawned.contains(&id)
-}
-
 /// Player `id`'s game reconnected: they are not in the world until spawned again, and an end
 /// their old game announced no longer holds.
 pub(in crate::resources) fn reconnected(players: &Players, id: u64) {
     let mut book = book(players);
     book.spawned.remove(&id);
+    book.spawning.remove(&id);
     book.ended.remove(&id);
-}
-
-/// Player `id` is out of the world until a spawn is confirmed (despawned, or spawned again).
-pub(in crate::resources) fn despawned(players: &Players, id: u64) {
-    book(players).spawned.remove(&id);
 }
 
 /// Player `id`'s game confirmed a spawn: they are in the world, and their game is given their
@@ -253,6 +251,7 @@ pub(in crate::resources) fn spawned(players: &Players, id: u64) {
     let mut book = book(players);
     book.stop_animation(id);
     book.spawned.insert(id);
+    book.spawning.remove(&id);
     book.kit_orders(id);
     book.attribute_orders(id);
     book.show_attachments(id);
@@ -344,6 +343,7 @@ fn primitives(
     world: Option<&Weak<crate::app::Hub>>,
 ) -> mlua::Result<()> {
     let primitives = romevi_script::primitives(lua)?;
+    spawning::primitives(lua, &primitives, players)?;
     team_primitives(name, lua, &primitives, players)?;
     kit_primitives(lua, &primitives, players)?;
     armour_primitives(lua, &primitives, world)?;
@@ -387,30 +387,13 @@ fn primitives(
     Ok(())
 }
 
-/// Whether a player is in the world, and their team.
+/// A player's team.
 fn team_primitives(
     name: &str,
     lua: &mlua::Lua,
     primitives: &mlua::Table,
     players: &Players,
 ) -> mlua::Result<()> {
-    let book_of = Arc::clone(players);
-    primitives.set(
-        "playerSpawned",
-        lua.create_function(move |_, player: i64| {
-            Ok(book(&book_of).spawned.contains(&player_id(player)))
-        })?,
-    )?;
-    // A spawn or a despawn ordered: not in the world until their game confirms (at once, not
-    // only once the order went out).
-    let book_of = Arc::clone(players);
-    primitives.set(
-        "playerOut",
-        lua.create_function(move |_, player: i64| {
-            book(&book_of).spawned.remove(&player_id(player));
-            Ok(())
-        })?,
-    )?;
     let book_of = Arc::clone(players);
     primitives.set(
         "playerTeam",

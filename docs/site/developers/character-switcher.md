@@ -159,6 +159,10 @@ CharacterSwitcher.OnChosen(function(player, id)
 end)
 ```
 
+Where they spawn is up to the resource that spawns players. The `spawn` of a new server waits until the
+hold is gone, then puts them into the world and leaves their skin alone. When your own resource spawns
+them, call [`player:Spawn`](ref:method/Player:Spawn) before you let go.
+
 The camera comes down by itself where the player spawns ([The loading screen and the sky
 camera](join-camera.md)). Its `limit` is the longest the player may take.
 

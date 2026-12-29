@@ -21,7 +21,7 @@ use super::folder::{Folder, RESOURCES, alone, control_kept, fingerprint, replace
 use super::history::{self, PANEL};
 use super::order::Refusal;
 use super::unpack::{fits, unpack};
-use crate::config::{CONFIG_FILE, PERMISSIONS_FILE, typed};
+use crate::config::{CONFIG_FILE, PERMISSIONS_FILE, SPAWN_RESOURCE, typed};
 use romevi_script::manifest;
 
 /// What describes a template.
@@ -64,22 +64,8 @@ macro_rules! built_in {
                         "/permissions.toml"
                     )),
                 ),
-                (
-                    "resources/spawn/manifest.toml",
-                    include_str!(concat!(
-                        "../../../../templates/",
-                        $name,
-                        "/resources/spawn/manifest.toml"
-                    )),
-                ),
-                (
-                    "resources/spawn/server.lua",
-                    include_str!(concat!(
-                        "../../../../templates/",
-                        $name,
-                        "/resources/spawn/server.lua"
-                    )),
-                ),
+                SPAWN_RESOURCE[0],
+                SPAWN_RESOURCE[1],
             ],
         )
     };

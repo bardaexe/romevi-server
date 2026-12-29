@@ -31,7 +31,8 @@ end)
 ```
 
 When you spawn the player with [`player:Spawn`](ref:method/Player:Spawn), the camera moves over that place and
-comes down there once the ground is loaded. If another resource of your server spawns players as they join,
+comes down there once the ground is loaded. A resource that only calls `player:Spawn` gets all of this by
+itself: the `spawn` of a new server does no more. If another resource of your server spawns players as they join,
 hold the spawn with [`player:SetSpawnHold(true)`](ref:method/Player:SetSpawnHold) until you are ready.
 
 ## The loading screen

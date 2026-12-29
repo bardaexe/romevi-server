@@ -24,8 +24,8 @@ pub(crate) struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub(crate) enum Command {
-    /// Write a starter server.toml, permissions.toml, secrets.toml and mods.toml; files already there are
-    /// left alone
+    /// Write a starter server.toml, permissions.toml, secrets.toml and mods.toml, and the resource
+    /// that spawns players (resources/spawn); what is there already is left alone
     Init {
         /// The server's folder
         #[arg(long, default_value = ".")]

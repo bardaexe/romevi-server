@@ -69,6 +69,7 @@ giving weapons, starting a job, commands, seats, other players near it.
 | Is spawned, moved, frozen, put in a seat, kicked by your resources | yes: it is where you put it |
 | Health and armour | as a game reports them: 200 when it is spawned, then what the server says. `player:GetHealth()`, `SetHealth`, `SetArmour`, hits of other players and explosions all work on it |
 | Death | it falls and lies where it died, in its seat if it sat in a vehicle, and does nothing until it is spawned again, by your resource or by the server's own respawn |
+| A skin you give it | it says at once that it was made: `player:GetSkin()` has it |
 | A weapon you give it | in its hand, with the rounds you gave; given without rounds, it has 30 |
 | Shoots | with `--shoot <player id>`: real shots at that player, which the server judges as it judges any player's |
 | Regains health by itself, falls, drowns, is hurt by the game's own world | no |

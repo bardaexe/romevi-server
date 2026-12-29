@@ -53,7 +53,7 @@ pub(crate) use values::{
     MAX_VARIABLES, MIN_SLOTS, VOICE_RADIUS, is_category, switch, valid_hostname,
     valid_variable_name, valid_variable_value,
 };
-pub(crate) use {problems::closest, registry::choice};
+pub(crate) use {problems::closest, registry::choice, starters::SPAWN_RESOURCE};
 
 /// The file a server reads its configuration from.
 pub const CONFIG_FILE: &str = "server.toml";

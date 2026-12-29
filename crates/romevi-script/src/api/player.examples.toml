@@ -212,6 +212,18 @@ Command.Register('enter', function(player)
 end)
 '''
 
+[["ref:method/Player:GetSpawnState"]]
+title = "Spawn a player only when no other resource does"
+lua = '''
+Player.OnJoining(function(player)
+    Thread.Wait(1000)
+    while player:GetSpawnState() == 'held' do Thread.Wait(250) end
+    if player:GetSpawnState() == 'none' then
+        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+    end
+end)
+'''
+
 [["ref:method/Player:GetPosition"]]
 title = "Print where the player who runs a command is"
 lua = '''

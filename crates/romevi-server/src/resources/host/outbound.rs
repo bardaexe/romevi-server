@@ -243,7 +243,7 @@ impl Host {
 
     /// A player taken out of the world by a script.
     fn despawn(&mut self, player: u64) {
-        player::despawned(&self.book, player);
+        player::out_of_world(&self.book, player, false);
         self.entries.remove(player);
         self.actions.push(WorldAction::Despawn(player));
     }

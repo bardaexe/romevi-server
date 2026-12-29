@@ -23,6 +23,18 @@ const STARTERS: [(&str, &str); 4] = [
     ),
     (MODS_FILE, include_str!("../../../../mods.example.toml")),
 ];
+/// The resource that puts players into the world: the starter server.toml and every built-in
+/// template start it.
+pub(crate) const SPAWN_RESOURCE: [(&str, &str); 2] = [
+    (
+        "resources/spawn/manifest.toml",
+        include_str!("../../../../templates/resources/spawn/manifest.toml"),
+    ),
+    (
+        "resources/spawn/server.lua",
+        include_str!("../../../../templates/resources/spawn/server.lua"),
+    ),
+];
 /// Who may read secrets.toml where files have such permissions: its owner alone.
 #[cfg(unix)]
 const OWNER_ONLY: u32 = 0o600;
@@ -30,9 +42,25 @@ const OWNER_ONLY: u32 = 0o600;
 #[cfg(unix)]
 const OTHERS: u32 = 0o077;
 
+/// Writes [`SPAWN_RESOURCE`] into `directory`; nothing when its folder is there already: what an
+/// owner changed or took out of it stays so. Returns the files written.
+fn spawn_resource(directory: &Path) -> anyhow::Result<Vec<PathBuf>> {
+    let files = SPAWN_RESOURCE.map(|(path, text)| (directory.join(path), text));
+    let folder = files[0].0.parent().unwrap_or(directory);
+    if folder.exists() {
+        return Ok(Vec::new());
+    }
+    fs::create_dir_all(folder).with_context(|| format!("making {}", folder.display()))?;
+    for (path, text) in &files {
+        fs::write(path, text).with_context(|| format!("writing {}", path.display()))?;
+    }
+    Ok(files.map(|(path, _)| path).into())
+}
+
 impl Settings {
-    /// First run: writes server.toml, permissions.toml and secrets.toml into `directory` (made
-    /// if missing), each only if no file of that name is there. Returns the files written.
+    /// First run: writes server.toml, permissions.toml, secrets.toml and mods.toml into
+    /// `directory` (made if missing), each only if no file of that name is there, and
+    /// [`SPAWN_RESOURCE`], if no folder of its name is there. Returns the files written.
     pub fn initialize(directory: &Path) -> anyhow::Result<Vec<PathBuf>> {
         fs::create_dir_all(directory).with_context(|| format!("making {}", directory.display()))?;
         let mut written = Vec::new();
@@ -57,6 +85,7 @@ impl Settings {
                 }
             }
         }
+        written.extend(spawn_resource(directory)?);
         Ok(written)
     }
 

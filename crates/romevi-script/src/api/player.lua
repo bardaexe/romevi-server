@@ -226,7 +226,7 @@ Player:Method('Spawn', function(self, position, heading)
     if not found then return false end
     local radians = (h % 360.0) * pi / 180.0
     local ok = out('player:Spawn', P.spawnPlayer(id, position.x, position.y, position.z, radians))
-    if ok and P.playerOut then P.playerOut(id) end
+    if ok and P.playerOut then P.playerOut(id, true) end
     return ok
 end)
 
@@ -234,13 +234,19 @@ Player:Method('Despawn', function(self)
     local id, found = now(self)
     if not found then return false end
     local ok = out('player:Despawn', P.despawnPlayer(id))
-    if ok and P.playerOut then P.playerOut(id) end
+    if ok and P.playerOut then P.playerOut(id, false) end
     return ok
 end)
 
 Player:Method('IsSpawned', function(self)
     local id, found = now(self)
     return found ~= nil and spawned(id)
+end)
+
+Player:Method('GetSpawnState', function(self)
+    local id, found = now(self)
+    if not found or not P.playerSpawnState then return nil end
+    return P.playerSpawnState(id)
 end)
 
 Player:Method('GetPosition', function(self)

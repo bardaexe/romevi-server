@@ -17,6 +17,9 @@ the **Set-up** page of the [server panel](panel.md).
 | Freeroam | A chat, cars, emotes and clothes in the whole of the map |
 | Roleplay basis | Characters, money at the cash machines, a shop, cars and a phone, to build a roleplay server on |
 
+Each of them puts players into the world with the same small resource, `spawn`, which a new server has
+already: [The resource that spawns players](resources.md#the-resource-that-spawns-players).
+
 ## Use one
 
 1. Start the server once with your license key, so its panel is connected.

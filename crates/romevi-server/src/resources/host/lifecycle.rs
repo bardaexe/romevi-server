@@ -72,12 +72,11 @@ impl Host {
         let entity_data = entity::data::Shared::default();
         entity::data::install(&mut runtime, Arc::clone(&entity_data), world.clone());
         let ui = crate::resources::gameui::installed(&mut runtime, world.clone());
-        let marks = crate::resources::marks::Shared::default();
-        crate::resources::marks::install(&mut runtime, Arc::clone(&marks), world.clone());
+        let marks = crate::resources::marks::installed(&mut runtime, world.clone());
         let particles = crate::resources::particles::installed(&mut runtime, world.clone());
         let models = crate::resources::models::installed(&mut runtime);
         let phones = crate::resources::api::phone::installed(&mut runtime, world.clone());
-        let host = Self {
+        Ok(Self {
             world,
             entries: entry::Entries::default(),
             actions: Vec::new(),
@@ -100,6 +99,7 @@ impl Host {
             textures_told: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
+            unspawned: Default::default(),
             told: Default::default(),
             book,
             entity_data,
@@ -119,8 +119,8 @@ impl Host {
             profiling_until: None,
             #[cfg(test)]
             printed: Vec::new(),
-        };
-        Ok(host.started())
+        }
+        .started())
     }
 
     /// Itself, with the resources of its settings started.

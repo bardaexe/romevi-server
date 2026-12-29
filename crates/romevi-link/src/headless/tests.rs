@@ -7,7 +7,7 @@ use super::pilot::{SEAT_ASK_REACH, SEAT_RETRY};
 use super::route::{TRAVEL_SPEED, distance};
 use super::*;
 use romevi_session::entity::{Body, Detail, EntityId, Kind, Shared};
-use romevi_session::order::{Seat, SeatOrder, Spawn};
+use romevi_session::order::{Become, Seat, SeatOrder, Spawn};
 use romevi_session::packet::ToServer;
 use romevi_session::{DRIVER, Order, Update, action};
 use std::time::Duration;
@@ -71,6 +71,30 @@ fn a_spawn_is_answered_and_the_plan_starts_there() {
         assert!((distance(now, [510.0, 0.0, 10.0]) - route::WALK_RADIUS).abs() < 1e-2);
         last = now;
     }
+}
+
+#[test]
+fn a_look_is_answered_as_made() {
+    let mut pilot = Pilot::new(Plan::Stand, [0.0; 3]);
+    let look = Order::Look(Become {
+        model: 5,
+        pieces: vec![7],
+        variants: Vec::new(),
+        height: 0,
+        token: 3,
+    });
+    let answers = pilot.heard(&look, at(0));
+    assert!(
+        matches!(
+            &answers[..],
+            [ToServer::LookMade {
+                token: 3,
+                made: true,
+                ..
+            }]
+        ),
+        "{answers:?}"
+    );
 }
 
 #[test]

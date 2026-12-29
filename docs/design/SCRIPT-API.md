@@ -762,6 +762,7 @@ A player connected to the server. Server scripts only.
 | `player:Spawn(position, heading?)` | `boolean` | Orders their game to put them in the world there. `Player.OnSpawned` follows when the game has. Also brings a dead player back. A `Vector4` gives the heading. |
 | `player:Despawn()` | `boolean` | Takes them out of the world; they stay connected, hidden. |
 | `player:IsSpawned()` | `boolean` | Whether they are in the world. **New.** |
+| `player:GetSpawnState()` | `string?` | Whose turn their spawn is: `'none'`, `'held'` (by any resource), `'ordered'` or `'spawned'`; nil once they left. **New.** |
 | `player:GetPosition()` | `Vector3?` | Where they are; nil before their game reported. |
 | `player:GetHeading()` | `number?` | Which way they face, in degrees (0 to under 360); nil before their game reported. |
 | `player:GetVelocity()` | `Vector3?` | How they move, in metres per second: their vehicle's while they ride one. |

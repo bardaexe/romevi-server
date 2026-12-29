@@ -10,7 +10,9 @@ Settings {
     ),
     config_directory: "<config>/",
     resources: "<config>/resources",
-    starts: [],
+    starts: [
+        "spawn",
+    ],
     accounts: "<config>/db/profiles.redb",
     script_database: "<config>/db/framework.sqlite",
     world_database: "<config>/db/world.sqlite",

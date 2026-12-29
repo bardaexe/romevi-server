@@ -57,10 +57,12 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     rm /out/package.zip
 
 # The server's folder: the .toml files (mounted), resources and db (volumes).
-# A new resources volume starts with the package's example resources.
+# A new resources volume starts with the package's example resources and the resource that spawns
+# players, which the starter server.toml starts.
 RUN set -eux; \
     mkdir -p /out/romevi/db; \
-    cp -a /out/package/resources /out/romevi/resources
+    cp -a /out/package/resources /out/romevi/resources; \
+    cp -a templates/resources/spawn /out/romevi/resources/spawn
 
 FROM ${RUNTIME_IMAGE}
 

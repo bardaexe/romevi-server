@@ -161,6 +161,11 @@ end)
 - [`player:IsSpawned()`](ref:method/Player:IsSpawned) is true from the game's confirmation until
   the player is taken out. It is false after `player:Despawn()`, while a new spawn is on its way,
   and after their game reconnects. A dead player is still spawned.
+- [`player:GetSpawnState()`](ref:method/Player:GetSpawnState) says how far their spawn is, whichever
+  resource takes care of it: `'none'` (nobody ordered one), `'held'` (a resource holds it), `'ordered'`
+  (on its way) or `'spawned'`. A resource that spawns players only when no other one does asks it, as
+  the resource `spawn` of every new server
+  ([its rule](../owners/resources.md#the-resource-that-spawns-players)).
 - [`player:Despawn()`](ref:method/Player:Despawn) takes them out of the world. They stay
   connected, hidden.
 - A player whose game reconnects needs a new spawn. When it is ordered within 30 seconds of their

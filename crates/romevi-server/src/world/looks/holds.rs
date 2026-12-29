@@ -37,10 +37,15 @@ impl Looks {
             .collect()
     }
 
+    /// Whether a resource holds player `player`'s spawn.
+    pub(crate) fn held(&self, player: u64) -> bool {
+        self.holds.iter().any(|(held, _)| *held == player)
+    }
+
     /// Whether a spawn ordered for player `player` waits: a resource holds it, or their game is
     /// making their look after joining.
     pub(crate) fn spawn_waits(&self, player: u64) -> bool {
-        self.holds.iter().any(|(held, _)| *held == player)
+        self.held(player)
             || self
                 .pending
                 .values()

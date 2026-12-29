@@ -235,8 +235,10 @@ many refusals while real players are in, raise relay.toml's limits (see
 until the server has spawned them, their character is made and the ground around them is loaded; past
 a minute it comes down all the same. When only the spawn is missing, 20 seconds after everything else
 was ready, it stops waiting for it: then most likely no resource spawns the player (`player:Spawn`).
-The server's log says so at start when no script of any started resource spawns players: `no started
-resource spawns players`. When it takes the full minute, something cannot finish in their game.
+The server's log says so at start when no script of any started resource spawns players (`no started
+resource spawns players`), and once when a player has been on for 30 seconds and nothing spawned
+them (`joined 30 seconds ago and no resource has spawned them`). Start `spawn`
+([The resource that spawns players](resources.md#the-resource-that-spawns-players)). When it takes the full minute, something cannot finish in their game.
 Their `framework.log` (in the build's folder, under `framework\home\`) then has a
 warning that starts with `join: the loading screen comes down` and names what was still awaited:
 the story, the look, the spawn (none was ordered or it could not be placed) or the ground. A

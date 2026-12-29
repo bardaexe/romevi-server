@@ -161,6 +161,7 @@ impl Host {
         if !self.in_world.insert(source) {
             return;
         }
+        self.unspawned.entered(source, Instant::now());
         self.look_entered(source, Instant::now());
         if self.spawn_waits(source) {
             debug!(
@@ -299,7 +300,7 @@ impl Host {
     pub(in crate::resources) fn spawn(&mut self, player: u64, position: [f32; 3], heading: f32) {
         let returns = self.put_back(player);
         self.actions.push(WorldAction::Despawn(player));
-        player::despawned(&self.book, player);
+        player::out_of_world(&self.book, player, false);
         let (position, heading) = returns.unwrap_or((position, heading));
         let Some(spawn) = entry::pose(position, heading) else {
             warn!(
@@ -319,6 +320,7 @@ impl Host {
             warn!("script", "spawn refused: {}", error.code());
             return;
         }
+        player::out_of_world(&self.book, player, true);
         let [x, y, z] = position;
         let name = self.name(player);
         if !self.in_world.contains(&player) {

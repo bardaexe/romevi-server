@@ -55,13 +55,11 @@ rm -f romevi-server-package.zip
 chmod +x romevi-server
 mkdir -p resources db
 
-# Starter files, on the first install only: never over a file that is there.
-for NAME in server permissions secrets; do
-    if [ ! -f "$NAME.toml" ]; then
-        cp "$NAME.example.toml" "$NAME.toml"
-        echo "Wrote $NAME.toml from the example."
-    fi
-done
+# Starter files and the resource that spawns players, on the first install only: `init` never
+# writes over what is there.
+if [ ! -f server.toml ] || [ ! -f permissions.toml ] || [ ! -f secrets.toml ]; then
+    ./romevi-server init --directory .
+fi
 chmod 600 secrets.toml
 
 echo "Done. ROME VI server build $BUILD is installed."

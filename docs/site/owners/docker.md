@@ -37,7 +37,7 @@ outlive the container.
 | `/romevi/` | The server's folder, where it runs |
 | `/romevi/server.toml` | Yours, mounted from your machine (read-only is fine) |
 | `/romevi/permissions.toml`, `/romevi/secrets.toml` | Yours, mounted the same way |
-| `/romevi/resources/` | A volume: your resources. A new volume starts with the example resources |
+| `/romevi/resources/` | A volume: your resources. A new volume starts with the example resources and `spawn`, which puts players into the world |
 | `/romevi/db/` | A volume: the profile store with the server key, the world, what resources save |
 
 The server listens on **UDP port 46060** in the container: one port for everything (players'
@@ -53,6 +53,9 @@ games, launchers, voice and the portal's check). It runs as a user without right
    mkdir romevi && cd romevi
    docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/out" ghcr.io/bardaexe/romevi-server init --directory /out
    ```
+
+   It also writes the folder `resources`. You need it only when you use a folder of your own instead of
+   the volume below.
 
 2. In `server.toml`, listen on every address inside the container, and in `secrets.toml` put your
    license key from the portal (see [Get a license key](install.md#3-get-a-license-key)):
@@ -157,6 +160,13 @@ from `server.toml` or the console:
 
 ```sh
 docker cp ./my-resource romevi-server:/romevi/resources/my-resource
+```
+
+To change where players spawn, copy `spawn` out, edit it and copy it back:
+
+```sh
+docker cp romevi-server:/romevi/resources/spawn ./spawn
+docker cp ./spawn/. romevi-server:/romevi/resources/spawn
 ```
 
 You can also use folders of your own instead of the volumes. They must be writable by user

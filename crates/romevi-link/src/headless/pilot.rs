@@ -53,6 +53,16 @@ pub struct Turn {
     pub send: Vec<ToServer>,
 }
 
+/// The answer to a look order: the person is made, for a bot has nobody to draw.
+fn made(token: u32) -> ToServer {
+    ToServer::LookMade {
+        token,
+        made: true,
+        missing: Vec::new(),
+        heightless: false,
+    }
+}
+
 /// A headless player's mind: its plan, where it was put, where it is, its seat, its body, and
 /// whom it shoots at.
 #[derive(Clone, Debug)]
@@ -152,6 +162,8 @@ impl Pilot {
                     token: spawn.token.clone(),
                 })];
             }
+            Order::Look(look) => return vec![made(look.token)],
+            Order::LookPreview(look) => return vec![made(look.token)],
             Order::Teleport(teleport) => {
                 self.put(Place::standing(teleport.position, self.place.heading), now);
                 self.notes

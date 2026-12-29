@@ -452,6 +452,8 @@ start_bank = 0
 # The resources to start, in this order: the names of their folders, or "[category]" for every
 # resource in a [category] folder.
 start = [
+    # Puts players who join into the world. Where and as whom: resources/spawn/server.lua
+    "spawn",
     # "my-resource",
 ]
 

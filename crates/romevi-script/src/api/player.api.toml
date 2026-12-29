@@ -161,6 +161,20 @@ description = "False after `player:Despawn`, while a new spawn is on its way, an
 returns = [{ type = "boolean" }]
 
 [[class.method]]
+name = "GetSpawnState"
+summary = "How far their spawn is: whether some resource already takes care of it."
+description = """
+For a resource that spawns players only when no other one does.
+
+- `'none'`: nobody ordered a spawn for them, or they were taken out of the world.
+- `'held'`: a resource holds their spawn (`player:SetSpawnHold`), whether one is ordered or not.
+- `'ordered'`: a spawn is on its way; their game has not confirmed it yet.
+- `'spawned'`: they are in the world, dead or alive.
+"""
+returns = [{ type = "'none'|'held'|'ordered'|'spawned'|nil", doc = "Nil once they left." }]
+see = ["ref:method/Player:Spawn", "ref:method/Player:SetSpawnHold"]
+
+[[class.method]]
 name = "GetPosition"
 summary = "Where they are."
 returns = [{ type = "Vector3?", doc = "Nil before their game reported, and once they left." }]

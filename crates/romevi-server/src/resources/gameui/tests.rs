@@ -343,7 +343,7 @@ fn a_menu_closes_for_a_script_and_when_the_player_leaves() {
 fn a_menu_is_refused_to_a_player_not_spawned_or_whose_game_cannot_show_it() {
     let fixture = Fixture::new();
     let mut host = shop(&fixture, COFFEE);
-    crate::resources::api::player::despawned(&host.book, 1);
+    crate::resources::api::player::out_of_world(&host.book, 1, false);
     host.ui_refresh();
     run(&mut host, "coffee");
     assert_eq!(
