@@ -87,13 +87,16 @@ impl Link {
     fn run(&self, taker: &Arc<dyn Takes>) {
         let running = Arc::new(AtomicUsize::new(0));
         let mut control = Control::NONE;
+        // Files that cannot be read now (someone is editing them) leave the last word standing.
+        let look = |control: &mut Control| {
+            if let Ok(now) = Control::now(&self.config, self.registry) {
+                *control = now;
+            }
+        };
         let mut pause = FIRST_PAUSE;
         let mut said = false;
         while let Some(state) = taker.state() {
-            // Files that cannot be read now (someone is editing them) leave the last word standing.
-            if let Ok(now) = Control::now(&self.config, self.registry) {
-                control = now;
-            }
+            look(&mut control);
             if !control.enabled {
                 thread::sleep(LOOK_AGAIN);
                 continue;
@@ -101,6 +104,10 @@ impl Link {
             match self.ask(taker.part(), &control, state) {
                 Ok(orders) => {
                     (pause, said) = (FIRST_PAUSE, false);
+                    if !orders.is_empty() {
+                        // The request was held a while: what the owner allows now is what counts.
+                        look(&mut control);
+                    }
                     for order in orders {
                         self.hand_over(order, &control, taker, &running);
                     }
@@ -145,29 +152,47 @@ impl Link {
         taker: &Arc<dyn Takes>,
         running: &Arc<AtomicUsize>,
     ) {
-        let busy = running.fetch_add(1, Ordering::AcqRel) >= MOST_AT_ONCE;
+        let turn = Turn::take(running);
+        let busy = turn.before >= MOST_AT_ONCE;
         let allowed = match busy {
             true => Err(Refusal::failed("the server is busy with other orders")),
             false => order::check(&order, control),
         };
-        let (portal, taker, count) = (
-            Arc::clone(&self.portal),
-            Arc::clone(taker),
-            Arc::clone(running),
-        );
+        let (portal, taker) = (Arc::clone(&self.portal), Arc::clone(taker));
         let work = move || {
+            let _turn = turn;
             let outcome = allowed.and_then(|()| taker.carry_out(&order));
             let told = order::told(&order.id, &outcome);
             if let Err(error) = portal.post_within(ANSWERS, &told, ANSWERED_WITHIN) {
                 debug!("portal", "an answer did not reach the portal: {error}");
             }
-            count.fetch_sub(1, Ordering::AcqRel);
         };
-        let started = thread::Builder::new()
+        // One that does not start gives its turn back with `work`.
+        let _ = thread::Builder::new()
             .name("romevi-order".into())
             .spawn(work);
-        if started.is_err() {
-            running.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// One order's place among those carried out at once, given back however it ends.
+struct Turn {
+    running: Arc<AtomicUsize>,
+    /// How many there were before it.
+    before: usize,
+}
+
+impl Turn {
+    fn take(running: &Arc<AtomicUsize>) -> Self {
+        let before = running.fetch_add(1, Ordering::AcqRel);
+        Self {
+            running: Arc::clone(running),
+            before,
         }
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.running.fetch_sub(1, Ordering::AcqRel);
     }
 }
