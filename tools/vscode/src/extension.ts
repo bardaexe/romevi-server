@@ -14,6 +14,7 @@ import { setPlutoIndentation } from './pluto/language';
 import { LuaFeatures } from './providers/lua';
 import { ManifestFeatures } from './providers/manifest';
 import { TomlFeatures } from './providers/toml';
+import { ServerConsole } from './rcon/console';
 import { Resources } from './resources';
 import { docUrls } from './vscodeUtil';
 
@@ -34,6 +35,7 @@ export function activate(context: vscode.ExtensionContext): RomeviApi {
     new TomlFeatures(),
     new LuaFeatures(definitions, resources, luals),
     new PlutoCheck(context, resources),
+    new ServerConsole(context.secrets),
     definitions.onDidChange(() => luals.writeFiles()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('romevi.docs.nativeUrl')) luals.writeFiles();

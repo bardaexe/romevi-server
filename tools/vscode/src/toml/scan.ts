@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: MIT
 
-// The keys of a .toml file with where they are, and the two lists of a server's file whose entries
-// name something on disk: `include`, above the first table, and `start` under [resources].
+// The keys of a .toml file with where they are, and what of a server's files names something on
+// disk: `include`, above the first table, `start` under [resources], and the `path` of a mod.
 // Everything else is the TOML extension's, from the schemas. A scanner, not a parser: a file with a mistake in it still gives what can
 // be read.
 
@@ -35,7 +35,12 @@ export interface Key {
 export interface ServerLists {
   include?: List;
   start?: List;
+  /** The `path` of each `[mod.<name>]` in mods.toml: files of the owner's own. */
+  modFiles: Entry[];
 }
+
+/** The tables of mods.toml that name a mod. */
+const MOD_TABLE = 'mod.';
 
 const ESCAPES: Record<string, string> = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', e: '\x1b', '"': '"', '\\': '\\' };
 
@@ -160,11 +165,12 @@ export function readKeys(text: string): Key[] {
 
 /** The lists of a server's file. */
 export function scan(text: string): ServerLists {
-  const lists: ServerLists = {};
-  for (const { table, name, list } of readKeys(text)) {
+  const lists: ServerLists = { modFiles: [] };
+  for (const { table, name, list, text: value } of readKeys(text)) {
     const full = table ? `${table}.${name}` : name;
     if (list && full === 'include') lists.include = list;
     if (list && full === 'resources.start') lists.start = list;
+    if (value && table.startsWith(MOD_TABLE) && name === 'path') lists.modFiles.push(value);
   }
   return lists;
 }

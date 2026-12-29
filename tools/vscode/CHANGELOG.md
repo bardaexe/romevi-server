@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- The server's console: sign in over RCON, run commands, follow the log, and restart a resource when one of
+  its files is saved (`romevi.rcon.restartOnSave`, off by default). The password is only in VS Code's secret storage.
+- Scripts are held against the API while you type: names it does not have, calls on the wrong side, arguments that
+  are missing, too many or of another kind, and natives a domain does not have.
+- `mods.toml`: a mod's `path` that is not there is marked.
+
 ## 0.2.0
 
 ROME VI's scripts are Pluto 0.14.

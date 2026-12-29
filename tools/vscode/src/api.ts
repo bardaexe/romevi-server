@@ -199,6 +199,11 @@ export interface ApiGlobal {
   defined_in: string;
 }
 
+/** A table of options or data the API takes or gives. */
+export interface ApiShape {
+  name: string;
+}
+
 export interface Api {
   schema_version: number;
   generated_by: string;
@@ -207,6 +212,7 @@ export interface Api {
   counts: Record<string, number>;
   /** The API's classes and groups. */
   classes: ApiClass[];
+  shapes: ApiShape[];
   /** Lua's own names whose behaviour ROME VI defines. */
   globals: ApiGlobal[];
   commands: ApiCommand[];
@@ -224,6 +230,14 @@ export interface Api {
     refused_names: { name: string; is: string }[];
     entries: Native[];
   };
+}
+
+/** What a class or group has: what is called with a dot, and the other names on it. */
+export interface Members {
+  /** Functions and hooks, each with its forms (one for each side, at times). */
+  functions: Map<string, ApiFunction[]>;
+  /** Methods and properties. */
+  others: Set<string>;
 }
 
 /** The schema version this extension reads. */
@@ -245,6 +259,11 @@ export class Reference {
   readonly entries: ApiFunction[] = [];
   /** Every native once, in the order of the table. */
   readonly nativeList: Native[];
+  readonly classes = new Map<string, ApiClass>();
+  readonly shapes: Set<string>;
+  /** The natives' names by domain (`Ped`). */
+  readonly domains = new Map<string, Set<string>>();
+  private readonly members = new Map<string, Members>();
 
   constructor(readonly api: Api) {
     if (api.schema_version !== SCHEMA_VERSION) {
@@ -270,11 +289,35 @@ export class Reference {
     for (const native of this.nativeList) {
       for (const alias of native.aliases) if (!this.natives.has(alias)) this.natives.set(alias, native);
     }
+    for (const native of this.nativeList) {
+      const names = this.domains.get(native.domain) ?? new Set();
+      this.domains.set(native.domain, names.add(native.name));
+    }
+    for (const c of api.classes) this.classes.set(c.name, c);
+    this.shapes = new Set(api.shapes.map((shape) => shape.name));
     for (const entry of entriesOf(api)) {
       this.entries.push(entry);
       const global = entry.kind !== 'method' && !entry.name.includes('.');
       if (global) for (const side of entry.sides) if (!this.globals[side].has(entry.name)) this.globals[side].set(entry.name, entry);
     }
+  }
+
+  /** What the class or group `name` has, that of the classes it extends included. */
+  membersOf(name: string): Members {
+    const known = this.members.get(name);
+    if (known) return known;
+    const members: Members = { functions: new Map(), others: new Set() };
+    this.members.set(name, members);
+    for (let c = this.classes.get(name); c; c = c.extends ? this.classes.get(c.extends) : undefined) {
+      const dotted = `${c.name}.`;
+      for (const entry of this.entries) {
+        if (entry.kind !== 'function' || !entry.name.startsWith(dotted)) continue;
+        const own = entry.name.slice(dotted.length);
+        members.functions.set(own, [...(members.functions.get(own) ?? []), entry]);
+      }
+      for (const other of [...c.methods, ...c.properties]) members.others.add(other.name);
+    }
+    return members;
   }
 
   /** A native by any of its names, or by its hash (`0x...`). */
