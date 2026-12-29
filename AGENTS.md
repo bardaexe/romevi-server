@@ -132,7 +132,8 @@ python scripts/pins.py --check
   people's uncommitted files alone. Outside contributors sign off (CONTRIBUTING.md).
 - **Push only when the owner asks.** A push to `main` that touches the server's paths builds and
   publishes a server release (`.github/workflows/release.yml`). If the owner wants a push that
-  must not release, the commit message carries `[skip ci]`.
+  must not release, the commit message carries `[skip ci]`. The workflows also make the GitHub releases
+  (`server-build-*`, `mod-v*`; `scripts/github-release.py`): none is made by hand.
 
 ## Patch notes
 

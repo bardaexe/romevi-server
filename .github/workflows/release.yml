@@ -453,3 +453,27 @@ jobs:
         run: |
           docker load --input parts/image.tar
           for tag in $TAGS; do docker push "$tag"; done
+
+  # After the portal has the version, a GitHub release of it with the portal's own files and notes
+  # (scripts/github-release.py). Its failing leaves the portal's release as it is: "Re-run failed
+  # jobs" then does this job alone. Not for Dev: those builds are for developers, and the same commit
+  # goes out on Release under the same number.
+  github-release:
+    name: GitHub release
+    needs: [version, publish]
+    if: >-
+      ${{ !cancelled() && needs.publish.result == 'success'
+      && needs.version.outputs.channel == 'release' && inputs.platforms != 'image' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make the release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 scripts/github-release.py server "$VERSION" "$GITHUB_SHA"
