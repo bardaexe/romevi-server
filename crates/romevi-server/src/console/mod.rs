@@ -19,6 +19,7 @@ mod commands;
 mod complete;
 mod editor;
 mod exec;
+mod from_panel;
 #[cfg(test)]
 mod help_pins;
 mod history;

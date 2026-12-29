@@ -196,3 +196,42 @@ fn the_other_way_to_control_the_server_is_not_the_portals() {
     let brings = [ABOUT, ("server.toml", "[rcon]\nlisten = \"0.0.0.0:1\"\n")];
     assert_eq!(code(use_template(&scratch, &brings)), "bad_order");
 }
+
+/// Every setting that is kept for the server's machine, whatever branch it came with.
+#[test]
+fn a_file_from_the_portal_changes_no_kept_setting() {
+    use crate::config::{Setting, Takes};
+    use crate::console::REGISTRY;
+
+    let kept = |setting: &&Setting| super::folder::changed_here_only(setting.name);
+    let another = |setting: &Setting| match setting.takes {
+        Takes::Switch => Some("false"),
+        Takes::Text if !setting.secret => Some("\"127.0.0.1:1\""),
+        _ => None,
+    };
+    let mut tried = Vec::new();
+    for setting in REGISTRY.settings().filter(kept) {
+        let Some(value) = another(setting) else {
+            continue;
+        };
+        let scratch = Scratch::new();
+        let before = scratch.text("server.toml");
+        let (table, key) = (setting.place.table, setting.place.key);
+        if before.lines().any(|line| line == format!("[{table}]")) {
+            continue;
+        }
+        let args = json!({
+            "path": "server.toml",
+            "text": format!("{before}\n[{table}]\n{key} = {value}\n"),
+            "seen": fingerprint(&before),
+        });
+        let refused = ask(&scratch.desk(), "files.write", args);
+        assert_eq!(code(refused), "not_allowed", "{table}.{key}");
+        assert_eq!(scratch.text("server.toml"), before);
+        tried.push(setting.name);
+    }
+    assert!(
+        tried.contains(&"rcon_listen") && tried.contains(&"rcon_players"),
+        "{tried:?}"
+    );
+}

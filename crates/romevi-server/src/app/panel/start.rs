@@ -6,7 +6,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use super::{Pace, Panel, figures, parts::Parts, power::Power};
+use super::{
+    Pace, Panel, figures,
+    parts::{Console, Parts},
+    power::Power,
+};
 use crate::Server;
 use crate::app::panel::Close;
 use crate::config::Registry;
@@ -24,6 +28,8 @@ pub struct PanelOptions {
     pub restarts: Restarts,
     /// A keeper runs beside the server: it can be started again.
     pub kept: bool,
+    /// Runs the console lines the portal sends.
+    pub console: Box<dyn Console>,
     /// Closes the server and ends the process.
     pub close: Close,
 }
@@ -42,7 +48,7 @@ impl Server {
         let panel = Panel {
             hub: Arc::downgrade(&self.shared),
             desk: Desk::of(&options.config, options.registry)?,
-            parts: Parts::of(&self.shared),
+            parts: Parts::of(&self.shared, options.console),
             power,
             pace: Mutex::new(Pace {
                 at: Instant::now(),

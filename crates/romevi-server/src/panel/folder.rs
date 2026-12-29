@@ -37,6 +37,15 @@ const KEPT: [&str; 5] = [
 ];
 /// How the names of the settings of the other way to control the server begin.
 const OTHER_CONTROL: &str = "rcon_";
+/// How the names of the portal's own rights here begin.
+const THIS_CONTROL: &str = "portal_control";
+
+/// Whether the setting `name` is changed on the server's machine only, whichever way an order of
+/// the portal takes.
+pub(crate) fn changed_here_only(name: &str) -> bool {
+    KEPT.contains(&name) || name.starts_with(OTHER_CONTROL) || name.starts_with(THIS_CONTROL)
+}
+
 /// The most files listed.
 const MAX_LISTED: usize = 5000;
 /// How deep resources' folders are listed.
@@ -190,9 +199,7 @@ impl Folder {
             let settings = Settings::look_with(&self.config, self.registry, instead).ok()?;
             let control = Control::read(&settings.convars).ok()?;
             let mut kept = settings.convars;
-            kept.retain(|(name, _)| {
-                KEPT.contains(&name.as_str()) || name.starts_with(OTHER_CONTROL)
-            });
+            kept.retain(|(name, _)| changed_here_only(name));
             kept.sort();
             Some((control, settings.development, kept))
         };

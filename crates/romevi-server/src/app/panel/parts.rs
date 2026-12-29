@@ -13,13 +13,14 @@ use crate::app::Hub;
 use crate::panel::order::{Outcome, Refusal};
 
 /// What a console line answered.
-pub(crate) struct Ran {
-    pub(crate) ok: bool,
-    pub(crate) lines: Vec<String>,
+pub struct Ran {
+    pub ok: bool,
+    pub lines: Vec<String>,
 }
 
-/// Runs console lines for someone and gives back what they answer.
-pub(crate) trait Console: Send + Sync {
+/// Runs console lines for someone and gives back what they answer. The console is above this
+/// module, so the program that starts the server hands it in ([`super::PanelOptions`]).
+pub trait Console: Send + Sync {
     fn run(&self, who: &str, line: &str) -> Ran;
 }
 
@@ -55,9 +56,12 @@ pub(crate) struct Parts {
 }
 
 impl Parts {
-    /// What the server behind `hub` has: none of the three yet.
-    pub(crate) fn of(_hub: &Arc<Hub>) -> Self {
-        Self::default()
+    /// What the server behind `hub` has, with the `console` it was handed.
+    pub(crate) fn of(_hub: &Arc<Hub>, console: Box<dyn Console>) -> Self {
+        Self {
+            console: Some(console),
+            ..Self::default()
+        }
     }
 
     /// The names of those there, as the page reads them.

@@ -91,7 +91,7 @@ statistics = true
 
 A few other settings are changed on the server's machine only too: `development`, the table `[rcon]` with
 its password, where the database is (`host`, `port`, `tls` and `ca_file` under `[database]`), and `folder`
-under `[backups]`.
+under `[backups]`. The panel's console refuses them as well, also in a file it applies with `exec`.
 
 Restart the server after a change here. Each key: [server.toml](server-toml.md#the-portals-panel-and-planned-restarts).
 

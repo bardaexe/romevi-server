@@ -61,6 +61,28 @@ pub(super) fn exec(shared: &Arc<Hub>, file: &str) {
     done(&format!("{file}: {said}"));
 }
 
+/// The settings that [`exec`] of `file` would change at once, by name; none of a file that does
+/// not read, which changes nothing.
+pub(in crate::console) fn live_settings_of(
+    shared: &Hub,
+    file: &str,
+) -> impl Iterator<Item = &'static str> + use<> {
+    let reading = shared.config_directory.get().and_then(|directory| {
+        let root = directory.canonicalize().ok()?;
+        let path = config::find(&root, file).ok()?;
+        Some(config::read(&REGISTRY, &root, &path, false))
+    });
+    let statements = reading.map(|reading| reading.statements);
+    let live = |says: &Says| match says {
+        Says::Setting(setting, _) if says.start_only().is_none() => Some(setting.name),
+        _ => None,
+    };
+    statements
+        .into_iter()
+        .flatten()
+        .filter_map(move |statement| live(&statement.says))
+}
+
 /// What `file` of the server's folder and the files it includes say.
 fn read(directory: &Path, file: &str) -> Result<config::Reading, String> {
     let root = directory

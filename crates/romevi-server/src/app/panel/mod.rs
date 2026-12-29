@@ -20,6 +20,8 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 
+pub(crate) use crate::panel::folder::changed_here_only;
+pub use parts::{Console, Ran};
 pub use power::{After, Close};
 pub use start::PanelOptions;
 

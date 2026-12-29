@@ -49,6 +49,7 @@ impl Orders {
             registry: &romevi_server::console::REGISTRY,
             restarts: self.restarts,
             kept: mind::is_minded(),
+            console: Box::new(server.operate()),
             close: Arc::new(move |after, why: &str| match after {
                 After::Again => shutdown.close_for_keeper(why, RESTART_CODE),
                 After::Down => shutdown.close_for_keeper(why, mind::STAY_DOWN_CODE),

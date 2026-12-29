@@ -144,6 +144,11 @@ impl Operate {
         Self(Arc::downgrade(shared))
     }
 
+    /// What the threads share, while the server runs.
+    pub(super) fn hub(&self) -> Option<Arc<Hub>> {
+        self.0.upgrade()
+    }
+
     /// Runs `line` as the console does and waits for what it says, also of the resources' thread:
     /// never call it there ([`here`]).
     pub fn run(&self, by: &Operator, line: &str) -> Answer {
