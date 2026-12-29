@@ -102,7 +102,7 @@ struct Job {
     next: usize,
     /// How far `put` may go before what went on is seen on the ped ([`Job::may_go_on`]).
     first: usize,
-    /// None of the first pieces came on, and they were asked for once more.
+    /// First pieces did not come on, and the look was asked for once more.
     asked_again: bool,
     /// Pieces the game said it has not.
     refused: Vec<u32>,
@@ -137,6 +137,14 @@ impl Job {
             lacked: 0,
             changed: frame,
         }
+    }
+
+    /// From the clothes off on once more, at `frame`: nobody sees this ped yet, and it lacks first pieces.
+    fn start_over(&mut self, frame: u64) {
+        let put = std::mem::take(&mut self.put);
+        let pieces = std::mem::take(&mut self.pieces);
+        *self = Self::new(self.model, pieces, self.source, put, frame);
+        self.asked_again = true;
     }
 
     /// Whether the rest of the look may follow the first pieces at `frame`: they are on, or nothing more
@@ -471,8 +479,9 @@ impl Dresser {
     }
 
     /// The peds whose every piece went to the game: read back every [`CHECK_EVERY`] frames;
-    /// done when all are on, or [`LANDING_TICKS`] after the last went on, with what is not. One to
-    /// be photographed is done as soon as its first pieces are on and nothing more shows ([`PORTRAIT_QUIET`]).
+    /// done when all are on, or [`LANDING_TICKS`] after the last went on or showed, with what is not. One
+    /// nobody sees yet starts over once when first pieces are not on. One to be photographed is done as
+    /// soon as its first pieces are on and nothing more shows ([`PORTRAIT_QUIET`]).
     fn read_back(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
         let frame = self.frame;
         let mut ended = Vec::new();
@@ -489,7 +498,7 @@ impl Dresser {
                 continue;
             };
             let since = job.last_put.unwrap_or(job.started);
-            let landed = frame.saturating_sub(since) >= LANDING_TICKS;
+            let landed = frame.saturating_sub(job.changed.max(since)) >= LANDING_TICKS;
             if !landed && frame.saturating_sub(since) % CHECK_EVERY != 0 {
                 continue;
             }
@@ -531,9 +540,16 @@ impl Dresser {
                 (job.lacked, job.changed) = (missing.len(), frame);
             }
             let first = &job.put[..job.put.len().min(FIRST_PIECES)];
+            let lacks_first = first
+                .iter()
+                .any(|piece| missing.contains(piece) && !job.refused.contains(piece));
             let quiet = job.source == Source::Portrait
-                && !first.iter().any(|piece| missing.contains(piece))
+                && !lacks_first
                 && frame.saturating_sub(job.changed.max(since)) >= PORTRAIT_QUIET;
+            if landed && lacks_first && job.source.unseen() && !job.asked_again {
+                job.start_over(frame);
+                continue;
+            }
             if landed || settled || quiet {
                 let plain = job
                     .plain

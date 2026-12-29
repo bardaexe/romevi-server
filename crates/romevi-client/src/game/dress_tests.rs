@@ -397,12 +397,40 @@ fn a_person_to_be_photographed_is_dressed_at_once_and_not_kept_waiting_for_a_los
 }
 
 #[test]
-fn a_person_to_be_photographed_without_one_of_the_first_pieces_gets_the_whole_time() {
+fn a_person_nobody_sees_yet_starts_over_once_when_a_first_piece_is_not_on() {
+    for source in [Source::Portrait, Source::Successor] {
+        let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+        game.lost.insert(2);
+        dresser.dress(PED, MODEL, &[1, 2, 3], source);
+        assert!(run(&mut dresser, &mut game, LANDING_TICKS * 3 / 2).is_empty());
+        assert_eq!(game.stripped.len(), 2, "the clothes came off again");
+        game.worn.insert((PED, 2));
+        let ended = run(&mut dresser, &mut game, LANDING_TICKS);
+        assert!(ended[0].1.done && ended[0].1.missing.is_empty());
+    }
+}
+
+#[test]
+fn a_person_nobody_sees_yet_starts_over_only_once() {
     let (mut dresser, mut game) = (Dresser::default(), Fake::new());
     game.lost.insert(2);
-    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Portrait);
-    assert!(run(&mut dresser, &mut game, LANDING_TICKS - 1).is_empty());
-    assert_eq!(run(&mut dresser, &mut game, CHECK_EVERY)[0].1.missing, [2]);
+    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Successor);
+    let ended = run(&mut dresser, &mut game, LANDING_TICKS * 8);
+    assert_eq!(ended[0].1.missing, [2]);
+    assert_eq!(game.stripped.len(), 2);
+}
+
+#[test]
+fn a_person_whose_pieces_still_arrive_is_waited_for() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.lost.extend([1, 2, 3]);
+    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Other);
+    for piece in 1..=3 {
+        assert!(run(&mut dresser, &mut game, LANDING_TICKS * 3 / 4).is_empty());
+        game.worn.insert((PED, piece));
+    }
+    let ended = run(&mut dresser, &mut game, LANDING_TICKS);
+    assert!(ended[0].1.missing.is_empty());
 }
 
 /// The pieces of a look too long to go on in one go.
@@ -440,7 +468,7 @@ fn the_rest_of_a_long_look_waits_until_its_first_pieces_are_on() {
 fn a_first_piece_that_never_shows_holds_the_rest_up_for_a_while_only() {
     let (mut dresser, mut game) = (Dresser::default(), Fake::new());
     game.lost.insert(4);
-    dresser.dress(PED, MODEL, &long_look(), Source::Successor);
+    dresser.dress(PED, MODEL, &long_look(), Source::Other);
     let ended = run(&mut dresser, &mut game, LANDING_TICKS * 8);
     assert_eq!(ended[0].1.missing, [4]);
     assert_eq!(game.put.len(), long_look().len());
@@ -450,7 +478,7 @@ fn a_first_piece_that_never_shows_holds_the_rest_up_for_a_while_only() {
 fn first_pieces_of_which_none_came_on_are_asked_for_once_more() {
     let (mut dresser, mut game) = (Dresser::default(), Fake::new());
     game.lost.extend(long_look());
-    dresser.dress(PED, MODEL, &long_look(), Source::Successor);
+    dresser.dress(PED, MODEL, &long_look(), Source::Other);
     run(&mut dresser, &mut game, LANDING_TICKS * 8);
     assert_eq!(game.put.len(), FIRST_PIECES + long_look().len());
 }
