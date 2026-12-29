@@ -115,7 +115,6 @@ impl Host {
             recordings,
             answers: BTreeMap::new(),
             meter: Default::default(),
-            figures: Default::default(),
             profiling_until: None,
             #[cfg(test)]
             printed: Vec::new(),
@@ -228,7 +227,8 @@ impl Host {
                 ResourceState {
                     from_portal: self.assets.contains_key(&name),
                     script_time: self
-                        .figures
+                        .meter
+                        .last
                         .of(&name)
                         .filter(|_| state == State::Running)
                         .map(|figures| figures.script_micros_per_second),

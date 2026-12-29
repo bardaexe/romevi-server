@@ -25,8 +25,8 @@ impl Host {
         if self.meter.due(now)
             && let Some(figures) = self.meter.look(now, self.runtime.figures())
         {
-            self.figures = Arc::new(figures);
-            server.profiling.set_figures(Arc::clone(&self.figures));
+            self.meter.last = Arc::new(figures);
+            server.profiling.set_figures(Arc::clone(&self.meter.last));
         }
     }
 

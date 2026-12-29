@@ -123,8 +123,6 @@ pub(super) struct Host {
     answers: BTreeMap<u64, VecDeque<Instant>>,
     /// The counts the resources' figures are worked out from (`resources::figures`).
     meter: super::figures::Meter,
-    /// The figures as last worked out.
-    figures: std::sync::Arc<super::figures::Figures>,
     /// When the recording under way ends.
     profiling_until: Option<Instant>,
     /// What the resources printed, as `(resource, message)`.

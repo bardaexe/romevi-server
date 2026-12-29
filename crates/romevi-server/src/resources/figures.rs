@@ -10,6 +10,7 @@ use romevi_script::figures::Totals;
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -81,6 +82,8 @@ impl Figures {
 pub(super) struct Meter {
     sample: Option<(Instant, BTreeMap<String, Totals>)>,
     turns: u64,
+    /// The figures as last published.
+    pub(super) last: Arc<Figures>,
 }
 
 impl Meter {
