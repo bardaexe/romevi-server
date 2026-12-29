@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LockResult, Mutex, MutexGuard};
 use std::time::Instant;
 
-use romevi_session::entity::Shared;
+use romevi_session::entity::{EntityId, Shared};
 use romevi_session::packet::ToServer;
 use romevi_session::remote::{Remotes, SharedClock};
 use romevi_session::{PlayerId, Snapshot, Transform};
@@ -210,7 +210,8 @@ impl Session {
         };
         let remotes = &state.remotes;
         Shown {
-            entities: remotes.shown_at(local),
+            around: remotes.shown_at(local),
+            entities: remotes.entities_shown_at(local).collect(),
             players: remotes
                 .players()
                 .filter_map(|id| Some((id, remotes.shown_at_of(id, local)?)))
@@ -582,7 +583,9 @@ pub(crate) mod tests {
 /// (and anything not a player) at one, each player in range at their own delay.
 #[derive(Clone, Debug, Default)]
 pub struct Shown {
-    pub entities: Option<u32>,
+    /// Of what is around this player as a whole.
+    pub around: Option<u32>,
+    pub entities: std::collections::BTreeMap<EntityId, u32>,
     pub players: std::collections::BTreeMap<PlayerId, u32>,
 }
 
@@ -591,8 +594,11 @@ impl Shown {
     /// anything was shown.
     pub fn of(&self, target: Option<u64>) -> u32 {
         target
-            .and_then(|id| self.players.get(&PlayerId::new(id)).copied())
-            .or(self.entities)
+            .and_then(|id| match EntityId::new(id) {
+                Some(entity) => self.entities.get(&entity).copied(),
+                None => self.players.get(&PlayerId::new(id)).copied(),
+            })
+            .or(self.around)
             .unwrap_or(0)
     }
 }

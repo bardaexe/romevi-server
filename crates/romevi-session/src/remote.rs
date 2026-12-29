@@ -18,8 +18,10 @@
 //! at, in the server's milliseconds, is what a game names when it reports a shot at them
 //! ([`Remotes::shown_at_of`]): the server judges the hit against where the target was then.
 //!
-//! Shared entities are drawn the same way, at [`INTERPOLATION_DELAY`]: their bodies on the same
-//! clock, on the same curve, carried on at most [`MAX_EXTRAPOLATION`]. What is decided about them
+//! Shared entities are drawn the same way, each at its own delay too: their bodies on the same
+//! clock, on the same curve, carried on at most [`MAX_EXTRAPOLATION`]. A vehicle, and a player who
+//! rides one, is drawn less behind than its samples ask for, and is carried on for that little
+//! along its speed, its turn and how its speed changes. What is decided about them
 //! (who simulates them, who sits where) is taken from the newest view at once, not delayed.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -31,6 +33,8 @@ mod catch_up;
 mod curve;
 mod delay;
 mod entities;
+#[cfg(test)]
+mod entities_tests;
 mod rotation;
 mod shared_clock;
 #[cfg(test)]
@@ -39,20 +43,21 @@ mod timing;
 
 use catch_up::{CatchUp, teleported};
 use curve::pose_at;
-use delay::Delay;
 pub use delay::{
     Arrivals, DELAY_FALL, DELAY_RISE, LATENESS_MARGIN, LEAST_PLAYBACK_DELAY, MAX_PLAYBACK_DELAY,
 };
+use delay::{Delay, VEHICLE_LEAD};
 use entities::EntityTrack;
 pub use entities::on_its_way;
 pub use shared_clock::{STAND_STILL_MOST, SharedClock, TRIPS_KEPT};
 
-/// How far behind the newest state shared entities are drawn, in milliseconds: two updates.
+/// How far behind the newest state something is taken to be drawn while nothing says how far, in
+/// milliseconds: two updates.
 pub const INTERPOLATION_DELAY: f64 = 100.0;
 /// How long a player is carried on at their last velocity when updates stop.
 pub const MAX_EXTRAPOLATION: f64 = 250.0;
-/// Samples kept for each player: a second at 20 a second.
-const KEPT: usize = 20;
+/// Samples kept of each player and entity: a second at 40 a second.
+const KEPT: usize = 40;
 /// How fast the clock estimate lets the network grow slower, in milliseconds a view.
 const DRIFT: f64 = 0.05;
 /// Metres a vehicle moves at most between two views: farther is a jump, not a drive.
@@ -94,6 +99,8 @@ impl Track {
         } else {
             let resting = |pose: &Transform| speed(pose.action().velocity) < RESTING;
             let when = last.map_or(at, |(taken, last)| timed((taken, last), (at, pose)));
+            self.delay
+                .set_lead(pose.ride().map_or(0.0, |_| VEHICLE_LEAD));
             if add(&mut self.samples, (when, pose), self.heard, resting) {
                 let waited = at + late - when;
                 self.delay
@@ -182,7 +189,8 @@ impl Remotes {
                 track.take((at, *pose), late, local, offsets);
             }
         }
-        self.take_entities(at, entities);
+        let offsets = (before.unwrap_or(offset), offset);
+        self.take_entities(at, entities, (late, local, offsets));
     }
 
     /// Forget everyone: the session ended or the seat was taken back.
@@ -190,10 +198,22 @@ impl Remotes {
         *self = Self::default();
     }
 
-    /// The server's time, in its milliseconds (unwrapped), that this game draws shared entities
-    /// at ([`INTERPOLATION_DELAY`] behind).
-    pub fn render_time(&self, local: f64) -> Option<f64> {
-        Some(local + self.offset? - INTERPOLATION_DELAY)
+    /// The server's time, in its milliseconds (unwrapped), that this game draws what is around it
+    /// at: the mean of the delays, [`INTERPOLATION_DELAY`] with nothing around.
+    fn render_time(&self, local: f64) -> Option<f64> {
+        let players = self.tracks.values().map(|track| &track.delay);
+        let entities = self.entities.values().map(EntityTrack::delay);
+        let (sum, count) = players
+            .chain(entities)
+            .fold((0.0, 0u32), |(sum, count), delay| {
+                (sum + delay.at(local), count + 1)
+            });
+        let behind = if count == 0 {
+            INTERPOLATION_DELAY
+        } else {
+            sum / f64::from(count)
+        };
+        Some(local + self.offset? - behind)
     }
 
     /// The server's time this game draws player `id` at: their own delay behind.
@@ -209,8 +229,8 @@ impl Remotes {
         self.wrapped(local + self.offset?)
     }
 
-    /// The moment this game shows shared entities at, as the server counts milliseconds: what a
-    /// report of a blast or a shot at no player names.
+    /// The moment this game shows what is around it at, as the server counts milliseconds: what a
+    /// report of a blast or a shot at nobody names.
     pub fn shown_at(&self, local: f64) -> Option<u32> {
         self.wrapped(self.render_time(local)?)
     }

@@ -30,13 +30,12 @@ fn players_move_smoothly_between_views_and_stop_after_a_while() {
             &[],
         );
     }
-    // This game's 210 ms is the server's 1180: drawn at 1120, between x 2 and 3; shared
-    // entities at 1080.
+    // This game's 210 ms is the server's 1180: drawn at 1120, between x 2 and 3.
     let poses = remotes.poses(210.0);
     assert_eq!(poses.len(), 1);
     assert!((poses[0].1.position()[0] - 2.4).abs() < 1e-3);
     assert_eq!(remotes.shown_at_of(id, 210.0), Some(1120));
-    assert_eq!(remotes.shown_at(210.0), Some(1080));
+    assert_eq!(remotes.shown_at(210.0), Some(1120));
     // Long after the last view: carried on from 20 m/s to a stand over 250 ms.
     let later = remotes.poses(1000.0)[0].1.position()[0];
     assert!((later - (3.0 + 2.5)).abs() < 1e-3, "{later}");
@@ -125,15 +124,15 @@ fn entities_glide_between_views_and_decisions_apply_at_once() {
             &[car(n as f32, simulator, 1)],
         );
     }
-    let shown = remotes.entities(210.0, None);
+    let shown = remotes.entities(130.0, None);
     assert_eq!(shown.len(), 1);
-    // Drawn 100 ms behind, between the second and third views...
-    assert!((shown[0].body.position[0] - 1.6).abs() < 1e-4);
+    // A vehicle is drawn 10 ms behind at first, between the second and third views...
+    assert!((shown[0].body.position[0] - 1.8).abs() < 1e-4);
     // ...but who simulates it is the newest view's.
     assert_eq!(shown[0].simulator, Some(PlayerId::new(2)));
     // A new generation that put it elsewhere is not blended into.
     remotes.receive(1200, 230.0, &[], &[car(500.0, Some(2), 2)]);
-    assert!((remotes.entities(330.0, None)[0].body.position[0] - 500.0).abs() < 1e-3);
+    assert!((remotes.entities(240.0, None)[0].body.position[0] - 500.0).abs() < 1e-3);
     // Gone from the view: gone.
     remotes.receive(1250, 280.0, &[], &[]);
     assert!(remotes.entities(380.0, None).is_empty());
@@ -189,7 +188,7 @@ fn a_player_whose_samples_stall_is_drawn_later_than_one_on_a_good_line() {
         );
     }
     let now = 79.0 * 50.0 + 30.0;
-    assert_eq!(remotes.delay_of(steady, now), Some(LEAST_PLAYBACK_DELAY));
+    assert_eq!(remotes.delay_of(steady, now), Some(60.0));
     // A 150 ms gap half the time: the interval, 100 ms more, and the margin.
     let delay = remotes.delay_of(stalling, now).unwrap();
     assert!((delay - 160.0).abs() < 1e-6, "{delay}");
@@ -198,7 +197,7 @@ fn a_player_whose_samples_stall_is_drawn_later_than_one_on_a_good_line() {
         remotes.shown_at_of(steady, now).unwrap(),
         remotes.shown_at_of(stalling, now).unwrap(),
     );
-    assert_eq!(remotes.shown_at(now), Some(shown - 40), "shared entities");
+    assert_eq!(remotes.shown_at(now), Some(shown - 50), "between them");
     assert_eq!(shown.wrapping_sub(shown_late), 100);
     assert_eq!(remotes.shown_at_of(PlayerId::new(9), now), None);
 }
@@ -252,7 +251,7 @@ fn a_car_that_turns_across_south_turns_the_short_way() {
         };
         remotes.receive(time, f64::from(time), &[], &[car]);
     }
-    let heading = remotes.entities(150.0, None)[0].body.heading();
+    let heading = remotes.entities(60.0, None)[0].body.heading();
     assert!((heading.abs() - 180.0).abs() < 0.01, "{heading}");
 }
 
@@ -264,13 +263,13 @@ fn an_entity_put_somewhere_else_is_not_drawn_on_the_way_there() {
     };
     // Sixty metres in a tenth of a second at ten metres a second: put there.
     let put = VecDeque::from([(0.0, body(0.0, 10.0)), (100.0, body(60.0, 10.0))]);
-    assert_eq!(body_at(&put, 90.0).unwrap().position[0], 0.0);
-    assert_eq!(body_at(&put, 100.0).unwrap().position[0], 60.0);
+    assert_eq!(body_at(&put, 90.0, false).unwrap().position[0], 0.0);
+    assert_eq!(body_at(&put, 100.0, false).unwrap().position[0], 60.0);
     // The same way at its own speed is drawn in between, and so is a shove from a standstill.
     let fast = VecDeque::from([(0.0, body(0.0, 80.0)), (500.0, body(40.0, 80.0))]);
-    assert!((body_at(&fast, 250.0).unwrap().position[0] - 20.0).abs() < 1.0);
+    assert!((body_at(&fast, 250.0, false).unwrap().position[0] - 20.0).abs() < 1.0);
     let shoved = VecDeque::from([(0.0, body(0.0, 0.0)), (100.0, body(6.0, 0.0))]);
-    assert!((body_at(&shoved, 50.0).unwrap().position[0] - 3.0).abs() < 0.5);
+    assert!((body_at(&shoved, 50.0, false).unwrap().position[0] - 3.0).abs() < 0.5);
 }
 
 #[test]
@@ -282,9 +281,9 @@ fn an_entity_whose_updates_stopped_stands_without_a_speed() {
             ..Body::at([0.0; 3], 0.0)
         },
     )]);
-    let carried = body_at(&bodies, 200.0).unwrap();
+    let carried = body_at(&bodies, 200.0, false).unwrap();
     assert_eq!(carried.velocity, [1.4, 0.0, 0.0]);
-    let still = body_at(&bodies, 600.0).unwrap();
+    let still = body_at(&bodies, 600.0, false).unwrap();
     assert_eq!(still.velocity, [0.0; 3]);
     assert!((still.position[0] - 0.35).abs() < 1e-6);
 }

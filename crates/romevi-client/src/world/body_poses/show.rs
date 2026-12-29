@@ -22,6 +22,9 @@ use crate::game::{Game, native};
 
 /// A clip the game gave up on a stand-in (another task took it) is played again after this.
 const PLAY_AGAIN: Duration = Duration::from_secs(1);
+/// The least a body's pose is shown behind, in milliseconds: poses come about every 45, and one
+/// shown nearer to the newest would stand still between two.
+const LEAST_DELAY: f64 = 60.0;
 /// How fast a stand-in's own animation comes back when its clip ends.
 const STOP_BLEND: f32 = 4.0;
 /// The bits of a cell above a 64-bit half.
@@ -125,7 +128,7 @@ fn target_of(
         .delays
         .iter()
         .find(|(id, _)| *id == player)
-        .map_or(INTERPOLATION_DELAY, |(_, delay)| *delay);
+        .map_or(INTERPOLATION_DELAY, |(_, delay)| delay.max(LEAST_DELAY));
     let Some(shown) = showing.playback.shown(player, context.local, delay) else {
         stop_clip(game, showing, player);
         return None;
