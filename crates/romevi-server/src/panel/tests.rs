@@ -19,10 +19,10 @@ use crate::config::{SECRETS_FILE, Settings};
 use crate::console::REGISTRY;
 
 /// A server's folder with the starter files, removed at the end.
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut random = [0u8; 8];
         getrandom::fill(&mut random).unwrap();
         let name = format!("romevi-panel-{:x}", u64::from_le_bytes(random));
@@ -31,7 +31,7 @@ impl Scratch {
         Self(folder.canonicalize().unwrap())
     }
 
-    fn desk(&self) -> Desk {
+    pub(super) fn desk(&self) -> Desk {
         Desk::of(&self.0.join("server.toml"), &REGISTRY).unwrap()
     }
 
@@ -39,7 +39,7 @@ impl Scratch {
         Folder::of(&self.0.join("server.toml"), &REGISTRY).unwrap()
     }
 
-    fn text(&self, name: &str) -> String {
+    pub(super) fn text(&self, name: &str) -> String {
         fs::read_to_string(self.0.join(name)).unwrap()
     }
 }
@@ -56,7 +56,7 @@ fn order(kind: &str, args: Value) -> Order {
         kind: kind.into(),
         args,
         by: By {
-            account: "ana".into(),
+            account: "0197f2c4-0000-7000-8000-000000000001".into(),
             name: "Ana".into(),
             owner: true,
             rights: Vec::new(),
@@ -64,12 +64,12 @@ fn order(kind: &str, args: Value) -> Order {
     }
 }
 
-fn ask(desk: &Desk, kind: &str, args: Value) -> Outcome {
+pub(super) fn ask(desk: &Desk, kind: &str, args: Value) -> Outcome {
     desk.answer(&order(kind, args))
         .expect("the desk's own order")
 }
 
-fn code(outcome: Outcome) -> &'static str {
+pub(super) fn code(outcome: Outcome) -> &'static str {
     outcome.unwrap_err().code
 }
 
@@ -403,7 +403,7 @@ fn every_built_in_template_sets_a_server_up() {
     }
 }
 
-fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
+pub(super) fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for (name, text) in files {
         let options = zip::write::SimpleFileOptions::default();
@@ -413,7 +413,7 @@ fn zip_of(files: &[(&str, &str)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-fn upload(desk: &Desk, zip: &[u8]) -> Outcome {
+pub(super) fn upload(desk: &Desk, zip: &[u8]) -> Outcome {
     let (first, rest) = zip.split_at(zip.len() / 2);
     let piece = |at: usize, bytes: &[u8], last: bool| json!({ "template": "abc", "at": at, "data": BASE64.encode(bytes), "last": last });
     ask(desk, "setup.upload", piece(0, first, false))?;

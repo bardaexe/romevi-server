@@ -215,7 +215,9 @@ pub fn check(order: &Order, control: &Control) -> Result<(), Refusal> {
     if order.by.owner {
         return Ok(());
     }
-    if !control.accounts.is_empty() && !control.accounts.contains(&order.by.account) {
+    // By username: that is what the owner reads and writes.
+    let listed = |name: &String| name.eq_ignore_ascii_case(&order.by.name);
+    if !control.accounts.is_empty() && !control.accounts.iter().any(listed) {
         return Err(Refusal::forbidden(
             "server.toml does not list your account (portal_control.accounts)",
         ));
