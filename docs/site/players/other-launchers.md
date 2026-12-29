@@ -53,22 +53,9 @@ You also need:
 If you lose the connection, the download goes on by itself as soon as it is back. If you close the
 game, the next start goes on with it.
 
-## Install from Vice Mods
-
-The package on Vice Mods is another one: it **brings all of ROME VI and never updates itself**. New
-versions come only through Vice Mods.
-
-- **With their app:** install a mod loader for your runtime there (for VODKA: VODKA Mod Loader), then
-  ROME VI, and start the game from the app.
-- **By hand:** close the game, open the package as a ZIP file and copy what is in its folder `native`, that is
-  `romevi.dll` and the folder `romevi`, into your runtime's `mods` folder. Keep the two together.
-
-Then press **Home** and sign in. Do not add the `romevi.dll` from the portal as well: only one of the two runs.
-This way has not been tried in the game yet: [tell us what you find](troubleshooting.md#send-a-problem-report).
+**On Vice Mods:** a package for vicemods6.com is coming. It is not there yet; until then, install ROME VI as above.
 
 ## What it downloads, and from where
-
-This is about `romevi.dll` from the portal. The package from Vice Mods downloads nothing of ROME VI's own.
 
 `romevi.dll` is only the first part. It asks ROME VI's own address, `api.romevi.net`, for the
 newest version, and downloads it from ROME VI's storage at Cloudflare. You need no
@@ -113,10 +100,6 @@ game first, ROME VI's icon near the clock stays until the download is done, at m
 `romevi.dll` in your `mods` folder is renewed after the game has closed, when there is a newer one: you never
 have to replace it yourself. When a file of ROME VI's is missing or changed, it is downloaded again.
 
-**From Vice Mods:** ROME VI does not look for new versions, download any or repair its files. You update it in
-Vice Mods. Each new version is reviewed there first, so it can come later than here: until then you can
-join servers that have not updated.
-
 A server and your game need the same version of ROME VI. If a server is older or newer, you read
 which of the two is behind: see [When joining fails](joining.md#when-joining-fails).
 
@@ -132,9 +115,6 @@ days. [Privacy and telemetry](privacy.md) says exactly what is recorded.
 1. Close the game and wait until ROME VI's icon near the clock is gone.
 2. Delete `romevi.dll` from the `mods` folder.
 3. Delete the folder `%LOCALAPPDATA%\ROME VI\mod`.
-
-**From Vice Mods:** remove ROME VI in their app or, if you installed it by hand, delete `romevi.dll` and the
-folder `romevi` from the `mods` folder. Then delete the folder of step 3, which holds its logs.
 
 Your game is then as it was before. Your ROME VI account stays:
 [Deleting your data](privacy.md#deleting-your-data) says how to delete it.
@@ -152,9 +132,6 @@ Your game is then as it was before. Your ROME VI account stays:
 | romevi.net has a problem | Wait a little, then start the game again |
 | Its files could not be written | An antivirus program may hold them. Start the game again |
 | There is no version to download yet | Nothing is published yet |
-
-**The window says "ROME VI is not in this game".** This is the package from Vice Mods. Install
-it there again, or copy both `romevi.dll` and the folder `romevi` again.
 
 **Nothing shows at all, and Home does nothing.** The runtime did not load the file: look at the folder's
 place and name again, and that mods are on in the runtime. After the first install, restart the game once.
