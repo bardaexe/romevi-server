@@ -16,7 +16,7 @@ of ROME VI and updates itself. Only VODKA has been fully played so far; VIctory 
 larp-more-better and LarpCity are supported, but not fully tried in the game. In the game, press
 **Home** to sign in and pick a server. You need a ROME VI account (18 or older).
 
-- Download: <https://portal.romevi.net/downloads>
+- Download: <https://portal.romevi.net/downloads>, or `romevi.dll` from [the newest mod release](https://github.com/bardaexe/romevi-server/releases/latest) here
 - How to install, update and remove it: <https://docs.romevi.net/players/other-launchers>
 
 ## About the server

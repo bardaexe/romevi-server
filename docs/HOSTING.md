@@ -702,6 +702,16 @@ just one, and running it again for the same commit publishes only what that buil
 repository secret `PORTAL_RELEASE_TOKEN`. The game client (the runtime, with this repository's
 in-game framework) is released from romevi-client-artifacts.
 
+A build that went out on the Release channel also becomes a GitHub release, by the last job of the same
+run (`scripts/github-release.py`): the tag `server-build-<number>`, the portal's notes, its files for both
+systems and `SHA256SUMS.txt`. The mod's workflow (`mod.yml`) does the same under the tag
+`mod-v<version>`, with `romevi.dll` alone. The mod is always this repository's "Latest" and the server never
+is, so `https://github.com/bardaexe/romevi-server/releases/latest/download/romevi.dll` stays the newest
+mod. Dev builds get no GitHub release. The script takes everything from the portal and checks it, so when
+that job fails nothing on the portal changes: "Re-run failed jobs" makes the release, and running it again is
+safe. For a version published earlier: `python scripts/github-release.py <product> <version> <commit>`
+(`--dry-run` shows what it would do).
+
 ## Resources and configuration
 
 Resources run when `start` under `[resources]` in server.toml names them.
