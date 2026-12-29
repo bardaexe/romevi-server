@@ -241,11 +241,11 @@ fn a_resource_starts_and_requires_without_the_extension() {
 
 #[test]
 fn the_extension_that_is_not_read_is_refused_with_what_to_rename() {
-    let manifest = start(&[("manifest.pluto", "")]).unwrap_err();
-    assert!(
-        manifest.contains("has a manifest.pluto, which is not read: write it as manifest.toml"),
-        "{manifest}"
-    );
+    for name in ["manifest.pluto", "manifest.lua"] {
+        let manifest = start(&[(name, "script 'server.lua'")]).unwrap_err();
+        let expected = format!("has a {name}, which is not read: write it as manifest.toml");
+        assert!(manifest.contains(&expected), "{manifest}");
+    }
     for (list, name) in [("scripts", "main"), ("maps", "maps/a"), ("files", "data")] {
         let listed = format!("{list} = ['{name}.pluto']");
         let error = start(&[("manifest.toml", &listed)]).unwrap_err();

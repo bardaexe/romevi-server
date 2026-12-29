@@ -33,8 +33,7 @@ A resource's manifest is `manifest.toml`:
   by the server's rules.
 - A key that is no more says what to write instead, and a key below a table's line where to put it.
 - Snippets for a manifest, its page, its permissions and its data files.
-- A `manifest.lua` is not read by the extension: the server still starts such a resource for one release
-  and shows the finished `manifest.toml`.
+- A `manifest.lua` is not read, neither by the extension nor by the server.
 
 The server's configuration is TOML (romevi-api schema 4):
 

@@ -53,7 +53,7 @@ A folder without one is not started, and the console says so:
 resources/spawn has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
 ```
 
-A resource with a `manifest.lua` was written for an older version. It runs on this release, with a warning
+A resource with only a `manifest.lua` was written for an older version, and does not start
 ([what to do](troubleshooting.md#it-still-has-a-manifestlua)).
 
 The manifest takes sixteen keys, and no others:

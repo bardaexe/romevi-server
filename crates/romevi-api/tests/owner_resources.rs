@@ -45,7 +45,7 @@ fn check(folder: &Path) -> (usize, Vec<String>) {
         Err(wrong) => return (0, vec![wrong.to_string()]),
     };
     let text = std::fs::read(folder.join(file)).unwrap();
-    let manifest = match Manifest::parse_file(file, &text) {
+    let manifest = match Manifest::parse(&text) {
         Ok(manifest) => manifest,
         Err(error) => return (0, vec![error.to_string()]),
     };

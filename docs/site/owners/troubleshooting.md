@@ -311,12 +311,12 @@ names no keyword, the script has a mistake: tell its author.
 ### It still has a manifest.lua
 
 ```text
-warning: spawn: it still has a manifest.lua, which only this release reads: the next one does not start the resource. Create a manifest.toml beside it with the text below (your comments are not in it), then delete manifest.lua.
+resource  error: spawn did not start: resources/spawn has a manifest.lua, which is not read: write it as manifest.toml (scripts = ["server.lua"]); see https://docs.romevi.net/developers/migrating#the-manifest-is-toml
 ```
 
-The resource runs. A manifest is `manifest.toml` now, and the console shows the finished text of yours below the
-warning. Copy it into a new file `manifest.toml` in the resource's folder and delete `manifest.lua`, or take a newer
-version of the resource from its author.
+The resource was written for an older version. Take a newer version of it from its author. If it is your own, write
+a `manifest.toml` in its folder with the same keys ([The manifest is TOML](../developers/migrating.md#the-manifest-is-toml)
+shows both forms side by side), and delete `manifest.lua`.
 
 ### An unknown key in the manifest
 

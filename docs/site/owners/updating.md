@@ -209,8 +209,7 @@ This build speaks **protocol 42**. Players need ROME VI of protocol 42 to join; 
 configuration is TOML now: **write your `server.toml` before you update**
 ([The settings](server-toml.md)); a `.cfg` file is not read any more.
 
-A resource's manifest is a `manifest.toml` now. Resources with a `manifest.lua` still start on this release, and the
-console warns of each one with the finished text to copy; **the next release does not start them**
+A resource's manifest is a `manifest.toml` now. **Resources with only a `manifest.lua` do not start any more**
 ([what to do](troubleshooting.md#it-still-has-a-manifestlua)).
 
 Every door of a vehicle now opens, shuts and comes off the same for everyone. Resources can now

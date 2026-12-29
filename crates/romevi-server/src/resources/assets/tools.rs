@@ -28,7 +28,7 @@ pub fn check_resource(folder: &Path) -> Result<String, String> {
         .map_err(|wrong| format!("{} {wrong}", folder.display()))?
         .ok_or_else(|| format!("{} has no {}", folder.display(), manifest::FILE))?;
     let text = std::fs::read(folder.join(file)).map_err(|error| format!("{file}: {error}"))?;
-    let manifest = Manifest::parse_file(file, &text).map_err(|error| error.to_string())?;
+    let manifest = Manifest::parse(&text).map_err(|error| error.to_string())?;
     let mut cache = HashCache::default();
     let mut scan = Scan {
         rules: Rules::default(),

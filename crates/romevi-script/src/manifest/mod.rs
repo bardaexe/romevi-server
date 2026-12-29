@@ -9,8 +9,6 @@
 
 mod error;
 mod keys;
-/// The manifest of the servers up to build 14, for one release: how to remove it is in there.
-pub mod old;
 mod read;
 mod reading;
 mod streamed;
@@ -24,20 +22,24 @@ pub use read::{DataFile, Manifest, SCRIPT_EXTENSION};
 
 /// The file every resource has.
 pub const FILE: &str = "manifest.toml";
-/// A name that is not read: a folder with it alone does not start.
-const NOT_READ: &str = "manifest.pluto";
+/// Names that are not read: a folder with one of them and no [`FILE`] does not start.
+/// `manifest.lua` was the manifest of the servers up to build 14.
+const NOT_READ: [&str; 2] = ["manifest.lua", "manifest.pluto"];
 /// Every name a manifest has or had: a folder with one of them is a resource's.
-pub const NAMES: [&str; 3] = [FILE, old::FILE, NOT_READ];
+pub const NAMES: [&str; 3] = [FILE, NOT_READ[0], NOT_READ[1]];
+/// How to write the new one.
+const HOW: &str = "https://docs.romevi.net/developers/migrating#the-manifest-is-toml";
 
-/// A folder's manifest is called [`NOT_READ`]: it does not start until it has a [`FILE`].
+/// A folder's manifest has this name of [`NOT_READ`]: it does not start until it has a [`FILE`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WrongName;
+pub struct WrongName(pub &'static str);
 
 impl std::fmt::Display for WrongName {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = self.0;
         write!(
             f,
-            "has a {NOT_READ}, which is not read: write it as {FILE} (scripts = [\"server.lua\"])"
+            "has a {name}, which is not read: write it as {FILE} (scripts = [\"server.lua\"]); see {HOW}"
         )
     }
 }
@@ -45,12 +47,14 @@ impl std::fmt::Display for WrongName {
 impl std::error::Error for WrongName {}
 
 /// The manifest of a folder whose files `present` answers for: none when it has none, and
-/// [`WrongName`] when it has only one of the name that is not read.
+/// [`WrongName`] when it has only one of a name that is not read.
 pub fn find(present: impl Fn(&str) -> bool) -> Result<Option<&'static str>, WrongName> {
-    let read = [FILE, old::FILE].into_iter().find(|name| present(name));
-    match read {
-        None if present(NOT_READ) => Err(WrongName),
-        read => Ok(read),
+    if present(FILE) {
+        return Ok(Some(FILE));
+    }
+    match NOT_READ.into_iter().find(|name| present(name)) {
+        Some(name) => Err(WrongName(name)),
+        None => Ok(None),
     }
 }
 

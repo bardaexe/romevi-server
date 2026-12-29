@@ -30,7 +30,7 @@ The protocol is the same, so older games go on playing on a newer server.
 | [`ped:KnockDown`](ref:method/Ped:KnockDown) | New: a shared ped falls, gets up by itself and goes on with its task. Where the player whose game simulates it has an older ROME VI it answers `false, 'unsupported'` | Handle the answer |
 | [`phone:GetStockApp`](ref:method/PlayerPhone:GetStockApp), [`phone:AddApp`](ref:method/PlayerPhone:AddApp), [`phone:SetOwner`](ref:method/PlayerPhone:SetOwner) | New: entries in the phone's own apps, apps with a page or a list of yours, and whose phone it is | Nothing: what you have goes on working ([The phone](phone.md)) |
 | [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Take a list of options. The form with one table still works | See [Interactions with options](#interactions-with-options) |
-| A resource's manifest | `manifest.toml` in place of `manifest.lua`, which only this release still reads | Copy the text the console shows. See [The manifest is TOML](#the-manifest-is-toml) |
+| A resource's manifest | `manifest.toml` in place of `manifest.lua`, which is not read any more: the resource does not start | Write a `manifest.toml`. See [The manifest is TOML](#the-manifest-is-toml) |
 | [`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage), and scripts that name an explosion's type | The damage goes by the game's own types | See [Explosion types are the game's numbers](#explosion-types-are-the-games-numbers) |
 | Door and window natives | Refused until the car's model is loaded | Try again a moment later ([Natives](natives.md)) |
 | `Server.GetSetting('stamina')` | Nil: the owner has no such setting any more | Nothing: `SetGameSystem('stamina', ...)` and `IsGameSystemEnabled('stamina')` work as before |
@@ -39,10 +39,9 @@ The protocol is the same, so older games go on playing on a newer server.
 ### The manifest is TOML
 
 A resource's manifest is `manifest.toml`: a TOML file, read as data, with the same keys, limits and meaning as
-before. Nothing in it runs. **This release still starts a resource with a `manifest.lua`; the next one does not.**
-Until you change it, the console warns of the resource once, with the finished text of its `manifest.toml` (your
-comments are not in it): copy the text into a new file `manifest.toml` in the resource's folder, and delete
-`manifest.lua`. When both files are there, `manifest.toml` counts.
+before. Nothing in it runs. **A resource with only a `manifest.lua` does not start any more**; build 15 was the last
+server that read one. Write a `manifest.toml` in the resource's folder as below, and delete `manifest.lua`. When both
+files are there, `manifest.toml` counts.
 
 ```lua before
 -- manifest.lua

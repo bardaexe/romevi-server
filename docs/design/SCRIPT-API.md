@@ -2583,10 +2583,8 @@ The first two are per player. For everyone, call them in `Player.OnJoining` or l
 ## 6. The manifest
 
 A resource is a folder with a `manifest.toml`: TOML in the style of `server.toml`, read as data, so nothing
-in it runs. Servers up to build 14 read a `manifest.lua`; for one release it still starts the resource,
-with a warning that holds the finished `manifest.toml`
-(`crates/romevi-script/src/manifest/old/mod.rs` says how that path is removed). One with a `manifest.pluto` does
-not start.
+in it runs. A folder with only a `manifest.lua` (the manifest of servers up to build 14; build 15 still
+read it) or a `manifest.pluto` does not start: the error names `manifest.toml`.
 
 ```toml
 # manifest.toml

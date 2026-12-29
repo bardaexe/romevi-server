@@ -22,6 +22,7 @@ use super::history::{self, PANEL};
 use super::order::Refusal;
 use super::unpack::{fits, unpack};
 use crate::config::{CONFIG_FILE, PERMISSIONS_FILE, typed};
+use romevi_script::manifest;
 
 /// What describes a template.
 const ABOUT: &str = "template.toml";
@@ -34,8 +35,6 @@ const KEPT: [&str; 6] = [
     "backups",
     "rcon",
 ];
-/// What says that a folder is a resource, in this order.
-const MANIFESTS: [&str; 2] = ["manifest.toml", "manifest.lua"];
 /// What the principals of single players begin with, and the one of all players.
 const SOMEONE: [&str; 2] = ["identifier.", "player."];
 const EVERYONE: &str = "builtin.everyone";
@@ -228,7 +227,7 @@ impl Template {
             let Some((folder, file)) = path.rsplit_once('/') else {
                 continue;
             };
-            if MANIFESTS.contains(&file)
+            if manifest::NAMES.contains(&file)
                 && folder.starts_with("resources/")
                 && let Some((_, name)) = folder.rsplit_once('/')
                 && !found.iter().any(|(_, known)| known == folder)
@@ -336,7 +335,7 @@ fn resources_here(folder: &Path) -> Vec<String> {
         };
         for entry in entries.flatten().filter(|entry| entry.path().is_dir()) {
             let path = entry.path();
-            if MANIFESTS.iter().any(|name| path.join(name).is_file()) {
+            if manifest::NAMES.iter().any(|name| path.join(name).is_file()) {
                 found.push(entry.file_name().to_string_lossy().into_owned());
             } else if depth < MAX_DEPTH {
                 walk(&path, depth + 1, found);

@@ -122,7 +122,7 @@ impl<'a> Loader<'a, '_> {
             }
         };
         let (file, text) = source.manifest()?;
-        let mut manifest = Manifest::parse_file(file, &text)?;
+        let mut manifest = Manifest::parse(&text)?;
         manifest.notes.extend(left_beside(&source, file, &manifest));
         Ok(Frame {
             name: name.to_owned(),

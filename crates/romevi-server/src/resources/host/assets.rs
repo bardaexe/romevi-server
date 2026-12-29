@@ -49,7 +49,6 @@ impl Host {
             cache: &mut self.hashes,
         };
         let loaded = catalog::load_with_assets(&self.root, names, &self.assets, &mut scan);
-        self.old_manifests.tell(&loaded.bundles);
         loaded
     }
 

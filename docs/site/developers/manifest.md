@@ -287,5 +287,5 @@ the script to `.lua`, and its name in the manifest too.
 resources/[local]/shops has a manifest.pluto, which is not read: write it as manifest.toml (scripts = ["server.lua"])
 ```
 
-A resource that still has a `manifest.lua` starts on this release, with a warning that shows its finished
-`manifest.toml`. See [The manifest is TOML](migrating.md#the-manifest-is-toml).
+The same goes for a `manifest.lua`, the manifest of older versions: it is not read any more, and the resource does
+not start until it has a `manifest.toml`. See [The manifest is TOML](migrating.md#the-manifest-is-toml).

@@ -40,8 +40,8 @@ impl Runtime {
         if self.resources.contains_key(name) {
             return Err(mlua::Error::runtime("resource already started"));
         }
-        let (file, source) = manifest_of(bundle)?;
-        let manifest = Manifest::parse_file(file, source).map_err(mlua::Error::external)?;
+        let source = manifest_of(bundle)?;
+        let manifest = Manifest::parse(source).map_err(mlua::Error::external)?;
         let vm = Sandbox::with_budget(Arc::clone(&self.budget), manifest.compatible_mode)?;
         let resource = Resource::bare(vm);
         if let Err(error) = self.prepare(&resource, bundle, &manifest) {
@@ -207,12 +207,12 @@ impl Runtime {
     }
 }
 
-/// The manifest among `bundle`'s files: its name, and its text.
-fn manifest_of(bundle: &CachedResource) -> mlua::Result<(&'static str, &[u8])> {
+/// The text of the manifest among `bundle`'s files.
+fn manifest_of(bundle: &CachedResource) -> mlua::Result<&[u8]> {
     use crate::manifest;
     let file = manifest::find(|name| bundle.files.contains_key(name))
         .map_err(|wrong| mlua::Error::runtime(format!("the resource {wrong}")))?;
-    file.and_then(|file| Some((file, bundle.files.get(file)?.as_slice())))
+    file.and_then(|file| Some(bundle.files.get(file)?.as_slice()))
         .ok_or_else(|| mlua::Error::runtime(format!("the resource has no {}", manifest::FILE)))
 }
 

@@ -72,15 +72,6 @@ impl Manifest {
     pub fn parse(bytes: &[u8]) -> Result<Self, ManifestError> {
         super::table::read(bytes)
     }
-
-    /// The manifest `file`, the name [`super::find`] gave, holding `bytes`: errors name that
-    /// file.
-    pub fn parse_file(file: &'static str, bytes: &[u8]) -> Result<Self, ManifestError> {
-        match file {
-            super::old::FILE => super::old::parse(bytes),
-            _ => Self::parse(bytes),
-        }
-    }
 }
 
 /// How a script's and a map file's path ends; a name without it is looked up with it

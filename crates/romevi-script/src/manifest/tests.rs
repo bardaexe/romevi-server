@@ -452,12 +452,16 @@ fn the_manifest_of_a_folder_is_found_by_its_name() {
     let with = |present: &'static [&str]| find(move |name| present.contains(&name));
     assert_eq!(with(&[FILE]), Ok(Some(FILE)));
     assert_eq!(with(&["server.lua"]), Ok(None));
-    assert_eq!(with(&[NOT_READ]), Err(WrongName));
-    assert_eq!(with(&[NOT_READ, FILE]), Ok(Some(FILE)));
-    let beside = left_beside(FILE, |name| name == NOT_READ);
+    assert_eq!(with(&["manifest.lua"]), Err(WrongName("manifest.lua")));
+    assert_eq!(with(&["manifest.pluto"]), Err(WrongName("manifest.pluto")));
+    assert_eq!(with(&["manifest.lua", FILE]), Ok(Some(FILE)));
+    let beside = left_beside(FILE, |name| NOT_READ.contains(&name));
     assert_eq!(
         beside,
-        ["manifest.pluto is not read: manifest.toml is used; delete manifest.pluto"]
+        [
+            "manifest.lua is not read: manifest.toml is used; delete manifest.lua",
+            "manifest.pluto is not read: manifest.toml is used; delete manifest.pluto"
+        ]
     );
     for name in NAMES {
         assert!(is_manifest(name) && is_manifest(&name.to_uppercase()));

@@ -23,7 +23,6 @@ mod looks;
 mod marks;
 mod models;
 mod mods;
-mod old_manifests;
 mod operators;
 mod outbound;
 mod packets;
@@ -90,8 +89,6 @@ pub(super) struct Host {
     assets_published: Option<Vec<String>>,
     /// The streamed textures and the `replace` listings the world was last told of.
     textures_told: (std::collections::BTreeSet<String>, Vec<(String, String)>),
-    /// The resources the console said to have a manifest of the servers before.
-    old_manifests: old_manifests::Told,
     /// Per player: the connection its push stream was opened on, and the stream.
     pub listeners: BTreeMap<u64, (u64, PushSender)>,
     in_world: std::collections::BTreeSet<u64>,

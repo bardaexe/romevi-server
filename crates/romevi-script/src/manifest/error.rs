@@ -9,8 +9,6 @@ use std::fmt;
 /// Why a manifest cannot be used: the line, when known, and what is wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ManifestError {
-    /// The manifest's file name: `manifest.toml`.
-    pub file: &'static str,
     pub line: Option<usize>,
     pub message: String,
 }
@@ -18,7 +16,6 @@ pub struct ManifestError {
 impl ManifestError {
     pub(super) fn new(line: Option<usize>, message: impl Into<String>) -> Self {
         Self {
-            file: FILE,
             line,
             message: message.into(),
         }
@@ -27,10 +24,9 @@ impl ManifestError {
 
 impl fmt::Display for ManifestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let file = self.file;
         match self.line {
-            Some(line) => write!(f, "{file}:{line}: {}", self.message),
-            None => write!(f, "{file}: {}", self.message),
+            Some(line) => write!(f, "{FILE}:{line}: {}", self.message),
+            None => write!(f, "{FILE}: {}", self.message),
         }
     }
 }

@@ -97,7 +97,6 @@ impl Host {
             hashes: crate::resources::assets::hash_cache::HashCache::open(data),
             assets_published: None,
             textures_told: Default::default(),
-            old_manifests: Default::default(),
             listeners: BTreeMap::new(),
             in_world: std::collections::BTreeSet::new(),
             told: Default::default(),
