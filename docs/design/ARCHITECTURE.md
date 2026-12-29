@@ -115,6 +115,11 @@ src/
                       settings.rs; `app/guard/` ties it to the hub, `store/flags.rs` keeps it
   portal/             the license lease, the server list, profile calls, the published
                       occlusion map (`occlusion.rs`; `app/occlusion.rs` loads a map at start)
+  panel/              the panel on the portal: orders and the rights they need (`order.rs`), the
+                      link that asks the portal for them (`link.rs`), and what they may do to the
+                      server's folder: files with their history, secrets, templates, the kept
+                      log. The keeper (`bin/romevi-server/keeper.rs`) uses it while the server is
+                      down; `app/panel/` ties it to the hub (players, resources, power, figures)
   update/             newer server builds: the portal's newest, checked, staged in
                       `updates/` beside the program and put in place at the next start
   resources/          the script host: service.rs (the thread), host/, catalog, entry,

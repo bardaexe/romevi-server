@@ -1,36 +1,52 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The process that minds a published server on Windows.
+//! The process that minds the server.
 //!
-//! A program that runs cannot be replaced there, and one that starts another and ends leaves the
-//! console window, the script or the service that started it behind. So `serve` runs as two
-//! processes of the same program: the first starts the second, which is the server, and waits
-//! for it. When the server ends to take up a new build, the first one puts it in place and starts
-//! it; when a new build ends without having come up, however that happened, it puts the one before
-//! back. Whoever started the server sees one program that runs all the time.
+//! `serve` runs as two processes of the same program: the first starts the second, which is the
+//! server, and waits for it. There are two reasons. A program that runs cannot be replaced on
+//! Windows, and one that starts another and ends leaves the console window, the script or the
+//! service that started it behind: when the server ends to take up a new build, the first one puts
+//! it in place and starts it; when a new build ends without having come up, however that happened,
+//! it puts the one before back. And a server the owner controls from the portal, or restarts at
+//! planned times, needs someone there while it is down ([`crate::keeper`]). Whoever started the
+//! server sees one program that runs all the time.
 use std::{
     fs::File,
     process::{Command, exit},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
+    time::Duration,
 };
 
 use anyhow::{Context, Result};
 use romevi_server::update::{self, Start};
 use romevi_server::{info, warn};
 
+use crate::keeper::{Follows, Keeper, Wanted};
 use crate::updates::{Program, RESTART_CODE, put_back};
 
+/// The exit code of a server that stays down until the portal starts it.
+pub(crate) const STAY_DOWN_CODE: i32 = 76;
 /// The exit code of a server whose license key runs another one: no build's fault.
 const KEY_IN_USE: i32 = 3;
+/// The exit code of a server whose portal would list the address its relays hide.
+const RELAYS_UNSUPPORTED: i32 = 4;
 /// The exit code when a server ended without one.
 const NO_CODE: i32 = 1;
 
-/// Whether `serve` is to run as two processes: on Windows, for a published build that is not
-/// itself the minded one.
-pub(crate) fn wanted(program: &Program) -> bool {
-    cfg!(windows) && program.this.build.is_some() && std::env::var_os(update::MINDED).is_none()
+/// Whether `serve` is to run as two processes, unless this is the minded one: on Windows for a
+/// published build, and everywhere for a server that needs a keeper (`kept`).
+pub(crate) fn wanted(published: bool, kept: bool) -> bool {
+    ((cfg!(windows) && published) || kept) && !is_minded()
+}
+
+/// Whether another process of the same program started this one and waits for it.
+pub(crate) fn is_minded() -> bool {
+    std::env::var_os(update::MINDED).is_some()
 }
 
 /// What comes after a server ended.
@@ -42,30 +58,73 @@ enum Next {
     TakeUp,
     /// Take the build back and start the one before.
     GoBack,
+    /// Someone stopped it: wait for an order.
+    Wait,
+    /// It ended by itself, with this code: the keeper decides.
+    Ended(i32),
 }
 
-/// What comes after a server that ended with `code`, while its build is `on_trial` or not, and
-/// someone `asked` this program to stop or not.
-fn next(code: i32, on_trial: bool, asked: bool) -> Next {
+/// What comes after a server that ended with `code`, while its build is `on_trial` or not,
+/// someone `asked` this program to stop or not, and a keeper is there (`kept`) or not.
+fn next(code: i32, on_trial: bool, asked: bool, kept: bool) -> Next {
     match code {
-        RESTART_CODE => Next::TakeUp,
-        0 | KEY_IN_USE => Next::End(code),
+        RESTART_CODE if !asked => Next::TakeUp,
+        STAY_DOWN_CODE if kept && !asked => Next::Wait,
+        0 | KEY_IN_USE | RELAYS_UNSUPPORTED => Next::End(code),
+        RESTART_CODE | STAY_DOWN_CODE => Next::End(0),
         _ if on_trial && !asked => Next::GoBack,
+        _ if kept && !asked => Next::Ended(code),
         _ => Next::End(code),
     }
 }
 
-/// Minds the server until it ends for good; never returns once it has started one. An error when
-/// it cannot: then the server runs in this process.
-pub(crate) fn mind(program: &Program) -> Result<()> {
-    static ASKED: AtomicBool = AtomicBool::new(false);
+/// Someone asked this program to stop.
+static ASKED: AtomicBool = AtomicBool::new(false);
+/// Held while this program runs: the server closes itself once it is free ([`watch`]).
+static LOCK: Mutex<Option<File>> = Mutex::new(None);
+
+fn free_lock() {
+    LOCK.lock().unwrap_or_else(|e| e.into_inner()).take();
+}
+
+/// Ctrl+C, a closing window or a service's stop. On Windows they reach the server too, which
+/// closes itself. Elsewhere a service may tell this process alone, so the server is told by the
+/// lock.
+fn on_stop() {
+    ASKED.store(true, Ordering::Release);
+    if cfg!(unix) {
+        free_lock();
+    }
+}
+
+/// One run of the server: its exit code and how long it ran.
+fn run(server: &mut Command, keeper: Option<&Arc<Keeper>>) -> (i32, Duration) {
+    let began = std::time::Instant::now();
+    let ended = match keeper {
+        Some(keeper) => keeper.run(server),
+        None => server
+            .status()
+            .map(|status| (status.code(), began.elapsed())),
+    };
+    match ended {
+        Ok((code, ran)) => (code.unwrap_or(NO_CODE), ran),
+        Err(error) => {
+            warn!("update", "the server program does not start: {error}");
+            (NO_CODE, began.elapsed())
+        }
+    }
+}
+
+/// Minds the server until it ends for good, with a keeper when one is `wanted`; never returns once
+/// it has started one. An error when it cannot: then the server runs in this process.
+pub(crate) fn mind(program: &Program, wanted: Option<Wanted>) -> Result<()> {
     std::fs::create_dir_all(&program.folder)?;
     let name = format!("mind-{}.lock", std::process::id());
     let lock = File::create(program.folder.join(&name))?;
     lock.lock()?;
-    // Ctrl+C and a closing window reach the server too, which closes itself; this one waits.
-    ctrlc::set_handler(|| ASKED.store(true, Ordering::Release))
-        .context("installing the shutdown handler")?;
+    *LOCK.lock().unwrap_or_else(|e| e.into_inner()) = Some(lock);
+    ctrlc::set_handler(on_stop).context("installing the shutdown handler")?;
+    let keeper = wanted.map(Keeper::begin);
     let (mut build, mut again) = (program.this.build, false);
     loop {
         if program.begin(build) == Start::GoBack {
@@ -78,35 +137,63 @@ pub(crate) fn mind(program: &Program) -> Result<()> {
         if again {
             server.env(update::RESTARTED, "1");
         }
-        let code = match server.status() {
-            Ok(status) => status.code().unwrap_or(NO_CODE),
-            Err(error) => {
-                warn!("update", "the server program does not start: {error}");
-                NO_CODE
-            }
-        };
+        let (code, ran) = run(&mut server, keeper.as_ref());
         let asked = ASKED.load(Ordering::Acquire);
         if asked {
             // A start someone ended says nothing of the build.
             forget(program, build);
         }
-        match next(code, update::on_trial(&program.folder, build), asked) {
-            Next::End(code) => {
-                if let (0, Some(build)) = (code, build)
-                    && update::on_trial(&program.folder, Some(build))
-                {
-                    update::confirm(&program.folder, build);
-                }
-                drop(lock);
-                let _ = std::fs::remove_file(program.folder.join(&name));
-                romevi_server::log::flush();
-                exit(code);
+        let on_trial = update::on_trial(&program.folder, build);
+        match next(code, on_trial, asked, keeper.is_some()) {
+            Next::End(code) => end(program, &name, build, code),
+            Next::TakeUp => {
+                keeper.iter().for_each(|keeper| keeper.came_up());
+                build = program.put_staged_in_place(build).or(build);
             }
-            Next::TakeUp => build = program.put_staged_in_place(build).or(build),
             Next::GoBack => build = back(program, build, "it did not start"),
+            after @ (Next::Wait | Next::Ended(_)) => {
+                let on = keeper
+                    .as_ref()
+                    .is_some_and(|keeper| goes_on(keeper, &after, ran));
+                if !on {
+                    let code = match after {
+                        Next::Ended(code) if !ASKED.load(Ordering::Acquire) => code,
+                        _ => 0,
+                    };
+                    end(program, &name, build, code);
+                }
+                // A build staged while it was down is taken up now.
+                build = program.put_staged_in_place(build).or(build);
+            }
         }
         again = true;
     }
+}
+
+/// Waits as the keeper decides after the server ended; false when this program ends too.
+fn goes_on(keeper: &Keeper, after: &Next, ran: Duration) -> bool {
+    if *after == Next::Wait {
+        keeper.came_up();
+        return keeper.wait(ran, true, &ASKED);
+    }
+    match keeper.ended(ran) {
+        Follows::End => false,
+        Follows::Again(wait) => keeper.pause(wait, &ASKED),
+        Follows::Wait => keeper.wait(ran, false, &ASKED),
+    }
+}
+
+/// Ends this program with `code`, as the server did.
+fn end(program: &Program, name: &str, build: Option<u64>, code: i32) -> ! {
+    if let (0, Some(build)) = (code, build)
+        && update::on_trial(&program.folder, Some(build))
+    {
+        update::confirm(&program.folder, build);
+    }
+    free_lock();
+    let _ = std::fs::remove_file(program.folder.join(name));
+    romevi_server::log::flush();
+    exit(code)
 }
 
 /// A trial that was not decided goes on at the next start.
@@ -161,14 +248,27 @@ mod tests {
 
     #[test]
     fn a_server_that_ends_is_followed_by_what_its_end_says() {
-        assert_eq!(next(0, true, false), Next::End(0));
-        assert_eq!(next(0, false, false), Next::End(0));
-        assert_eq!(next(RESTART_CODE, false, false), Next::TakeUp);
-        // Only a build on trial is taken back, and not when someone closed the window.
-        assert_eq!(next(1, true, false), Next::GoBack);
-        assert_eq!(next(i32::MIN, true, false), Next::GoBack);
-        assert_eq!(next(1, true, true), Next::End(1));
-        assert_eq!(next(1, false, false), Next::End(1));
-        assert_eq!(next(KEY_IN_USE, true, false), Next::End(KEY_IN_USE));
+        for kept in [false, true] {
+            assert_eq!(next(0, true, false, kept), Next::End(0));
+            assert_eq!(next(0, false, false, kept), Next::End(0));
+            assert_eq!(next(RESTART_CODE, false, false, kept), Next::TakeUp);
+            assert_eq!(next(RESTART_CODE, false, true, kept), Next::End(0));
+            // Only a build on trial is taken back, and not when someone closed the window.
+            assert_eq!(next(1, true, false, kept), Next::GoBack);
+            assert_eq!(next(i32::MIN, true, false, kept), Next::GoBack);
+            assert_eq!(next(1, true, true, kept), Next::End(1));
+            let in_use = Next::End(KEY_IN_USE);
+            assert_eq!(next(KEY_IN_USE, true, false, kept), in_use);
+        }
+    }
+
+    #[test]
+    fn a_keeper_waits_after_a_stop_and_decides_after_a_crash() {
+        assert_eq!(next(STAY_DOWN_CODE, false, false, true), Next::Wait);
+        assert_eq!(next(STAY_DOWN_CODE, false, false, false), Next::End(0));
+        assert_eq!(next(STAY_DOWN_CODE, false, true, true), Next::End(0));
+        assert_eq!(next(1, false, false, true), Next::Ended(1));
+        assert_eq!(next(1, false, false, false), Next::End(1));
+        assert_eq!(next(1, false, true, true), Next::End(1));
     }
 }

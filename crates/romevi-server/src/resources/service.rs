@@ -53,6 +53,8 @@ pub(super) enum Request {
     Event(crate::world::rules::events::EventAsked),
     /// A player connecting, by arrival number: `Player.OnConnecting`.
     Arrive(u64),
+    /// A notice for a player's game, or everyone's: the player, the title, the text.
+    Tell(Option<u64>, String, String),
     /// A console line.
     Console(String),
     /// A console line from elsewhere than the server's window, and who waits for what it says.
@@ -75,6 +77,7 @@ impl Request {
             Request::Push(_, _, bytes, _) => bytes.len(),
             Request::Frame(_, _, frame, _) => frame.len(),
             Request::Console(line) | Request::Operate(line, _) => line.len(),
+            Request::Tell(_, title, text) => title.len() + text.len(),
             Request::Events(events) => events.iter().map(|(_, event)| event_weight(event)).sum(),
             Request::Street(asked) => size_of_val(asked.proposals.as_slice()),
             Request::Harms(harms) => size_of_val(harms.as_slice()),
@@ -279,6 +282,13 @@ impl Service {
     pub fn push(&self, id: PlayerId, connection: u64, packet: Vec<u8>) -> Result<(), Error> {
         self.call_bytes(|reply| Request::Push(id.get(), connection, packet, reply))
             .map(|_| ())
+    }
+
+    /// Shows `player`, or everyone, a notice of the server's own.
+    pub fn tell(&self, player: Option<u64>, title: String, text: String) -> bool {
+        self.requests
+            .put(Request::Tell(player, title, text))
+            .is_ok()
     }
 
     /// A console line for the resources (start, stop, kick, a resource's command...).

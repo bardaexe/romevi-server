@@ -50,6 +50,24 @@ pub(crate) fn read(registry: &Registry, root: &Path, file: &Path, secrets: bool)
     reader.reading
 }
 
+/// Reads `file` and all it includes with the secrets, as if the files of `root` named in `instead`
+/// had those texts.
+pub(super) fn read_with(
+    registry: &Registry,
+    root: &Path,
+    file: &Path,
+    instead: &[(String, String)],
+) -> Reading {
+    let mut reader = Reader::new(registry, root);
+    reader.instead = instead;
+    reader.file(file);
+    let beside = root.join(SECRETS_FILE);
+    if beside.is_file() || reader.text_instead(&beside).is_some() {
+        reader.file(&beside);
+    }
+    reader.reading
+}
+
 /// Reads `text` as a file called `name`, without the files it includes.
 pub(super) fn read_text(registry: &Registry, name: &str, text: &str) -> Reading {
     let mut reader = Reader::new(registry, Path::new(""));
@@ -66,6 +84,8 @@ struct Reader<'a> {
     open: Vec<PathBuf>,
     /// Every file read or being read: a file counts once, where it is first included.
     read: Vec<PathBuf>,
+    /// Texts that count in place of what files of the folder hold, by name.
+    instead: &'a [(String, String)],
 }
 
 impl<'a> Reader<'a> {
@@ -76,7 +96,15 @@ impl<'a> Reader<'a> {
             reading: Reading::default(),
             open: Vec::new(),
             read: Vec::new(),
+            instead: &[],
         }
+    }
+
+    /// The text that counts in place of the file at `path`, if there is one.
+    fn text_instead(&self, path: &Path) -> Option<&'a str> {
+        let name = shown(self.root, path);
+        let found = self.instead.iter().find(|(file, _)| *file == name);
+        found.map(|(_, text)| text.as_str())
     }
 
     /// One file, already known to be in the server's folder.
@@ -84,7 +112,11 @@ impl<'a> Reader<'a> {
         let shown = shown(self.root, path);
         self.read.push(path.to_path_buf());
         self.reading.files.push(shown.clone());
-        let document = match Document::read(path, &shown) {
+        let read = match self.text_instead(path) {
+            Some(text) => Ok(Document::of(&shown, text)),
+            None => Document::read(path, &shown),
+        };
+        let document = match read {
             Ok(document) => document,
             Err(why) => return self.reading.problems.add(&Spot::whole(&shown), why),
         };
@@ -155,7 +187,10 @@ impl<'a> Reader<'a> {
         let Some(name) = file.get_ref().as_str() else {
             return Err("include lists file names in quotes".to_owned());
         };
-        let path = find(self.root, name)?;
+        let path = match self.text_instead(&self.root.join(name)) {
+            Some(_) => self.root.join(name),
+            None => find(self.root, name)?,
+        };
         if path == self.root.join(SECRETS_FILE) {
             return Err(format!(
                 "{SECRETS_FILE} is read by itself when it is there; take it out of include"

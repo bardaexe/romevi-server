@@ -18,6 +18,7 @@ pub(crate) mod profiles;
 mod reach;
 
 pub use assets::load_assets;
+pub(crate) use client::hex;
 pub use client::{AssignedAsset, Portal, PortalError, Reached, Report};
 pub use lease::{Lease, honours_relays, open_lease};
 pub use occlusion::PublishedMap;

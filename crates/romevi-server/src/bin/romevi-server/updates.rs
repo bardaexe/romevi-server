@@ -52,19 +52,19 @@ impl Program {
     /// Waits for a run of this folder that is restarting to be gone, and counts this start: a
     /// build that did not come up in its starts before is taken back here, and the one before
     /// runs in its place.
-    pub(crate) fn starts() -> Result<Self> {
+    /// `minds`: this process will mind the server and not be it.
+    pub(crate) fn starts(minds: bool) -> Result<Self> {
         let path = env::current_exe().context("finding the server program")?;
         let program = Self {
             this: ThisBuild::current(),
             folder: update::folder(&path),
             path,
-            minded: env::var_os(update::MINDED).is_some(),
+            minded: crate::mind::is_minded(),
         };
         if !program.minded {
             update::wait_for_earlier_run(&program.folder);
             // The process that minds a server counts its starts itself.
-            if !crate::mind::wanted(&program) && program.begin(program.this.build) == Start::GoBack
-            {
+            if !minds && program.begin(program.this.build) == Start::GoBack {
                 program.take_back("it did not come up in its last starts");
             }
         }

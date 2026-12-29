@@ -18,8 +18,10 @@ use std::path::Path;
 use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
+use crate::keeper::Wanted;
 use crate::keys::{open_accounts, server_identity};
 use crate::mind;
+use crate::orders::Orders;
 use crate::updates::{Program, Updates, portal_is_away, restarted};
 use romevi_server::identity::auth::{Auth, portal::DEFAULT_PORTAL};
 
@@ -35,13 +37,18 @@ const PORTAL_AGAIN: std::time::Duration = std::time::Duration::from_secs(20);
 /// Runs the dedicated server until it is stopped; never returns once it is up. When it is a build
 /// just installed and it does not come up, the build before runs in its place.
 pub(crate) fn serve(options: ServeOptions) -> Result<()> {
-    let program = Program::starts()?;
-    if mind::wanted(&program)
-        && let Err(error) = mind::mind(&program)
-    {
+    // Not found: `serve_from` says so.
+    let config = config_file(options.clone()).ok();
+    let kept = match mind::is_minded() {
+        true => None,
+        false => config.as_deref().and_then(Wanted::read),
+    };
+    let minds = mind::wanted(update::ThisBuild::current().build.is_some(), kept.is_some());
+    let program = Program::starts(minds)?;
+    if minds && let Err(error) = mind::mind(&program, kept) {
         warn!(
             "update",
-            "the server runs in one process and cannot replace itself while it runs: {error:#}"
+            "the server runs in one process: it cannot replace itself while it runs, nor be started again from the portal: {error:#}"
         );
     }
     let run = AssertUnwindSafe(|| serve_from(&program, options));
@@ -68,14 +75,11 @@ fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
     // Before anything is opened: a staged build may take this run's place.
     let updates = Arc::new(Updates::at_start(program.clone(), &settings, &config)?);
     let license = Arc::new(license(&mut settings)?);
+    let orders = Orders::read(&settings, &config, Arc::clone(&license))?;
 
     let listen = settings.listen();
 
-    let db = settings
-        .accounts
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_default();
+    let db = folder_of(&settings.accounts);
     let (profiles, identity) = profiles_and_identity(&settings, &db)?;
 
     let hostname = hostname_of(&settings);
@@ -120,12 +124,18 @@ fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
     server.keep_lease(Arc::clone(&license), report, lease)?;
     server.start_reach(reach, router.clone(), Arc::clone(&license))?;
     let outside = Outside {
+        orders: Some(orders),
         license: Some(license),
         router,
         reports,
         unlisted: list.not_on_the_portal(),
     };
     run_until_stopped(server, outside, newer_mods, &db, Some(updates))
+}
+
+/// The folder `file` is in.
+fn folder_of(file: &Path) -> PathBuf {
+    file.parent().map(Path::to_path_buf).unwrap_or_default()
 }
 
 fn hostname_of(settings: &Settings) -> String {
@@ -179,6 +189,8 @@ fn report_elsewhere(
 /// server.
 #[derive(Default)]
 pub(crate) struct Outside {
+    /// What the portal's panel and the planned restarts need.
+    orders: Option<Orders>,
     license: Option<Arc<portal::Portal>>,
     /// The port the router forwards (`upnp = true`), taken back on the way out.
     router: Option<RouterPort>,
@@ -242,6 +254,9 @@ fn read_settings(config: &Path) -> Result<Settings> {
     let settings = load_settings(config)?;
     if let Some(level) = settings.verbosity {
         romevi_server::log::set_level(level);
+    }
+    if let Err(error) = romevi_server::panel::logs::keep(&settings.config_directory) {
+        warn!("server", "the log is not kept in files: {error}");
     }
     if let Some(warning) = settings.open_secrets() {
         warn!("setting", "{warning}");
@@ -412,11 +427,12 @@ pub(crate) fn configure(
 /// license is freed, the router's forward taken back; never returns.
 pub(crate) fn run_until_stopped(
     server: Server,
-    outside: Outside,
+    mut outside: Outside,
     newer_mods: NewerMods,
     db: &Path,
     updates: Option<Arc<Updates>>,
 ) -> Result<()> {
+    let orders = outside.orders.take();
     romevi_server::log::print_behind();
     let updater = updates.clone();
     let shutdown = Arc::new(Shutdown {
@@ -454,6 +470,11 @@ pub(crate) fn run_until_stopped(
     server
         .start_anti_cheat()
         .context("starting the anti-cheat")?;
+    if let Some(orders) = orders {
+        orders
+            .begin(&server, &shutdown)
+            .context("starting the portal's panel")?;
+    }
     info!("server", "ready · type help for commands, quit to stop");
     newer_mods.tell();
     if let Some(updates) = &shutdown.updates {
@@ -469,7 +490,7 @@ pub(crate) fn run_until_stopped(
 }
 
 /// Closing the server: once, whoever asks first (the console, Ctrl+C, the window closing).
-struct Shutdown {
+pub(crate) struct Shutdown {
     resources: romevi_server::console::Handle,
     /// Closes every player's connection with "the server is stopping", so games reconnect at
     /// once when it comes back.
@@ -486,6 +507,17 @@ impl Shutdown {
         if let Some(updates) = &self.updates {
             updates.closed(code);
         }
+        std::process::exit(code);
+    }
+
+    /// Closes the server in the ordinary way, with the `code` that tells the process that minds it
+    /// what comes next.
+    pub(crate) fn close_for_keeper(&self, why: &str, code: i32) -> ! {
+        self.stop(why);
+        if let Some(updates) = &self.updates {
+            updates.closed(0);
+        }
+        romevi_server::log::flush();
         std::process::exit(code);
     }
 

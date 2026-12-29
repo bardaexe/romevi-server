@@ -56,6 +56,8 @@ pub(crate) struct Hub {
     pub(crate) guard: Arc<crate::guard::Guard>,
     /// The records of the anti-cheat's flags, once set.
     pub(crate) flag_store: std::sync::OnceLock<crate::store::flags::Store>,
+    /// The staff's notes on players and what was done to them, once set.
+    pub(crate) staff: std::sync::OnceLock<crate::store::staff::Store>,
     /// The players' ammunition between their visits.
     pub(crate) ammo: std::sync::OnceLock<crate::store::ammo::Store>,
     /// The models of the games' own population, kept with the world.

@@ -25,6 +25,7 @@ pub(crate) mod money;
 pub(crate) mod occlusion;
 pub(crate) mod operators;
 pub(crate) mod owner_relay;
+pub(crate) mod panel;
 pub(crate) mod personal_vehicles;
 mod players;
 mod portal;

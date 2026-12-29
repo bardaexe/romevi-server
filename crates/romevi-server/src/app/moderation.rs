@@ -15,6 +15,7 @@ use crate::guard::settings::Action as Answer;
 use crate::identity::moderation::{Action, Command, Removal, spoken_length};
 use crate::identity::temporary;
 use crate::store::bans::Reason;
+use crate::store::staff::Done;
 
 /// What a player the anti-cheat had removed is shown: never why.
 const REMOVED: &str = "Removed by the server.";
@@ -22,6 +23,15 @@ const REMOVED: &str = "Removed by the server.";
 impl Hub {
     /// Carry out `command`: the message for the administrator, or why it failed.
     pub(crate) fn moderate(&self, command: Command) -> anyhow::Result<String> {
+        self.moderate_as(command, None)
+    }
+
+    /// [`Self::moderate`] for a command the console did not type itself: `who` gave it.
+    pub(crate) fn moderate_as(
+        &self,
+        command: Command,
+        who: Option<&str>,
+    ) -> anyhow::Result<String> {
         let Ok(lobby) = self.lobby.lock() else {
             bail!("session unavailable");
         };
@@ -34,7 +44,13 @@ impl Hub {
             },
         };
         let (target, connection, removal, reason, length) = match command.action {
-            Action::Unban { account } => return self.lift_ban(account),
+            Action::Unban { account } => {
+                let said = self.lift_ban(account)?;
+                let by = by(administrator, who);
+                info!("admin", "account {account} unbanned by {by}");
+                self.record_action(account, &by, "unban", "");
+                return Ok(said);
+            }
             Action::Remove {
                 target,
                 connection,
@@ -47,6 +63,7 @@ impl Hub {
         let Some(seat) = held(&lobby, target, connection) else {
             bail!("target connection changed; repeat the command");
         };
+        let profile = seat.profile;
         let banned = match removal {
             Removal::Ban => Some(self.ban_seat(seat.profile, administrator, &reason, length)?),
             Removal::Kick | Removal::Story => None,
@@ -58,29 +75,45 @@ impl Hub {
         };
         self.take_seat(lobby, (target, connection), removal, shown)?;
 
-        let by = if administrator == 0 {
-            String::from("the console")
-        } else {
-            format!("account {administrator}")
-        };
+        let by = by(administrator, who);
         let lasting = length.map_or_else(String::new, |seconds| {
             format!(" for {}", spoken_length(seconds))
         });
-        let (what, message) = match banned {
-            Some(profile) => (
-                "banned",
-                format!(
-                    "Player {target} was banned{lasting}. Account {profile}; use /unban {profile} to reverse it."
-                ),
-            ),
-            None => ("kicked", format!("Player {target} was kicked.")),
-        };
+        let (what, message) = done_to(target, banned, &lasting);
         info!(
             "admin",
             "player {target} {what}{lasting} by {by} · {}",
             reason.text()
         );
+        if let Some(profile) = profile {
+            let action = if banned.is_some() { "ban" } else { "kick" };
+            self.record_action(profile, &by, action, reason.text());
+        }
         Ok(message)
+    }
+
+    /// Keeps that `by` did `action` to `profile`, for the staff.
+    pub(crate) fn record_action(&self, profile: u64, by: &str, action: &str, reason: &str) {
+        // A bot has no account anything could be kept for.
+        let Some(staff) = self.staff.get().filter(|_| !temporary::is(profile)) else {
+            return;
+        };
+        let done = Done {
+            at: i64::try_from(now()).unwrap_or(i64::MAX),
+            by: by.to_owned(),
+            action: action.to_owned(),
+            reason: reason.to_owned(),
+        };
+        if let Err(error) = staff.record(profile, done) {
+            warn!("admin", "what was done to a player was not kept: {error}");
+        }
+    }
+
+    /// Shows `text` in the game of `player`, or in everyone's; false when the resources, which
+    /// hold the games' notices, take nothing now.
+    pub(crate) fn tell(&self, player: Option<u64>, title: &str, text: &str) -> bool {
+        let service = self.resources.get();
+        service.is_some_and(|service| service.tell(player, title.to_owned(), text.to_owned()))
     }
 
     /// Take seat `target` from the connection that holds it: its game hears the removal, and the
@@ -210,6 +243,29 @@ impl Hub {
             true => Ok(format!("Account {account} was unbanned.")),
             false => bail!("account is not banned"),
         }
+    }
+}
+
+/// What happened to player `target`, as the log and the administrator hear it; `banned` is the
+/// account of a banned one.
+fn done_to(target: u64, banned: Option<u64>, lasting: &str) -> (&'static str, String) {
+    match banned {
+        Some(profile) => (
+            "banned",
+            format!(
+                "Player {target} was banned{lasting}. Account {profile}; use /unban {profile} to reverse it."
+            ),
+        ),
+        None => ("kicked", format!("Player {target} was kicked.")),
+    }
+}
+
+/// Who a moderation command is from, for the log: `who`, or the account.
+fn by(administrator: u64, who: Option<&str>) -> String {
+    match (who, administrator) {
+        (Some(who), _) => who.to_owned(),
+        (None, 0) => String::from("the console"),
+        (None, account) => format!("account {account}"),
     }
 }
 

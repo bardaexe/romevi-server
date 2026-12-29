@@ -107,7 +107,7 @@ const UNBAN_USAGE: &str = "Use /unban <account>.";
 const NOT_CONNECTED: &str = "Player is not connected.";
 const BAD_REASON: &str = "The reason must contain 1 to 256 bytes without control characters.";
 const SOURCE_GONE: &str = "Administrator is no longer connected.";
-const DEFAULT_REASON: &str = "Removed by an administrator.";
+pub(crate) const DEFAULT_REASON: &str = "Removed by an administrator.";
 const BAD_LENGTH: &str = "A ban lasts 1m to 3650d: whole minutes (30m), hours (12h) or days (7d).";
 
 /// The longest ban that ends, in seconds (ten years); a longer one is a ban for ever.

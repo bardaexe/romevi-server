@@ -8,6 +8,8 @@ use romevi_server::{
     RconSettings, ReachSettings, RelaySettings, ServerList, config::Settings, update::Options,
 };
 
+use romevi_server::panel::settings::{Control, Restarts};
+
 use crate::{
     cli::ServeOptions,
     development::checked_listen,
@@ -30,6 +32,8 @@ fn start_checks(settings: &mut Settings) -> Result<(usize, usize)> {
     ReachSettings::read(&settings.convars)?;
     ServerList::read(&settings.convars)?;
     Options::from_variables(&settings.convars)?;
+    Control::read(&settings.convars)?;
+    Restarts::read(&settings.convars)?;
     let listen = if settings.development {
         checked_listen(settings)?
     } else {

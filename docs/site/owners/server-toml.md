@@ -1441,6 +1441,28 @@ for them with its license key, and the portal lists them only when the account t
 key has the developer role. Any other server set to `dev` says so once in its log and follows
 `release`, so it still gets fixes. See [The Dev channel](updating.md#the-dev-channel).
 
+## The portal's panel and planned restarts
+
+| Key | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`portal_control.enabled = true\|false`](ref:setting/portal_control) | Control the server from [its panel on the portal](panel.md) | `true` | start only |
+| [`portal_control.rights = ["...", "..."]`](ref:setting/portal_control_rights) | What the portal may be used for here, whoever asks: `view`, `players`, `resources`, `console`, `settings`, `power`, `backups`, `setup` | all of them | start only |
+| [`portal_control.accounts = ["name", "..."]`](ref:setting/portal_control_accounts) | The only portal accounts besides yours whose orders count, by username; empty: everyone you added on the portal | `[]` | start only |
+| [`portal_control.statistics = true\|false`](ref:setting/portal_control_statistics) | Send the portal the server's hourly sums for its panel | `true` | start only |
+| [`restarts.at = ["HH:MM", "..."]`](ref:setting/restart_at) | Times of day at which the server restarts, by its machine's clock | `[]` | start only |
+| [`restarts.warn_minutes = n`](ref:setting/restart_warn_minutes) | How many minutes before it players are first told, 0 to 60; 0: only in the last seconds | `15` | start only |
+
+```toml
+[portal_control]
+rights = ["view", "players", "resources", "power"]
+
+[restarts]
+at = ["05:00"]
+```
+
+The panel can never change `[portal_control]`: only this file on the server's machine does. See
+[The server panel](panel.md).
+
 ## Logging
 
 | Key | What it does | Default | Console |

@@ -25,6 +25,9 @@ A line is the time, the topic, then the message. Errors start with `error:`, war
 `warning:`. A resource's own [`print`](ref:global/print) shows under the `script` topic as
 `<resource> · <text>`.
 
+The log is kept in files too, one for each day, in the `logs` folder beside `server.toml`: the last 30 days, at
+most 128 MiB. You can read and search it, and run commands, in the [server panel](panel.md).
+
 ## Players coming and going
 
 Each step of a player has its line, under the topic `player`:

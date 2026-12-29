@@ -118,27 +118,63 @@ impl Settings {
     /// `registry`; the error is every problem found ([`Problems`]). Opens and changes nothing
     /// else.
     pub fn load(path: &Path, registry: &Registry) -> anyhow::Result<Self> {
-        let path = path
-            .canonicalize()
-            .with_context(|| format!("reading {}", path.display()))?;
-        let root = path.parent().context("the server's folder")?.to_path_buf();
-        let reading = read(registry, &root, &path, true);
+        let (root, reading) = Self::reading(path, registry, &[])?;
         for line in statement::replaced(&reading.statements) {
             info!("setting", "{line}");
         }
         for note in &reading.notes {
             warn!("setting", "{note}");
         }
+        Ok(Self::in_folder(root).take_all(reading)?)
+    }
+
+    /// [`Self::load`] without a word in the log: for a look at what the files say now.
+    pub fn look(path: &Path, registry: &Registry) -> anyhow::Result<Self> {
+        Self::look_with(path, registry, &[])
+    }
+
+    /// [`Self::look`] as if the files named in `instead` had those texts (by their names in the
+    /// server's folder): whether a change would be taken, before it is written.
+    pub(crate) fn look_with(
+        path: &Path,
+        registry: &Registry,
+        instead: &[(String, String)],
+    ) -> anyhow::Result<Self> {
+        let (root, reading) = Self::reading(path, registry, instead)?;
+        Ok(Self::in_folder(root).take_all(reading)?)
+    }
+
+    /// The files of the server's folder that the configuration beginning at `path` reads now, those
+    /// it includes among them, by name.
+    pub(crate) fn files_read(path: &Path, registry: &Registry) -> anyhow::Result<Vec<String>> {
+        Ok(Self::reading(path, registry, &[])?.1.files)
+    }
+
+    /// The server's folder and what the configuration that begins at `path` says.
+    fn reading(
+        path: &Path,
+        registry: &Registry,
+        instead: &[(String, String)],
+    ) -> anyhow::Result<(PathBuf, Reading)> {
+        let path = path
+            .canonicalize()
+            .with_context(|| format!("reading {}", path.display()))?;
+        let root = path.parent().context("the server's folder")?.to_path_buf();
+        let reading = files::read_with(registry, &root, &path, instead);
+        Ok((root, reading))
+    }
+
+    /// Nothing set, in the server's folder `root`.
+    fn in_folder(root: PathBuf) -> Self {
         let db = root.join("db");
-        let settings = Self {
+        Self {
             resources: root.join("resources"),
             accounts: db.join("profiles.redb"),
             script_database: db.join("framework.sqlite"),
             world_database: db.join("world.sqlite"),
             config_directory: root,
             ..Self::default()
-        };
-        Ok(settings.take_all(reading)?)
+        }
     }
 
     /// What a file called `name` with `text` would add to a configuration, or its problems. The

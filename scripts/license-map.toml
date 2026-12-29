@@ -112,6 +112,7 @@ match = ["crates/romevi-pluto/pluto/**"]
 license = "MIT"
 match = [
     "examples/**",
+    "templates/**",
     "tools/vscode/**",
     "crates/romevi-abi/**",
     "crates/romevi-guard-api/**",

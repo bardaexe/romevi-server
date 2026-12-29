@@ -14,6 +14,10 @@ target/
 server.env
 population.json
 
+# What the server keeps for its panel on the portal.
+/logs/
+/panel/
+
 # Databases: SQLite with its journal files, and redb.
 *.sqlite
 *.sqlite-shm

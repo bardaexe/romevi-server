@@ -38,6 +38,16 @@ impl Reason {
     }
 }
 
+/// A ban as the staff read it.
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct Ban {
+    /// Unix seconds, when the record says.
+    pub(crate) given: Option<u64>,
+    pub(crate) reason: String,
+    /// Its end; none for one for ever.
+    pub(crate) until: Option<u64>,
+}
+
 /// Make the bans table (part of opening the store).
 pub(super) fn ready(txn: &WriteTransaction) -> anyhow::Result<()> {
     txn.open_table(BANS)?;
@@ -53,6 +63,24 @@ impl Store {
             return Ok(false);
         };
         Ok(ban_end(record.value()).is_none_or(|until| now < until))
+    }
+
+    /// The ban on the profile `account` that holds at `now`, for the staff to read.
+    pub(crate) fn ban_of(&self, account: u64, now: u64) -> anyhow::Result<Option<Ban>> {
+        if !self.is_banned(account, now)? {
+            return Ok(None);
+        }
+        let bans = self.bans()?;
+        let Some(record) = bans.get(account)? else {
+            return Ok(None);
+        };
+        let until = ban_end(record.value());
+        let mut fields = record.value().split('\t').skip(1);
+        Ok(Some(Ban {
+            given: fields.next().and_then(|at| at.parse().ok()),
+            reason: fields.next().unwrap_or_default().to_owned(),
+            until,
+        }))
     }
 
     /// The bans as they stand now.
