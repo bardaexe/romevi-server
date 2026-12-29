@@ -4,6 +4,7 @@
 - **The server makes a backup every 24 hours and keeps the last 7**, in the folder `backups`. Look whether the disk has room for them, or change `[backups]`: https://docs.romevi.net/owners/databases-and-backups
 - **Players are sent more often**, 40 times a second instead of 20, so the server uses more of your connection. If yours is slow, write `sync_rate = 20` under `[network]`.
 - With the panel on or restarts planned, the server runs as two processes on Linux too. Stopping the service or `quit` ends both.
+- `keystone:` is no longer a source of server mods, because Keystone only loads mods. Entries that name it now use the mod's GitHub project. The server says which line of `mods.toml` to change.
 - Your settings and databases stay as they are. Players with mod 1.0.0 or 1.0.1 can still join. What a player's own game has to do needs a player who is up to date.
 - This build also has several improvements to security, so update soon.
 
@@ -16,6 +17,7 @@
 - Scripts can make tables and save rows in a way that works in every database, with `Database.CreateTable` and `Database.Save`: https://docs.romevi.net/developers/storage
 - Tools can use the server's console over an encrypted connection, with a password (RCON). It is off until you set one: https://docs.romevi.net/owners/rcon
 - Players can use the server's own commands from the game's chat, with a permission or with `/rcon` and the password. Allow your chat resource `console.chat` first. Commands that change the server need a permission of their own, for admins too: https://docs.romevi.net/owners/permissions
+- Server mods can come from ViperMods: write `vipermods:` and the mod's id as its `source`. Your players then need the newest launcher: https://docs.romevi.net/owners/mods#vipermods
 - `restart_server` restarts the whole server, from the console or from a resource you allow it.
 - The extension for Visual Studio Code signs in to your server's console, restarts a resource when you save one of its files, and marks unknown names and wrong arguments while you type.
 - `profiler` shows what each resource costs, and `profiler start` records which of its functions take the time: https://docs.romevi.net/developers/profiler

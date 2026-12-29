@@ -48,8 +48,7 @@ impl Host {
             rules,
             cache: &mut self.hashes,
         };
-        let loaded = catalog::load_with_assets(&self.root, names, &self.assets, &mut scan);
-        loaded
+        catalog::load_with_assets(&self.root, names, &self.assets, &mut scan)
     }
 
     /// Why `bundle` cannot start beside the running resources for its assets: a game name
