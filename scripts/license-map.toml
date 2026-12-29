@@ -113,6 +113,8 @@ match = ["crates/romevi-pluto/pluto/**"]
 license = "MIT"
 match = [
     "examples/**",
+    # What AMP and its owners copy; AMP's own collection of templates is MIT.
+    "tools/amp/template/**",
     "templates/**",
     "tools/vscode/**",
     "crates/romevi-abi/**",

@@ -38,7 +38,9 @@ reset is needed between builds unless a build's notes say otherwise.
 The package also carries new example resources. Copy those over if you want them; nothing
 makes you.
 
-In Docker, pull the new image instead: see [Updating the image](docker.md#updating-the-image).
+In Docker, pull the new image instead: see [Updating the image](docker.md#updating-the-image). On a hosting
+panel, see [Pterodactyl](pterodactyl.md#updating) or [AMP](amp.md#updating): the panel installs the server once, and the
+server updates itself.
 
 ## Automatic updates
 

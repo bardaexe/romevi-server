@@ -1,0 +1,27 @@
+[
+    {
+        "ConfigFile": "amp.toml",
+        "AutoMap": true,
+        "ConfigType": "template",
+        "ConfigFileTemplate": "./AMP_amp.toml"
+    },
+    {
+        "ConfigFile": "amp-public.toml",
+        "AutoMap": true,
+        "ConfigType": "template",
+        "ConfigFileTemplate": "./AMP_amp-public.toml"
+    },
+    {
+        "ConfigFile": "amp-development.toml",
+        "AutoMap": true,
+        "ConfigType": "template",
+        "ConfigFileTemplate": "./AMP_amp-development.toml"
+    },
+    {
+        "ConfigFile": "secrets.toml",
+        "AutoMap": true,
+        "ConfigType": "ini",
+        "ConfigFormat": "{0} = \"{1}\"",
+        "ConfigFormatRegex": "^(?<key>license_key) = \"(?<value>.*?)\"\\r?$"
+    }
+]

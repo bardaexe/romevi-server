@@ -1,0 +1,10 @@
+# Written by AMP before every start: the addresses of a server players join. It counts while
+# "Development server" is off in AMP. The server needs its license key, or it does not start.
+[server]
+development = false
+
+[network]
+listen = "{{ApplicationIPBinding}}:{{GamePort}}"
+
+[rcon]
+listen = "{{RconAddress}}:{{RconPort}}"

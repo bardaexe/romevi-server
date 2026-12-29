@@ -3,3 +3,5 @@
 crates/romevi-pluto/pluto/** -text
 # The patches of those sources match them line for line.
 crates/romevi-pluto/patches/** -text
+# AMP takes these files as they are, the script for Linux among them.
+tools/amp/template/** text=auto eol=lf

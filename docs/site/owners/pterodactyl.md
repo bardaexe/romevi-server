@@ -11,7 +11,8 @@ section: Getting started
 If you run a game hosting panel such as Pterodactyl, the ROME VI server has an **egg**: a
 ready-made server type that installs the server, starts it with the port the panel gives it,
 and writes your server's name, player slots and license key into its files. This page takes
-you from importing the egg to a server in the launcher's server list.
+you from importing the egg to a server in the launcher's server list. For CubeCoders' AMP, see
+[Host it on AMP](amp.md).
 
 You need a working panel with at least one node (Wings), and a license key from the portal (see
 [Get a license key](install.md#3-get-a-license-key)). The node's machine must be 64-bit Linux

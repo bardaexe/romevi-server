@@ -66,6 +66,7 @@ stated below.
 3. Files under the MIT License (LICENSES/MIT.txt)
 
      examples/
+     tools/amp/template/
      tools/vscode/ (except its copy of the native data, section 4)
      crates/romevi-abi/
      crates/romevi-guard-api/

@@ -1,0 +1,152 @@
+[
+    {
+        "DisplayName": "Server name",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "The server's name on its console and on its page in the portal. Players see the name set on the portal, not this one. No double quotes (\") and no backslashes (\\): with one of them the server does not start",
+        "Keywords": "name,server,title",
+        "FieldName": "ServerName",
+        "InputType": "text",
+        "MaxLength": 64,
+        "Placeholder": "My ROME VI server",
+        "ParamFieldName": "ServerName",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "My ROME VI server",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "Max players",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "How many players may be on at once, 1 to 2048",
+        "Keywords": "players,slots,limit,maximum",
+        "FieldName": "$MaxUsers",
+        "InputType": "number",
+        "MinValue": "1",
+        "MaxValue": "2048",
+        "Placeholder": "32",
+        "Suffix": "players",
+        "ParamFieldName": "MaxPlayers",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "32",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "License key",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "The server's key from the ROME VI portal (Servers > New server). Every server players join needs one. Keep it secret: whoever has it can run a server under your name. It is written into secrets.toml and nowhere else in the server's folder",
+        "Keywords": "licence,license,key,secret,token",
+        "FieldName": "LicenseKey",
+        "InputType": "Password",
+        "ParamFieldName": "server.license_key",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "Development server",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "Only for trying things out on this machine, without a license key. Leave it off for a server other people join: a public server needs a license key. While it is on, the server listens on 127.0.0.1 only, so nobody can join over the internet or your network, it is not in the server list, it never updates itself, and players without an account may join from this machine. With a license key entered it does not start: empty that field first",
+        "Keywords": "development,test,trial,local,license",
+        "FieldName": "StartAs",
+        "InputType": "checkbox",
+        "ParamFieldName": "StartAs",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "amp-public.toml",
+        "EnumValues": {
+            "False": "amp-public.toml",
+            "True": "amp-development.toml"
+        }
+    },
+    {
+        "DisplayName": "Open RCON to other machines",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "Lets tools on other machines sign in to the server's console on the RCON port. RCON is off until you set a password under [rcon] in secrets.toml; whoever has that password controls the server. In a container this must be on for tools outside it. A development server ignores it",
+        "Keywords": "rcon,console,remote,port",
+        "FieldName": "RconAddress",
+        "InputType": "checkbox",
+        "ParamFieldName": "RconAddress",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "127.0.0.1",
+        "EnumValues": {
+            "False": "127.0.0.1",
+            "True": "0.0.0.0"
+        }
+    },
+    {
+        "DisplayName": "Game port",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "The port of the instance's network settings",
+        "Keywords": "",
+        "FieldName": "$GamePort",
+        "InputType": "hidden",
+        "Hidden": true,
+        "ParamFieldName": "GamePort",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "RCON port",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "The port of the instance's network settings",
+        "Keywords": "",
+        "FieldName": "$RconPort",
+        "InputType": "hidden",
+        "Hidden": true,
+        "ParamFieldName": "RconPort",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "Server address",
+        "Category": "ROME VI:stadia_controller",
+        "Subcategory": "Server:dns:1",
+        "Description": "The address of the instance's network settings",
+        "Keywords": "",
+        "FieldName": "$ApplicationIPBinding",
+        "InputType": "hidden",
+        "Hidden": true,
+        "ParamFieldName": "ApplicationIPBinding",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "Server build",
+        "Category": "Updates",
+        "Subcategory": "Server Updates:build:-1",
+        "Description": "Which build Update installs: latest, or a build number such as 15. An installed server is not changed by it unless \"Install again at the next update\" is on; it installs newer builds by itself when it starts",
+        "Keywords": "build,version,update,latest",
+        "FieldName": "ServerBuild",
+        "InputType": "text",
+        "MaxLength": 9,
+        "Placeholder": "latest",
+        "ParamFieldName": "ServerBuild",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "latest",
+        "EnumValues": {}
+    },
+    {
+        "DisplayName": "Install again at the next update",
+        "Category": "Updates",
+        "Subcategory": "Server Updates:build:-1",
+        "Description": "Update then downloads the program again and puts it over the installed one. Your settings, resources and data stay. Turn it off again afterwards",
+        "Keywords": "reinstall,repair,update,install",
+        "FieldName": "Reinstall",
+        "InputType": "checkbox",
+        "ParamFieldName": "Reinstall",
+        "IncludeInCommandLine": false,
+        "DefaultValue": "no",
+        "EnumValues": {
+            "False": "no",
+            "True": "yes"
+        }
+    }
+]

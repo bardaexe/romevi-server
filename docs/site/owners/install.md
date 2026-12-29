@@ -11,7 +11,8 @@ section: Getting started
 This page takes you from nothing to a server in the launcher's server list. It covers
 Windows and Linux. The steps are the same on both; only the commands differ.
 
-To run the server in Docker instead, see [Run it in Docker](docker.md): steps 3, 4 and 6 below
+To run the server on a hosting panel, see [Pterodactyl](pterodactyl.md) or [AMP](amp.md).
+To run it in Docker instead, see [Run it in Docker](docker.md): steps 3, 4 and 6 below
 are the same there.
 
 ## 1. Download the server
@@ -331,7 +332,7 @@ printf 'net.core.rmem_max=2097152\nnet.core.wmem_max=2097152\n' | sudo tee /etc/
 ```
 
 Then restart the server: the line reads `receive 2048 KiB, send 2048 KiB` and the warning is
-gone. In Docker or on Pterodactyl, set the limits on the machine that runs the containers. A
+gone. In Docker, on Pterodactyl or in an AMP container, set the limits on the machine that runs the containers. A
 host that does not let you change them (some shared hosting) still runs the server; it is only
 more likely to drop packets when it is full.
 

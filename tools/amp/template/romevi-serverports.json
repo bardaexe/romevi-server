@@ -1,0 +1,16 @@
+[
+    {
+        "Protocol": "UDP",
+        "Port": 46060,
+        "Ref": "GamePort",
+        "Name": "Game Port",
+        "Description": "Players' games, launchers, voice and the portal's check: one UDP port for everything"
+    },
+    {
+        "Protocol": "TCP",
+        "Port": 46061,
+        "Ref": "RconPort",
+        "Name": "RCON Port",
+        "Description": "The server's console for tools; unused until an RCON password is set in secrets.toml"
+    }
+]

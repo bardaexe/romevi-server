@@ -1,0 +1,11 @@
+# Written by AMP before every start: the addresses of a development server. It counts while
+# "Development server" is on in AMP. It lets in players without an account, so it listens on this
+# machine only: with any other address the server refuses to start.
+[server]
+development = true
+
+[network]
+listen = "127.0.0.1:{{GamePort}}"
+
+[rcon]
+listen = "127.0.0.1:{{RconPort}}"
