@@ -91,18 +91,48 @@ impl CatchUp {
         }
     }
 
+    /// From one place to another, beginning at `local`: a shared entity, which is turned at once.
+    pub(super) fn between(was: [f32; 3], is: [f32; 3], local: f64) -> Self {
+        if apart(was, is) < SAME_PLACE {
+            return Self::default();
+        }
+        Self {
+            place: std::array::from_fn(|k| was[k] - is[k]),
+            heading: 0.0,
+            since: local,
+        }
+    }
+
+    /// The share of the difference that is left at `local`.
+    fn left(&self, local: f64) -> f32 {
+        (-(local - self.since).max(0.0) / CATCH_UP).exp() as f32
+    }
+
+    /// Where something that is right at `at` is drawn at `local`.
+    pub(super) fn place(&self, at: [f32; 3], local: f64) -> [f32; 3] {
+        let left = self.left(local);
+        std::array::from_fn(|k| at[k] + self.place[k] * left)
+    }
+
     /// `pose` as it is drawn at `local`: with what is left of the difference.
     pub(super) fn on(&self, pose: Transform, local: f64) -> Transform {
-        let left = (-(local - self.since).max(0.0) / CATCH_UP).exp() as f32;
+        let left = self.left(local);
         if apart(self.place, [0.0; 3]) * left < SAME_PLACE
             && self.heading.abs() * left < SAME_HEADING
         {
             return pose;
         }
-        let at = pose.position();
-        let place = std::array::from_fn(|k| at[k] + self.place[k] * left);
         let heading = pose.heading() + self.heading * left;
-        pose.moved_to(place, (heading + PI).rem_euclid(TAU) - PI)
-            .unwrap_or(pose)
+        // The vehicle a player rides goes over with them.
+        let ride = pose.ride().map(|ride| Ride {
+            position: self.place(ride.position, local),
+            ..ride
+        });
+        pose.moved_to(
+            self.place(pose.position(), local),
+            (heading + PI).rem_euclid(TAU) - PI,
+        )
+        .and_then(|moved| moved.with_ride(ride))
+        .unwrap_or(pose)
     }
 }

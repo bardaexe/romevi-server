@@ -15,11 +15,11 @@ use crate::net::traffic::Lane;
 use romevi_quic::Datagram;
 use romevi_session::{
     Error,
-    datagram::{self, Answer, Pace, SPACING, TAKEN_EARLY, voice},
+    datagram::{self, Answer, Pace, TAKEN_EARLY, voice},
 };
 use std::{
     sync::{Arc, atomic::Ordering},
-    time::Instant,
+    time::{Duration, Instant},
 };
 /// The largest sync a game sends: a full sample, its header and its reports.
 const MAX_SYNC: usize = 64
@@ -44,15 +44,19 @@ impl Default for Peer {
 }
 
 impl Peer {
-    /// Take a sync numbered `sequence` at `now`: only a newer one, and one every [`SPACING`] on
+    /// Take a sync numbered `sequence` at `now`: only a newer one, and one every `spacing` on
     /// average. A line bunches together what a game sent evenly, so one may come up to
     /// [`TAKEN_EARLY`] before it is due.
-    pub(crate) fn take(&mut self, sequence: u32, now: Instant) -> Result<(), Error> {
+    pub(crate) fn take(
+        &mut self,
+        (sequence, now): (u32, Instant),
+        spacing: Duration,
+    ) -> Result<(), Error> {
         if self.last.is_some_and(|last| sequence <= last) || !self.pace.allows(now, TAKEN_EARLY) {
             return Err(Error::Rate);
         }
         self.last = Some(sequence);
-        self.pace.went(now, SPACING);
+        self.pace.went(now, spacing);
         Ok(())
     }
 }
@@ -197,7 +201,8 @@ impl Hub {
     }
 
     /// A sync's datagram of `member`'s connection, answered: its view in parts, then the body
-    /// poses due with it, each datagram its own bytes: for the tests.
+    /// poses due with it, each datagram its own bytes; none when the next sync gets the view:
+    /// for the tests.
     #[cfg(test)]
     pub(crate) fn datagram_answer(
         &self,
@@ -212,7 +217,7 @@ impl Hub {
             arrival: Some(Arrival { sequence, at: now }),
         };
         let Outcome::Answered(answered) = self.answer_syncs(&[waiting]).remove(0)? else {
-            unreachable!("one alone is the newest");
+            return Ok(Vec::new());
         };
         let mut answer = Answer::default();
         answer.write(datagram::MOTION, sequence, &answered.view)?;

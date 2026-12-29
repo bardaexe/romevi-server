@@ -1,12 +1,17 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The control stream of a seated game: one request, then its answer, always in step.
+//! The control stream of a seated game: requests and their answers, always in step.
+//!
+//! A request whose answer the game needs is asked: it waits for the answer. One the game only has
+//! to know refused is told ([`Exchange::tell_with_bytes`]): it goes at once, and its answer is
+//! read when it is there ([`Exchange::refused`]). A game that waited a round trip for each shot
+//! it reported would send no state and take in no view meanwhile.
 //!
 //! The server answers in order and names no request in an answer. An answer that comes after its
 //! wait ([`romevi_session::FRAME_TIMEOUT`]) would so be read as the next request's, and every one after it would
-//! be off by one. The exchange therefore remembers that an answer is still to come, and reads and
-//! drops it before it sends anything more. A server that lets [`GIVE_UP_AFTER`] waits pass, or a
+//! be off by one. The exchange therefore remembers how many answers are still to come, and reads
+//! them before it asks anything more. A server that lets [`GIVE_UP_AFTER`] waits pass, or a
 //! stream that ended or can no longer be read as frames, is given up: nothing more is asked, and
 //! the connection counts as lost ([`Exchange::lost`]).
 
@@ -16,12 +21,18 @@ use std::io::{self, ErrorKind};
 /// The waits for one answer after which the server counts as gone: the request's own, and one
 /// more before the next request.
 const GIVE_UP_AFTER: u32 = 2;
+/// The most answers still to come before one more thing is told: past it the game waits for them.
+const MOST_OWED: u32 = 32;
 
 /// A control stream and whether an answer is still to come on it.
 pub(crate) struct Exchange<S> {
     wire: Wire<S>,
-    /// The waits that ended without the answer to the last request; 0 once it was read.
+    /// The answers still to come.
+    owed: u32,
+    /// The waits in a row that ended without an answer; 0 once one was read.
     waits: u32,
+    /// The refusals among the answers to what was told, until they are taken.
+    refused: Vec<Error>,
     /// The stream ended, or what follows on it is not a frame.
     broken: bool,
 }
@@ -31,7 +42,9 @@ impl<S: Duplex> Exchange<S> {
     pub(crate) fn over(wire: Wire<S>) -> Self {
         Self {
             wire,
+            owed: 0,
             waits: 0,
+            refused: Vec::new(),
             broken: false,
         }
     }
@@ -66,6 +79,39 @@ impl<S: Duplex> Exchange<S> {
         self.read(limit)
     }
 
+    /// Send `request` with the raw `bytes` it announces, and do not wait for its answer.
+    pub(crate) fn tell_with_bytes(&mut self, request: &str, bytes: &[u8]) -> Result<(), Error> {
+        if self.lost() {
+            return Err(Self::given_up());
+        }
+        if self.owed >= MOST_OWED {
+            self.catch_up()?;
+        }
+        let sent = self.wire.write_with_bytes(request, bytes);
+        self.sent(sent)
+    }
+
+    /// What the server refused of what it was told, as far as its answers are here.
+    pub(crate) fn refused(&mut self) -> Vec<Error> {
+        while self.owed > 0 && !self.lost() {
+            match self.wire.has_more() {
+                Ok(true) if self.take_told().is_ok() => {}
+                Ok(_) => break,
+                Err(_) => self.broken = true,
+            }
+        }
+        std::mem::take(&mut self.refused)
+    }
+
+    /// The answer to something told, read.
+    fn take_told(&mut self) -> Result<(), Error> {
+        let answer = self.read(ROSTER_LIMIT)?;
+        if let Some(code) = answer.strip_prefix("ERROR ") {
+            self.refused.push(Error::from_code(code));
+        }
+        Ok(())
+    }
+
     /// Send `request` with the raw `bytes` it announces, and read its answer.
     pub(crate) fn ask_with_bytes(&mut self, request: &str, bytes: &[u8]) -> Result<String, Error> {
         self.catch_up()?;
@@ -74,14 +120,13 @@ impl<S: Duplex> Exchange<S> {
         self.read(FRAME_LIMIT)
     }
 
-    /// The answer that is still to come, read and dropped, before anything more is asked. What is
-    /// left of one that came in part counts as it: it ends at the same newline.
+    /// The answers that are still to come, read before anything more is asked. What is left of one that came in part counts as it: it ends at the same newline.
     fn catch_up(&mut self) -> Result<(), Error> {
         if self.lost() {
             return Err(Self::given_up());
         }
-        if self.waits > 0 {
-            self.read(ROSTER_LIMIT)?;
+        while self.owed > 0 {
+            self.take_told()?;
         }
         Ok(())
     }
@@ -95,13 +140,19 @@ impl<S: Duplex> Exchange<S> {
         {
             self.broken = true;
         }
+        if sent.is_ok() {
+            self.owed += 1;
+        }
         sent
     }
 
     fn read(&mut self, limit: usize) -> Result<String, Error> {
         let answer = self.wire.read_within(limit);
         match &answer {
-            Ok(_) => self.waits = 0,
+            Ok(_) => {
+                self.waits = 0;
+                self.owed = self.owed.saturating_sub(1);
+            }
             Err(error) if timed_out(error) => self.waits += 1,
             Err(_) => self.broken = true,
         }
@@ -204,6 +255,28 @@ mod tests {
         assert!(control.ask("RESOURCES 0").is_err());
         // Only the first request went: the others waited for its answer.
         assert_eq!(*written.lock().unwrap(), "POLL\n");
+    }
+
+    #[test]
+    fn what_is_told_goes_without_waiting_and_its_refusal_is_heard_later() {
+        let (mut control, written) = played(&[
+            None,
+            Some("OK\nERROR rate\n"),
+            None,
+            Some("OK\n"),
+            Some("STATE\n"),
+        ]);
+        for _ in 0..3 {
+            control.tell_with_bytes("PUSH 2", b"{}").unwrap();
+        }
+        assert_eq!(*written.lock().unwrap(), "PUSH 2\n{}".repeat(3));
+        // Nothing is here yet; then two answers are.
+        assert!(control.refused().is_empty());
+        assert!(matches!(control.refused()[..], [Error::Rate]));
+        // The third is read before the next request's own.
+        assert_eq!(control.ask_within("POLL", ROSTER_LIMIT).unwrap(), "STATE");
+        assert!(!control.lost());
+        assert!(control.refused().is_empty());
     }
 
     #[test]

@@ -194,6 +194,8 @@ pub(crate) struct Features {
     pub own: OnTheirOwn,
     /// The server hands voice on (`set voice_radius`); not a switch of its own.
     pub voice: bool,
+    /// How far apart the games' syncs go, in milliseconds (`set sync_rate`, laid on by the hub).
+    pub sync_every: u16,
     /// The server keeps money (`set money_enabled`, laid on by the hub with [`Self::with_money`]):
     /// off, the money HUD is off.
     pub money: bool,
@@ -281,6 +283,7 @@ impl Features {
             systems: own.follow(SYSTEMS.map(switch)),
             own,
             voice: false,
+            sync_every: romevi_session::datagram::SPACING.as_millis() as u16,
             money: true,
         }
     }
@@ -376,6 +379,7 @@ impl Features {
                     .map(|name| (name.to_owned(), true)),
                 )
                 .collect(),
+            sync_every: Some(self.sync_every),
             voice: self.voice,
         })
     }

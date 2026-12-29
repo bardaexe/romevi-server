@@ -60,6 +60,14 @@ pub(super) const BAD: Line = Line {
     stall_every: 4000.0,
     stall: 250.0,
 };
+/// A home's wireless: short, now and then late, a little lost.
+pub(super) const WIRELESS: Line = Line {
+    name: "wireless, 60 ms",
+    delay: 25.0,
+    jitter: 25.0,
+    loss: 0.02,
+    ..HERE
+};
 
 impl Line {
     /// When a datagram sent at `at` arrives; none when it is lost.

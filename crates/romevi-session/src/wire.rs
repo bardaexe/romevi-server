@@ -79,6 +79,27 @@ impl<S: Duplex> Wire<S> {
         self.read()
     }
 
+    /// Whether bytes of the next frame are here, without waiting for them.
+    pub fn has_more(&mut self) -> Result<bool, Error> {
+        if !self.0.buffer().is_empty() {
+            return Ok(true);
+        }
+        self.0.get_mut().set_read_timeout(Some(Duration::ZERO))?;
+        match self.0.fill_buf() {
+            Ok([]) => Err(io::Error::from(io::ErrorKind::UnexpectedEof).into()),
+            Ok(_) => Ok(true),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+                ) =>
+            {
+                Ok(false)
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// The next frame, which must arrive whole within `FRAME_TIMEOUT`: an answer.
     pub fn read(&mut self) -> Result<String, Error> {
         self.read_within(FRAME_LIMIT)

@@ -33,6 +33,19 @@ pub(super) fn blend_rotation(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
         .to_body()
 }
 
+/// Most of a turn a rotation is carried on by, in the turns between its last two samples.
+const MOST_TURNS_ON: f32 = 4.0;
+
+/// `b`'s rotation turned on, as it turned from `a`'s to it: by `share` of that turn.
+pub(super) fn turned_on(a: [f32; 3], b: [f32; 3], share: f32) -> [f32; 3] {
+    if a == b || share <= 0.0 {
+        return b;
+    }
+    Quaternion::from_body(a)
+        .slerp(Quaternion::from_body(b), 1.0 + share.min(MOST_TURNS_ON))
+        .to_body()
+}
+
 /// A unit quaternion: `x`, `y`, `z` the axis scaled by the sine of half the angle, `w` its cosine.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Quaternion {
@@ -123,7 +136,7 @@ impl Quaternion {
         self.scaled(self.dot(self).sqrt().recip())
     }
 
-    /// `t` (0 to 1) of the way from `self` to `other`, the shorter way round.
+    /// `t` (0 to 1) of the way from `self` to `other`, the shorter way round; past 1 it turns on.
     pub(super) fn slerp(self, other: Self, t: f32) -> Self {
         let mut dot = self.dot(other);
         let mut other = other;

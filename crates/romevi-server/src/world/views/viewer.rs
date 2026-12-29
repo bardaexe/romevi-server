@@ -56,6 +56,8 @@ pub(crate) struct Viewer {
     pub(super) players_bytes: usize,
     /// Sight's pairs: what this viewer can see (`crate::world::sight`).
     pub(super) pairs: crate::world::sight::Pairs,
+    /// Which of the game's syncs are answered.
+    pub(crate) answers: super::brisk::Answers,
     /// What left this view lately, and when: what a hit on it is judged against.
     pub(super) dropped: BTreeMap<crate::world::sight::Subject, std::time::Instant>,
 }
@@ -294,6 +296,11 @@ impl Viewer {
     /// Who this viewer is sent now.
     pub(crate) fn shown(&self) -> &BTreeSet<PlayerId> {
         &self.shown
+    }
+
+    /// How many players and entities the last view showed.
+    pub(crate) fn listing(&self) -> usize {
+        self.shown.len() + self.entities.len()
     }
 
     /// The viewer of a player who comes back on a new connection: its game starts with nothing,

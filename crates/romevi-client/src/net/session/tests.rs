@@ -233,7 +233,7 @@ fn the_playback_line_says_how_late_each_player_is_and_why() {
 fn the_session_looks_for_callbacks_every_few_milliseconds_until_its_turn() {
     // Nothing left: no wait. Less than a look: what is left. More: one look.
     assert_eq!(look(Duration::ZERO), Duration::ZERO);
-    assert_eq!(look(Duration::from_millis(3)), Duration::from_millis(3));
+    assert_eq!(look(Duration::from_millis(1)), Duration::from_millis(1));
     assert_eq!(look(Duration::from_millis(50)), CALLBACK_LOOK);
 }
 

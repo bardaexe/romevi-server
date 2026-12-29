@@ -42,5 +42,5 @@ mod tests;
 
 pub(crate) use claims::observe;
 pub(crate) use leave::{holds, leave};
-pub(crate) use orders::{claims, clear, hooks_status, orders};
+pub(crate) use orders::{claims, clear, hooks_status, orders, waiting};
 pub(crate) use tick::tick;

@@ -14,12 +14,13 @@
 //! speed explains was put there ([`put_there`]): it is not drawn on the way between them, but stays
 //! at the first until the second's time. Past the newest sample a player is carried on along
 //! its velocity, slowing evenly until it stands after [`MAX_EXTRAPOLATION`] (someone who stopped
-//! is not run on past where they stand); an entity at its velocity for as long.
+//! is not run on past where they stand); an entity at its velocity for as long, and a vehicle
+//! along its turn and the change of its speed too ([`Moving::carried_on`]).
 
 use std::collections::VecDeque;
 
 use super::catch_up::put_there;
-use super::rotation::blend_rotation;
+use super::rotation::{blend_rotation, turned_on};
 use super::{MAX_EXTRAPOLATION, MS_PER_SECOND};
 use crate::entity::Body;
 use crate::{Action, Ride, Transform};
@@ -82,8 +83,88 @@ fn seconds(from: f64, to: f64) -> f32 {
     ((to - from) / MS_PER_SECOND) as f32
 }
 
-/// Where the bodies put an entity at `time`.
-pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body> {
+/// For how long, in seconds, a vehicle is carried on along its turn and the change of its speed;
+/// past it, it slows to a stand by [`MAX_EXTRAPOLATION`]. What it does next is the driver's, who
+/// may have braked for a corner.
+const FORESEEN: f32 = 0.15;
+/// The seconds in which it slows then.
+const SLOWS: f32 = (MAX_EXTRAPOLATION / MS_PER_SECOND) as f32 - FORESEEN;
+/// The two samples a vehicle's change is read from are this far apart at most, in seconds...
+const CHANGE_WITHIN: f32 = 0.2;
+/// ...and this far at least: nearer ones say more of the clock than of the vehicle.
+const CHANGE_AFTER: f32 = 0.012;
+/// The greatest change of speed believed, in metres a second squared: a car's tyres at their
+/// limit. A crash changes it more, and says nothing of what comes after.
+const MOST_CHANGE: f32 = 25.0;
+
+/// Something that moves: where, how it is turned, and its velocity.
+#[derive(Clone, Copy, Debug)]
+struct Moving {
+    position: [f32; 3],
+    rotation: [f32; 3],
+    velocity: [f32; 3],
+}
+
+impl Moving {
+    fn of_body(body: &Body) -> Self {
+        Self {
+            position: body.position,
+            rotation: body.rotation,
+            velocity: body.velocity,
+        }
+    }
+
+    fn of_ride(ride: &Ride) -> Self {
+        Self {
+            position: ride.position,
+            rotation: ride.rotation,
+            velocity: ride.velocity,
+        }
+    }
+
+    /// A vehicle `ahead` seconds after its newest sample (`self`), `gap` seconds before which it
+    /// was as `before`: on along its turn and the change of its speed for [`FORESEEN`]. One that
+    /// brakes stands; it does not go back.
+    fn carried_on(&self, before: Option<(Self, f32)>, ahead: f32) -> Self {
+        let told = before.filter(|(_, gap)| (CHANGE_AFTER..=CHANGE_WITHIN).contains(gap));
+        let foreseen = ahead.min(FORESEEN);
+        let change = told
+            .map(|(before, gap)| {
+                std::array::from_fn(|i| (self.velocity[i] - before.velocity[i]) / gap)
+            })
+            .filter(|change| dot(*change, *change) <= MOST_CHANGE * MOST_CHANGE)
+            .unwrap_or([0.0; 3]);
+        let braking = -dot(change, self.velocity);
+        let stands_after = if braking > 0.0 {
+            dot(self.velocity, self.velocity) / braking
+        } else {
+            f32::INFINITY
+        };
+        let changing = foreseen.min(stands_after);
+        let velocity: [f32; 3] = std::array::from_fn(|i| self.velocity[i] + change[i] * changing);
+        let slowing = (ahead - foreseen).min(SLOWS);
+        let on = foreseen - changing + slowing - slowing * slowing / (2.0 * SLOWS);
+        Self {
+            position: std::array::from_fn(|i| {
+                self.position[i]
+                    + (self.velocity[i] + velocity[i]) / 2.0 * changing
+                    + velocity[i] * on
+            }),
+            rotation: told.map_or(self.rotation, |(before, gap)| {
+                turned_on(before.rotation, self.rotation, foreseen / gap)
+            }),
+            velocity: velocity.map(|speed| speed * (1.0 - slowing / SLOWS)),
+        }
+    }
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// Where the bodies put an entity at `time`; `vehicle`: it is one, and is carried on along its
+/// turn and the change of its speed ([`Moving::carried_on`]).
+pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64, vehicle: bool) -> Option<Body> {
     let (first_at, first) = *bodies.front()?;
     if time <= first_at {
         return Some(first);
@@ -99,6 +180,17 @@ pub(super) fn body_at(bodies: &VecDeque<(f64, Body)>, time: f64) -> Option<Body>
         } else {
             last.velocity
         };
+        if vehicle {
+            let before = bodies.iter().rev().nth(1);
+            let before = before.map(|(then, body)| (Moving::of_body(body), seconds(*then, at)));
+            let on = Moving::of_body(&last).carried_on(before, ahead);
+            return Some(Body {
+                position: on.position,
+                rotation: on.rotation,
+                velocity: on.velocity,
+                ..last
+            });
+        }
         return Some(Body {
             velocity,
             position: std::array::from_fn(|i| last.position[i] + last.velocity[i] * ahead),
@@ -158,6 +250,10 @@ pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option
     let after = samples.partition_point(|(at, _)| *at <= time);
     if after == samples.len() {
         let (at, last) = *samples.back()?;
+        if let Some(ride) = last.ride() {
+            let before = samples.iter().rev().nth(1);
+            return rides_on((at, last, ride), before, seconds(at, time));
+        }
         let gone = (time - at).min(MAX_EXTRAPOLATION);
         let slowed = 1.0 - gone / MAX_EXTRAPOLATION;
         let ahead = (gone * (1.0 + slowed) / 2.0 / MS_PER_SECOND) as f32;
@@ -194,6 +290,41 @@ pub(super) fn pose_at(samples: &VecDeque<(f64, Transform)>, time: f64) -> Option
         (segment.at(t), lerp_angle(a.heading(), b.heading(), t)),
         (t, gap),
     )
+}
+
+/// A player `ahead` seconds after their newest sample `last`, taken at `at`, in the vehicle they
+/// ride: carried on with it ([`Moving::carried_on`]).
+fn rides_on(
+    (at, last, ride): (f64, Transform, Ride),
+    before: Option<&(f64, Transform)>,
+    ahead: f32,
+) -> Option<Transform> {
+    let before = before.and_then(|(then, pose)| {
+        let before = pose.ride().filter(|before| before.model == ride.model)?;
+        Some((Moving::of_ride(&before), seconds(*then, at)))
+    });
+    let from = Moving::of_ride(&ride);
+    let on = from.carried_on(before, ahead);
+    let went: [f32; 3] = std::array::from_fn(|i| on.position[i] - from.position[i]);
+    let turned = (on.rotation[2] - from.rotation[2]).to_radians();
+    let heading = lerp_angle(last.heading(), last.heading() + turned, 1.0);
+    last.moved_to(
+        std::array::from_fn(|i| last.position()[i] + went[i]),
+        heading,
+    )
+    .ok()?
+    .with_action(Action {
+        velocity: on.velocity,
+        ..last.action()
+    })
+    .ok()?
+    .with_ride(Some(Ride {
+        position: on.position,
+        rotation: on.rotation,
+        velocity: on.velocity,
+        ..ride
+    }))
+    .ok()
 }
 
 /// `a` moved to `position` and `heading`, its velocity and ride blended towards `b` by `t` of

@@ -36,9 +36,16 @@
 
 use std::collections::VecDeque;
 
-/// The least time behind the newest state another player is drawn, in milliseconds: one update
-/// and [`LATENESS_MARGIN`].
-pub const LEAST_PLAYBACK_DELAY: f64 = 60.0;
+/// The least time behind the newest state another player is drawn, in milliseconds: one update at
+/// the fastest pace and [`LATENESS_MARGIN`].
+pub const LEAST_PLAYBACK_DELAY: f64 = 30.0;
+/// The delay before enough samples came to measure: one update at 20 a second and
+/// [`LATENESS_MARGIN`].
+pub const FIRST_PLAYBACK_DELAY: f64 = 60.0;
+/// How much less than what its samples ask for a vehicle is drawn behind, in milliseconds. It has
+/// weight: its speed and how that changes say well where it is this little later (`curve`), and
+/// at the speeds it goes every millisecond behind is centimetres of road.
+pub(super) const VEHICLE_LEAD: f64 = 50.0;
 /// The longest a player is drawn behind, in milliseconds: past this, carrying a player on by
 /// their velocity errs less than drawing them that late.
 pub const MAX_PLAYBACK_DELAY: f64 = 250.0;
@@ -48,8 +55,12 @@ pub const DELAY_RISE: f64 = 0.15;
 pub const DELAY_FALL: f64 = 0.05;
 /// Room past the 90th percentile of lateness, in milliseconds.
 pub const LATENESS_MARGIN: f64 = 10.0;
-/// Moving samples measured, newest kept: about three seconds at 20 a second.
+/// Moving samples measured, newest kept: this many, and as many more as fit in
+/// [`MEASURED_SPAN`]...
 const MEASURED: usize = 64;
+/// ...milliseconds: about what the first are at 20 a second. What a line does now and then is
+/// remembered as long at a faster pace.
+const MEASURED_SPAN: f64 = 3200.0;
 /// Fewer measured samples than this say nothing yet: the delay stays the least.
 const FIRST_MEASURED: usize = 8;
 /// A gap longer than this, in milliseconds, is a pause (the player stood, or was out of range a
@@ -82,6 +93,8 @@ pub(super) struct Delay {
     from: f64,
     since: f64,
     wanted: f64,
+    /// How much less than what the samples ask for it is.
+    lead: f64,
 }
 
 /// How a player's moving samples have been arriving, in milliseconds.
@@ -98,14 +111,32 @@ impl Default for Delay {
         Self {
             measured: VecDeque::new(),
             last: None,
-            from: LEAST_PLAYBACK_DELAY,
+            from: FIRST_PLAYBACK_DELAY,
             since: 0.0,
-            wanted: LEAST_PLAYBACK_DELAY,
+            wanted: FIRST_PLAYBACK_DELAY,
+            lead: 0.0,
         }
     }
 }
 
 impl Delay {
+    /// The delay of something drawn `lead` milliseconds less behind than its samples ask for.
+    pub(super) fn ahead(lead: f64) -> Self {
+        let first = (FIRST_PLAYBACK_DELAY - lead).max(0.0);
+        Self {
+            from: first,
+            wanted: first,
+            lead,
+            ..Self::default()
+        }
+    }
+
+    /// From the next sample on it is drawn `lead` milliseconds less behind: a player who got
+    /// into a vehicle, or out.
+    pub(super) fn set_lead(&mut self, lead: f64) {
+        self.lead = lead;
+    }
+
     /// A changed sample arrived at this game's `local` milliseconds: taken `at`
     /// ([`super::timing`]), here `late` milliseconds later than the fastest would be, `velocity`
     /// its player's.
@@ -118,15 +149,25 @@ impl Delay {
                     gap,
                     late: late.max(0.0),
                 });
-                while self.measured.len() > MEASURED {
-                    self.measured.pop_front();
-                }
+                self.forget();
             }
         }
         self.last = Some((at, moving));
         self.from = self.at(local);
         self.since = local;
         self.wanted = self.asked();
+    }
+
+    /// The oldest measured samples past [`MEASURED`] and [`MEASURED_SPAN`] go.
+    fn forget(&mut self) {
+        let mut span: f64 = self.measured.iter().map(|arrival| arrival.gap).sum();
+        while self.measured.len() > MEASURED
+            && let Some(oldest) = self.measured.front().map(|arrival| arrival.gap)
+            && span - oldest >= MEASURED_SPAN
+        {
+            span -= oldest;
+            self.measured.pop_front();
+        }
     }
 
     /// The delay in use at this game's `local` milliseconds.
@@ -154,10 +195,11 @@ impl Delay {
 
     /// The delay the measured samples ask for.
     fn asked(&self) -> f64 {
-        self.arrivals().map_or(LEAST_PLAYBACK_DELAY, |arrivals| {
+        let asked = self.arrivals().map_or(FIRST_PLAYBACK_DELAY, |arrivals| {
             (arrivals.every + arrivals.late + LATENESS_MARGIN)
                 .clamp(LEAST_PLAYBACK_DELAY, MAX_PLAYBACK_DELAY)
-        })
+        });
+        (asked - self.lead).max(0.0)
     }
 }
 
@@ -205,9 +247,28 @@ mod tests {
 
     #[test]
     fn a_steady_player_stays_at_the_least() {
-        assert_eq!(run(100, 50, |_| 0).asked(), LEAST_PLAYBACK_DELAY);
+        assert_eq!(run(100, 50, |_| 0).asked(), 60.0);
+        assert_eq!(run(200, 25, |_| 0).asked(), 35.0);
+        assert_eq!(run(300, 16, |_| 0).asked(), LEAST_PLAYBACK_DELAY);
         // A little jitter asks for its own room.
         assert_eq!(run(100, 50, |n| (n * 7) % 20).asked(), 78.0);
+    }
+
+    #[test]
+    fn a_vehicle_is_asked_less_by_its_lead_and_never_less_than_nothing() {
+        let asked = |late: f64| {
+            let mut delay = Delay::ahead(VEHICLE_LEAD);
+            for n in 0..200u32 {
+                let at = f64::from(n * 25);
+                let late = if n % 4 == 0 { late } else { 0.0 };
+                delay.arrived(at, late, MOVING, at + late);
+            }
+            delay.asked()
+        };
+        // The interval, the lateness and the margin, less the lead.
+        assert_eq!(asked(0.0), 0.0);
+        assert_eq!(asked(25.0), 10.0);
+        assert_eq!(asked(75.0), 60.0);
     }
 
     #[test]
@@ -246,9 +307,9 @@ mod tests {
             delay.arrived(at, 0.0, MOVING, at);
         }
         let quiet = 79.0 * 50.0 + 1000.0;
-        assert_eq!(delay.asked(), LEAST_PLAYBACK_DELAY);
+        assert_eq!(delay.asked(), 60.0);
         let (now, later) = (delay.at(quiet), delay.at(quiet + 100.0));
-        assert!(now > LEAST_PLAYBACK_DELAY);
+        assert!(now > 60.0);
         assert!((now - later - 5.0).abs() < 1e-9, "{now} -> {later}");
     }
 
@@ -260,7 +321,7 @@ mod tests {
             let at = f64::from(n * 250);
             delay.arrived(at, 0.0, STILL, at);
         }
-        assert_eq!(delay.asked(), LEAST_PLAYBACK_DELAY);
+        assert_eq!(delay.asked(), FIRST_PLAYBACK_DELAY);
         // The first step after standing is not a gap either; nor is a long pause.
         delay.arrived(10_100.0, 0.0, MOVING, 10_100.0);
         delay.arrived(12_000.0, 0.0, MOVING, 12_000.0);

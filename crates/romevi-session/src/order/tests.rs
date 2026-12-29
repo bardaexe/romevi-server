@@ -41,6 +41,7 @@ fn samples() -> Vec<(Order, Event)> {
         fuel_use: crate::shared_world::GAME_FUEL_USE,
     };
     let features = Features {
+        sync_every: None,
         schema: crate::features::SCHEMA,
         revision: 3,
         map_revealed: true,

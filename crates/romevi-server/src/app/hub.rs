@@ -59,6 +59,8 @@ pub(crate) struct Hub {
         std::sync::OnceLock<crate::app::personal_vehicles::PersonalVehicles>,
     /// The players' money, once set.
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
+    /// So many play that the games are asked for fewer syncs (`crate::world::pace::many`).
+    pub(crate) many: AtomicBool,
     /// The server kept no money at the last look (`Hub::follow_money`).
     pub(crate) money_was_off: AtomicBool,
     /// The resources' database, what is kept of players for them, and the backups.
@@ -532,6 +534,8 @@ impl Hub {
             .unwrap_or_default();
         // Voice is set once, before the first game joins.
         features.voice = self.voice.get().is_some();
+        let many = self.many.load(Ordering::Relaxed);
+        features.sync_every = world::pace::asked(self.sync_spacing(), many);
         // Without the server's money (`set money_enabled off`) there is no money HUD.
         features.with_money(self.money_settings().enabled)
     }

@@ -28,6 +28,7 @@
 mod batching;
 mod buffers;
 pub mod config;
+mod congestion;
 mod connection;
 mod endpoint;
 mod identity;

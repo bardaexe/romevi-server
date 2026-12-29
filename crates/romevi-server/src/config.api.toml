@@ -394,6 +394,16 @@ example = "https://list.example.com/servers"
 see = ["ref:setting/sv_relay"]
 
 [[setting]]
+name = "sync_rate"
+summary = "How many times a second each game sends its player's state and is sent what is near them: 20 to 60, 40 when not set."
+description = """
+A higher rate shows the others sooner and takes more of everyone's connection. Where nothing moves
+near a player, or a crowd is around them, they are sent 20 views a second whatever the rate is.
+From 128 players on, every game is asked for 20 until fewer than 112 are on.
+"""
+example = "20"
+
+[[setting]]
 name = "sv_stun"
 summary = "The STUN servers that tell the server its address outside its router, so players can get in through a router that forwards no port."
 description = """

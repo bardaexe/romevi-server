@@ -228,21 +228,12 @@ pub(super) fn turn(
         crate::platform::recorder::write_in_background(crate::platform::recorder::Reason::Asked);
     }
     hand_out(orders);
-    // This player's shots, and what exploded, was launched or caught fire here, with the
-    // server's time of what the game shows; once a session, whether the game hooks are on.
-    let shots = shots(seen);
-    if !shots.is_empty() {
-        match connection.push_every(&shots) {
-            Ok(()) => {}
-            Err(error) if final_error(&error) => return Err(error.to_string()),
-            Err(error) => tracing::warn!("reporting shots: {error}"),
-        }
-    }
+    send_shots(connection, seen)?;
     // Seats and vehicles this game asks for, the peds' tasks that ended here, pickups.
     // What the player did with the game's UI for resources among them.
     let asked = crate::world::requests();
     if !asked.is_empty() {
-        match connection.push_every(&asked) {
+        match connection.tell_every(&asked) {
             Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("asking for a vehicle or a seat: {error}"),
@@ -252,11 +243,40 @@ pub(super) fn turn(
     send_recordings(connection)?;
     // Each answer to a spawn on its own: one the server refuses does not take the others along.
     for answer in crate::world::answers() {
-        match connection.push(&romevi_session::packet::ToServer::Spawned(answer)) {
+        match connection.tell_every(&[romevi_session::packet::ToServer::Spawned(answer)]) {
             Ok(()) => {}
             Err(error) if final_error(&error) => return Err(error.to_string()),
             Err(error) => tracing::warn!("answering a spawn: {error}"),
         }
+    }
+    refusals(connection)
+}
+
+/// This player's shots, and what exploded, was launched or caught fire here, with the server's
+/// time of what the game shows; once a session, whether the game hooks are on. Sent as soon as
+/// they are made: they do not wait for a synchronisation, nor for the server's word.
+pub(super) fn send_shots(connection: &mut Connection, seen: &Shown) -> Result<(), String> {
+    let shots = shots(seen);
+    if shots.is_empty() {
+        return Ok(());
+    }
+    match connection.tell_every(&shots) {
+        Ok(()) => Ok(()),
+        Err(error) if final_error(&error) => Err(error.to_string()),
+        Err(error) => {
+            tracing::warn!("reporting shots: {error}");
+            Ok(())
+        }
+    }
+}
+
+/// What the server refused of what this game told it since the last look.
+fn refusals(connection: &mut Connection) -> Result<(), String> {
+    for error in connection.refused() {
+        if final_error(&error) {
+            return Err(error.to_string());
+        }
+        tracing::warn!("the server refused what this game told it: {error}");
     }
     Ok(())
 }
@@ -285,7 +305,7 @@ fn send_photos(connection: &mut Connection) -> Result<(), String> {
     if photos.is_empty() {
         return Ok(());
     }
-    match connection.push_every(&photos) {
+    match connection.tell_every(&photos) {
         Ok(()) => Ok(()),
         Err(error) if final_error(&error) => Err(error.to_string()),
         Err(error) => {
@@ -301,7 +321,7 @@ fn send_recordings(connection: &mut Connection) -> Result<(), String> {
     if told.is_empty() {
         return Ok(());
     }
-    match connection.push_every(&told) {
+    match connection.tell_every(&told) {
         Ok(()) => Ok(()),
         Err(error) if final_error(&error) => Err(error.to_string()),
         Err(error) => {

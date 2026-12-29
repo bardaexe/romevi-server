@@ -5,20 +5,20 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::datagram::{self, Lane, MOTION, Pace, Packet, SPACING, TAKEN_EARLY};
+use romevi_session::datagram::{self, Lane, MOTION, Pace, Packet, TAKEN_EARLY};
+use romevi_session::entity::{Body, Detail, ENTITY_BASE, EntityId, Kind, Shared, Take};
 use romevi_session::remote::Remotes;
-use romevi_session::{PlayerId, Transform};
+use romevi_session::{PlayerId, Ride, Transform};
 
 use super::network::{Chance, HERE, Line};
 use super::path::Path;
 use super::walker::{Ped, Stops, Task};
 use crate::game::motion::{self, Kept, Task as Told};
 
-/// A game's synchronisation loop, in milliseconds, and how much later its timer may wake it.
-const LOOP: f64 = 50.0;
+/// How much later than it is due a game's timer may wake it, in milliseconds.
 const OVERSLEEPS: f64 = 2.0;
 /// How often this game looks for views between two synchronisations, in milliseconds.
-const LOOK: u64 = 5;
+const LOOK: u64 = 2;
 /// The walking tasks' radius, in metres.
 const TARGET_RADIUS: f32 = 0.25;
 /// Any player.
@@ -26,19 +26,90 @@ const PLAYER: u64 = 4;
 /// The chance's start.
 const SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 
+/// What moves along the path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum What {
+    /// A player on foot, with the stand-in that walks after them.
+    OnFoot,
+    /// A player in a car, judged by where they are drawn.
+    Driver,
+    /// A vehicle another game simulates, judged by where it is drawn.
+    Vehicle,
+    /// A ped another game simulates, judged by where it is drawn.
+    Ped,
+}
+
+impl What {
+    /// The shared entity's kind, when it is one.
+    fn kind(self) -> Option<Kind> {
+        match self {
+            Self::OnFoot | Self::Driver => None,
+            Self::Vehicle => Some(Kind::Vehicle),
+            Self::Ped => Some(Kind::Ped),
+        }
+    }
+}
+
+/// The shared entity of `kind` that another game simulates and reported at `pose`.
+fn shared(kind: Kind, pose: &Transform) -> Shared {
+    Shared {
+        id: EntityId::new(u64::from(ENTITY_BASE)).expect("an entity's id"),
+        kind,
+        model: 1,
+        body: Body {
+            velocity: pose.action().velocity,
+            ..Body::at(pose.position(), pose.heading().to_degrees())
+        },
+        simulator: Some(PlayerId::new(PLAYER)),
+        generation: 1,
+        take: Take::ALL,
+        seats: Vec::new(),
+        street: false,
+        event: false,
+        detail: Detail::None,
+    }
+}
+
+/// `pose` of a player who drives a car there.
+fn riding(pose: Transform) -> Transform {
+    let ride = Ride {
+        model: 1,
+        position: pose.position(),
+        rotation: [0.0, 0.0, pose.heading().to_degrees()],
+        velocity: pose.action().velocity,
+        seat: romevi_session::DRIVER,
+    };
+    pose.with_ride(Some(ride)).expect("a car's pose")
+}
+
 /// What a run is made of.
 pub(super) struct Setup<'a> {
     pub path: &'a Path,
     pub line: Line,
+    /// How far apart the server takes the games' syncs.
+    pub spacing: Duration,
     /// The frames a second of the player's game and of this one.
     pub theirs: f64,
     pub ours: f64,
-    /// Whether the stand-in walks after what is drawn; a car's copy is judged by what is drawn.
-    pub on_foot: bool,
+    /// What moves; only a player on foot has a stand-in that walks after what is drawn.
+    pub what: What,
     /// Whether the game puts the stand-in's feet on the ground (not while it jumps).
     pub settles: bool,
     /// How the stand-in stops.
     pub stops: Stops,
+}
+
+impl Setup<'_> {
+    /// What the player's game says at `now`: where its last frame had them.
+    fn sample(&self, now: f64) -> Transform {
+        let step = 1000.0 / self.theirs;
+        let pose = self.path.at((now / step).floor() * step).sample();
+        if self.what == What::Driver {
+            riding(pose)
+        } else {
+            pose
+        }
+    }
 }
 
 /// One frame of this game.
@@ -66,6 +137,9 @@ type View = (u32, Transform);
 struct Game {
     lane: Lane,
     line: Line,
+    spacing: Duration,
+    /// When its next synchronisation is due, and when its timer wakes it for it.
+    due: f64,
     wakes: f64,
     /// Syncs on their way up and answers on their way down: when each arrives.
     up: Vec<(f64, u32, Option<Transform>)>,
@@ -76,10 +150,14 @@ struct Game {
 }
 
 impl Game {
-    fn new(line: Line, start: Instant, wakes: f64) -> Self {
+    fn new((line, spacing): (Line, Duration), start: Instant, wakes: f64) -> Self {
+        let mut lane = Lane::new(start);
+        lane.every(spacing);
         Self {
-            lane: Lane::new(start),
+            lane,
             line,
+            spacing,
+            due: wakes,
             wakes,
             up: Vec::new(),
             down: Vec::new(),
@@ -90,7 +168,8 @@ impl Game {
 
     /// Its loop's turn at `now`: a sync sent when the lane allows one.
     fn turn(&mut self, now: f64, clock: Instant, pose: Option<Transform>, chance: &mut Chance) {
-        self.wakes = now + LOOP + OVERSLEEPS * chance.next();
+        self.due += self.spacing.as_secs_f64() * 1000.0;
+        self.wakes = self.due + OVERSLEEPS * chance.next();
         let Ok(Some((number, _))) = self.lane.outgoing(MOTION, b"sync", clock) else {
             return;
         };
@@ -109,7 +188,7 @@ impl Game {
                 let taken = *number > self.newest && self.pace.allows(clock, TAKEN_EARLY);
                 if taken {
                     self.newest = *number;
-                    self.pace.went(clock, SPACING);
+                    self.pace.went(clock, self.spacing);
                 }
                 taken
             })
@@ -212,21 +291,18 @@ pub(super) fn run(setup: &Setup) -> Ran {
     let start = Instant::now();
     let clock = |ms: f64| start + Duration::from_secs_f64(ms / 1000.0);
     let mut chance = Chance(SEED);
-    let mut theirs = Game::new(setup.line, start, 0.0);
-    let mut ours = Game::new(HERE, start, 17.0);
-    let id = PlayerId::new(PLAYER);
-    let (mut remotes, mut known) = (Remotes::default(), None);
-    let mut waiting = Vec::new();
+    let mut theirs = Game::new((setup.line, setup.spacing), start, 0.0);
+    let mut ours = Game::new((HERE, setup.spacing), start, 17.0);
+    let (id, kind) = (PlayerId::new(PLAYER), setup.what.kind());
+    let on_foot = setup.what == What::OnFoot;
+    let (mut remotes, mut known, mut waiting) = (Remotes::default(), None, Vec::new());
     let mut stand_in = StandIn::new(setup.stops);
     let (mut frames, mut taken, mut drawn_at) = (Vec::new(), 0u32, 0.0f64);
     let end = f64::from(setup.path.seconds()) * 1000.0;
     for ms in 0..end as u64 {
         let now = ms as f64;
         if now >= theirs.wakes {
-            let step = 1000.0 / setup.theirs;
-            let sampled = (now / step).floor() * step;
-            let pose = setup.path.at(sampled).sample();
-            theirs.turn(now, clock(now), Some(pose), &mut chance);
+            theirs.turn(now, clock(now), Some(setup.sample(now)), &mut chance);
         }
         for (number, pose) in theirs.taken(now, clock(now)) {
             known = pose.or(known);
@@ -236,7 +312,9 @@ pub(super) fn run(setup: &Setup) -> Ran {
         theirs.heard(now, clock(now));
         if ms % LOOK == 0 {
             for (time, pose) in waiting.drain(..) {
-                remotes.receive(time, now, &[(id, Some(pose))], &[]);
+                let entities: Vec<Shared> =
+                    kind.map(|kind| shared(kind, &pose)).into_iter().collect();
+                remotes.receive(time, now, &[(id, Some(pose))], &entities);
             }
         }
         if now >= ours.wakes {
@@ -254,17 +332,18 @@ pub(super) fn run(setup: &Setup) -> Ran {
         if now - drawn_at >= 1000.0 / setup.ours {
             let dt = ((now - drawn_at) / 1000.0) as f32;
             drawn_at = now;
+            let entity = remotes.entities(now, None).first().map(|e| e.body.position);
             if let Some((_, pose)) = remotes.poses(now).first() {
-                let put = setup.on_foot && stand_in.frame(pose, clock(now), dt);
+                let put = on_foot && stand_in.frame(pose, clock(now), dt);
                 if setup.settles {
                     stand_in.settle(setup.path, dt);
                 }
                 frames.push(Frame {
                     ms: now,
-                    ped: if setup.on_foot {
+                    ped: if on_foot {
                         stand_in.ped.at
                     } else {
-                        pose.position()
+                        entity.unwrap_or(pose.position())
                     },
                     facing: stand_in.ped.facing,
                     put,

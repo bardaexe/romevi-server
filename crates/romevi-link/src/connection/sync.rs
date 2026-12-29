@@ -125,6 +125,13 @@ impl Connection {
         }
     }
 
+    /// This game's syncs go every `spacing` from now on: what the server said it takes
+    /// ([`romevi_session::features::Features::sync_spacing`]).
+    pub fn sync_every(&mut self, spacing: Duration) {
+        self.lane.every(spacing);
+        self.deltas.every(spacing);
+    }
+
     /// The views that arrived since they were last read, oldest first, without sending anything:
     /// for a game that waits between two syncs.
     pub fn arrived_views(&mut self) -> Result<Vec<Update>, Error> {

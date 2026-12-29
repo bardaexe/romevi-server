@@ -15,8 +15,10 @@
 //! types and game systems this game does not know are kept and ignored; a place type the server
 //! does not name is off, a game system the server does not name keeps its default ([`SYSTEMS`]).
 use crate::Error;
+use crate::datagram::{CLOSEST_SPACING, SPACING};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 /// The schema this game reads.
 pub const SCHEMA: u32 = 2;
@@ -118,6 +120,11 @@ pub struct Features {
     pub world_events: bool,
     /// Each game system by its setting's name (`phone`, `weapon_wheel`, ...): on or off.
     pub systems: BTreeMap<String, bool>,
+    /// How far apart, in milliseconds, the server takes this game's syncs. Absent (a server that
+    /// does not know of it): [`crate::datagram::SPACING`]. A game that does not know of it keeps
+    /// to that too, which every server takes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_every: Option<u16>,
     /// The server hands voice on: a game may open the player's microphone. Absent: it does not.
     #[serde(default)]
     pub voice: bool,
@@ -142,6 +149,13 @@ impl Features {
             return Err(Error::BadFrame);
         }
         Ok(features)
+    }
+
+    /// How far apart this game's syncs go: as the server said, within what a game does.
+    pub fn sync_spacing(&self) -> Duration {
+        self.sync_every
+            .map_or(SPACING, |every| Duration::from_millis(u64::from(every)))
+            .clamp(CLOSEST_SPACING, SPACING)
     }
 
     /// Whether place type `name` is on: off when the server did not name it.
@@ -198,6 +212,14 @@ mod tests {
         assert!(!features.place("clubs"));
         // A server that says nothing of voice has none.
         assert!(!features.voice);
+        // One that says nothing of the pace takes a sync every 50 ms; another says how often.
+        assert_eq!(features.sync_spacing(), SPACING);
+        for (said, taken) in [(25, 25), (1, 16), (500, 50)] {
+            let mut paced = good();
+            paced["syncEvery"] = json!(said);
+            let spacing = Features::parse(&paced).unwrap().sync_spacing();
+            assert_eq!(spacing, Duration::from_millis(taken));
+        }
         let mut voiced = good();
         voiced["voice"] = json!(true);
         assert!(Features::parse(&voiced).unwrap().voice);

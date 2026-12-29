@@ -5,7 +5,8 @@
 //! views carry must quote (`docs/design/SERVER-AUTHORITY.md`, "Measuring bandwidth").
 //!
 //! The server's own parts, as a sync uses them (`crate::app::sync`): the world takes each game's
-//! sync and each player's viewer makes the view, on a clock the test turns 50 ms a step. Each
+//! sync and each player's viewer makes the view, on a clock the test turns 50 ms a step (25 ms at
+//! the default pace, where a crowd is still answered 20 times a second). Each
 //! game makes its syncs and reads its views with the game's own delta code
 //! ([`romevi_session::Deltas`]), reading each view before its next sync (a round trip under
 //! 50 ms). Everyone is within 120 m of everyone, so every view lists every other player. The
@@ -30,13 +31,12 @@ use crate::world::sight::Settings;
 use crate::world::views::Viewer;
 use crate::world::{Moment, World};
 
-/// The step of the test's clock: a game syncs every 50 ms.
-const STEP: Duration = Duration::from_millis(50);
-/// Steps before measuring (every view's baselines settle), and steps measured.
-const WARM_STEPS: u32 = 20;
-const MEASURED_STEPS: u32 = 200;
-/// Steps in a second.
-const STEPS_PER_SECOND: f64 = 20.0;
+/// How often a game syncs, a second: one of before the setting, and by default.
+const RATE: u32 = 20;
+const FASTER: u32 = 40;
+/// Seconds before measuring (every view's baselines settle), and seconds measured.
+const WARM: u32 = 1;
+const MEASURED: u32 = 10;
 /// Where the players stand: within this many metres of the middle.
 const CROWD_RADIUS: f32 = 50.0;
 /// The circle a moving player goes round, in metres.
@@ -82,6 +82,8 @@ struct Game {
     angle: f32,
     /// Radians a step round its circle; 0 stands still.
     turn: f32,
+    /// Steps a second.
+    rate: f32,
     gait: Gait,
     wobbles: bool,
     deltas: Deltas,
@@ -106,7 +108,7 @@ impl Game {
             return Transform::new(at, (self.angle + dh).to_radians()).unwrap();
         }
         self.angle += self.turn;
-        let speed = self.turn.abs() * CIRCLE * STEPS_PER_SECOND as f32;
+        let speed = self.turn.abs() * CIRCLE * self.rate;
         let at = [
             self.home[0] + CIRCLE * self.angle.cos(),
             self.home[1] + CIRCLE * self.angle.sin(),
@@ -140,7 +142,9 @@ struct Row {
     parts: f64,
 }
 
-fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
+fn crowd(players: usize, crowd: Crowd, held_back: bool, rate: u32) -> Row {
+    let step_time = Duration::from_secs(1) / rate;
+    let (warm, measured) = (WARM * rate, MEASURED * rate);
     let start = Instant::now();
     let mut random = Random(0x9E37_79B9_7F4A_7C15);
     let mut world: World<()> = World::new();
@@ -176,8 +180,9 @@ fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
             turn: if still {
                 0.0
             } else {
-                speed / CIRCLE / STEPS_PER_SECOND as f32
+                speed / CIRCLE / rate as f32
             },
+            rate: rate as f32,
             gait: if still { Gait::Still } else { gait },
             wobbles: still && crowd == Crowd::HalfWobbling,
             deltas: Deltas::default(),
@@ -186,10 +191,11 @@ fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
         });
     }
     let (mut sent, mut received, mut listed, mut parts) = (0usize, 0usize, 0usize, 0usize);
-    for step in 0..WARM_STEPS + MEASURED_STEPS {
+    let mut views = 0u32;
+    for step in 0..warm + measured {
         let moment = Moment {
-            now: start + STEP * step,
-            clock: step * STEP.as_millis() as u32,
+            now: start + step_time * step,
+            clock: step * step_time.as_millis() as u32,
             requires_spawn: false,
         };
         for game in &mut games {
@@ -212,23 +218,29 @@ fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
                 // As before: every view shows each player's newest pose.
                 world.seats.get_mut(&game.id).unwrap().idle = IdlePose::default();
             }
+            if step >= warm {
+                received += bytes.len() + datagram::HEADER;
+            }
             let mut view = synced.view;
+            if !view.due(&mut game.viewer, moment.now) {
+                continue;
+            }
             let answer = view.view(&mut game.viewer, &Settings::default(), sync.ack);
             let update = game.deltas.view(&answer).unwrap();
             let mut datagrams = datagram::Answer::default();
             datagrams
                 .write(datagram::MOTION, game.sequence, &answer)
                 .unwrap();
-            if step >= WARM_STEPS {
+            if step >= warm {
                 sent += datagrams.parts().map(<[u8]>::len).sum::<usize>();
-                received += bytes.len() + datagram::HEADER;
+                views += 1;
                 listed += update.players.len();
                 parts += datagrams.parts().count();
             }
         }
     }
-    let views = (players as u32 * MEASURED_STEPS) as f64;
-    let seconds = f64::from(MEASURED_STEPS) / STEPS_PER_SECOND;
+    let views = f64::from(views);
+    let seconds = f64::from(MEASURED);
     Row {
         players,
         crowd,
@@ -241,6 +253,22 @@ fn crowd(players: usize, crowd: Crowd, held_back: bool) -> Row {
     }
 }
 
+impl Row {
+    fn print(&self) {
+        println!(
+            "{:>7} {:<13} {:<10} {:>14.0} {:>14.0} {:>12.1} {:>7.0} {:>15.2}",
+            self.players,
+            format!("{:?}", self.crowd),
+            if self.held_back { "yes" } else { "no" },
+            self.out_per_player,
+            self.in_per_player,
+            self.listed,
+            self.view_bytes,
+            self.parts,
+        );
+    }
+}
+
 #[test]
 fn a_crowd_s_bytes_per_player() {
     println!(
@@ -250,21 +278,15 @@ fn a_crowd_s_bytes_per_player() {
     for players in [8, 32, 64] {
         for crowd_kind in [Crowd::Moving, Crowd::HalfStill, Crowd::HalfWobbling] {
             for held_back in [false, true] {
-                let row = crowd(players, crowd_kind, held_back);
-                println!(
-                    "{:>7} {:<13} {:<10} {:>14.0} {:>14.0} {:>12.1} {:>7.0} {:>15.2}",
-                    row.players,
-                    format!("{:?}", row.crowd),
-                    if row.held_back { "yes" } else { "no" },
-                    row.out_per_player,
-                    row.in_per_player,
-                    row.listed,
-                    row.view_bytes,
-                    row.parts,
-                );
+                let row = crowd(players, crowd_kind, held_back, RATE);
+                row.print();
                 rows.push(row);
             }
         }
+    }
+    println!("at {FASTER} syncs a second:");
+    for players in [8, 32, 64] {
+        crowd(players, Crowd::Moving, true, FASTER).print();
     }
     let of = |players: usize, crowd_kind: Crowd, held_back: bool| {
         rows.iter()

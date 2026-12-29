@@ -31,6 +31,7 @@ pub(crate) mod models;
 pub(crate) mod money;
 pub(crate) mod motion;
 pub(crate) mod objects;
+pub(crate) mod pace;
 pub(crate) mod particles;
 pub(crate) mod peds;
 pub(crate) mod phone;

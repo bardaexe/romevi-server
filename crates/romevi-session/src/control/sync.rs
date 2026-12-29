@@ -4,6 +4,9 @@
 //! Players' state on the datagram lane: a game's syncs, the server's views, and the deltas
 //! both build on.
 
+use std::time::Duration;
+
+use crate::datagram::SPACING;
 use crate::{Error, PlayerId, Transform, entity, motion, state};
 
 /// One view from the server, read: when it was made (the server's milliseconds), the roster's
@@ -22,13 +25,17 @@ pub struct Update {
 /// generation and body.
 type Reported = std::collections::BTreeMap<entity::EntityId, (u32, entity::PackedBody)>;
 
-/// Every this many syncs (half a second) a game says how an entity it simulates is even when it did
-/// not change: a server that hears nothing of it takes it for a game that hangs.
-const SAID_AGAIN: u32 = 10;
+/// Every so often a game says how an entity it simulates is even when it did not change: a server
+/// that hears nothing of it takes it for a game that hangs.
+const SAID_AGAIN: Duration = Duration::from_millis(500);
+/// A game that simulates more than this says a slow entity only as often as at the pace of
+/// [`SPACING`]: that leaves its line to what is fast.
+const FEW: usize = 8;
+/// An entity this fast, in centimetres a second, is said in every sync.
+const FAST: i64 = 500;
 
 /// What a connection keeps to send and read deltas: its own samples and reports by number, and
 /// what it knew after each view it decoded.
-#[derive(Default)]
 pub struct Deltas {
     sent: state::Baselines<Option<state::Packed>>,
     reported: state::Baselines<Reported>,
@@ -39,9 +46,44 @@ pub struct Deltas {
     views: state::Baselines<state::Seen>,
     /// The newest view decoded.
     newest: u32,
+    /// [`SAID_AGAIN`] in syncs, at the pace they go.
+    said_again: u32,
+    /// [`SPACING`] in syncs.
+    slow_every: u32,
+}
+
+/// Whether `body` goes at [`FAST`] or faster.
+fn fast(body: &entity::PackedBody) -> bool {
+    let squared: i64 = body.velocity.iter().map(|v| i64::from(*v).pow(2)).sum();
+    squared >= FAST * FAST
+}
+
+impl Default for Deltas {
+    fn default() -> Self {
+        let mut deltas = Self {
+            sent: state::Baselines::default(),
+            reported: state::Baselines::default(),
+            said: std::collections::BTreeMap::new(),
+            acked: 0,
+            views: state::Baselines::default(),
+            newest: 0,
+            said_again: 0,
+            slow_every: 1,
+        };
+        deltas.every(SPACING);
+        deltas
+    }
 }
 
 impl Deltas {
+    /// Syncs go every `spacing` from now on.
+    pub fn every(&mut self, spacing: Duration) {
+        let syncs = SAID_AGAIN.as_millis() / spacing.as_millis().max(1);
+        self.said_again = u32::try_from(syncs).unwrap_or(u32::MAX);
+        let slow = SPACING.as_millis() / spacing.as_millis().max(1);
+        self.slow_every = u32::try_from(slow).unwrap_or(u32::MAX).max(1);
+    }
+
     /// The bytes of a sync: the sample against the last one the server decoded, when it is
     /// still kept, and the reports of the entities `simulated` that changed since then or were
     /// not said for a while ([`SAID_AGAIN`]).
@@ -69,8 +111,18 @@ impl Deltas {
         let mut reports: Vec<entity::Report> = simulated
             .iter()
             .filter(|report| {
+                // One said lately that is slow waits for its sync.
+                if simulated.len() > FEW
+                    && !sequence.is_multiple_of(self.slow_every)
+                    && said(report)
+                        .is_some_and(|before| sequence.wrapping_sub(before) < self.slow_every)
+                    && !fast(&report.body)
+                {
+                    return false;
+                }
                 confirmed.get(&report.id) != Some(&(report.generation, report.body))
-                    || said(report).is_none_or(|before| sequence.wrapping_sub(before) >= SAID_AGAIN)
+                    || said(report)
+                        .is_none_or(|before| sequence.wrapping_sub(before) >= self.said_again)
             })
             .copied()
             .collect();
@@ -222,6 +274,7 @@ mod tests {
         let moving = 40;
         let still_ones: Vec<entity::Report> = (0..50).map(report).collect();
         let mut deltas = Deltas::default();
+        let again = deltas.said_again;
         let mut said = std::collections::BTreeMap::new();
         for sequence in 1..=100u32 {
             let mut simulated = still_ones.clone();
@@ -236,11 +289,46 @@ mod tests {
             for report in &sync.reports {
                 if let Some(before) = said.insert(report.id, sequence) {
                     let since = sequence - before;
-                    assert!(since <= SAID_AGAIN + 2, "{:?}: {since}", report.id);
+                    assert!(since <= again + 2, "{:?}: {since}", report.id);
                 }
             }
         }
         assert_eq!(said.len(), still_ones.len());
-        assert!(said.values().all(|last| *last >= 100 - SAID_AGAIN - 2));
+        assert!(said.values().all(|last| *last >= 100 - again - 2));
+    }
+
+    #[test]
+    fn at_a_faster_pace_only_what_is_fast_is_in_every_sync() {
+        let report = |n: u64, speed: f32| entity::Report {
+            id: entity::EntityId::new(u64::from(entity::ENTITY_BASE) + n).unwrap(),
+            generation: 1,
+            body: entity::PackedBody::pack(&entity::Body {
+                velocity: [speed, 0.0, 0.0],
+                ..entity::Body::at([0.0; 3], 0.0)
+            })
+            .unwrap(),
+        };
+        let mut deltas = Deltas::default();
+        deltas.every(Duration::from_millis(25));
+        let (mut walks, mut drives) = (0, 0);
+        for sequence in 1..=40u32 {
+            // Both change with every sync.
+            let step = sequence as f32 / 100.0;
+            let mut simulated = vec![report(1, 1.5 + step), report(2, 20.0 + step)];
+            // Enough others that stand.
+            simulated.extend((3..12).map(|n| report(n, 0.0)));
+            let bytes = deltas.sync(1, sequence, None, &simulated);
+            let sync = state::Sync::decode(&bytes, |_| None).unwrap();
+            deltas.acked = sequence;
+            for report in &sync.reports {
+                if report.id == simulated[0].id {
+                    walks += 1;
+                } else if report.id == simulated[1].id {
+                    drives += 1;
+                }
+            }
+        }
+        assert_eq!(drives, 40);
+        assert!((20..=21).contains(&walks), "{walks}");
     }
 }
