@@ -57,8 +57,9 @@ permission = true
 
 ## Files or a program
 
-ROME VI looks at the bytes of every file, on the server and again on each player's PC. What the page or the
-file's name says does not count.
+ROME VI looks at the bytes of every file on the server. The player's launcher looks again at every program and at every
+mod it fetches from the site where it is published; files your server hands out are compared with the server's list. What
+the page or the file's name says does not count.
 
 - **Only files**: the game's own formats and nothing that runs. The player's button is **Allow all and join**.
 - **A program**: as soon as one file in it can run, or cannot be looked into. The button is then
@@ -154,9 +155,26 @@ of your mods, or with another version than you wrote. That is so when:
 A mod with `source` or `path` alone is complete; the rest is for special cases. Mods are used in the order of the
 file. What players read as name, creator and licence comes from the mod itself.
 
-Your server hands a mod out only when its licence allows it or you wrote `permission = true`. Never add files
-copied from the game or from other games. For names and signs of real brands you answer yourself, and a mod is
-taken off when its owner complains.
+## What you answer for
+
+You choose the mods of your server, and you answer for them and for what they do on your players' PCs.
+
+- **Only mods you may pass on.** Your server hands a mod out only when its licence allows it or you wrote
+  `permission = true`. Write that only for a mod you made, or when its creator allowed it.
+- **No files copied from the game or from other games.**
+- **Names and signs of real brands** are your responsibility. A mod is taken off when its owner complains.
+- **No mod that harms players**, spies on them, or takes their accounts or data.
+- **ROME VI can block a mod, a creator or a source on every server** at any time, for example when it is harmful or
+  breaks someone's rights. Your server then stops using it, and players cannot join with it. A mod that is not blocked
+  is not one ROME VI recommends or has examined.
+
+## What your players should know
+
+- The mods are made by other people, not by ROME VI, and you picked them.
+- Mods that are programs run on the player's PC with all the player's rights. ROME VI does not check them for safety and
+  is not their maker.
+- The player decides before each program runs for the first time, and again when it changes. They can take their yes back
+  in the launcher; that does not undo what a program already did.
 
 ## Vice Mods
 

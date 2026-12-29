@@ -220,7 +220,7 @@ secret`, put the new secret in both files and restart both.
 A relay carries players of any game version, so it does not need replacing with every server
 build. When the server says the relay `speaks another link version`, or the patch notes name
 the relay, copy `romevi-relay` from the newest server package over the old one and restart it.
-The server's own updates (`automatic` under `[updates]`) do not touch the relay.
+The server updates itself, but it never touches the relay.
 
 ## Moving from a forwarded port
 
