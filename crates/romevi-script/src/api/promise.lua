@@ -5,12 +5,14 @@
 --
 -- A promise settles once, with values (Resolve) or a reason (Reject). Resolving with another
 -- promise follows it. Then's callbacks run as soon as it settles, in the code that settled it;
--- they should not wait. Await waits in the running thread, a tick at a time.
+-- they should not wait. Await waits in the running thread: it sleeps, and the settling wakes it
+-- (it goes on at the next tick, or later in the same tick when that is still to come).
 --
 -- For the other files: api.NewPromise() makes a pending one; api.Resolve(p, ...) and
 -- api.Reject(p, reason) settle it; api.Follow(p, onResolved, onRejected) runs one of the two
--- when it settles. Its private state (api.Data) is { state, values, queue, handled }, so a class
--- built on Promise (Task) makes its objects with that state too.
+-- when it settles; api.AwaitSettled(state, where) waits for a state to settle. Its private state
+-- (api.Data) is { state, values, queue, handled }, so a class built on Promise (Task) makes its
+-- objects with that state too.
 --
 -- Making and settling a promise is cheap (a thousand fit in one resume, well inside the
 -- instruction budget): the common paths call no helper they can do without.
@@ -22,6 +24,7 @@
 local api, P = ...
 local select, error, rawequal, type, tostring, xpcall, setmetatable =
     select, error, rawequal, type, tostring, P.xpcall, P.setmetatable
+local running = coroutine.running
 local pack, unpack = table.pack, table.unpack
 local data, traceback, quiet = api.DataTable, P.traceback, P.quiet
 
@@ -233,10 +236,24 @@ Promise:Method('Then', function(self, onResolved, onRejected)
     return child
 end)
 
+-- Wait in the running thread until `state` settles. The thread is parked, and the settling
+-- wakes it (P.wake). Where it cannot wait, api.Wait's error.
+local function awaitSettled(state, where)
+    if state.state ~= PENDING then return end
+    if not api.CanWait() then api.Wait(0, where) end
+    local thread, wake = running(), P.wake
+    local function waker() wake(thread) end
+    local queue = state.queue
+    if queue then queue[#queue + 1] = waker else state.queue = { waker } end
+    -- A wake for nothing parks it again.
+    repeat api.Park(where) until state.state ~= PENDING
+end
+api.AwaitSettled = awaitSettled
+
 Promise:Method('Await', function(self)
     local state = data[self]
     state.handled = true
-    while state.state == PENDING do api.Wait(0, 'promise:Await') end
+    awaitSettled(state, 'promise:Await')
     if state.state == REJECTED then error(state.values[1], 0) end
     return unpack(state.values, 1, state.values.n)
 end)

@@ -212,7 +212,8 @@ log), because nothing the script could do next would matter.
 
 `Await` and `Thread.Wait` need a thread: a handler, a command, a timer, `Thread.Create`, or the
 script's own top level while the resource loads. There is nowhere else a script runs, so they
-always work, except in `Resource.OnStopping`.
+always work, except in `Resource.OnStopping`. A thread that awaits sleeps until what it waits
+for settles and wakes it; it goes on at that tick or the next, and is not resumed in between.
 
 ### 1.10 Units
 

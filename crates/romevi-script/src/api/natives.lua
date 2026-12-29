@@ -27,6 +27,7 @@ local api, P = ...
 local select, type, rawequal, rawget, setmetatable, tostring, error = select, type, rawequal,
     rawget, setmetatable, tostring, error
 local pack, unpack, mathtype = table.pack, table.unpack, math.type
+local running, wake = coroutine.running, P.wake
 
 local OUT = { __name = 'Native.Out' }
 OUT.__tostring = function(out) return ("Native.Out('%s')"):format(tostring(rawget(out, 1))) end
@@ -261,10 +262,16 @@ local function call(player, hash, name, where, wait, ...)
     if not api.CanWait() then
         api.Wait(0, where) -- raises: it names where waiting works
     end
+    -- The thread sleeps until the answer wakes it; every ending answers (the game's answer, no
+    -- answer in time, the player leaving).
     local answer
-    local ok, why = P.nativeCall(player, hash, function(...) answer = pack(...) end, unpack(args, 1, n))
+    local thread = running()
+    local ok, why = P.nativeCall(player, hash, function(...)
+        answer = pack(...)
+        wake(thread)
+    end, unpack(args, 1, n))
     if not ok then api.Fail('%s', why) end
-    while not answer do api.Wait(0, where) end
+    repeat api.Park(where) until answer
     local status = answer[1]
     if status == 'ok' then
         return results(player, pack(unpack(answer, 2, answer.n)), given)

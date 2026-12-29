@@ -3,14 +3,51 @@
 
 //! Threads that wait (`Thread.Wait`, a handler or a timer that waits, a top level that waits):
 //! each goes on once the runtime's clock reaches the time it asked for.
-use crate::runtime::Resource;
+//!
+//! A thread that awaits a promise, a task or a native's answer parks instead (`api.Park`): its
+//! `due` is [`PARKED`], so no tick resumes it, until what it waits for settles and wakes it
+//! ([`wake`]). Woken outside the threads' turn (a game's answer, a timer, an event), it goes on
+//! in that tick's or the next tick's turn; woken by another thread while the threads run, in the
+//! next tick's.
+//!
+//! An export's callee runs in its caller's thread (`classes/exports.rs`): when it parks, its
+//! caller reads that as a wait for the next tick and asks again each tick until it is done.
+use crate::{
+    classes::{PARKED, THREADS, due_after},
+    runtime::{Resource, State},
+};
 use mlua::{MultiValue, Thread, ThreadStatus};
 use std::time::{Duration, Instant};
+
+/// The most threads a resource keeps as woken while a tick has its tasks out: a thread is
+/// kept once, and past this every parked thread wakes as the tick ends (a wake for nothing
+/// only parks it again).
+pub(crate) const WOKEN: usize = THREADS;
 
 /// A resource's thread, waiting until the runtime's clock reaches `due`.
 pub(crate) struct Task {
     pub thread: Thread,
     pub due: Duration,
+}
+
+/// Wake `thread` if it is parked: at once when it is one of the resource's tasks, else (a
+/// tick has the tasks out) as the tick ends. A thread that is not parked stays as it is.
+pub(crate) fn wake(state: &mut State, thread: Thread) {
+    let now = state.now;
+    if let Some(task) = state.tasks.iter_mut().find(|task| task.thread == thread) {
+        if task.due == PARKED {
+            task.due = now;
+        }
+        return;
+    }
+    if state.woken.contains(&thread) {
+        return;
+    }
+    if state.woken.len() < WOKEN {
+        state.woken.push(thread);
+    } else {
+        state.woken_all = true;
+    }
 }
 
 /// Resume the threads of `resource` that are due, once each, while the wall clock is before
@@ -40,10 +77,10 @@ pub(crate) fn tick(resource: &Resource, (now, deadline): (Duration, Instant)) ->
         }
         match resource.vm.resume(&task.thread, MultiValue::new()) {
             Ok(values) if task.thread.status() == ThreadStatus::Resumable => {
-                match crate::classes::delay(&values) {
-                    Some(ms) => again.push(Task {
+                match due_after(&values, now) {
+                    Some(due) => again.push(Task {
                         thread: task.thread,
-                        due: now.saturating_add(Duration::from_millis(ms)),
+                        due,
                     }),
                     None => errors.push(mlua::Error::runtime(
                         "Wait requires nonnegative integer milliseconds",
@@ -56,19 +93,34 @@ pub(crate) fn tick(resource: &Resource, (now, deadline): (Duration, Instant)) ->
     }
     match resource.state.lock() {
         Ok(mut state) => {
-            let created = std::mem::take(&mut state.tasks);
             left.append(&mut again);
-            left.extend(created);
-            if left.len() > crate::classes::THREADS {
-                left.truncate(crate::classes::THREADS);
-                errors.push(mlua::Error::runtime("thread limit"));
-            }
-            state.tasks = left;
+            errors.extend(merge(&mut state, left, now));
         }
         Err(error) => errors.extend(poisoned(error.to_string())),
     }
     errors
 }
+
+/// Put the tick's tasks back (those it left out first, then those it ran), before those made
+/// while it ran, waking the parked ones woken meanwhile. The error when they are more than a resource may have.
+fn merge(state: &mut State, mut tasks: Vec<Task>, now: Duration) -> Option<mlua::Error> {
+    tasks.append(&mut state.tasks);
+    let woken = std::mem::take(&mut state.woken);
+    let all = std::mem::take(&mut state.woken_all);
+    for task in &mut tasks {
+        if task.due == PARKED && (all || woken.contains(&task.thread)) {
+            task.due = now;
+        }
+    }
+    let over = tasks.len() > THREADS;
+    tasks.truncate(THREADS);
+    state.tasks = tasks;
+    over.then(|| mlua::Error::runtime("thread limit"))
+}
+
+#[cfg(test)]
+#[path = "scheduler_tests.rs"]
+mod parked_tests;
 
 #[cfg(test)]
 mod tests {

@@ -54,6 +54,11 @@ pub(crate) const RESOURCE_QUEUE: usize = 256;
 pub(crate) struct State {
     /// Threads that wait.
     pub tasks: Vec<Task>,
+    /// Parked threads woken while a tick had the tasks out (`P.wake`): they wake as the tick
+    /// ends. Each once, at most [`crate::scheduler::WOKEN`]; more set `woken_all`.
+    pub woken: Vec<mlua::Thread>,
+    /// More threads were woken in a tick than `woken` keeps: every parked one wakes as it ends.
+    pub woken_all: bool,
     /// What the resource queued for the server.
     pub outgoing: VecDeque<Outbound>,
     /// The players, as last given: the runtime's own list, shared.
