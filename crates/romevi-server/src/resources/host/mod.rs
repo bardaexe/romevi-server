@@ -37,6 +37,7 @@ mod scope;
 mod screens;
 mod sight;
 mod skies;
+mod spawners;
 pub(crate) use crate::world::decisions::Outgoing;
 use romevi_script::{Outbound, Runtime, ScriptPlayer};
 use romevi_session::Order;

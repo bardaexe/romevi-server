@@ -3,14 +3,14 @@
 
 //! The framework's own notice over the game: a dimmed panel with two lines of text, drawn into the
 //! frame by `crate::pages::compose` without the pages' host, so it shows when no server page exists
-//! and when the host is down. It is the reconnect countdown (`crate::net::reconnect`), or the
-//! server's hold while the player connects (a resource checking them or queueing them: its
-//! words and bar), which alone is drawn over the join's loading screen too. For a moment it also
-//! says why nothing was saved, after the player chose to save in the game's pause menu.
+//! and when the host is down. It is the server's hold while the player connects (a resource checking
+//! them or queueing them: its words and bar), which alone is drawn over the join's loading screen too.
+//! For a moment it also says why nothing was saved, after the player chose to save in the game's pause
+//! menu. What the player answers (a lost connection, a kick) is a card's (`crate::pages::card`).
 //!
 //! The text is drawn on the CPU with the system's UI font (GDI, grayscale antialiasing) into a
 //! picture of the panel's size, premultiplied BGRA like the pages' picture. It is drawn again
-//! only when its words or the frame's size change: once a second while counting down.
+//! only when its words or the frame's size change.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -21,7 +21,7 @@ use windows::core::w;
 
 use crate::platform::join::Cover;
 
-/// The panel's background: black, this opaque.
+/// The panel's background is this opaque.
 const DIM: f32 = 0.72;
 
 /// The panel is this share of the frame's height tall, at least [`MIN_PANEL_HEIGHT`] pixels,
@@ -83,12 +83,12 @@ pub(crate) fn panel(width: u32, height: u32) -> Panel {
 }
 
 /// The panel's picture, `width` x `height`, with `lines` centred on it (the first larger), white
-/// on a black background this opaque (`dim`). None when the system cannot draw text.
+/// on `ground`. None when the system cannot draw text.
 fn paint_with(
     lines: &[String; 2],
     bands: [(f32, f32, f32, FONT_WEIGHT); 2],
     (width, height): (u32, u32),
-    dim: f32,
+    ground: Ground,
 ) -> Option<Vec<u8>> {
     let lines: Vec<Line> = lines
         .iter()
@@ -101,7 +101,7 @@ fn paint_with(
             weight,
         })
         .collect();
-    paint_lines(&lines, width, height, dim)
+    paint_lines(&lines, width, height, ground)
 }
 
 /// The letters' height for `text` on a `width` x `height` picture: `size`, or as much as lets the
@@ -122,9 +122,14 @@ pub(crate) struct Line<'a> {
     pub weight: FONT_WEIGHT,
 }
 
-/// A picture, `width` x `height`, with `lines` centred in their bands, white on a black
-/// background this opaque (`dim`), premultiplied BGRA. None when the system cannot draw text.
-pub(crate) fn paint_lines(lines: &[Line], width: u32, height: u32, dim: f32) -> Option<Vec<u8>> {
+/// A picture, `width` x `height`, with `lines` centred in their bands, white on `ground`,
+/// premultiplied BGRA. None when the system cannot draw text.
+pub(crate) fn paint_lines(
+    lines: &[Line],
+    width: u32,
+    height: u32,
+    ground: Ground,
+) -> Option<Vec<u8>> {
     if width == 0 || height == 0 {
         return None;
     }
@@ -154,7 +159,7 @@ pub(crate) fn paint_lines(lines: &[Line], width: u32, height: u32, dim: f32) -> 
         }
         let _ = GdiFlush();
         let drawn = std::slice::from_raw_parts(bits.cast::<u8>(), length);
-        let pixels = compose(drawn, dim);
+        let pixels = compose(drawn, width as usize, ground);
         SelectObject(dc, before);
         let _ = DeleteObject(bitmap.into());
         let _ = DeleteDC(dc);
@@ -221,31 +226,64 @@ pub(crate) fn bitmap_info(w: i32, h: i32) -> BITMAPINFO {
     }
 }
 
-/// White text whose coverage GDI drew (gray on black, BGRX) over a background this opaque
-/// (`dim`), as premultiplied BGRA.
-fn compose(drawn: &[u8], dim: f32) -> Vec<u8> {
+/// What the text is on.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Ground {
+    /// The colour of the player's own overlay, this opaque, with round corners.
+    Panel(f32),
+    /// The plain cover: the sky at dusk over the whole picture, from its top to its bottom.
+    Dusk,
+}
+
+/// The overlay's page (`crate::pages::opening`), as blue, green and red.
+const PAGE: [f32; 3] = [16.0, 9.0, 11.0];
+/// The plain cover's colours at the top and at the bottom, as blue, green and red.
+const DUSK: [[f32; 3]; 2] = [[43.0, 16.0, 23.0], [99.0, 47.0, 138.0]];
+/// A panel's corners are round by this share of its height.
+const ROUND: f32 = 0.18;
+
+impl Ground {
+    /// Its colour and how opaque it is at `x`, `y` of a picture `width` x `height`.
+    fn at(self, (x, y): (usize, usize), (width, height): (usize, usize)) -> ([f32; 3], f32) {
+        match self {
+            Ground::Panel(dim) => (PAGE, dim * within(x, y, width, height)),
+            Ground::Dusk => {
+                let down = y as f32 / height.max(1) as f32;
+                let [top, bottom] = DUSK;
+                let colour = [0, 1, 2].map(|part| top[part] + (bottom[part] - top[part]) * down);
+                (colour, 1.0)
+            }
+        }
+    }
+}
+
+/// How much of the pixel `x`, `y` lies within a panel `width` x `height` with round corners.
+fn within(x: usize, y: usize, width: usize, height: usize) -> f32 {
+    let radius = height as f32 * ROUND;
+    let past = |at: usize, size: usize| {
+        let middle = size as f32 / 2.0;
+        ((at as f32 + 0.5 - middle).abs() - middle + radius).max(0.0)
+    };
+    let outside = past(x, width).hypot(past(y, height)) - radius;
+    (0.5 - outside).clamp(0.0, 1.0)
+}
+
+/// White text whose coverage GDI drew (gray on black, BGRX, rows of `width`) on `ground`, as
+/// premultiplied BGRA.
+fn compose(drawn: &[u8], width: usize, ground: Ground) -> Vec<u8> {
+    let texels = drawn.as_chunks::<PIXEL_BYTES>().0;
+    let size = (width, texels.len() / width.max(1));
     let mut pixels = Vec::with_capacity(drawn.len());
-    for texel in drawn.as_chunks::<PIXEL_BYTES>().0 {
+    for (index, texel) in texels.iter().enumerate() {
         let cover = texel[0].max(texel[1]).max(texel[2]);
         let alpha = f32::from(cover) / FULL;
-        let opaque = ((alpha + dim * (1.0 - alpha)) * FULL).round() as u8;
-        pixels.extend_from_slice(&[cover, cover, cover, opaque]);
+        let (colour, dim) = ground.at((index % width, index / width), size);
+        let behind = dim * (1.0 - alpha);
+        let mixed = colour.map(|part| (f32::from(cover) + part * behind).round() as u8);
+        let opaque = ((alpha + behind) * FULL).round() as u8;
+        pixels.extend_from_slice(&[mixed[0], mixed[1], mixed[2], opaque]);
     }
     pixels
-}
-
-/// The reconnect notice (`crate::net::reconnect`): its count and words.
-/// The whole seconds shown for `left`: rounded up, so the count shows 0 only once it is over.
-pub(crate) fn seconds(left: Duration) -> u64 {
-    left.as_secs() + u64::from(left.subsec_nanos() > 0)
-}
-
-/// The words of the notice with `seconds` left.
-pub(crate) fn lines(seconds: u64) -> [String; 2] {
-    [
-        "Connection to the server lost".to_owned(),
-        format!("Reconnecting\u{2026} {seconds} s"),
-    ]
 }
 
 /// What the notice says while a server's resource holds the join, when it says nothing itself.
@@ -279,7 +317,7 @@ pub(crate) fn hide_hold() {
 }
 
 /// The words of the server's hold, while there is one.
-fn held() -> Option<[String; 2]> {
+pub(crate) fn held() -> Option<[String; 2]> {
     let hold = HOLD.lock().unwrap_or_else(|e| e.into_inner());
     let (message, percent) = hold.as_ref()?;
     Some(hold_lines(message, *percent))
@@ -303,26 +341,6 @@ fn not_saved(refused: Option<Instant>, now: Instant) -> Option<[String; 2]> {
     })
 }
 
-/// When the game gives up, while it is trying to get back on.
-static UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
-
-pub(crate) fn until() -> Option<Instant> {
-    *UNTIL.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// Show the notice, counting down to `deadline`.
-pub(crate) fn show(deadline: Instant) {
-    *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(deadline);
-}
-
-/// Back on the server (or leaving it): the notice goes.
-pub(crate) fn hide() {
-    *UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
-}
-
-/// The plain cover over the whole frame (`crate::frame::switch`): fully opaque.
-const COVER_DIM: f32 = 1.0;
-
 /// What a join, a switch or a leave says of itself, while it is under way.
 static WORDS: Mutex<Option<[String; 2]>> = Mutex::new(None);
 
@@ -338,15 +356,15 @@ pub(crate) fn uncover() {
 
 /// The cover's words and their place, while there are any: those of a resource of the next server while
 /// it holds the join, or the line one of this server set over the loading screen.
-fn covered(now: Instant) -> Option<Shown> {
+fn covered() -> Option<Shown> {
     let place = match crate::platform::join::cover() {
         Cover::Line => Place::Line,
         Cover::Plain => Place::Whole,
         Cover::Gone => return None,
     };
     if let Some(line) = crate::platform::sky::line() {
-        // The framework's own warnings come before a resource's line.
-        let warned = held().or_else(|| until().and_then(|_| notice(now)));
+        // The framework's own words come before a resource's line.
+        let warned = held();
         return Some(Shown {
             lines: warned.unwrap_or([line, String::new()]),
             place,
@@ -391,9 +409,11 @@ pub(crate) struct Shown {
 
 /// The cover while it is up, else the notice at `now`, else the player's own overlay's.
 pub(crate) fn shown(now: Instant) -> Option<Shown> {
-    covered(now)
+    // A card in the middle says all there is to say there, a hold's words too.
+    let free = !super::card::has_the_middle();
+    covered()
         .or_else(|| {
-            notice(now).map(|lines| Shown {
+            notice(now).filter(|_| free).map(|lines| Shown {
                 lines,
                 place: Place::Middle,
             })
@@ -477,31 +497,25 @@ fn strip(text: &str, (width, height): (u32, u32), dim: f32) -> Option<Vec<u8>> {
         size: fitting(text, STRIP_LETTERS, width, height),
         weight: FW_SEMIBOLD,
     };
-    paint_lines(&[line], width, height, dim)
+    paint_lines(&[line], width, height, Ground::Panel(dim))
 }
 
-/// `shown`'s picture, `width` x `height`: the cover opaque, the notice dimmed.
+/// `shown`'s picture, `width` x `height`: the plain cover opaque, the rest see-through.
 pub(crate) fn paint_shown(shown: &Shown, width: u32, height: u32) -> Option<Vec<u8>> {
     match shown.place {
-        Place::Whole => paint_with(&shown.lines, COVER_LINES, (width, height), COVER_DIM),
-        Place::Middle => paint_with(&shown.lines, LINES, (width, height), DIM),
+        Place::Whole => paint_with(&shown.lines, COVER_LINES, (width, height), Ground::Dusk),
+        Place::Middle => paint_with(&shown.lines, LINES, (width, height), Ground::Panel(DIM)),
         Place::Line => strip(&as_one(&shown.lines), (width, height), LINE_DIM),
         Place::Corner => strip(&shown.lines[0], (width, height), DIM),
     }
 }
 
-/// The notice's words at `now`: the server's hold while there is one (a rejoin's too: its
-/// countdown waits meanwhile), else the countdown while the game is trying to get back on, else
-/// why nothing was saved ([`not_saved`]), else what of ROME VI is off in this game.
+/// The notice's words at `now`: the server's hold while there is one, else why nothing was saved
+/// ([`not_saved`]), else what of ROME VI is off in this game.
 pub(crate) fn notice(now: Instant) -> Option<[String; 2]> {
-    if let Some(lines) = held() {
-        return Some(lines);
-    }
-    let Some(deadline) = until() else {
-        return not_saved(romevi_game::saves::refused_in_menu(), now)
-            .or_else(|| crate::platform::parts_off::words(now));
-    };
-    Some(lines(seconds(deadline.saturating_duration_since(now))))
+    held()
+        .or_else(|| not_saved(romevi_game::saves::refused_in_menu(), now))
+        .or_else(|| crate::platform::parts_off::words(now))
 }
 
 #[cfg(test)]
@@ -570,13 +584,13 @@ mod tests {
     }
 
     #[test]
-    fn a_hold_shows_its_words_and_bar_over_the_countdown() {
+    fn a_hold_shows_its_words_and_bar() {
         assert_eq!(
             hold_lines("Position 3 of 12", Some(25)),
             ["Position 3 of 12".to_owned(), "25%".to_owned()]
         );
         assert_eq!(hold_lines("", None), [CONNECTING.to_owned(), String::new()]);
-        // Whatever the countdown (the reconnect tests set it), the hold is what shows.
+        // The hold is what shows, whatever else there is to say.
         show_hold("Waiting for a slot", None);
         assert!(holding());
         assert_eq!(
@@ -592,8 +606,24 @@ mod tests {
     #[test]
     fn a_notice_with_one_line_is_drawn() {
         let lines = hold_lines("Waiting for a slot", None);
-        let pixels = paint_with(&lines, LINES, (900, 180), DIM).expect("the system draws text");
+        let pixels = paint_with(&lines, LINES, (900, 180), Ground::Panel(DIM))
+            .expect("the system draws text");
         assert!(pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[1] > 200));
+    }
+
+    #[test]
+    fn the_plain_cover_hides_all_of_the_world_and_is_not_black() {
+        let lines = ["Joining Vice".to_owned(), String::new()];
+        let shown = Shown {
+            lines,
+            place: Place::Whole,
+        };
+        let pixels = paint_shown(&shown, 640, 360).expect("text");
+        let pixels = pixels.as_chunks::<4>().0;
+        assert!(pixels.iter().all(|pixel| pixel[3] == 255));
+        let bottom = pixels[pixels.len() - 1];
+        assert!(bottom[2] > 100, "dusk at the horizon: {bottom:?}");
+        assert!(pixels[0] != bottom);
     }
 
     #[test]
@@ -606,14 +636,17 @@ mod tests {
 
     #[test]
     fn the_text_is_white_over_a_dimmed_panel() {
-        let lines = crate::pages::notice::lines(42);
+        let lines = hold_lines("Position 3 of 12", Some(25));
         let (width, height) = (900, 180);
-        let pixels =
-            paint_with(&lines, LINES, (width, height), DIM).expect("the system draws text");
+        let pixels = paint_with(&lines, LINES, (width, height), Ground::Panel(DIM))
+            .expect("the system draws text");
         assert_eq!(pixels.len(), (width * height * 4) as usize);
-        // A corner is the background alone: black, partly see-through.
+        // Its corners are round; its edge is the background alone, partly see-through.
+        assert_eq!(&pixels[..4], &[0; 4]);
         let dim = (DIM * 255.0).round() as u8;
-        assert_eq!(&pixels[..4], &[0, 0, 0, dim]);
+        let edge = (width / 2 * 4) as usize;
+        assert_eq!(pixels[edge + 3], dim);
+        assert!(pixels[edge..edge + 3].iter().all(|part| *part < 20));
         // Some text is drawn, fully white where it covers, in both lines' bands.
         let row = |y: u32| &pixels[(y * width * 4) as usize..((y + 1) * width * 4) as usize];
         let white = |rows: std::ops::Range<u32>| {

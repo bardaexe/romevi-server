@@ -147,8 +147,8 @@ end)
 - **The first spawn after joining is confirmed when the player sees the world**: their game holds
   them at the spawn until the ground around them is loaded, then takes its loading screen down
   and confirms. So `Player.OnSpawned` and whatever your resource does then (a notice, a weapon)
-  happen in view. A first spawn after a held spawn, or after the game
-  reconnected, arrives under a short black fade the same way.
+  happen in view. A first spawn after a held spawn comes
+  in view the same way: the camera goes up over the sky and down at the spawn.
 - **A later spawn (a respawn) 150 metres or more from where the player is** arrives like that too:
   the screen is black until the ground there is loaded, 5 seconds at most. Until then the other
   players don't see them and cannot hit them. A nearer one is placed and confirmed at once.
@@ -163,7 +163,9 @@ end)
   and after their game reconnects. A dead player is still spawned.
 - [`player:Despawn()`](ref:method/Player:Despawn) takes them out of the world. They stay
   connected, hidden.
-- A player whose game reconnects needs a new spawn.
+- A player whose game reconnects needs a new spawn. When it is ordered within 30 seconds of their
+  return, the server puts them **where they were** instead of at the place you give, if they were
+  alive in the world. Every later spawn goes where you say.
 - A spawn waits while a resource holds the player
   ([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold)), for a screen before they enter the
   world, and while the player's kept look is made (up to 20 seconds). See
@@ -935,7 +937,7 @@ See [Characters and clothing](characters.md).
 | `'left'` | They left on purpose: **Leave the server**, another server, quitting the game or closing its window, or closing the launcher, which online play needs. Heard at once. |
 | `'disconnected'` | Their connection was lost and they did not come back in time. |
 | `'kicked'` | A resource (`player:Kick`) or the server (the console's [`kick`](ref:command/kick), a ban) removed them. |
-| `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn. |
+| `'reconnected'` | Their game came back. `Player.OnJoining` follows for the **same** object, and they need a new spawn, which [puts them where they were](#spawning). |
 | `'crashed'` | Their game crashed or was ended from outside, or closed itself after a fault. Heard at once when their game or launcher could still say so. |
 
 To act on every player who is gone for good, look for anything but `'reconnected'`, as the example

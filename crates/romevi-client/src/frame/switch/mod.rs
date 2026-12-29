@@ -45,10 +45,11 @@ use leaving::Leaving;
 use machine::{Progress, Stage, Under};
 use poll::Order;
 use stages::Live;
-use still::Still;
 
-pub(crate) use cover::{lower, open};
-pub(crate) use dropped::drop_from_server;
+pub(crate) use cover::{for_a_card as cover_for_a_card, lower, open};
+pub(crate) use dropped::{drop_from_server, leave_server};
+pub(crate) use entering::{close_menus, menu_open};
+pub(in crate::frame) use still::Still;
 
 /// How long a failed switch waits under its cover for the launcher to restart the game before
 /// the game closes on its own.
@@ -119,8 +120,8 @@ pub(crate) fn tick(game: &Game, owner: u32) -> bool {
             return false;
         }
         Some(Way::Dropped(dropped)) => {
-            dropped.frame(now).carry_out(guard);
-            return false;
+            let step = dropped.frame(now);
+            return step.carry_out(game, guard);
         }
         Some(Way::Enter(entering)) => {
             let after = entering.frame(game, now);

@@ -39,8 +39,9 @@ use std::time::Instant;
 use romevi_nui::social::ipc::Cursor;
 
 use club::Social;
-use desk::Windows;
-use hands::Poll;
+pub(in crate::pages) use desk::{Desk, Windows};
+pub(in crate::pages) use hands::{Hands, Poll};
+pub(in crate::pages) use opening::over;
 pub(crate) use opening::{Opening, State, Why};
 
 use super::dui::Memory;
@@ -124,26 +125,35 @@ pub(crate) fn cannot_open(why: &str) {
 /// As [`super::host::input`].
 pub(crate) unsafe fn poll(input: *const Input) -> Share {
     // SAFETY: the caller's contract.
-    let Some((read, keys)) = (unsafe { super::host::keys_of(input) }) else {
+    let Some(poll) = (unsafe { read(input) }) else {
         return Share::rest();
     };
+    let now = Instant::now();
+    SOCIAL.cover(crate::platform::join::covered(), now);
+    SOCIAL.poll(&poll, now, &Windows)
+}
+
+/// What the runtime's poll holds, the pad's with it.
+///
+/// # Safety
+/// As [`super::host::input`]; the keys are the caller's, for as long as the poll is.
+pub(in crate::pages) unsafe fn read<'a>(input: *const Input) -> Option<Poll<'a>> {
+    // SAFETY: the caller's contract.
+    let (read, keys) = unsafe { super::host::keys_of(input) }?;
     let pad = if read.size as usize >= std::mem::size_of::<Input>() + std::mem::size_of::<Pad>() {
         // SAFETY: a runtime that says this size put the pad there, right after the poll.
         unsafe { input.add(1).cast::<Pad>().read() }
     } else {
         Pad::default()
     };
-    let poll = Poll {
+    Some(Poll {
         keys,
         front: read.flags == 0,
         pointer: (read.x, read.y),
         size: (read.width, read.height),
         wheel: read.wheel,
         pad,
-    };
-    let now = Instant::now();
-    SOCIAL.cover(crate::platform::join::covered(), now);
-    SOCIAL.poll(&poll, now, &Windows)
+    })
 }
 
 /// What this frame shows of it; none (and no work) while it is closed and has no toast.

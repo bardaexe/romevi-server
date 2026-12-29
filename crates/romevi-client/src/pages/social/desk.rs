@@ -23,7 +23,7 @@ const UNICODE_TEXT: u32 = 13;
 const MAX_PASTE: usize = 64 * 1024;
 
 /// The player's desktop, or a test's.
-pub(super) trait Desk {
+pub(in crate::pages) trait Desk {
     fn clipboard(&self) -> Option<String>;
     /// Move the cursor this many pixels to the right and down.
     fn move_cursor(&self, right: i32, down: i32);
@@ -31,7 +31,7 @@ pub(super) trait Desk {
     fn still(&self) -> bool;
 }
 
-pub(super) struct Windows;
+pub(in crate::pages) struct Windows;
 
 impl Desk for Windows {
     fn clipboard(&self) -> Option<String> {

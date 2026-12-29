@@ -10,7 +10,9 @@ use std::time::{Duration, Instant};
 
 use romevi_game::saves;
 
+use crate::frame::away::words;
 use crate::game::Game;
+use crate::pages::card;
 use crate::platform::launcher::SwitchTo;
 use crate::platform::session;
 use crate::platform::target::{self, Target};
@@ -154,7 +156,8 @@ impl Entering {
         let stays = match why {
             Why::Player(words) => {
                 tracing::info!("join in place: the story goes on: {words}");
-                cover::text(cover::back(&words));
+                crate::pages::notice::uncover();
+                card::show(words::story_goes_on(&words));
                 poll::tell(id, REFUSED, Some(words));
                 READ_FOR
             }

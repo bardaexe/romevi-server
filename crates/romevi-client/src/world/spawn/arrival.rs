@@ -9,12 +9,16 @@
 //! - **Under the loading screen**: the join's spawn while the game's loading screen is still held
 //!   (`crate::platform::join::loading`). Its answer to the server waits until the screen came
 //!   down, so what resources do on spawn happens in view.
-//! - **Under a fade**: a first spawn after the loading screen came down (a spawn a resource held,
-//!   or a game that reconnected), and a far respawn: the screen goes black
+//! - **Under the sky**: a first spawn after the loading screen came down (the game reconnected, or the
+//!   spawn came late), far from where the player is: the camera pulls out and the game's loading screen
+//!   is up until it lands, as on a join (`crate::world::sky`). Under a way over the sky that is up
+//!   already, a near one arrives held as well: its frame waits for the landing.
+//! - **Under a fade**: a far respawn: the screen goes black
 //!   (`_INITIATE_SCREEN_FADE_OUT`, as the game's own scripts call it) until it lands, then fades
 //!   back.
 //!
-//! A respawn near the player is placed at once; without the join hold
+//! Any other spawn near the player is placed at once, a first one too: a game that got its connection
+//! back is put where it stands, and the player sees nothing of it; without the join hold
 //! (`ROMEVI_JOIN_HOLD=0`) every spawn is. The fade is the framework's own request: it never goes
 //! through resources' fade bookkeeping, and it never outlives its spawn ([`clear`], leaving the
 //! world).
@@ -47,6 +51,8 @@ pub(super) enum How {
     Plain,
     /// Held until landed, under the game's loading screen.
     UnderScreen,
+    /// Held until landed, under the way over the sky.
+    UnderSky,
     /// Held until landed, under the framework's fade.
     UnderFade,
 }
@@ -73,18 +79,51 @@ static KEPT: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// How the next spawn arrives; `far`: its place is far from where the player is.
 pub(super) fn how(far: bool) -> How {
     let first = !FIRST_DONE.load(Ordering::Acquire);
-    arrives(join::enabled(), first, join::loading(), far)
+    arrives(Facts {
+        hold: join::enabled(),
+        first,
+        loading: join::loading(),
+        covered: join::covered(),
+        far,
+    })
 }
 
-/// [`how`]'s rule: whether arrivals are held at all, whether this is the session's first spawn,
-/// whether the loading screen is up, and whether its place is far.
-fn arrives(hold: bool, first: bool, loading: bool, far: bool) -> How {
-    match (first, loading) {
-        _ if !hold => How::Plain,
-        (true, true) => How::UnderScreen,
-        (true, false) => How::UnderFade,
-        (false, _) if far => How::UnderFade,
-        (false, _) => How::Plain,
+/// What [`arrives`] goes by.
+#[derive(Clone, Copy, Debug)]
+struct Facts {
+    /// Arrivals are held at all.
+    hold: bool,
+    /// This is the session's first spawn.
+    first: bool,
+    /// The loading screen the game started with is up.
+    loading: bool,
+    /// A way over the sky covers the world: a join's, a switch's, or that of a lost connection.
+    covered: bool,
+    /// Its place is far from where the player is.
+    far: bool,
+}
+
+/// [`how`]'s rule.
+fn arrives(facts: Facts) -> How {
+    match facts {
+        Facts { hold: false, .. } => How::Plain,
+        Facts {
+            first: true,
+            loading: true,
+            ..
+        } => How::UnderScreen,
+        Facts {
+            first: true,
+            covered,
+            far,
+            ..
+        } if covered || far => How::UnderSky,
+        Facts {
+            first: false,
+            far: true,
+            ..
+        } => How::UnderFade,
+        _ => How::Plain,
     }
 }
 
@@ -132,6 +171,7 @@ pub(super) fn placed_at_once() {
 /// The arrival is placed: later spawns of this session are respawns.
 pub(super) fn begun() {
     FIRST_DONE.store(true, Ordering::Release);
+    LANDED.store(false, Ordering::Release);
     PLACED.store(true, Ordering::Release);
 }
 
@@ -189,10 +229,13 @@ pub(super) fn reset() {
     }
 }
 
-/// The session ended (any thread): the next spawn is a session's first again, kept answers are
+/// The session ended or got its connection back (any thread): the next spawn is a session's first again, a
+/// hold that is armed anew waits for it, kept answers are
 /// void, and a fade still up is taken back on the next frame.
 pub(super) fn clear() {
-    FIRST_DONE.store(false, Ordering::Release);
+    for fact in [&FIRST_DONE, &PLACED, &LANDED] {
+        fact.store(false, Ordering::Release);
+    }
     if let Ok(mut kept) = KEPT.lock() {
         kept.clear();
     }
@@ -206,17 +249,61 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_first_spawn_and_a_far_respawn_are_held_and_a_near_one_is_placed_at_once() {
+    fn a_join_s_spawn_and_a_far_respawn_are_held_and_a_near_one_is_placed_at_once() {
+        let first = Facts {
+            hold: true,
+            first: true,
+            loading: false,
+            covered: false,
+            far: true,
+        };
         for far in [true, false] {
-            assert_eq!(arrives(true, true, true, far), How::UnderScreen);
-            assert_eq!(arrives(true, true, false, far), How::UnderFade);
+            let loading = Facts {
+                loading: true,
+                far,
+                ..first
+            };
+            assert_eq!(arrives(loading), How::UnderScreen);
+            let covered = Facts {
+                covered: true,
+                far,
+                ..first
+            };
+            assert_eq!(arrives(covered), How::UnderSky);
         }
-        assert_eq!(arrives(true, false, false, true), How::UnderFade);
-        assert_eq!(arrives(true, false, false, false), How::Plain);
+        let respawn = Facts {
+            first: false,
+            ..first
+        };
+        assert_eq!(arrives(respawn), How::UnderFade);
+        let near = Facts {
+            far: false,
+            ..respawn
+        };
+        assert_eq!(arrives(near), How::Plain);
         // Without the join hold every spawn is placed at once.
-        for (first, far) in [(true, true), (true, false), (false, true), (false, false)] {
-            assert_eq!(arrives(false, first, false, far), How::Plain);
+        for facts in [first, respawn, near] {
+            let hold = false;
+            assert_eq!(arrives(Facts { hold, ..facts }), How::Plain);
         }
+    }
+
+    #[test]
+    fn a_player_who_got_the_connection_back_never_sees_a_black_screen() {
+        let back = Facts {
+            hold: true,
+            first: true,
+            loading: false,
+            covered: false,
+            far: false,
+        };
+        assert_eq!(
+            arrives(back),
+            How::Plain,
+            "where they stand: nothing to see"
+        );
+        let elsewhere = Facts { far: true, ..back };
+        assert_eq!(arrives(elsewhere), How::UnderSky);
     }
 
     #[test]

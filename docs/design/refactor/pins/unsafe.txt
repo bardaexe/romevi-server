@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 764, unsafe fn 255, unsafe impl 19
+romevi-client: blocks 770, unsafe fn 259, unsafe impl 19
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -527,6 +527,10 @@ romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract: an open list, nothing drawn yet.
 romevi-client: SAFETY: the caller's contract: our texture is taken to the state it is drawn on in and back.
 romevi-client: SAFETY: the caller's contract; at most 512 are read.
@@ -541,6 +545,8 @@ romevi-client: SAFETY: the caller's contract; the picture is in the layout the b
 romevi-client: SAFETY: the caller's contract; the target is in the layout the barrier left it in, and ours rest in the pixel-shader-resource state. All three have one size and family of formats.
 romevi-client: SAFETY: the caller's contract; the texture rests readable by pixel shaders.
 romevi-client: SAFETY: the caller's contract; the words are uploaded at most once a frame.
+romevi-client: SAFETY: the caller's contract; the words are uploaded at most once a frame.
+romevi-client: SAFETY: the caller's contract; the words' texture rests readable by pixel shaders.
 romevi-client: SAFETY: the caller's contract; the words' texture rests readable by pixel shaders.
 romevi-client: SAFETY: the caller's description, if any.
 romevi-client: SAFETY: the caller's description, if any. Ours has the game's size and family of formats.

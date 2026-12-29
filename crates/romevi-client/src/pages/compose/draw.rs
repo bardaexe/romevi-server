@@ -53,6 +53,7 @@ pub fn wanted(width: u32, height: u32) -> bool {
         || super::phone_screen::wanted()
         || crate::pages::social::shown().is_some()
         || crate::pages::social::opening(Instant::now()).is_some()
+        || crate::pages::card::shown(Instant::now()).is_some()
     {
         return true;
     }
@@ -91,6 +92,7 @@ pub fn missed() {
     for compose in COMPOSE.lock().unwrap_or_else(|e| e.into_inner()).iter_mut() {
         compose.texture.iter_mut().for_each(Texture::forget);
         compose.overlay.forget();
+        compose.card.forget();
     }
     super::model_screen::missed();
 }
@@ -139,6 +141,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     let now = Instant::now();
     let content = Content {
         servers: shown(present.width, present.height, !world_drawn),
+        card: crate::pages::card::shown(now),
         opening: crate::pages::social::opening(now),
         overlay: crate::pages::social::shown(),
         now: Some(now),
@@ -147,7 +150,7 @@ pub unsafe fn present(present: *const Present) -> bool {
     if opening || content.overlay.as_ref().is_some_and(|it| it.share > 0.0) {
         tally::wanted(What::Overlay);
     }
-    let own = content.opening.is_some() || content.overlay.is_some();
+    let own = content.card.is_some() || content.opening.is_some() || content.overlay.is_some();
     // SAFETY: the caller's contract.
     let Some((device, list, target)) = (unsafe { lent(present) }) else {
         return false;
@@ -178,6 +181,8 @@ pub unsafe fn present(present: *const Present) -> bool {
 pub(super) struct Content<'a> {
     /// What servers' resources show, and the framework's signs over it.
     pub(super) servers: Option<Shown<'a>>,
+    /// What the framework itself says and the player answers.
+    pub(super) card: Option<crate::pages::card::View>,
     /// The place of the player's own overlay until its page covers it, and the overlay.
     pub(super) opening: Option<crate::pages::social::Opening>,
     pub(super) overlay: Option<crate::pages::social::Shown>,
@@ -187,7 +192,7 @@ pub(super) struct Content<'a> {
 
 impl Compose {
     /// Record all of `content` into `list`, in the order it lies on the screen: the pages in the
-    /// world, the pages over the screen, the framework's signs, and the player's own overlay
+    /// world, the pages over the screen, the framework's signs and its card, and the player's own overlay
     /// last, over everything a server can show. True when something was drawn.
     ///
     /// # Safety
@@ -214,6 +219,14 @@ impl Compose {
             tracing::warn!("overlay: a frame was not drawn: {error}");
             false
         };
+        if let Some(card) = &content.card {
+            // SAFETY: the caller's contract.
+            drawn |= unsafe { self.draw_card(device, list, target, present, card, now, keep) }
+                .unwrap_or_else(|error| {
+                    tracing::warn!("a card was not drawn: {error}");
+                    false
+                });
+        }
         let mut own = false;
         if let Some(opening) = &content.opening {
             // SAFETY: the caller's contract.

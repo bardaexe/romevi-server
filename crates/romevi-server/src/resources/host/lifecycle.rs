@@ -125,6 +125,7 @@ impl Host {
     fn started(mut self) -> Self {
         let loaded = self.load(&self.starts.clone());
         self.start_loaded(loaded);
+        self.warn_without_spawns();
         self
     }
 

@@ -4,12 +4,13 @@
 //! The default respawn as the world decides it: when, for whom, and what ends the wait.
 use std::time::{Duration, Instant};
 
-use romevi_session::PlayerId;
+use romevi_session::{PlayerId, Transform};
 
 use super::tests::world;
 use crate::world::World;
 use crate::world::features::rules::Scope;
 use crate::world::respawns::{Place, Rule, SYSTEM};
+use crate::world::roster::RETURNS_FOR;
 use crate::world::routing::Sky;
 
 const ONE: PlayerId = PlayerId::new(1);
@@ -107,4 +108,33 @@ fn one_whose_connection_dropped_waits_for_their_return() {
     );
     world.seats.get_mut(&ONE).unwrap().loaded = Some(epoch);
     assert_eq!(world.respawns_due(&rule(true), over), [(ONE, POINT)]);
+}
+
+#[test]
+fn a_player_who_took_the_seat_back_is_spawned_where_they_were_once() {
+    let now = Instant::now();
+    let lost = || {
+        let mut world = world(&[(1, [10.0, 20.0, 5.0])], now);
+        let seat = world.seats.get_mut(&ONE).unwrap();
+        seat.spawned = true;
+        seat.trail
+            .walked(Transform::new([10.0, 20.0, 5.0], 1.0).unwrap());
+        world
+    };
+    let back = |world: &mut World<()>| {
+        world.seats.get_mut(&ONE).unwrap().restart((), 7, now);
+    };
+    let place = |place: Option<Place>| place.map(|place| place.position);
+    // Never lost: a spawn has its own place.
+    assert_eq!(place(lost().put_back(ONE, now)), None);
+    let mut world = lost();
+    back(&mut world);
+    // Lost once more before the spawn: still there.
+    back(&mut world);
+    assert_eq!(place(world.put_back(ONE, now)), Some([10.0, 20.0, 5.0]));
+    assert_eq!(place(world.put_back(ONE, now)), None);
+    // A spawn long after it is another matter.
+    let mut world = lost();
+    back(&mut world);
+    assert_eq!(place(world.put_back(ONE, now + RETURNS_FOR)), None);
 }

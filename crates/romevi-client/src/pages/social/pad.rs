@@ -78,7 +78,7 @@ impl Pad {
     }
 
     /// How far the left stick moves the cursor in `step` on a frame `height` tall, in pixels.
-    pub(super) fn moves(&self, step: Duration, height: u32) -> (f32, f32) {
+    pub(in crate::pages) fn moves(&self, step: Duration, height: u32) -> (f32, f32) {
         let (x, y) = eased(self.left_x, self.left_y);
         let far = CURSOR_SPEED * height as f32 * step.min(LONGEST_STEP).as_secs_f32();
         (x * far, -y * far)

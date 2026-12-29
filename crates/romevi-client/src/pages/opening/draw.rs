@@ -9,7 +9,7 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 
 use super::layout::{
-    BAR, CONTROL_RADIUS, Look, NOTE_HEIGHT, PAGE, PANEL_RADIUS, Room, UNDER_FAILED,
+    BAR, CONTROL_RADIUS, Look, NOTE_HEIGHT, PAGE, PANEL_RADIUS, Room, Scale, UNDER_FAILED,
 };
 use super::paint::{Part, Sheet};
 use super::shape::{Colour, Shape, WHITE, blend, hex, rounded};
@@ -17,14 +17,14 @@ use crate::pages::social::{Opening, State};
 
 /// The page's other colours (romevi-client `src/styles.css`).
 const LINE: Colour = hex(0xff_ff_ff, 0.08);
-const LINE_2: Colour = hex(0xff_ff_ff, 0.13);
-const TEXT: Colour = hex(0xf4_f3_f6, 1.0);
-const TEXT_2: Colour = hex(0xf4_f3_f6, 0.7);
+pub(in crate::pages) const LINE_2: Colour = hex(0xff_ff_ff, 0.13);
+pub(in crate::pages) const TEXT: Colour = hex(0xf4_f3_f6, 1.0);
+pub(in crate::pages) const TEXT_2: Colour = hex(0xf4_f3_f6, 0.7);
 const TEXT_3: Colour = hex(0xf4_f3_f6, 0.56);
 const FILL_1: Colour = hex(0xff_ff_ff, 0.04);
-const FILL_2: Colour = hex(0xff_ff_ff, 0.07);
+pub(in crate::pages) const FILL_2: Colour = hex(0xff_ff_ff, 0.07);
 const FILL_3: Colour = hex(0xff_ff_ff, 0.11);
-const ACCENT: Colour = hex(0xe0_33_8a, 1.0);
+pub(in crate::pages) const ACCENT: Colour = hex(0xe0_33_8a, 1.0);
 const FOCUS: Colour = hex(0xff_78_b9, 0.75);
 
 /// The mark on the bar, and the gap between it and the name.
@@ -80,6 +80,29 @@ pub(crate) fn lay_out(
             draw.cancel();
         }
     }
+}
+
+/// A button filled with `fill` at `rect`, with a ring around it while it is `chosen`, as far as it is
+/// `there` (from 0 to 1). The colour its words are on.
+pub(in crate::pages) fn button(
+    scale: Scale,
+    (rect, fill): ([f32; 4], Colour),
+    chosen: bool,
+    there: f32,
+    shapes: &mut Vec<Shape>,
+) -> Colour {
+    let radius = scale.px(CONTROL_RADIUS);
+    if chosen {
+        let gap = scale.px(RING_GAP);
+        let ring = gap + scale.px(RING);
+        let grown = |by: f32| [rect[0] - by, rect[1] - by, rect[2] + by, rect[3] + by];
+        let outer = blend(PAGE, FOCUS, there);
+        shapes.push(rounded(grown(ring), [radius + ring; 2], outer));
+        shapes.push(rounded(grown(gap), [radius + gap; 2], PAGE));
+    }
+    let fill = blend(PAGE, fill, there);
+    shapes.push(rounded(rect, [radius; 2], fill));
+    fill
 }
 
 struct Draw<'a> {
@@ -262,19 +285,11 @@ impl Draw<'_> {
         let top = self.room.under_heading() + self.px(UNDER_FAILED);
         let colour = blend(PAGE, TEXT_2, there);
         self.centred(Part::Note, self.room.middle(), top, colour);
-        let radius = self.px(CONTROL_RADIUS);
         let buttons = [(Part::Again, ACCENT), (Part::Close, FILL_2)];
         let places = self.room.buttons(note);
         for (index, (rect, (words, fill))) in places.into_iter().zip(buttons).enumerate() {
-            if index == chosen {
-                let gap = self.px(RING_GAP);
-                let ring = gap + self.px(RING);
-                let grown = |by: f32| [rect[0] - by, rect[1] - by, rect[2] + by, rect[3] + by];
-                self.plain(grown(ring), radius + ring, blend(PAGE, FOCUS, there));
-                self.plain(grown(gap), radius + gap, PAGE);
-            }
-            let fill = blend(PAGE, fill, there);
-            self.plain(rect, radius, fill);
+            let chosen = index == chosen;
+            let fill = button(self.room.scale, (rect, fill), chosen, there, self.shapes);
             self.within(words, rect, blend(fill, TEXT, there));
         }
     }

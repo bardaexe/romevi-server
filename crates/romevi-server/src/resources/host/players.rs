@@ -296,8 +296,10 @@ impl Host {
     /// `player:Spawn`: the player is out of the world until their game confirms the place,
     /// which it is sent once it is in free roam.
     pub(in crate::resources) fn spawn(&mut self, player: u64, position: [f32; 3], heading: f32) {
+        let returns = self.put_back(player);
         self.actions.push(WorldAction::Despawn(player));
         player::despawned(&self.book, player);
+        let (position, heading) = returns.unwrap_or((position, heading));
         let Some(spawn) = entry::pose(position, heading) else {
             warn!(
                 "script",
@@ -339,6 +341,20 @@ impl Host {
             );
             self.enqueue(player, order);
         }
+    }
+
+    /// Where player `player` stands again after their game lost its connection, when this spawn is the
+    /// first since: where they were, whatever place the resource has for who joins.
+    fn put_back(&self, player: u64) -> Option<([f32; 3], f32)> {
+        let shared = self.world.as_ref().and_then(std::sync::Weak::upgrade)?;
+        let id = PlayerId::new(player);
+        let place = shared.world(|world| world.put_back(id, Instant::now()))?;
+        let name = self.name(player);
+        info!(
+            "player",
+            "{name} came back: the spawn puts them where they were · #{player}"
+        );
+        Some((place.position, place.heading))
     }
 
     /// The balances that changed since the last turn, each with the player of its account. A

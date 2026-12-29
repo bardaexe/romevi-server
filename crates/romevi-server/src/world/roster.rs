@@ -17,6 +17,10 @@ use std::time::{Duration, Instant};
 /// comes back to find it already freed.
 pub(crate) const GRACE: Duration = romevi_session::RECONNECT_WINDOW;
 
+/// How long after a game took its seat back a spawn puts the player where they were. A resource spawns
+/// a player as they join; a spawn ordered later (a character chosen first) means its own place.
+pub(crate) const RETURNS_FOR: Duration = Duration::from_secs(30);
+
 /// Who is asking (a datagram, a packet, a files request), without owning the seat.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Requester {
@@ -91,6 +95,9 @@ pub(crate) struct Seat<L> {
     pub(crate) trail: Trail,
     /// Their last accepted place, for one who has no pose any more (their game reconnected).
     pub(crate) died_at: Option<Place>,
+    /// Where they were when their game lost its connection, alive and in the world: their first
+    /// spawn after that puts them there ([`Seat::put_back`]).
+    pub(crate) returns: Option<Place>,
     /// Whether resources made the player invincible or frozen
     /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
     /// `RESUME`.
@@ -130,6 +137,7 @@ impl<L> Seat<L> {
             fallen: Fallen::default(),
             trail: Trail::default(),
             died_at: None,
+            returns: None,
             condition: 0,
             aim: None,
             held: None,
@@ -148,6 +156,13 @@ impl<L> Seat<L> {
             .then(|| now.saturating_duration_since(self.joined))
     }
 
+    /// Where a spawn ordered at `now` puts the player instead of its own place, once: back to where
+    /// they were when the connection was lost, for [`RETURNS_FOR`] after their game took the seat back.
+    pub(crate) fn put_back(&mut self, now: Instant) -> Option<Place> {
+        let lately = now.saturating_duration_since(self.waiting) < RETURNS_FOR;
+        self.returns.take().filter(|_| lately)
+    }
+
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
     /// with the player (profile, account, health and a dead
     /// one's wait, condition, model, the weapon in hand, when they joined). The
@@ -158,8 +173,14 @@ impl<L> Seat<L> {
         fresh.joined = self.joined;
         fresh.model = self.model;
         fresh.account = self.account.take();
-        fresh.standing = std::mem::take(&mut self.standing);
         fresh.fallen = self.fallen.reconnected();
+        // Lost again before they were spawned: they still come back to where they were first.
+        fresh.returns = if self.spawned && !self.standing.dead() {
+            self.trail.stood()
+        } else {
+            self.returns
+        };
+        fresh.standing = std::mem::take(&mut self.standing);
         fresh.trail = std::mem::take(&mut self.trail);
         fresh.died_at = self.died_at;
         fresh.condition = self.condition;

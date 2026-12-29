@@ -27,6 +27,9 @@ const PERCENT: f32 = 100.0;
 /// How often the game tells the launcher it is still running.
 const PING_EVERY: Duration = Duration::from_secs(2);
 
+/// How often the player's answer is looked for once the time to get back is over.
+const ANSWER_LOOK: Duration = Duration::from_millis(100);
+
 /// What a player sees when the launcher gave no key for a server on another PC.
 pub(super) const UPDATE_LAUNCHER: &str = "Update the ROME VI launcher to join this server.";
 
@@ -176,7 +179,6 @@ impl Session {
         // What follows waits for the launcher, not for the server: off it already.
         self.watch.over();
         self.set_status(Status::Connecting);
-        crate::pages::notice::hide();
         pages.close();
         self.stop.store(true, Ordering::Relaxed);
         telemetry.finish();
@@ -194,6 +196,7 @@ impl Session {
     pub(super) fn seated(&self, connection: &mut Connection) {
         super::other_runtime::tell(connection);
         crate::voice::seated(connection.voice_lane());
+        self.entered.store(true, Ordering::Release);
         self.set_status(Status::Online {
             player: connection.player_id.get(),
         });
@@ -268,8 +271,9 @@ impl Session {
     }
 
     /// The connection to the server dropped: get back on within [`reconnect::WINDOW`] (counted
-    /// from when the frame noticed the silence, if it did first), with the notice over the game
-    /// counting down, or give up and say why.
+    /// from when the frame noticed the silence, if it did first), and again for as long as the player
+    /// wants it tried, or give up and say why. The frame shows how it goes
+    /// (`crate::frame::away`).
     pub(super) fn reconnect(
         &self,
         connection: &mut Connection,
@@ -277,13 +281,11 @@ impl Session {
         launcher_lost: &AtomicBool,
     ) -> Result<(), String> {
         let window = Window::new(self.watch.returning(Instant::now()));
-        crate::pages::notice::show(window.deadline());
         let result = self.get_back(connection, seat, launcher_lost, window);
         match &result {
             Ok(()) => self.watch.back(Instant::now()),
             Err(_) => self.watch.over(),
         }
-        crate::pages::notice::hide();
         result
     }
 
@@ -309,7 +311,8 @@ impl Session {
                     "not back on the server within {} s",
                     reconnect::WINDOW.as_secs()
                 );
-                return Err(reconnect::over(kept).to_string());
+                window = self.told_to_try_again(reconnect::over(kept), launcher_lost)?;
+                continue;
             };
             std::thread::sleep(reconnect::RETRY_EVERY.min(left));
             let tried = self.come_back(way, connection, seat, &mut window, &mut portal);
@@ -347,6 +350,24 @@ impl Session {
 }
 
 impl Session {
+    /// The time to get back is over, for `reason`: wait until the player wants it tried again (a new
+    /// window), or leaves (nothing is tried any more then).
+    fn told_to_try_again(
+        &self,
+        reason: &str,
+        launcher_lost: &AtomicBool,
+    ) -> Result<Window, String> {
+        self.watch.gave_up(reason.to_owned());
+        while self.watch.has_given_up() && !self.stop.load(Ordering::Relaxed) {
+            if launcher_lost.load(Ordering::Relaxed) {
+                return Err(launcher::REQUIRED.to_string());
+            }
+            std::thread::sleep(ANSWER_LOOK);
+        }
+        tracing::info!("the player wants to get back on the server: trying again");
+        Ok(Window::new(Instant::now()))
+    }
+
     /// One try to come back, `way`. The launcher is asked about the portal first: while it cannot
     /// be reached nothing is tried.
     fn come_back(
@@ -392,7 +413,6 @@ impl Session {
             let held = since.elapsed();
             *window = window.paused(held);
             self.watch.paused(held);
-            crate::pages::notice::show(window.deadline());
         }
         joined
     }

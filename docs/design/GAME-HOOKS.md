@@ -325,7 +325,7 @@ Where things happen:
 The game's own loading screen is held from attach until the framework's join hold
 (`crates/romevi-client/src/frame/join_hold/`) takes it down: once the story is ended, the
 player's look is made and the join spawn has landed (or a resource holds the spawn), or 60 s
-(`JOIN_HOLD_LIMIT`) after the game asked. Free roam ends the story 500 ms after that ask
+(`JOIN_HOLD_LIMIT`) after the game asked, or 20 s (`NO_SPAWN_LIMIT`) after only the spawn is missing. Free roam ends the story 500 ms after that ask
 (`story::AFTER_LOADING`): the opening mission has its world up by then and its cutscene has only
 just begun, so it never plays. Asked to exit *before* it takes the loading screen down, the
 mission leaves the screen up for good and the world never comes up, so the ask is the earliest
@@ -348,8 +348,8 @@ UI until then.
 
 The join spawn is placed under the held screen and held there (`FREEZE_ENTITY_POSITION`,
 `REQUEST_COLLISION_AT_COORD`) until `HAS_COLLISION_LOADED_AROUND_ENTITY` reads true for 500 ms or
-5 s pass (`world/spawn/arrival.rs`); a first spawn after the screen is down (a held spawn, a
-reconnect) and a respawn 150 m or more away do the same under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
+5 s pass (`world/spawn/arrival.rs`); a first spawn after the screen is down (a held spawn)
+does the same with the camera over the sky (`world::sky::rise_alone`), and a respawn 150 m or more away under the framework's own fade (`_INITIATE_SCREEN_FADE_OUT`, owner
 `romevi_join_arrival`, kind 21). The read (`+0x2084750`) takes the body's own place in that moment and
 asks the collision store about it, as `HAS_COLLISION_LOADED_AROUND_POSITION` does (`+0x5254E00`), so it
 never answers for the place the player came from. Whether it reads true where the map has no

@@ -3,7 +3,7 @@
 
 //! While the camera pulls out and the loading screen is up, nobody steers the player: they, and the car
 //! they sit in, stand still and cannot be hurt, until they are let go in the same place (the join did
-//! not come about) or are the next server's.
+//! not come about, or the connection is back) or are the next server's.
 
 use serde_json::{Value, json};
 
@@ -16,11 +16,16 @@ fn handle(entity: &Value) -> Option<u128> {
 
 /// The player and their car, as they are held.
 #[derive(Debug, Default)]
-pub(super) struct Still(Vec<Value>);
+pub(in crate::frame) struct Still(Vec<Value>);
 
 impl Still {
+    /// Nobody held yet.
+    pub(in crate::frame) const fn new() -> Self {
+        Self(Vec::new())
+    }
+
     /// Hold the player and the car they sit in.
-    pub(super) fn hold(&mut self, game: &Game) {
+    pub(in crate::frame) fn hold(&mut self, game: &Game) {
         let Some(ped) = game.ped() else {
             return;
         };
@@ -31,7 +36,7 @@ impl Still {
     }
 
     /// Let them go.
-    pub(super) fn let_go(&mut self, game: &Game) {
+    pub(in crate::frame) fn let_go(&mut self, game: &Game) {
         self.set(game, false);
         self.0.clear();
     }

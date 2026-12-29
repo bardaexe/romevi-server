@@ -62,6 +62,7 @@ const _: () = assert!(std::mem::size_of::<Present>() == 72);
 
 mod badge;
 mod blit;
+mod card;
 mod cover;
 mod depth;
 mod device;

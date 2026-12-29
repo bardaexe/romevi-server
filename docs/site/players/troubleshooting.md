@@ -91,25 +91,30 @@ not show, and nothing else changes.
 ## The connection to the server is lost
 
 When the game loses the server (your internet drops for a moment, the server is closed or
-restarts), you hear of it within a few seconds: a panel in the middle of the screen says
-**Connection to the server lost** and **Reconnecting… 42 s**, counting down from 60 seconds. The
-game tries to get back on by itself once a second; you do not need to do anything. The launcher,
-the overlay and your Discord status also stop saying that you play there.
+restarts), you hear of it within a few seconds, and the game tries to get back on by itself once a
+second. The launcher, the overlay and your Discord status also stop saying that you play there.
 
+- **For the first 5 seconds** the game stays in view, with a small line at the top: **Connection
+  lost** · **Reconnecting…**. Most losses are over by then, and the line just goes.
+- **After that** the camera pulls out into the sky and the game's own loading screen is up, as on a
+  join. A card says how many seconds are left of the 60 the game has to get back on. You do not need
+  to do anything; **Leave** ends it earlier.
+- **Back within 60 seconds:** the camera comes down where you were, if the server still holds your
+  place, which it does for 60 seconds. If the server restarted, you join it again as a new player, at
+  its spawn. Either way its pages start afresh.
+- **Not back after 60 seconds:** the card says why: "The connection to the server was lost.", or that
+  the portal could not be reached, or that your internet connection is down. Choose **Try again** for
+  another 60 seconds, or **Leave**.
+- **Removed by the server** (kicked or banned): the same card shows the server's own reason, with
+  **Leave** alone. Take the time you need to read it.
+- **The buttons** work with the mouse, with Tab, the arrow keys and Enter, and with a controller (the
+  left stick moves the cursor, A presses). The game's pause menu closes by itself when there is
+  something for you to see.
+- **What Leave does:** a game started by the ROME VI launcher closes with exit code 69, and the
+  launcher shows the reason. A game started by another launcher, with ROME VI in it as a mod, starts
+  again in single player, as when you leave a server.
 - **The ROME VI portal has to answer too.** Nobody gets on a server while it cannot be reached.
   The game then waits and asks again every second, and goes back on once the portal answers.
-- **Back within 60 seconds:** the panel goes and you are on the server again. You usually keep
-  your place as the same player; if the server restarted, you join it again as a new player.
-  Either way the server places you in its world again, as when you first joined, and its pages
-  start afresh.
-- **Not back after 60 seconds:** you are taken off the server, with the reason: "The connection to
-  the server was lost." When the portal could not be reached it says that instead, or that your
-  internet connection is down. A game started by another launcher, with ROME VI in it as a mod,
-  shows the reason and starts again in single player, as when you leave a server. A game started
-  by the ROME VI launcher closes with exit code 69, and the launcher shows the reason. Check your
-  internet connection, then join again.
-- **Removed by the server** (kicked or banned): the same happens at once, with the server's own
-  reason.
 - **The launcher must stay open** while the game reconnects: it signs you in again when the
   server needs it.
 

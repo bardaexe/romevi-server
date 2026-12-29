@@ -19,9 +19,9 @@ use crate::pages::social::{Opening, State};
 const LOGO_HEIGHT: f32 = 36.0;
 const NAME_HEIGHT: f32 = 28.0;
 /// The size of the letters.
-const HEADING_LETTERS: f32 = 20.0;
-const NOTE_LETTERS: f32 = 14.0;
-const BUTTON_LETTERS: f32 = 14.0;
+pub(in crate::pages) const HEADING_LETTERS: f32 = 20.0;
+pub(in crate::pages) const NOTE_LETTERS: f32 = 14.0;
+pub(in crate::pages) const BUTTON_LETTERS: f32 = 14.0;
 const CANCEL_LETTERS: f32 = 13.0;
 const KEY_LETTERS: f32 = 12.0;
 
@@ -53,10 +53,71 @@ const PARTS: usize = 10;
 
 /// A picture of one part: premultiplied BGRA.
 #[derive(Default)]
-pub(super) struct Picture {
+pub(in crate::pages) struct Picture {
     pub(super) width: usize,
     pub(super) height: usize,
     pub(super) pixels: Vec<u8>,
+}
+
+/// Some pictures in one, one under the other.
+pub(in crate::pages) struct Stack {
+    pub(in crate::pages) width: u32,
+    pub(in crate::pages) height: u32,
+    pub(in crate::pages) pixels: Vec<u8>,
+    /// Each one's top, width and height.
+    places: Vec<Place>,
+}
+
+/// A part's top, width and height in its picture.
+type Place = (u32, u32, u32);
+
+/// Where a part at `place` is on a picture `width` x `height`, from 0 to 1: left, top, right and bottom.
+fn share((top, wide, tall): Place, (width, height): (u32, u32)) -> [f32; 4] {
+    let (across, down) = (width as f32, height as f32);
+    [
+        0.0,
+        top as f32 / down,
+        wide as f32 / across,
+        (top + tall) as f32 / down,
+    ]
+}
+
+impl Stack {
+    pub(in crate::pages) fn of(parts: &[Picture]) -> Self {
+        let width = parts.iter().map(|part| part.width).fold(1, usize::max);
+        let height = parts.iter().map(|part| part.height + GAP).sum::<usize>();
+        let height = height.max(1);
+        let mut pixels = vec![0; width * height * PIXEL_BYTES];
+        let mut places = Vec::with_capacity(parts.len());
+        let mut top = 0;
+        for part in parts {
+            places.push((top as u32, part.width as u32, part.height as u32));
+            let rows = pixels.chunks_exact_mut(width * PIXEL_BYTES).skip(top);
+            let from = part.pixels.chunks_exact((part.width * PIXEL_BYTES).max(1));
+            for (row, from) in rows.zip(from) {
+                row[..from.len()].copy_from_slice(from);
+            }
+            top += part.height + GAP;
+        }
+        Self {
+            width: width as u32,
+            height: height as u32,
+            pixels,
+            places,
+        }
+    }
+
+    /// The width and height of part `index`, in the frame's pixels; 0 when there is none.
+    pub(in crate::pages) fn size(&self, index: usize) -> (f32, f32) {
+        let (_, width, height) = self.places.get(index).copied().unwrap_or_default();
+        (width as f32, height as f32)
+    }
+
+    /// Where part `index` is on the picture, from 0 to 1.
+    pub(in crate::pages) fn place(&self, index: usize) -> [f32; 4] {
+        let place = self.places.get(index).copied().unwrap_or_default();
+        share(place, (self.width, self.height))
+    }
 }
 
 /// All parts in one picture, one under the other.
@@ -68,7 +129,7 @@ pub(crate) struct Sheet {
     /// Its words read from right to left.
     pub(super) rtl: bool,
     /// Each part's top, width and height.
-    places: [(u32, u32, u32); PARTS],
+    places: [Place; PARTS],
 }
 
 /// What a sheet is painted for.
@@ -162,24 +223,13 @@ impl Sheet {
     }
 
     fn of(parts: &[Picture; PARTS], rtl: bool) -> Self {
-        let width = parts.iter().map(|part| part.width).fold(1, usize::max);
-        let height = parts.iter().map(|part| part.height + GAP).sum::<usize>();
-        let mut pixels = vec![0; width * height * PIXEL_BYTES];
+        let stack = Stack::of(parts);
         let mut places = [(0, 0, 0); PARTS];
-        let mut top = 0;
-        for (part, place) in parts.iter().zip(&mut places) {
-            *place = (top as u32, part.width as u32, part.height as u32);
-            let rows = pixels.chunks_exact_mut(width * PIXEL_BYTES).skip(top);
-            let from = part.pixels.chunks_exact((part.width * PIXEL_BYTES).max(1));
-            for (row, from) in rows.zip(from) {
-                row[..from.len()].copy_from_slice(from);
-            }
-            top += part.height + GAP;
-        }
+        places.copy_from_slice(&stack.places);
         Self {
-            width: width as u32,
-            height: height as u32,
-            pixels,
+            width: stack.width,
+            height: stack.height,
+            pixels: stack.pixels,
             rtl,
             places,
         }
@@ -193,14 +243,7 @@ impl Sheet {
 
     /// Where `part` is on the sheet, from 0 to 1: left, top, right and bottom.
     pub(super) fn place(&self, part: Part) -> [f32; 4] {
-        let (top, width, height) = self.places[part as usize];
-        let (across, down) = (self.width as f32, self.height as f32);
-        [
-            0.0,
-            top as f32 / down,
-            width as f32 / across,
-            (top + height) as f32 / down,
-        ]
+        share(self.places[part as usize], (self.width, self.height))
     }
 }
 

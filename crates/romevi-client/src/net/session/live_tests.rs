@@ -3,8 +3,8 @@
 
 //! The session thread against a real server program, without the game: a server that is killed and
 //! comes back, one that does not, and one that crawls. The launcher is a stand-in that knows
-//! `join` and `portal`; the frame is a loop that keeps the notice as the game's does
-//! ([`reconnect::follow`]). Each is run by hand, in a process of its own, since a game has one server:
+//! `join` and `portal`; the frame is a loop that keeps the time to get back as the game's does
+//! ([`reconnect::over_now`]). Each is run by hand, in a process of its own, since a game has one server:
 //!
 //! ```text
 //! set ROMEVI_LIVE_SERVER=<romevi-server.exe>
@@ -27,7 +27,6 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
 use crate::net::reconnect::{self, LATE, LOST, WINDOW};
-use crate::pages::notice;
 use crate::platform::server_watch::SILENT_AFTER;
 use crate::platform::session::{Session, Status};
 use crate::platform::{launcher, target};
@@ -258,7 +257,9 @@ impl Game {
 
     /// A frame: why the game would leave the server now.
     fn frame(&mut self) -> Option<String> {
-        let over = reconnect::follow(&self.session.watch, Instant::now());
+        let now = Instant::now();
+        let loss = self.session.watch.look(now);
+        let over = loss.and_then(|loss| reconnect::over_now(&loss, false, now));
         let notice = reconnect::seconds_left(&self.session.watch, Instant::now());
         if notice.is_some() != self.notice.is_some() {
             self.say(&match notice {
@@ -266,12 +267,11 @@ impl Game {
                 None => "the notice goes".to_owned(),
             });
         }
-        assert_eq!(notice.is_some(), notice::until().is_some());
         self.notice = notice;
         std::thread::sleep(FRAME);
         match self.session.status() {
             Status::Offline(reason) => Some(reason),
-            _ => over.map(str::to_owned),
+            _ => over.map(|over| over.reason),
         }
     }
 

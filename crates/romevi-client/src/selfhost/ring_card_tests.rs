@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use romevi_nui::shm::Shared;
 use romevi_nui::social::{PICTURE_COMPACT, PICTURE_OPEN};
@@ -281,10 +281,10 @@ fn a_real_card_finds_no_fault_in_what_a_present_makes_and_lets_go() {
                     over: 1.0,
                     still: false,
                 });
-                // The notice counts down, goes and comes.
+                // The notice comes and goes.
                 match number % 50 {
-                    0 => notice::show(Instant::now() + Duration::from_secs(9)),
-                    25 => notice::hide(),
+                    0 => notice::show_hold("Position 3 of 12", Some(25)),
+                    25 => notice::hide_hold(),
                     _ => {}
                 }
                 std::thread::sleep(Duration::from_millis(4));
@@ -314,7 +314,7 @@ fn a_real_card_finds_no_fault_in_what_a_present_makes_and_lets_go() {
         }
     });
     *SHOWN_IN_TESTS.lock().unwrap() = None;
-    notice::hide();
+    notice::hide_hold();
     faults.sort();
     faults.dedup();
     // SAFETY: a plain query.

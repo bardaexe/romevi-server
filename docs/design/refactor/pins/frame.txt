@@ -1,6 +1,5 @@
 src/frame/schedule.rs::tick
 frame_view
-close_when_lost
 before_the_features
 local::read
 prompts::ride
