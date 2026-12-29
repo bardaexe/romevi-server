@@ -12,7 +12,8 @@
 //! its HUD and the pages over the screen (`crate::pages::compose::scene`), and leaves out what something nearer to the camera hides
 //! (`crate::pages::compose::depth`). One DUI may be on the
 //! game phone's own screen instead ([`phone()`], drawn by `crate::pages::compose::phone_screen`),
-//! and DUIs on game models' own screens ([`model_screen`]).
+//! and DUIs on game models' own screens ([`model_screen`]). The host paints a DUI nobody sees
+//! rarely ([`watched`]).
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -28,6 +29,7 @@ pub(crate) mod model_screen;
 mod phone;
 mod seen;
 pub(crate) mod space;
+pub(crate) mod watched;
 
 pub(crate) use hands::{Spot, pointed};
 pub(crate) use phone::{app_answers, close_app, on_phone, open_app};
@@ -53,6 +55,8 @@ pub(crate) struct Dui {
     surfaces: BTreeMap<String, Quad>,
     /// Its page stopped answering: it is not drawn, and a new host does not load it.
     held: bool,
+    /// Whether anybody sees it, as the host was told.
+    watched: watched::Watched,
 }
 
 static DUIS: Mutex<BTreeMap<u32, Dui>> = Mutex::new(BTreeMap::new());
@@ -91,6 +95,7 @@ fn make(id: u32, (resource, page): (String, String), picture: Picture, turned: b
         turned,
         surfaces: BTreeMap::new(),
         held: false,
+        watched: watched::Watched::default(),
     };
     if let Some(old) = duis().insert(id, dui) {
         tracing::warn!(
@@ -203,4 +208,5 @@ pub(crate) fn tick(game: &crate::game::Game) {
         camera::forget();
     }
     hands::tick(game);
+    watched::tick(std::time::Instant::now());
 }

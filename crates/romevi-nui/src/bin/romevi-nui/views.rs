@@ -10,7 +10,7 @@
 //! page that hangs. A view waits for its resource's page (`ToHost::Page`, which says the page's
 //! server, sites and `dui_pages`) when it comes first. Views are painted after the screen's
 //! pages, in turn, each at most `fps` times a second, within a budget a turn, so a busy one
-//! cannot hold up the screen.
+//! cannot hold up the screen. A view nobody sees is painted about once a second ([`seen`]).
 
 use romevi_nui::{
     ipc::{FromHost, Press, ToHost},
@@ -27,6 +27,8 @@ use std::{
 };
 
 use super::*;
+
+mod seen;
 
 /// The most views the host keeps open at once, whatever the game asks (the game's own limit
 /// is lower).
@@ -64,6 +66,8 @@ pub(super) struct Order {
     pub(super) picture: Shared,
     /// Its page lies on its side in the picture.
     pub(super) turned: bool,
+    /// Whether it can be seen ([`ToHost::ViewSeen`]), said while it waited for its page.
+    seen: bool,
     /// Messages for its page that came while it waited for its resource's page.
     messages: Vec<String>,
 }
@@ -105,6 +109,7 @@ impl Order {
             fps: fps.clamp(FPS.0, FPS.1),
             picture,
             turned,
+            seen: true,
             messages: Vec::new(),
         })
     }
@@ -123,6 +128,10 @@ pub(super) struct View {
     stats: Option<Stats>,
     /// The player's hands on it, while it has them ([`Views::focus`]).
     hands: Hands,
+    /// The most pictures a second while it is seen.
+    fps: u32,
+    /// Whether it can be seen ([`ToHost::ViewSeen`]): when not, it is painted rarely.
+    seen: bool,
 }
 
 impl View {
@@ -189,6 +198,8 @@ impl View {
             frames,
             stats,
             hands: Hands::new(),
+            fps: order.fps,
+            seen: order.seen,
         };
         Ok((number, view))
     }
@@ -281,6 +292,7 @@ impl Views {
                     view.focus(true, cursor);
                 }
                 self.open.insert(number, view);
+                self.pace(number);
             }
             Err(why) => self.notes.push(why),
         }
@@ -339,6 +351,10 @@ impl Views {
         if focus && let Some(view) = self.open.get_mut(&number) {
             view.focus(true, cursor);
         }
+        before
+            .into_iter()
+            .chain([number])
+            .for_each(|view| self.pace(view));
     }
 
     /// The mouse or a key for the view that has the player's hands. False when none has them. One

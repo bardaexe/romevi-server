@@ -27,20 +27,25 @@ pub(crate) fn seen_from(width: u32, height: u32) -> Option<space::View> {
         .or_else(|| camera::camera().map(|camera| camera.view(aspect)))
 }
 
-/// The DUIs to keep pictures of, with the surfaces seen from `view` (none without one).
+/// The DUIs to keep pictures of, with the surfaces seen from `view` (none without one). Those
+/// with a surface in sight are marked drawn ([`super::watched`]).
 pub(crate) fn drawn(view: Option<&space::View>) -> Vec<Drawn> {
     duis()
-        .iter()
+        .iter_mut()
         .filter(|(_, dui)| !dui.held)
-        .map(|(id, dui)| Drawn {
-            id: *id,
-            memory: Arc::clone(&dui.memory),
-            quads: view.map_or_else(Vec::new, |view| {
+        .map(|(id, dui)| {
+            let quads: Vec<[[f32; 4]; 4]> = view.map_or_else(Vec::new, |view| {
                 dui.surfaces
                     .values()
                     .filter_map(|quad| space::project(view, quad))
                     .collect()
-            }),
+            });
+            dui.watched.drawn |= !quads.is_empty();
+            Drawn {
+                id: *id,
+                memory: Arc::clone(&dui.memory),
+                quads,
+            }
         })
         .collect()
 }

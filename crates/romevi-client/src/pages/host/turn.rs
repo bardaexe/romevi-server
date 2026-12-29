@@ -183,6 +183,7 @@ impl Nui {
                     return Carried::Broken;
                 }
             }
+            Ok(Out::Seen(id)) => return carried(super::view::tell_seen(self, id, output)),
             Ok(Out::Sound) => return carried(ipc::write(output, &super::sound::sound_for(host))),
             Ok(Out::Hung {
                 run: hung,

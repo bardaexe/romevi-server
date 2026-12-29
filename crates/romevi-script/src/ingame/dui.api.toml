@@ -28,7 +28,8 @@ summary = "Loads one of the resource's `dui_pages` into a new DUI; it shows once
 description = """
 The size is the page's own, in pixels: 64 to 1920 wide and 64 to 1080 high, 1280 by 720 when not
 given. `fps` is how often the page is drawn, 5 to 60 times a second (30 by default); a page that
-does not change is not drawn again. A page is opaque, black behind its content, unless
+does not change is not drawn again, and one nobody can see is drawn about once a second until it
+comes into view. A page is opaque, black behind its content, unless
 `transparent` is true. Raises outside a run, past a limit, or for an option it does not know.
 A page that is not one of the resource's `dui_pages` shows nothing, and the game's log says why.
 """

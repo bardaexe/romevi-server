@@ -13,7 +13,7 @@ use std::{
 use romevi_nui::ipc::ToHost;
 use romevi_session::packet::ToServer;
 
-use super::process::{Out, nui};
+use super::process::{Nui, Out, nui};
 
 /// Failures in [`RESTART_WINDOW`] after which the next start waits ([`Backoff`]).
 const RESTARTS: usize = 5;
@@ -168,9 +168,24 @@ pub(super) struct Heard {
     pub(super) up: Option<Duration>,
     /// Why its words can no longer be read, if so.
     pub(super) broken: Option<String>,
+    /// It said it understands [`ToHost::ViewSeen`].
+    pub(super) views_seen: bool,
 }
 
 impl Heard {
+    /// Its "alive" word, `at` this long after the start.
+    pub(super) fn said(&mut self, at: Duration, alive: romevi_nui::ipc::FromHost) {
+        if let romevi_nui::ipc::FromHost::Alive {
+            turned_ms,
+            phase,
+            views_seen,
+        } = alive
+        {
+            self.views_seen = views_seen;
+            self.alive(at, turned_ms, phase);
+        }
+    }
+
     /// An "alive" `at` this long after the start.
     pub(super) fn alive(&mut self, at: Duration, turned_ms: u64, phase: String) {
         self.word = Some(at);
@@ -188,6 +203,23 @@ impl Heard {
         } else {
             &self.step
         }
+    }
+}
+
+impl Nui {
+    /// What the host running said, `running` this long after its start: whether it answers, and
+    /// whether it understands [`ToHost::ViewSeen`].
+    pub(super) fn heard_now(&self, heard: &Heard, running: Duration) {
+        self.answers
+            .store(answers(heard, running), Ordering::Release);
+        self.views_seen.store(heard.views_seen, Ordering::Release);
+    }
+
+    /// The host ended: nothing it was given holds any more, and the next one says anew what it
+    /// understands.
+    pub(super) fn host_gone(&self) {
+        self.answers.store(false, Ordering::Release);
+        self.views_seen.store(false, Ordering::Release);
     }
 }
 
@@ -388,7 +420,12 @@ pub(super) fn rest(
     backlog.retain(|out| !matches!(out, Out::Say(message) if is_input(message)));
     let keep = |out: Out, backlog: &mut VecDeque<Out>| match out {
         // In `Nui::pages` (or the DUIs) already: the next start shows it.
-        Out::Page(_) | Out::View(_) | Out::Sound | Out::File { .. } | Out::Hung { .. } => {}
+        Out::Page(_)
+        | Out::View(_)
+        | Out::Seen(_)
+        | Out::Sound
+        | Out::File { .. }
+        | Out::Hung { .. } => {}
         Out::Say(message) if is_input(&message) => {}
         other => backlog.push_back(other),
     };
@@ -460,7 +497,7 @@ pub(super) fn supervise(
         backoff.ended(started.elapsed());
         // Whatever the pages showed and held goes with the host (ended by now: see
         // `launch::Host`'s Drop).
-        nui.answers.store(false, Ordering::Release);
+        nui.host_gone();
         nui.picture.write(1, 1, false, &[0; 4]);
         // Their resources hear it: the pages of the next host start afresh.
         nui.take_back("their host ended", Instant::now());

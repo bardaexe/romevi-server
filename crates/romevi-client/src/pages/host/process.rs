@@ -10,7 +10,7 @@ use std::{
     path::PathBuf,
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64},
         mpsc,
     },
     time::{Duration, Instant},
@@ -29,7 +29,7 @@ use super::focus::Focus;
 use super::input::Polled;
 use super::talk::Waiting;
 use super::turn::{Carried, WAIT_FOR_WORDS, WAIT_WHILE_ARRIVING, Watch};
-use super::watchdog::{Ended, Failure, Heard, answers, supervise};
+use super::watchdog::{Ended, Failure, Heard, supervise};
 use super::{HOST, HOST_FOLDER};
 use crate::pages::phone_apps;
 
@@ -58,6 +58,9 @@ pub(super) enum Out {
     /// DUI `view` was made ([`crate::pages::dui`]): its memory handed to the host, which loads
     /// its page.
     View(u32),
+    /// Whether anybody sees DUI `view` changed: the host is told what is so when this is carried
+    /// ([`crate::pages::dui::watched`]), so a word that waited is never an old one.
+    Seen(u32),
 }
 
 /// A page shown: what it is, where its files are, and whether it is left out.
@@ -107,6 +110,8 @@ pub(super) struct Nui {
     /// The host runs and its loop turns: what the pages are given reaches them. While it does not
     /// (starting, hung, gone), no page holds the keyboard or the mouse.
     pub(super) answers: AtomicBool,
+    /// The host running said it understands [`ToHost::ViewSeen`] (an older one ends on it).
+    pub(super) views_seen: AtomicBool,
     /// Key presses sent to the pages since one was last given the keyboard: how many, for the log.
     pub(super) pressed: AtomicU64,
     pub(super) polled: Mutex<Polled>,
@@ -240,6 +245,7 @@ impl Nui {
             waiting: Waiting::default(),
             focus: Focus::default(),
             answers: AtomicBool::new(false),
+            views_seen: AtomicBool::new(false),
             pressed: AtomicU64::new(0),
             polled: Mutex::default(),
             pages: Mutex::default(),
@@ -319,8 +325,7 @@ impl Nui {
             if let Some(ended) = watch.judged(&host, &now, started) {
                 return ended;
             }
-            self.answers
-                .store(answers(&now, started.elapsed()), Ordering::Release);
+            self.heard_now(&now, started.elapsed());
             crate::pages::stats::host(host.processor_time(), options.limits.processors);
             if let Some(ended) =
                 self.restart_for_pages(&host, &mut output, &mut watch, &now, started)
@@ -511,9 +516,9 @@ fn listen(
         };
         let Some(nui) = nui() else { return };
         match message {
-            FromHost::Alive { turned_ms, phase } => {
+            alive @ FromHost::Alive { .. } => {
                 if let Ok(mut heard) = heard.lock() {
-                    heard.alive(started.elapsed(), turned_ms, phase);
+                    heard.said(started.elapsed(), alive);
                 }
             }
             // A DUI's page calls its resource as the page over the screen does.

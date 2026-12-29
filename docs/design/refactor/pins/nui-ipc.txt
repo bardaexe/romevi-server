@@ -9,6 +9,7 @@ to_host.press	{"t":"press","view":4294967295,"press":"back"}
 to_host.view_close	{"t":"view_close","view":2}
 to_host.focus	{"t":"focus","resource":"hud","focus":true,"cursor":false}
 to_host.view_focus	{"t":"view_focus","view":2,"focus":true,"cursor":true}
+to_host.view_seen	{"t":"view_seen","view":2,"seen":false}
 to_host.reply	{"t":"reply","id":4,"status":200,"body":[1,2]}
 to_host.resize	{"t":"resize","width":1920,"height":1080}
 to_host.audio	{"t":"audio","volume":0.5,"muted":false}
@@ -21,7 +22,7 @@ to_host.wheel	{"t":"wheel","delta":-120.0}
 to_host.key	{"t":"key","key":65,"down":true,"text":"a"}
 to_host.frame	{"t":"frame","at":1234567}
 to_host.quit	{"t":"quit"}
-from_host.alive	{"t":"alive","turned_ms":4200,"phase":"paint"}
+from_host.alive	{"t":"alive","turned_ms":4200,"phase":"paint","views_seen":true}
 from_host.read	{"t":"read","id":7,"resource":"hud","path":"index.html"}
 from_host.hung	{"t":"hung","resource":"hud"}
 from_host.hung.2	{"t":"hung","resource":"hud","view":2}

@@ -87,6 +87,11 @@ fn phone_open(id: u32) {
     }
 }
 
+/// The DUI on the phone's screen, 0 for none.
+pub(super) fn on_phone_id() -> u32 {
+    ON_PHONE.load(Ordering::Acquire)
+}
+
 /// The memory of the page on the phone's screen, if one is and it answers: the open app's, else
 /// the DUI's.
 pub(crate) fn on_phone() -> Option<Arc<Memory>> {

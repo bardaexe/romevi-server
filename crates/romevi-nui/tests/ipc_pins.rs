@@ -56,6 +56,7 @@ fn to_host_name(message: &ToHost) -> &'static str {
         ToHost::ViewClose { .. } => "view_close",
         ToHost::Focus { .. } => "focus",
         ToHost::ViewFocus { .. } => "view_focus",
+        ToHost::ViewSeen { .. } => "view_seen",
         ToHost::Reply { .. } => "reply",
         ToHost::Resize { .. } => "resize",
         ToHost::Audio { .. } => "audio",
@@ -140,6 +141,10 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             focus: true,
             cursor: true,
         },
+        ToHost::ViewSeen {
+            view: 2,
+            seen: false,
+        },
         ToHost::Reply {
             id: 4,
             status: 200,
@@ -176,6 +181,7 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
         FromHost::Alive {
             turned_ms: 4200,
             phase: "paint".into(),
+            views_seen: true,
         },
         FromHost::Read {
             id: 7,

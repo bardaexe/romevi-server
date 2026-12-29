@@ -81,6 +81,7 @@ pub(super) fn heartbeat_word() -> FromHost {
     FromHost::Alive {
         turned_ms: now.saturating_sub(turned),
         phase: phase.to_owned(),
+        views_seen: true,
     }
 }
 
@@ -201,6 +202,7 @@ impl Host {
                 cursor,
             } => self.focus(resource, focus, cursor),
             ToHost::ViewFocus { .. } => self.views.focus(&message),
+            ToHost::ViewSeen { view, seen } => self.views.seen(view, seen),
             ToHost::Reply { id, status, body } => {
                 if let Some((load, _)) = self.calls.remove(&id) {
                     Self::respond(load, Answer::json(status, &body));

@@ -60,5 +60,7 @@ pub(crate) use process::raise_this_thread;
 pub use process::start;
 pub(crate) use sound::record_sound;
 pub use talk::{callbacks, callbacks_waiting, deliver, fail, page, pages, presented, unload};
-pub(crate) use talk::{press, reshow_with_sites, view, view_close, view_message};
+pub(crate) use talk::{
+    hears_views_seen, press, reshow_with_sites, view, view_close, view_message, view_seen,
+};
 pub(crate) use view::page_file;
