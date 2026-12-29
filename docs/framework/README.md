@@ -209,12 +209,13 @@ character's model, the vehicle and seat they are in (with the vehicle's model, p
 and velocity), the weapon in hand, health and its maximum, and where they aim (50 m along the
 gameplay camera). Armour is not sent: this build has no native that reads it.
 
-The session thread sends that state every 50 ms and gets back a view: the players within 250 m
+The session thread sends that state every 25 ms (as the server says; 50 ms to one that does not) and
+gets back a view: the players within 250 m
 (they stay in it until 275 m), nearest first, each with their state as the server keeps it.
 Both are packed binary (`romevi-session/src/state/`): positions as floats, headings in
 65 536ths of a turn, velocities in centimetres a second, and everything else only when it
 changed since a sample the other side confirmed. A player standing still costs two bytes in a
-view. A view carries the server's clock; the game shows the others 60 to 250 ms behind it, as
+view. A view carries the server's clock; the game shows the others 30 to 250 ms behind it (vehicles 50 ms less), as
 their connection needs, interpolated between views and extrapolated at most 250 ms when one is
 late (`romevi-session/src/remote.rs`). Views are read as they arrive, not only at the next sync.
 Once a minute `framework.log` says how each is drawn: `playback delay: player 4 116 ms (a sample

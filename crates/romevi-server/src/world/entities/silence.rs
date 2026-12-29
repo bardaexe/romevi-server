@@ -12,7 +12,8 @@
 //!    [`TAKING_UP`] after it was given, while its model loads) means that its game hangs, loads or
 //!    leaves it out, though its player is still there.
 //!    An overloaded server takes only some of a game's syncs, and the word may be in the others:
-//!    it has to have taken [`ENOUGH_SYNCS`] without one, or none at all for as long.
+//!    it has to have taken as many as a game sends in [`ENOUGH`] without one, or none at all for as
+//!    long.
 //! 2. **Taken away.** The unit goes to the game near it that would have it, as always. The silent
 //!    game is passed over ([`PASSED_OVER`], twice as long each time in a row), so nothing goes back
 //!    and forth; its late reports carry an old generation and count for nothing. While another is
@@ -43,10 +44,11 @@ use super::*;
 pub(crate) const UNREPORTED: Duration = Duration::from_secs(3);
 /// The same for the first word after it was given: the game may have to load its model.
 pub(crate) const TAKING_UP: Duration = Duration::from_secs(8);
-/// The syncs of its game that say nothing of an entity before the game is silent about it. A word is
-/// in every tenth, so of any sixty taken none has it once in five hundred times; a game that is
-/// heard well sends as many in [`UNREPORTED`].
-pub(crate) const ENOUGH_SYNCS: u32 = 60;
+/// The syncs of its game that say nothing of an entity before the game is silent about it: as many as
+/// it sends in this time, at whatever pace it sends. A word is in one of those of each half second, so
+/// six are missed in a row once in five hundred times; a game that is heard well sends as many in
+/// [`UNREPORTED`].
+pub(crate) const ENOUGH: Duration = Duration::from_secs(3);
 /// A silent game is not given the entity again for this long; twice as long each time in a row...
 pub(crate) const PASSED_OVER: Duration = Duration::from_secs(4);
 /// ...and at most this long.
@@ -55,7 +57,7 @@ const PASSED_OVER_MOST: Duration = Duration::from_secs(60);
 const FORGOTTEN: Duration = Duration::from_secs(120);
 
 /// A round of upkeep this long after the last one was held up, not the games: rounds come with the
-/// games' syncs, 20 a second for each. Shorter than any silence a game is judged by.
+/// games' syncs, 20 a second for each at least. Shorter than any silence a game is judged by.
 const HELD_UP: Duration = Duration::from_secs(1);
 
 /// The motion set aside while an entity waits: how fast it went and its driver's controls.
@@ -128,10 +130,28 @@ impl Quiet {
     }
 }
 
-/// The syncs taken of one game: how many, and when the last was.
+/// How many syncs of a game were taken, of how many it sent until the last of those.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Tally {
+    taken: u32,
+    sent: u32,
+}
+
+impl Tally {
+    /// Whether the syncs taken since `before`, which was `ago`, are as many as the game sends in
+    /// [`ENOUGH`].
+    fn enough_since(self, before: Self, ago: Duration) -> bool {
+        let taken = self.taken.wrapping_sub(before.taken);
+        let sent = self.sent.wrapping_sub(before.sent);
+        ago.saturating_mul(taken) >= ENOUGH.saturating_mul(sent.max(1))
+    }
+}
+
+/// The syncs taken of one game, the number of the newest, and when it was taken.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Taken {
-    count: u32,
+    tally: Tally,
+    newest: u32,
     last: Instant,
 }
 
@@ -145,10 +165,11 @@ impl Syncs {
     }
 
     /// How many were taken of `player`'s game.
-    pub(super) fn count(&self, player: Option<PlayerId>) -> u32 {
+    pub(super) fn tally(&self, player: Option<PlayerId>) -> Tally {
         player
             .and_then(|player| self.of(player))
-            .map_or(0, |taken| taken.count)
+            .map(|taken| taken.tally)
+            .unwrap_or_default()
     }
 
     /// Those whose player is gone are forgotten.
@@ -162,7 +183,7 @@ impl Syncs {
 #[derive(Clone, Copy, Debug)]
 struct Word {
     at: Instant,
-    syncs: u32,
+    syncs: Tally,
 }
 
 /// How an entity's simulating game is heard, and what waits meanwhile.
@@ -178,7 +199,7 @@ pub(super) struct Watch {
 
 impl Watch {
     /// Its simulator's game, of which `syncs` were taken, said how it is.
-    pub(super) fn heard(&mut self, player: PlayerId, at: Instant, syncs: u32) {
+    pub(super) fn heard(&mut self, player: PlayerId, at: Instant, syncs: Tally) {
         (self.heard, self.reported) = (Some(Word { at, syncs }), true);
         self.passed.retain(|passed| passed.by != player);
     }
@@ -189,7 +210,7 @@ impl Watch {
     }
 
     /// A game has it, of which `syncs` were taken: it is listened for from `at`, if it was not yet.
-    pub(super) fn begin(&mut self, at: Instant, syncs: u32) {
+    pub(super) fn begin(&mut self, at: Instant, syncs: Tally) {
         self.heard.get_or_insert(Word { at, syncs });
     }
 
@@ -208,7 +229,9 @@ impl Watch {
             longer(heard.at, limit)
                 && taken.is_none_or(|taken| {
                     longer(taken.last, UNREPORTED)
-                        || taken.count.wrapping_sub(heard.syncs) >= ENOUGH_SYNCS
+                        || taken
+                            .tally
+                            .enough_since(heard.syncs, now.saturating_duration_since(heard.at))
                 })
         })
     }
@@ -251,13 +274,22 @@ impl Entity {
 }
 
 impl Registry {
-    /// A sync of `player`'s game was taken at `now`, before its reports are read.
-    pub(crate) fn synced(&mut self, player: PlayerId, now: Instant) {
+    /// The sync numbered `sequence` of `player`'s game was taken at `now`, before its reports are
+    /// read. A number that is not newer is a new connection's, which counts from the start.
+    pub(crate) fn synced(&mut self, player: PlayerId, sequence: u32, now: Instant) {
         let taken = self.syncs.0.entry(player).or_insert(Taken {
-            count: 0,
+            tally: Tally::default(),
+            newest: sequence.wrapping_sub(1),
             last: now,
         });
-        (taken.count, taken.last) = (taken.count.wrapping_add(1), now);
+        let ahead = if newer(sequence, taken.newest) {
+            sequence.wrapping_sub(taken.newest)
+        } else {
+            1
+        };
+        taken.tally.taken = taken.tally.taken.wrapping_add(1);
+        taken.tally.sent = taken.tally.sent.wrapping_add(ahead);
+        (taken.newest, taken.last) = (sequence, now);
     }
 
     /// Whether the server stood still until `now` (a suspended machine, a stalled disk). The first
@@ -291,7 +323,7 @@ impl Registry {
                 .retain(|passed| now.saturating_duration_since(passed.until) < FORGOTTEN);
             match entity.simulator {
                 Some(player) => {
-                    entity.watch.begin(now, self.syncs.count(Some(player)));
+                    entity.watch.begin(now, self.syncs.tally(Some(player)));
                     if entity.watch.silent(now, self.syncs.of(player)) {
                         silent.push((entity.id, player));
                     }

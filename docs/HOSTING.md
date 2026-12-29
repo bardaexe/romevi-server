@@ -84,7 +84,7 @@ classes (`Player`, `Vehicle`, `Bucket`...), groups (`World`, `Nui`, `Command`...
   server.toml and the console's `set` say, and the server's own settings.
 - **Teleports.** `player:SetPosition(position)` moves a player: the server orders their
   game to, and it does.
-- **Other players.** Each game sends its player's state 20 times a second (place,
+- **Other players.** Each game sends its player's state 40 times a second (`sync_rate`; place,
   movement, model, vehicle and seat, weapon, health, aim) and is sent the players within
   250 m, as compact binary deltas. Each player near you appears in your game as a
   stand-in that the game cannot hurt or push around on its own.
@@ -1541,7 +1541,7 @@ push stream: what the server sends the player on its own (its orders and pushes)
 has it; voice; a launcher's lease)
 and datagrams (players' state and the shared vehicles, peds and objects: the games' syncs and
 the server's views). A sync is one datagram; a view is at most nine of 1008 bytes, and an
-incomplete or older one is dropped; the server takes one sync a seat every 50 ms, each newer
+incomplete or older one is dropped; the server takes one sync a seat every 25 ms (`sync_rate`), each newer
 than the last. A connection that is quiet for 5 seconds ends; the server keeps the seat for 60
 seconds so the game can take it back. Kicks, bans, the story, an ended launcher lease, a seat
 taken back elsewhere and the server stopping close the game's connection with a code, so the

@@ -28,6 +28,10 @@
 //! from nothing. A game reports the entities it simulates ([`crate::entity::Report`]) only
 //! when they changed since the sync the server last confirmed, each in full.
 
+use std::time::Duration;
+
+use crate::datagram::{SPACING, TAKEN_EARLY};
+
 mod condition;
 mod delta;
 mod entities;
@@ -91,6 +95,16 @@ pub const MAX_REPORT_BYTES: usize = 5 + 5 + 35;
 
 /// How many views or samples an end keeps as baselines: 1.6 s at 40 a second.
 pub const BASELINES: usize = 64;
+/// How many every end keeps, the first of protocol 42 too: 1.6 s at 20 a second. One that is told
+/// nothing of a faster pace is sent no delta against an older one ([`everyone_keeps`]).
+pub const BASELINES_OF_ALL: u32 = 32;
+
+/// Whether the other end still has the view or sample `behind` numbers before the next one, sent
+/// `ago`, whichever it is: one that keeps few is sent no more than one every
+/// [`SPACING`](crate::datagram::SPACING), and so many of those take longer.
+pub fn everyone_keeps(behind: u32, ago: Duration) -> bool {
+    behind <= BASELINES_OF_ALL || ago + TAKEN_EARLY < SPACING * BASELINES_OF_ALL
+}
 
 /// The largest entry: a full sample with a ride and an aim point.
 pub const MAX_ENTRY: usize = 10 + 1 + 12 + 2 + 6 + 3 + 8 + 34 + 21;

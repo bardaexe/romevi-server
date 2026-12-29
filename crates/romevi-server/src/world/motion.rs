@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 mod idle;
 pub(crate) use idle::IdlePose;
 
+use romevi_session::datagram::TAKEN_EARLY;
 use romevi_session::entity::MAP_LIMIT;
 use romevi_session::{Combat, Error, Transform, action};
 
@@ -38,9 +39,12 @@ use crate::world::checks::Check;
 pub(crate) const MAX_SPEED: f32 = 150.0;
 /// The heights (metres) a pose may have.
 pub(crate) const HEIGHT: RangeInclusive<f32> = -1000.0..=10_000.0;
-/// A shorter gap between two receive times counts as this long: samples come about every
-/// 50 ms, and a burst after a stall must not look like a jump.
-const MIN_INTERVAL: Duration = Duration::from_millis(50);
+/// The first pose after one that was not measured has this long to spare, in seconds.
+const FIRST_SPARE: f32 = 0.05;
+/// The most time a member's samples keep to spare, in seconds: a burst after a stall must not look
+/// like a jump, and the line brings together at most what the server takes early. Time that was not
+/// used for travel is kept, not given anew with each sample: how often a game sends changes nothing.
+const MOST_SPARE: f32 = TAKEN_EARLY.as_millis() as f32 / 1000.0;
 /// A longer gap counts as this long, so a silent member cannot save up travel.
 const MAX_INTERVAL: Duration = Duration::from_secs(3);
 /// The setting that says what a pose too far away after a silence gets.
@@ -71,6 +75,8 @@ const AIM_REACH: f32 = 500.0;
 pub(crate) struct MotionCheck {
     /// The pose last accepted or authorised, and when.
     baseline: Option<(Transform, Instant)>,
+    /// Seconds of travel earned up to the baseline and not used, at most [`MOST_SPARE`].
+    spare: f32,
     /// The baseline is where the player came back to after a lost connection, maybe in mid-air: their
     /// game sets them down below it before it shows them.
     comes_down: bool,
@@ -93,19 +99,27 @@ impl MotionCheck {
         if !on_map(pose) || lost_body(pose) {
             return false;
         }
+        let mut spare = FIRST_SPARE;
         if let Some((last, then)) = self.baseline
             && !(self.comes_down && is_below(last, pose))
         {
-            let gap = now
-                .saturating_duration_since(then)
-                .clamp(MIN_INTERVAL, MAX_INTERVAL);
-            if between(last, pose) > MAX_SPEED * faster * gap.as_secs_f32() {
+            let gap = now.saturating_duration_since(then).min(MAX_INTERVAL);
+            let earned = gap.as_secs_f32() + self.spare;
+            let used = between(last, pose) / (MAX_SPEED * faster);
+            if used > earned {
                 return false;
             }
+            spare = (earned - used).min(MOST_SPARE);
         }
-        self.baseline = Some((pose, now));
-        self.comes_down = false;
+        self.measured_from(pose, now, spare);
         true
+    }
+
+    /// The next pose is measured from `pose` at `now`, with `spare` seconds to spare.
+    fn measured_from(&mut self, pose: Transform, now: Instant, spare: f32) {
+        self.baseline = Some((pose, now));
+        self.spare = spare;
+        self.comes_down = false;
     }
 
     /// How far `pose`, on foot at `now`, is from the last one accepted, when that is farther than
@@ -127,8 +141,7 @@ impl MotionCheck {
         if !on_map(pose) {
             return false;
         }
-        self.baseline = Some((pose, now));
-        self.comes_down = false;
+        self.measured_from(pose, now, FIRST_SPARE);
         true
     }
 
@@ -409,10 +422,43 @@ mod tests {
         let start = Instant::now();
         let mut check = MotionCheck::default();
         assert!(check.accept(east(0.0), start));
-        // The 50 ms floor allows 7.5 m.
+        // The first 50 ms to spare allow 7.5 m, once.
         assert!(check.accept(east(6.0), start));
         assert!(!check.accept(east(14.0), start));
         assert!(check.accept(east(146.0), secs(start, 1.0)));
+    }
+
+    #[test]
+    fn how_often_a_game_sends_does_not_change_how_fast_it_may_go() {
+        let start = Instant::now();
+        // Metres a second of one that moves evenly for ten seconds, and what comes of it.
+        let refused = |every: f32, speed: f32| {
+            let mut check = MotionCheck::default();
+            (0..(10.0 / every) as u32)
+                .map(|n| n as f32 * every)
+                .filter(|at| !check.accept(east(at * speed), secs(start, *at)))
+                .count()
+        };
+        for every in [0.05, 0.025, 0.016] {
+            assert_eq!(refused(every, 140.0), 0, "{every}");
+            assert!(refused(every, 200.0) > 0, "{every}");
+        }
+    }
+
+    #[test]
+    fn a_stall_whose_samples_come_together_is_no_jump() {
+        let start = Instant::now();
+        for every in [0.05, 0.025] {
+            let mut check = MotionCheck::default();
+            let sent = |n: u32| n as f32 * every;
+            assert!(check.accept(east(0.0), start));
+            // What was sent in 150 ms comes at once, from a car at 90 m/s; then as before.
+            let held = (0.15 / every) as u32;
+            for n in 1..40 {
+                let came = sent(n.max(held));
+                assert!(check.accept(east(sent(n) * 90.0), secs(start, came)), "{n}");
+            }
+        }
     }
 
     #[test]

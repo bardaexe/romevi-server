@@ -153,6 +153,13 @@ often on average and up to 150 ms before it is due, because a line bunches toget
 evenly; "not sooner than 50 ms after the last" would refuse every other one. Each sync is answered
 with a view while something moves within about 80 m of the player and no crowd is in view; otherwise
 views go every 50 ms (`world/views/brisk.rs`). A game that simulates more than eight entities says those slower than 5 m/s in every other sync.
+
+**Limits count time, not packets.** Nothing on the server is judged by how many samples came, for games
+sync at different paces: the motion check and the bounds of entities give travel by the time that passed
+and keep what was not used (at most 150 and 250 ms of it), a game is silent about an entity by the share
+of its syncs that were taken, places are kept for two seconds, and what listens to the players' samples is
+told one every 50 ms of each.
+
 **What the game tells the server** (shots, requests, answers) goes at once and does not wait for the
 server's word (`romevi-link` `Exchange::tell_with_bytes`): the loop that sends the state and takes
 in the views would stand still for a round trip each time. **Still players** are put into
@@ -365,8 +372,8 @@ game to simulate it, whatever its kind** (`world/entities/silence.rs`):
    A line that loses one datagram in twenty loses five such words in a row once in three
    million; one that stands still for a second is no silence.
    An overloaded server takes only some of a game's syncs, and the words may be in the others. So
-   time alone does not count: the server has to have taken 60 syncs of that game (3 s of them at
-   the full pace) without a word of the entity, or none of its syncs at all for 3 s.
+   time alone does not count: the server has to have taken as many syncs of that game as it sends in
+   3 s, whatever its pace, without a word of the entity, or none of its syncs at all for 3 s.
 2. It goes to the game near it that would have it, with the speed it had. The silent one is passed
    over for 4 s, twice as long each time in a row, at most a minute; its late reports carry an old
    generation and are dropped. So nothing goes back and forth. Until it speaks again it is given

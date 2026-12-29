@@ -50,6 +50,8 @@ pub struct Deltas {
     said_again: u32,
     /// [`SPACING`] in syncs.
     slow_every: u32,
+    /// How many syncs back the server has this game's sample.
+    reach: u32,
 }
 
 /// Whether `body` goes at [`FAST`] or faster.
@@ -69,6 +71,7 @@ impl Default for Deltas {
             newest: 0,
             said_again: 0,
             slow_every: 1,
+            reach: state::BASELINES_OF_ALL,
         };
         deltas.every(SPACING);
         deltas
@@ -82,6 +85,12 @@ impl Deltas {
         self.said_again = u32::try_from(syncs).unwrap_or(u32::MAX);
         let slow = SPACING.as_millis() / spacing.as_millis().max(1);
         self.slow_every = u32::try_from(slow).unwrap_or(u32::MAX).max(1);
+        // A server that takes more keeps more.
+        self.reach = if spacing < SPACING {
+            state::BASELINES as u32
+        } else {
+            state::BASELINES_OF_ALL
+        };
     }
 
     /// The bytes of a sync: the sample against the last one the server decoded, when it is
@@ -100,6 +109,7 @@ impl Deltas {
             .sent
             .get(self.acked)
             .filter(|_| self.acked != 0 && self.acked != sequence)
+            .filter(|_| sequence.wrapping_sub(self.acked) <= self.reach)
             .flatten();
         let confirmed = (self.acked != 0)
             .then(|| self.reported.get(self.acked))
@@ -295,6 +305,22 @@ mod tests {
         }
         assert_eq!(said.len(), still_ones.len());
         assert!(said.values().all(|last| *last >= 100 - again - 2));
+    }
+
+    #[test]
+    fn a_sample_is_told_against_one_the_server_still_has() {
+        let pose = Transform::new([1.0, 2.0, 3.0], 0.0).ok();
+        // The last number told against number 1: this end has 64 with the one it sends.
+        for (spacing, last) in [(SPACING, 33), (SPACING / 2, 64)] {
+            let mut deltas = Deltas::default();
+            deltas.every(spacing);
+            deltas.sync(1, 1, pose, &[]);
+            deltas.acked = 1;
+            let mut bytes = |sequence| deltas.sync(1, sequence, pose, &[]);
+            let sizes: Vec<usize> = (2..=70).map(|n| bytes(n).len()).collect();
+            let small = sizes.iter().take_while(|size| **size <= sizes[0]).count();
+            assert_eq!(small + 1, last, "{spacing:?}");
+        }
     }
 
     #[test]

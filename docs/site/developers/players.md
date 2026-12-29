@@ -894,7 +894,7 @@ end)
 
 ## What every game sees of the others
 
-Each game sends its player's state 20 times a second: place, movement, model, vehicle and seat,
+Each game sends its player's state 40 times a second ([`network.sync_rate`](ref:setting/sync_rate)): place, movement, model, vehicle and seat,
 weapon, health and aim. It is sent the players within 250 m, as compact binary updates of what
 changed.
 

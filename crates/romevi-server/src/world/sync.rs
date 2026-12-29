@@ -177,7 +177,7 @@ impl<L> World<L> {
         let epoch = self.world_epoch;
         let seat = self.seats.get_mut(&id).ok_or(Error::Key)?;
         seat.heard = Some(moment.now);
-        self.entities.synced(id, moment.now);
+        self.entities.synced(id, sync.sequence, moment.now);
         let in_world = seat.loaded == Some(epoch) && (!moment.requires_spawn || seat.spawned);
         let current = sync.epoch == epoch;
         let seeing = in_world && current;

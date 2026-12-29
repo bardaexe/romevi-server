@@ -13,8 +13,9 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-/// The connection's round trips kept: the shortest of them is taken for the line.
-pub const TRIPS_KEPT: usize = 8;
+/// The connection's round trips kept, one a synchronisation: the shortest of them is taken for the
+/// line. 0.4 s of them at 40 a second.
+pub const TRIPS_KEPT: usize = 16;
 /// How far back, in milliseconds, a new reckoning may fall behind the last answer and the clock
 /// just stands still until it is passed. Farther back is a new start (a new session, the seat
 /// taken back), taken at once.

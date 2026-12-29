@@ -36,7 +36,7 @@ pub(super) fn view_of(
     listed.sort_by(|a, b| a.0.total_cmp(&b.0));
     viewer.shown = listed.iter().map(|(_, id, _)| *id).collect();
     viewer.number = viewer.number.wrapping_add(1).max(1);
-    let base = (ack != 0).then(|| viewer.sent.get(ack)).flatten();
+    let base = viewer.base(ack, header.time);
     let mut view = View {
         number: viewer.number,
         time: header.time,

@@ -133,7 +133,7 @@ What this does not cover:
 
 Only these to the server, and nothing a server did not set up:
 
-- its player's state, every 50 ms: position, heading, velocity, gait and action flags, the
+- its player's state, every 25 ms or as often as the server says: position, heading, velocity, gait and action flags, the
   character's model, the vehicle and seat they are in (the vehicle's model, place, rotation and
   velocity), the weapon in hand, health and its maximum, and where they aim; and that it
   reached free roam;

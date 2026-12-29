@@ -1,14 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! What the anti-cheat is told of the players' samples: every one of a player it sees in full,
-//! some of the others', and once a second how their connection does and what their game says of
+//! What the anti-cheat is told of the players' samples: one every [`SPACING`] of a player it sees in
+//! full, however often their game sends, some of the others', and once a second how their connection does and what their game says of
 //! the entities it simulates. No sample is judged here.
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use romevi_guard_api::Fact;
 use romevi_session::Transform;
+use romevi_session::datagram::{Pace, SPACING, TAKEN_EARLY};
 use romevi_session::entity::{EntityId, Report};
 
 /// The most players who are all seen in full; with more, only those the anti-cheat asks for.
@@ -55,7 +56,11 @@ struct Summary {
 #[derive(Default)]
 struct Seat {
     last: Option<(Instant, u32)>,
+    /// Whether the last one was not taken.
+    refused: bool,
     told: Option<Instant>,
+    /// When the next of one seen in full is due.
+    pace: Option<Pace>,
     summarised: Option<Instant>,
     summary: Summary,
     bodies: HashMap<EntityId, Latest>,
@@ -99,15 +104,24 @@ impl Samples {
             return Vec::new();
         };
         let gap = seat.arrived(&sample);
+        let refused_before = std::mem::replace(&mut seat.refused, !sample.taken);
+        let first_refused = !sample.taken && !refused_before;
         for report in reports {
             seat.reported(report, sample.now);
         }
         let due = seat
             .told
             .is_none_or(|told| sample.now.duration_since(told) >= DIGEST_EVERY);
+        let every = full || !sample.taken;
+        // Between two that are told: those left out are part of the way.
+        let gap = match seat.told {
+            Some(told) if every => sample.now.duration_since(told).max(gap),
+            _ => gap,
+        };
         let mut facts = Vec::new();
-        // One that was not taken is always told.
-        if let Some(pose) = sample.pose.filter(|_| full || due || !sample.taken) {
+        // The first that was not taken is always told, and those after it as the full ones are.
+        let tells = |seat: &mut Seat| first_refused || every && seat.paced(sample.now) || due;
+        if let Some(pose) = sample.pose.filter(|_| tells(seat)) {
             seat.told = Some(sample.now);
             facts.push(told(pose, &sample, gap));
         }
@@ -176,6 +190,17 @@ impl Samples {
 }
 
 impl Seat {
+    /// Whether one more in full is due at `now`: one every [`SPACING`] on average, a little early
+    /// as the line brings them.
+    fn paced(&mut self, now: Instant) -> bool {
+        let pace = self.pace.get_or_insert_with(|| Pace::new(now));
+        let due = pace.allows(now, TAKEN_EARLY);
+        if due {
+            pace.went(now, SPACING);
+        }
+        due
+    }
+
     /// A sample came: how long after the one before.
     fn arrived(&mut self, sample: &Sample) -> Duration {
         let (gap, missed) = self.last.map_or((Duration::ZERO, 0), |(when, sequence)| {
@@ -295,6 +320,30 @@ mod tests {
         assert_eq!(told, [2, 8, 8]);
         samples.left(9);
         assert_eq!(poses(&samples.sample(0, sample(start, 9, true), &[])), 1);
+    }
+
+    #[test]
+    fn a_game_that_sends_twice_as_often_is_told_as_often_with_the_time_between() {
+        let start = Instant::now();
+        let mut samples = Samples::default();
+        let mut gaps = Vec::new();
+        for sequence in 0..400 {
+            let sample = Sample {
+                now: start + TICK / 2 * sequence,
+                ..sample(start, sequence, sequence != 301)
+            };
+            let facts = samples.sample(1, sample, &[]);
+            gaps.extend(facts.iter().filter_map(|fact| match fact {
+                Fact::Pose { gap_ms, taken, .. } => Some((*gap_ms, *taken)),
+                _ => None,
+            }));
+        }
+        // Ten seconds: 20 a second, the few taken early, and the one that was refused.
+        assert!((200..=205).contains(&gaps.len()), "{}", gaps.len());
+        assert_eq!(gaps.iter().filter(|(_, taken)| !taken).count(), 1);
+        // Together they are the whole time, but for a last one left out.
+        let told: u32 = gaps.iter().map(|(gap, _)| gap).sum();
+        assert!(told >= 398 * 25, "{told}");
     }
 
     #[test]

@@ -43,7 +43,8 @@ pub(crate) const REPORT_SETTINGS: &[Setting] = &[
 
 /// The longest time between two reports that earns an entity distance.
 const LONGEST_GAP: Duration = Duration::from_secs(3);
-/// Time given beyond the one between two reports: they travel unevenly.
+/// The most time to spare beyond the one between two reports: they travel unevenly. What one uses of
+/// it the next earns back, however often they come.
 const UNEVEN: Duration = Duration::from_millis(250);
 /// An entity this near its simulating player's own place moved with them, whatever its last
 /// place was (they drive it, or were moved in it).
@@ -51,6 +52,9 @@ const WITH_PLAYER: f32 = 25.0;
 /// Reports in a row outside the bounds after which the entity goes to another game. A player
 /// who was just moved away reports what they left for a sync or two, until it is handed over.
 pub(crate) const STRIKES: u8 = 3;
+/// ...and this long after the first of them at least: a game that reports more often is not judged
+/// sooner. Three reports 50 ms apart take longer.
+const STRIKES_LAST: Duration = Duration::from_millis(75);
 /// A health that rose by no more than this only read differently.
 const HEALTH_ROUNDING: i32 = 1;
 
@@ -127,8 +131,11 @@ pub(crate) struct Track {
     /// When its place was last taken from its simulator; none since a hand-over or the server's
     /// own word.
     moved: Option<Instant>,
-    /// Reports in a row outside the bounds.
+    /// The time to spare its reports used, at most [`UNEVEN`].
+    used: Duration,
+    /// Reports in a row outside the bounds, and when the first of them came.
     strikes: u8,
+    struck: Option<Instant>,
     /// The engine and body health the server last gave it, until a report reaches each: its
     /// simulating game may still have less.
     granted: (Option<i16>, Option<u16>),
@@ -137,7 +144,20 @@ pub(crate) struct Track {
 impl Track {
     /// A new simulator, or a new state by the server's word: what was measured no longer counts.
     pub(super) fn restart(&mut self) {
-        (self.moved, self.strikes) = (None, 0);
+        (self.moved, self.used) = (None, Duration::ZERO);
+        self.within();
+    }
+
+    /// A report within the bounds: the next one outside is the first.
+    fn within(&mut self) {
+        (self.strikes, self.struck) = (0, None);
+    }
+
+    /// One more report in a row outside the bounds, at `now`: whether they are too many.
+    fn strike(&mut self, now: Instant) -> bool {
+        let first = *self.struck.get_or_insert(now);
+        self.strikes = self.strikes.saturating_add(1);
+        self.strikes >= STRIKES && now.saturating_duration_since(first) >= STRIKES_LAST
     }
 
     /// The server's word changes the entity's health from `from` to `to`: a rise is one its
@@ -169,11 +189,10 @@ impl Entity {
             return taken;
         }
         let Some(outside) = self.outside(body, receipt) else {
-            self.track.strikes = 0;
+            self.track.within();
             return taken;
         };
-        self.track.strikes = self.track.strikes.saturating_add(1);
-        let often = self.track.strikes >= STRIKES;
+        let often = self.track.strike(receipt.now);
         let refused = receipt.rules.place == Check::Refuse;
         Reported {
             taken: !refused,
@@ -195,12 +214,23 @@ impl Entity {
         if let Some(away) = away.filter(|away| *away > RELEVANT_RADIUS) {
             return Some(Outside::Reach(away));
         }
-        let gap = self.track.moved.map_or(LONGEST_GAP, |then| {
-            receipt.now.saturating_duration_since(then).min(LONGEST_GAP)
-        });
+        let (step, takes) = self.step(body);
+        (takes > self.earned(receipt.now).as_secs_f32()).then_some(Outside::Step(step))
+    }
+
+    /// How far `body` is from the entity's place, and the least seconds it takes to get there.
+    fn step(&self, body: &PackedBody) -> (f32, f32) {
         let step = distance(self.position(), body.position());
         let fastest = MAX_SPEED * self.detail.vehicle_detail().handling.faster();
-        (step > fastest * (gap + UNEVEN).as_secs_f32()).then_some(Outside::Step(step))
+        (step, step / fastest)
+    }
+
+    /// The time a report at `now` has for its way: since the last one, and what is to spare.
+    fn earned(&self, now: Instant) -> Duration {
+        let gap = self.track.moved.map_or(LONGEST_GAP, |then| {
+            now.saturating_duration_since(then).min(LONGEST_GAP)
+        });
+        gap + UNEVEN.saturating_sub(self.track.used)
     }
 
     /// A vehicle's health in a report, `body`, under the rule of repairs: a rise beyond what the
@@ -228,8 +258,17 @@ impl Entity {
         rose.then_some(Outside::Repair(kept, said))
     }
 
-    /// The entity's place was taken from its simulator's report at `now`.
-    pub(super) fn reported_at(&mut self, now: Instant) {
+    /// The entity's place is taken from its simulator's report, `body`, at `now`: asked before it
+    /// is. One that took longer than it had (its player was moved with it, or the owner lets it
+    /// pass) says nothing of the next: that has all there is to spare.
+    pub(super) fn reported_at(&mut self, now: Instant, body: &PackedBody) {
+        let (_, takes) = self.step(body);
+        let left = self.earned(now).as_secs_f32() - takes;
+        self.track.used = if left < 0.0 {
+            Duration::ZERO
+        } else {
+            UNEVEN.saturating_sub(Duration::from_secs_f32(left))
+        };
         self.track.moved = Some(now);
     }
 }

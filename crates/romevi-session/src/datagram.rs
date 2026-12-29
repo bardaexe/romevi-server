@@ -61,7 +61,7 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 /// How long the parts of an answer are kept waiting for the rest.
 const PARTIAL_LIFETIME: Duration = Duration::from_secs(1);
 /// The most answers put together at once.
-const MAX_PARTIAL: usize = 8;
+const MAX_PARTIAL: usize = 16;
 /// The most whole answers kept until taken.
 const MAX_READY: usize = 64;
 
@@ -548,13 +548,14 @@ mod tests {
             Some(b"ab".to_vec())
         );
 
-        // A ninth incomplete answer drops the lowest.
+        // One incomplete answer more than there is room for drops the lowest.
         let mut answers = Answers::default();
-        for sequence in 10..=18 {
+        let last = 10 + MAX_PARTIAL as u32;
+        for sequence in 10..=last {
             answers.put(&part(sequence, 1, 2, b"y"), start).unwrap();
         }
         let held: Vec<u32> = answers.partial.keys().copied().collect();
-        assert_eq!(held, (11..=18).collect::<Vec<_>>());
+        assert_eq!(held, (11..=last).collect::<Vec<_>>());
         assert_eq!(
             answers.put(&part(11, 0, 2, b"x"), start).unwrap(),
             Some(b"xy".to_vec())

@@ -114,7 +114,7 @@ fn an_entity_reported_out_of_bounds_three_times_leaves_its_game() {
     world.maintain_entities(start, false, Lifetimes::default);
     let mut report = |world: &mut World<()>, x: f32| {
         sequence += 1;
-        let now = start + Duration::from_millis(u64::from(sequence));
+        let now = start + Duration::from_millis(u64::from(sequence) * 40);
         let report = Report {
             id: car,
             generation: world.entities.get(car).unwrap().generation,

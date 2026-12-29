@@ -28,9 +28,10 @@ use romevi_session::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
         Report, Role, Task, VehicleDetail,
     },
+    features::Features,
     gameui,
     nui::UiIndex,
-    order,
+    order::{self, Order},
     packet::{self, Ambient, Appearance, Hit, Page, ToClient, ToServer},
     parse_snapshot,
     plate::Plate,
@@ -282,6 +283,19 @@ fn pin_packets(pins: &mut Pins) {
         let text = String::from_utf8(bytes).unwrap();
         pins.text(format!("packet.to_client.order.{}", order.name()), text);
     }
+    // The one above is what the first servers of protocol 42 send; this one says its pace too.
+    let Some(Order::Features(features)) = orders()
+        .into_iter()
+        .find(|order| matches!(order, Order::Features(_)))
+    else {
+        unreachable!()
+    };
+    let paced = ToClient::Order(Order::Features(Features {
+        sync_every: Some(25),
+        ..features
+    }));
+    let text = String::from_utf8(paced.encode().unwrap()).unwrap();
+    pins.text("packet.to_client.order.features.paced", text);
     for packet in to_server() {
         let bytes = packet.encode().unwrap();
         assert_eq!(ToServer::decode(&bytes).unwrap(), packet);

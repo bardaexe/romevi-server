@@ -3,11 +3,12 @@
 
 //! A player's view of the others: chosen, encoded as deltas, and what the game confirmed.
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 use romevi_session::{
     Error, PlayerId, Transform, datagram,
     entity::{EntityId, Kind, PackedEntity},
-    state::{Baselines, MAX_VIEW, Packed, Seen, Sync, View, entity_entry_size},
+    state::{self, Baselines, MAX_VIEW, Packed, Seen, Sync, View, entity_entry_size},
 };
 
 #[cfg(test)]
@@ -39,6 +40,8 @@ pub(crate) struct Viewer {
     pub(super) number: u32,
     /// What the game knew after each recent view, by number: the baselines of the next deltas.
     pub(super) sent: Baselines<Seen>,
+    /// When each of them was made, in the server's milliseconds.
+    pub(super) made: Baselines<u32>,
     /// The viewer's game's own recent samples, by number: the baselines of its deltas.
     pub(super) samples: Baselines<Option<Packed>>,
     /// The last sample of the game's that was decoded.
@@ -131,7 +134,7 @@ impl Viewer {
             self.before = None;
         }
         self.number = self.number.wrapping_add(1).max(1);
-        let base = (ack != 0).then(|| self.sent.get(ack)).flatten();
+        let base = self.base(ack, header.time);
         let mut view = View {
             number: self.number,
             time: header.time,
@@ -154,8 +157,19 @@ impl Viewer {
             .max(MIN_ENTITY_ROOM);
         view.entities = self.entities(at, candidates, base.as_ref(), room);
         self.sent.keep(view.number, view.seen(base.as_ref()));
+        self.made.keep(view.number, header.time);
         view.append_entities(&mut bytes, base.as_ref());
         bytes
+    }
+
+    /// What the game knew after view `ack`, for the view numbered [`Viewer::number`] made at `now`:
+    /// none when its end may not have that one any more.
+    pub(super) fn base(&self, ack: u32, now: u32) -> Option<Seen> {
+        let ago = Duration::from_millis(now.wrapping_sub(self.made.get(ack)?).into());
+        let behind = self.number.wrapping_sub(ack);
+        (ack != 0 && state::everyone_keeps(behind, ago))
+            .then(|| self.sent.get(ack))
+            .flatten()
     }
 
     /// The entity entries of the next view: the ones to forget, then as many changed ones as

@@ -4,9 +4,12 @@
 //! Where each player was, by the server's clock: what a hit is judged against.
 use std::collections::VecDeque;
 
+use romevi_session::datagram::CLOSEST_SPACING;
+
 /// How far back positions are kept.
 const HISTORY_MS: u32 = 2000;
-const HISTORY_LEN: usize = 64;
+/// Room for that long at the closest spacing of the games' syncs, and for a few that come together.
+const HISTORY_LEN: usize = (HISTORY_MS as u128 / CLOSEST_SPACING.as_millis()) as usize + 8;
 /// Where a player was, by the server's clock (milliseconds).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct History(VecDeque<(u32, [f32; 3])>);

@@ -41,7 +41,7 @@ impl Street {
     /// `player`'s game says how all it simulates is.
     fn speaks(&mut self, player: PlayerId) {
         self.sequence += 1;
-        self.registry.synced(player, self.now);
+        self.registry.synced(player, self.sequence, self.now);
         for id in self.registry.simulated_by(player) {
             let entity = self.registry.get(id).expect("still there");
             let report = Report {

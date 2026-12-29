@@ -58,8 +58,8 @@ pub const INTERPOLATION_DELAY: f64 = 100.0;
 pub const MAX_EXTRAPOLATION: f64 = 250.0;
 /// Samples kept of each player and entity: a second at 40 a second.
 const KEPT: usize = 40;
-/// How fast the clock estimate lets the network grow slower, in milliseconds a view.
-const DRIFT: f64 = 0.05;
+/// How fast the clock estimate lets the network grow slower: this share of the time that passes.
+const DRIFT: f64 = 0.001;
 /// Metres a vehicle moves at most between two views: farther is a jump, not a drive.
 const JUMP: f32 = 25.0;
 /// Milliseconds a second: the clocks here count milliseconds.
@@ -162,11 +162,12 @@ impl Remotes {
             }
             return;
         }
+        let since = self.newest.map_or(0.0, |(_, newest)| at - newest);
         self.newest = Some((time, at));
         let sample = at - local;
         let before = self.offset;
         let offset = match self.offset {
-            Some(offset) if sample <= offset => (offset - DRIFT).max(sample),
+            Some(offset) if sample <= offset => (offset - DRIFT * since).max(sample),
             _ => sample,
         };
         self.offset = Some(offset);

@@ -149,7 +149,7 @@ romevi › status
 
 | Kind | What it carries |
 | --- | --- |
-| `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 20 times a second |
+| `players` | Sent: each view's header and the other players in it (where they are, how they move, their vehicle and weapon). Received: each game's own state, 40 times a second unless [`network.sync_rate`](ref:setting/sync_rate) says otherwise |
 | `entities` | The shared vehicles, peds and objects in the views |
 | `body_poses` | Players' body poses: received, each game's own; sent, the others' passed on ([Other players' bodies](server-toml.md#other-players-bodies)) |
 | `pushes` | The server's orders to games, resources' events and the pages' messages |
@@ -171,8 +171,9 @@ is thinned.
 Three lines of `status` say it, all for the last second:
 
 - **`a second per player`** at the end of `syncs`: how many of each player's updates the server
-  answered. A game sends 20 a second. While this stays near 20 the server keeps up; when it falls
-  with many players on, everyone's movement gets coarser.
+  answered. It is between 20, where nothing moves near the players or many play, and
+  [`network.sync_rate`](ref:setting/sync_rate) (40). While it stays at 20 or more the server keeps
+  up; when it falls below with many players on, everyone's movement gets coarser.
 - **`threads`**: how busy the server's main threads are, each in percent of one processor core.
 - **`lanes`**: the threads that serve the players: how many are at work of those the server may
   use, and how busy each is. The server puts one more to work long before the others are busy, so

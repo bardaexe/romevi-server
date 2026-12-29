@@ -108,7 +108,7 @@ impl Registry {
             return Reported::default();
         }
         entity.reported = Some(sequence);
-        let syncs = self.syncs.count(Some(player));
+        let syncs = self.syncs.tally(Some(player));
         entity.watch.heard(player, receipt.now, syncs);
         self.quiet.heard(player);
         // Its game took this generation up: what it reports from now on has every change in it.
@@ -117,7 +117,7 @@ impl Registry {
         if !reported.taken {
             return reported;
         }
-        entity.reported_at(receipt.now);
+        entity.reported_at(receipt.now, &report.body);
         let kept = entity.body;
         let mut body = report.body;
         match entity.kind {

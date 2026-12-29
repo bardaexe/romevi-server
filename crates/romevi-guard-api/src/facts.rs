@@ -119,7 +119,9 @@ facts! {
     /// A sample of the player's game, taken or not. Places in metres, `heading` in radians.
     Pose = 1 {
         taken: bool,
-        /// Since the sample before, by when the server received each.
+        /// Since the sample told before, by when the server received each: a game may send more
+        /// often than its samples are told. Of a player not seen in full, since the one received
+        /// before.
         gap_ms: u32,
         at: [f32; 3],
         heading: f32,
