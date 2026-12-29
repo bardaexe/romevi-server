@@ -11,9 +11,21 @@ use crate::game::making::{Body, step};
 use crate::game::motion::{distance, put, vector, walk};
 use crate::game::native;
 use crate::game::{Game, entity};
+use crate::world::registry;
 
 /// A passenger sits in a driver's copy whose vehicle is this near its own seat.
 pub(crate) const PASSENGER_REACH: f32 = 3.0;
+
+/// A shared vehicle's copy this near a driver's car is that car: its driver is not listed in its
+/// seat yet.
+const SAME_CAR_WITHIN: f32 = 1.5;
+
+/// Whether a driver whose vehicle is at `at` waits for its seat in one of the shared `copies`. A
+/// car of its own made there would stand inside that copy, and the game throws both apart.
+pub(super) fn waits_for_its_seat(at: [f32; 3], copies: impl Iterator<Item = [f32; 3]>) -> bool {
+    let mut copies = copies;
+    copies.any(|copy| distance(copy, at) <= SAME_CAR_WITHIN)
+}
 
 /// A stand-in on foot that is not put where its player is yet: put there first, at this place
 /// and heading (radians).
@@ -33,10 +45,27 @@ pub(super) fn follow(
 ) {
     (stand_in.actual, stand_in.facing, stand_in.snapped) = (None, None, false);
     match pose.ride() {
+        Some(ride)
+            if ride.seat == DRIVER
+                && stand_in.car.is_none()
+                && waits_for_its_seat(ride.position, shared_places(game)) =>
+        {
+            stand_in.told = "wait for its seat in a shared vehicle";
+        }
         Some(ride) if ride.seat == DRIVER => drive(game, stand_in, ped, ride, starts),
         Some(ride) => ride_along(game, stand_in, ped, ride, copies),
         None => on_foot(game, stand_in, ped, pose, held),
     }
+}
+
+/// Where the copies of the shared vehicles stand in this game.
+fn shared_places<'a>(game: &'a Game) -> impl Iterator<Item = [f32; 3]> + 'a {
+    let copies = registry::read_in_place(Vec::new(), |copies| {
+        copies.vehicles().map(|(_, guid, _)| guid).collect()
+    });
+    copies
+        .into_iter()
+        .filter_map(|guid| game.vector(native!("GET_ENTITY_COORDS"), &[entity(guid), json!(false)]))
 }
 
 /// A stand-in whose player drives: its car's copy kept, made and driven.

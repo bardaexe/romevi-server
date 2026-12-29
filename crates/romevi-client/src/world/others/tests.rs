@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use romevi_session::{Action, DRIVER, Gait, PlayerId, Transform};
 
 use super::check::{CHECK_EVERY, CHECK_FIRST, Readings, check_due, check_line};
-use super::follow::opening;
+use super::follow::{opening, waits_for_its_seat};
 use super::model::{MODEL_WAIT_FRAMES, ModelStep, first_model, model_step};
 use super::stand_in::{REMAKE_FRAMES, StandIn, next_making, restart};
 use super::tick::{Presence, presence, worth_telling};
@@ -60,6 +60,16 @@ fn a_new_stand_in_is_put_where_its_player_is_first() {
     );
     // Once put, it is walked as any other.
     assert_eq!(opening(true, &pose), None);
+}
+
+#[test]
+fn a_driver_gets_no_car_of_its_own_where_a_shared_one_stands() {
+    let at = [10.0, 5.0, 3.0];
+    let near = [[80.0, 5.0, 3.0], [10.3, 5.2, 3.9]];
+    assert!(waits_for_its_seat(at, near.into_iter()));
+    // One parked beside it is another car.
+    assert!(!waits_for_its_seat(at, [[12.0, 5.0, 3.0]].into_iter()));
+    assert!(!waits_for_its_seat(at, std::iter::empty()));
 }
 
 #[test]

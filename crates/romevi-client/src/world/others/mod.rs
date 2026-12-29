@@ -22,6 +22,7 @@
 //! while a proposal is pending) a stand-in that drives gets a private copy of its vehicle, put
 //! where the driver's game has it each frame; one that rides along sits in the copy of a driver
 //! within [`follow::PASSENGER_REACH`], or stands at its seat's place when there is none.
+//! No private copy is made where a shared vehicle stands: its driver waits to be listed in its seat.
 //!
 //! A stand-in heals and reports itself: one whose ped (or car) leaves the game is noticed and
 //! made again after [`stand_in::REMAKE_FRAMES`]; a new one is put where its player is once it
