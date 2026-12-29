@@ -47,6 +47,7 @@ mod knock_down;
 #[cfg(test)]
 mod knock_down_tests;
 mod leave;
+mod lying;
 mod orders;
 mod records;
 mod riding;

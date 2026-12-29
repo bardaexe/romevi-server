@@ -10,6 +10,7 @@ use super::queue::Requests;
 use super::service::{Heard, Operated, Request};
 use super::{hooks, host};
 use crate::app::Hub;
+use crate::world::rules::events::EventAsked;
 use romevi_session::Error;
 use std::{
     sync::{Weak, mpsc},
@@ -206,12 +207,7 @@ fn handle(
             host.flagged(&flagged);
             server.deal_with(&flagged);
         }
-        Request::Event(asked) => {
-            let allowed = server.event_named(asked.id).is_some_and(|event| {
-                worldevent::starting(&mut host.runtime, &event, asked.player.get())
-            });
-            server.settle_event(asked.id, allowed);
-        }
+        Request::Event(asked) => start_event(server, host, asked),
         Request::Arrive(id) => arrival::connecting(&mut host.runtime, server, id),
         Request::Tell(player, title, text) => host.tell(player, &title, &text),
         Request::Console(line) => {
@@ -226,6 +222,14 @@ fn handle(
         }
     }
     false
+}
+
+/// A game's world event about to start: the resources may refuse it.
+fn start_event(server: &Hub, host: &mut host::Host, asked: EventAsked) {
+    let allowed = server
+        .event_named(asked.id)
+        .is_some_and(|event| worldevent::starting(&mut host.runtime, &event, asked.player.get()));
+    server.settle_event(asked.id, allowed);
 }
 
 /// Every resource stops, dependants first, and what their stop handlers asked for is carried out
