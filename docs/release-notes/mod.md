@@ -1,6 +1,7 @@
 **New**
 - When you lose the server, are kicked or cannot join, a card says why and stays until you answer. You can try again from there, without starting the game anew. Its buttons work with the mouse, the keyboard and a controller.
 - Players can sign in to a server's console with `/rcon`. You type the password into a hidden field of ROME VI's own.
+- Portraits of characters are kept on your PC, so they are there at once the next time you play. You can delete them; the launcher's guide says where they are.
 
 **Improved**
 - A short loss of the connection leaves the game in view with a small line at the top. After 5 seconds the camera goes up into the sky, as on a join, and comes down again once you are back. The black screen is gone.
@@ -10,6 +11,7 @@
 - Shared vehicles, people and objects move more smoothly on uneven connections.
 - Screens in the world that you cannot see take far less of your processor and graphics card, and pages cost less when only a small part of them changes.
 - What a server runs in your game costs less.
+- Portraits of characters in the character switcher, on the phone and in Settings are ready about three times as fast.
 - The panels over the game have the look of Home.
 
 **Fixed**
@@ -21,6 +23,7 @@
 - After a lost connection you no longer come back in mid-air: you stand on the roof or the ground below, or swim.
 - The game no longer closes when it places the parts of a car that is not fully there yet.
 - If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
+- Portraits of characters no longer show only hair, a few specks or an empty outline.
 - The game no longer loses the front for a moment when Home or a server's pages start.
 
 **Good to know**
