@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 764, unsafe fn 255, unsafe impl 19
+romevi-client: blocks 768, unsafe fn 256, unsafe impl 19
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -46,6 +46,7 @@ romevi-client: SAFETY: `address` is code of a loaded module; the handle is not c
 romevi-client: SAFETY: `context` is the slot's list for this call; `object` a live COM object of which a reference of our own is taken.
 romevi-client: SAFETY: `count` activation objects Windows allocated; each is taken (and released) once, then the list is freed as `MFTEnumEx` says.
 romevi-client: SAFETY: `kept` is the frame's own list, alive until it has run.
+romevi-client: SAFETY: `kept` is the frame's own list, alive until it has run.
 romevi-client: SAFETY: `length` bytes of UTF-16 at `buffer`.
 romevi-client: SAFETY: `length` characters read above.
 romevi-client: SAFETY: `new`'s promise for the thread and scope.
@@ -66,6 +67,7 @@ romevi-client: SAFETY: a `Game` exists only inside the framework's script scope 
 romevi-client: SAFETY: a `Game` exists only inside the framework's script scope on the main thread.
 romevi-client: SAFETY: a `Game` exists only inside the framework's script scope on the main thread.
 romevi-client: SAFETY: a borrowed pointer the description never releases.
+romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer the location never releases.
 romevi-client: SAFETY: a borrowed pointer; the barrier never releases it.
@@ -175,6 +177,7 @@ romevi-client: SAFETY: an open list on `device` and the back buffer in the rende
 romevi-client: SAFETY: an open list on `device`; what it reads is kept until it has run.
 romevi-client: SAFETY: an open list on the device, the frame a render target.
 romevi-client: SAFETY: an open list on the device; every texture is in the state it is used in, and lives until the list has run.
+romevi-client: SAFETY: an open list on the device; what it reads is kept until it has run.
 romevi-client: SAFETY: an open list on the lent device and the back buffer in the render-target state.
 romevi-client: SAFETY: an open list that has just taken this barrier.
 romevi-client: SAFETY: an open list, and the picture is a render target there.
@@ -477,6 +480,7 @@ romevi-client: SAFETY: the caller's arguments.
 romevi-client: SAFETY: the caller's arguments.
 romevi-client: SAFETY: the caller's contract, passed on.
 romevi-client: SAFETY: the caller's contract, passed on.
+romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
 romevi-client: SAFETY: the caller's contract.
