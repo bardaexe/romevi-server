@@ -1,12 +1,15 @@
 **Before you update**
-- **A server of build 14 or older has to be updated once by hand.** Download the new build, stop the server, replace the program and start it again: https://docs.romevi.net/owners/updating. From then on every server keeps itself up to date.
+- **A server of build 14 or older has to be updated once by hand.** Download the new build, stop the server, replace the program and start it again: https://docs.romevi.net/owners/updating. Or write `automatic = true` under `[updates]` and restart it: it downloads the new build, and takes it up at the restart after that. From then on every server keeps itself up to date.
+- **A resource's manifest is `manifest.toml` now.** A `manifest.lua` still works in this one release: the console warns once for each resource and shows the finished `manifest.toml` to copy. The next release no longer reads it: https://docs.romevi.net/developers/manifest
 - Your settings and your resources stay as they are. Players with the game of 27 December can still join.
 - `game.stamina`, `game.story_door_locks`, `updates.automatic` and `directory_endpoint` are no settings any more. A line that still names one counts for nothing: the server starts, and the log says which line you can delete.
 - **Explosions now do the damage of their real type, so rockets hit much harder.** If a script names an explosion's type by its number, check it: a rocket is 38, a car 5, a molotov 2 and tear gas 14. The list: https://docs.romevi.net/developers/explosions-and-fire
 - What a player's own game has to do, such as a page with the mouse alone, a screenshot from a place or a camera above the map, needs a player whose ROME VI is up to date too.
 
 **New**
-- The server installs newer builds by itself and restarts into them once nobody plays or joins. A new build that does not start is taken back by itself. With `restart_when_empty = false` it waits for the next start.
+- Server mods: choose mods in `mods.toml`, and every player on your server has exactly those. Players see all of them before they join, and allow all of them or do not join. A mod that is a program is marked as a risk. Players need the new launcher or the new mod to join a server that has mods: https://docs.romevi.net/owners/mods
+- At each start the server names the mods that have a newer version, with the line to write. No mod changes by itself.
+- The server looks for a newer build each time it starts, and installs it by itself. A running server gets a new version only after a restart. A new build that does not start is taken back by itself: https://docs.romevi.net/owners/updating
 - `server_list` under `[network]` names the server list your server reports to: the portal's, one of your own, or none: https://docs.romevi.net/owners/server-toml
 - Resources can give players vehicles of their own, which the server keeps over restarts: add, call, deliver, put away and remove them, and say who may enter. The example `garage` shows it with `/givecar`, `/cars`, `/callcar` and `/storecar`: https://docs.romevi.net/developers/personal-vehicles
 - An interaction can have several options, each with its own button, its own action and its own check of who may use it. Options can be greyed out with the reason, and added, changed and removed at any time: https://docs.romevi.net/developers/interactions-and-menus
@@ -20,6 +23,7 @@
 - A routing bucket can have its weather planned ahead, and tell what comes next: https://docs.romevi.net/developers/routing-buckets
 - `Timer.ServerNow` is one clock the server and every player's game share, for countdowns that run alike for everyone.
 - In-game functions can read a car's gears, for a gear display: https://docs.romevi.net/developers/vehicles
+- Guides for porting resources from other platforms: https://docs.romevi.net/developers/migrating
 - The reference lists the flags and fixed values the game's natives take, and the editor extension offers them by name while you write.
 
 **Better**

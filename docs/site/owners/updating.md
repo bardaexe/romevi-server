@@ -69,8 +69,8 @@ enough, the server starts on its build and goes on beside it; the new build then
 nobody plays, or at the next start.
 
 **From build 14 or older.** Those builds install nothing unless `automatic = true` is under `[updates]`.
-Put a newer build in once by hand, or write that line and restart the server; from then on it updates by
-itself. The line `automatic`, on or off, counts for nothing in newer builds: the log says so in one line,
+Put a newer build in once by hand, or write that line and restart the server: it downloads the new build and
+takes it up at the restart after that. From then on it updates by itself. The line `automatic`, on or off, counts for nothing in newer builds: the log says so in one line,
 and you can delete it.
 
 ### What happens
