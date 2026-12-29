@@ -119,6 +119,13 @@ pub(crate) fn unhandled_rejections(resource: &Resource, owner: &str) -> Vec<Stri
     let lua = &resource.vm.lua;
     let result = (|| {
         let primitives: Table = lua.named_registry_value(PRIMITIVES)?;
+        // Nearly every tick rejects nothing: no thread is made to hear that.
+        if !primitives
+            .raw_get::<Option<bool>>("rejected")?
+            .unwrap_or(false)
+        {
+            return Ok(Vec::new());
+        }
         let Ok(check) = primitives.get::<Function>("unhandledRejections") else {
             return Ok(Vec::new());
         };

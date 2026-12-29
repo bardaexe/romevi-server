@@ -36,10 +36,11 @@ impl Host {
             .filter(|b| active.contains(&b.info.name))
             .filter_map(|b| b.ui.as_ref())
             .collect();
-        let hashes: Vec<String> = running.iter().map(|ui| ui.hash.clone()).collect();
-        if self.published.as_ref() == Some(&hashes) {
+        let hashes = || running.iter().map(|ui| &ui.hash);
+        if (self.published.as_ref()).is_some_and(|published| published.iter().eq(hashes())) {
             return;
         }
+        let hashes: Vec<String> = hashes().cloned().collect();
         let mut blobs = BTreeMap::new();
         for ui in running {
             blobs.insert(ui.hash.clone(), std::sync::Arc::clone(&ui.encoded));

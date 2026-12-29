@@ -39,6 +39,10 @@ local function plain(value, depth, seen)
     return value
 end
 
+-- `value` as only plain tables and values, for a primitive that takes it as JSON; raises as
+-- Json.Encode does.
+function api.PlainJson(value) return plain(value, 0, {}) end
+
 Json:Function('Encode', function(value)
     local text, why = P.jsonEncode(plain(value, 0, {}))
     if not text then api.Fail('Json.Encode: %s', why) end

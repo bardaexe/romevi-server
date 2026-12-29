@@ -12,7 +12,6 @@ local type, pcall, error, rawget, rawset, rawequal, tostring = type, pcall, erro
 local mathtype, floor, tointeger = math.type, math.floor, math.tointeger
 
 local Nui = api.Group('Nui')
-local Json = api.Public('Json')
 local Player = api.Public('Player')
 
 -- A Player or a player's id: the id.
@@ -26,24 +25,24 @@ local function playerId(where, value)
     return value
 end
 
--- `data` as JSON text: what Json.Encode takes (vectors too), and the error says where.
-local function encode(where, data)
-    local ok, text = pcall(Json.Encode, data)
+-- `data` as nuiSend takes it: what Json.Encode takes (vectors too), and the error says where.
+local function plain(where, data)
+    local ok, made = pcall(api.PlainJson, data)
     if not ok then
-        api.Fail('%s: %s', where, (tostring(text):gsub('^.-Json%.Encode: ', '')))
+        api.Fail('%s: %s', where, (tostring(made):gsub('^.-Json%.Encode: ', '')))
     end
-    return text
+    return made
 end
 
 Nui:Function('Send', function(player, data)
     local id = playerId('Nui.Send', player)
-    local sent, why = P.nuiSend(id, encode('Nui.Send', data))
+    local sent, why = P.nuiSend(id, plain('Nui.Send', data))
     if why then api.Fail('Nui.Send: %s', why) end
     return sent
 end)
 
 Nui:Function('SendAll', function(data)
-    local _, why = P.nuiSend(-1, encode('Nui.SendAll', data))
+    local _, why = P.nuiSend(-1, plain('Nui.SendAll', data))
     if why then api.Fail('Nui.SendAll: %s', why) end
 end)
 
@@ -99,7 +98,8 @@ Nui:Function('SetCallbackSize', function(name, bytes)
 end)
 
 -- Rust fires 'Nui.OnCallback <name>' with (resource, player id, data, reply) for the resource
--- whose page called; `reply(ok, json)` answers the page once.
+-- whose page called; `reply(ok, data)` answers the page once, or gives why `data` is not
+-- JSON.
 Nui:Hook('OnCallback', {
     key = function(name) return callbackName(name) end,
     from = function(resource, id, data, reply)
@@ -131,11 +131,11 @@ rawset(Nui.Public, 'OnCallback', function(name, fn, ...)
             reply(false)
             error(answer, 0)
         end
-        local encoded, text = pcall(Json.Encode, answer)
-        if not encoded then
+        local fits, made = pcall(api.PlainJson, answer)
+        local why = not fits and made or reply(true, made)
+        if why then
             reply(false)
-            api.Fail("Nui.OnCallback '%s': the answer %s", name, (tostring(text):gsub('^.-Json%.Encode: ', '')))
+            api.Fail("Nui.OnCallback '%s': the answer %s", name, (tostring(why):gsub('^.-Json%.Encode: ', '')))
         end
-        reply(true, text)
     end)
 end)

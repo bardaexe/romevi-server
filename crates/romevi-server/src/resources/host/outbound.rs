@@ -331,10 +331,10 @@ impl Host {
             function,
             args,
         };
-        match i64::try_from(player) {
-            Ok(target) if run.encode().is_ok() => {
+        match (i64::try_from(player), run.encode()) {
+            (Ok(target), Ok(bytes)) => {
                 self.told_run(player, task, (&ran.0, &ran.1));
-                self.send(target, &run);
+                self.send_encoded(target, &bytes);
             }
             _ => self.runtime.function_failed(
                 player,

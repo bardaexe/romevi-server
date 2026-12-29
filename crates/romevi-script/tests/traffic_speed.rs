@@ -95,11 +95,11 @@ fn each(took: Duration, parts: u32) -> f64 {
     took.as_secs_f64() * 1e6 / f64::from(parts)
 }
 
-/// A script that does `what` [`EACH_TICK`] times in every tick.
-fn busy(before: &str, what: &str) -> String {
+/// A script that does `what` `times` times in every tick.
+fn busy(before: &str, what: &str, times: u32) -> String {
     format!(
         "{before}\nThread.Create(function()\n while true do\n \
-         for i = 1, {EACH_TICK} do {what} end\n Thread.Wait(0)\n end\nend)"
+         for i = 1, {times} do {what} end\n Thread.Wait(0)\n end\nend)"
     )
 }
 
@@ -108,7 +108,7 @@ fn busy(before: &str, what: &str) -> String {
 fn traffic_speed_report() {
     let idle = "for _ = 1, THREADS do\n Thread.Create(function() \
                 while true do Thread.Wait(100000000) end end)\nend\n\
-                Player.OnJoined(function() end)"
+                Player.OnLeft(function() end)"
         .replace("THREADS", &THREADS.to_string());
     let names: Vec<String> = (0..RESOURCES).map(|index| format!("idle{index}")).collect();
     let mut runtime = started(names.iter().map(|name| (name.as_str(), idle.as_str())));
@@ -120,17 +120,22 @@ fn traffic_speed_report() {
     );
     drop(runtime);
 
-    let base = ticks(&mut started([("a", busy("", "").as_str())]), |_| {});
-    let report = |name: &str, took: Duration| {
+    let base = ticks(
+        &mut started([("a", busy("", "", EACH_TICK).as_str())]),
+        |_| {},
+    );
+    let report_of = |name: &str, took: Duration, times: u32| {
         println!(
             "{name:<46} {:>8.2} us each",
-            each(took.saturating_sub(base), TICKS * EACH_TICK)
+            each(took.saturating_sub(base), TICKS * times)
         );
     };
+    let report = |name: &str, took: Duration| report_of(name, took, EACH_TICK);
     let hears = "Event.On('paid', function(who, what) end)";
     let emits = busy(
         "",
         "Event.Emit('paid', i, { amount = 5, from = 'bank', items = { 1, 2, 3 } })",
+        EACH_TICK,
     );
     let mut runtime = started([
         ("a", emits.as_str()),
@@ -145,16 +150,20 @@ fn traffic_speed_report() {
 
     let row = "local rows = {} for i = 1, ROWS do rows[i] = \
                { id = i, name = 'item ' .. i, count = i * 3, weight = 0.5 } end";
-    for (name, rows, call) in [
-        ("a small message to one page", 1, "Nui.Send(1, rows)"),
-        ("a message of 50 rows to one page", 50, "Nui.Send(1, rows)"),
+    // The larger one less often: a thread runs 100,000 instructions between two waits.
+    for (name, rows, times) in [
+        ("a small message to one page", 1, EACH_TICK),
+        ("a message of 50 rows to one page", 50, 2),
     ] {
-        let script = busy(&row.replace("ROWS", &rows.to_string()), call);
-        report(name, ticks(&mut started([("a", script.as_str())]), |_| {}));
+        let before = row.replace("ROWS", &rows.to_string());
+        let script = busy(&before, "Nui.Send(1, rows)", times);
+        let took = ticks(&mut started([("a", script.as_str())]), |_| {});
+        report_of(name, took, times);
     }
     let script = busy(
         "",
         "Player.Get(1).Native.Entity.SET_ENTITY_HEADING(Player.Get(1), 1.5)",
+        EACH_TICK,
     );
     report(
         "a native sent to a player's game",
