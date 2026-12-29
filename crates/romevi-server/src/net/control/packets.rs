@@ -107,7 +107,7 @@ impl Hub {
     }
 
     /// A game's packet about a vehicle: a proposal or a seat request, put to the resources, then
-    /// settled; or what it says of a car (its radio, plate, broken parts or dirt).
+    /// settled; or what it says of a car (its radio, plate, parts, broken parts or dirt).
     pub(super) fn vehicle_packet(&self, member: &Requester, packet: ToServer) -> Result<(), Error> {
         match packet {
             ToServer::Propose {
@@ -158,6 +158,8 @@ impl Hub {
             ToServer::Plate { entity, plate } => {
                 self.decide(|world| world.read_plate(member, (entity, &plate)))
             }
+            ToServer::Fitted(reading) => self.decide(|world| world.read_parts(member, reading)),
+            ToServer::FittedSupport => self.decide(|world| world.parts_support(member)),
             broken @ ToServer::Condition { .. } => self.broken_parts(member, broken),
             ToServer::Fuel {
                 entity,

@@ -41,6 +41,8 @@ mod texture_tests;
 mod unlocks_tests;
 #[cfg(test)]
 mod variant_tests;
+#[cfg(test)]
+mod vehicle_parts_tests;
 
 pub use crate::radio::Station;
 pub use crate::voice_effect::VoiceEffects;
@@ -52,7 +54,7 @@ pub use bodies::{
     PedFights, PedLooks, PhoneModels, Pickup, Projectile, Proposal, Refused, Relationships,
     SceneryHide, Seat, SeatOrder, Sits, Spared, Spawn, SpawnHeld, SpawnTaken, Spawned, Spectate,
     StreetAnswer, Streets, TakeWeapon, Tank, Teleport, TextureReplacement, TextureReplacements,
-    Unlocks, VehicleLooks, WeaponAttachments, WorldEvents,
+    Unlocks, VehicleLooks, VehicleParts, WeaponAttachments, WorldEvents,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
@@ -143,6 +145,9 @@ pub enum Order {
     /// What shared vehicles look like: all of them when the push stream opens, one when it
     /// changes or goes.
     VehicleLooks(VehicleLooks),
+    /// Everything fitted on shared vehicles, for a game that said it can fit it
+    /// ([`crate::vehicle_parts`]): as each comes into its view, and when it changes.
+    VehicleParts(VehicleParts),
     /// A player's ped plays a resource's animation, or stops it.
     Animation(Animation),
     /// An entity set of one of the game's interiors is on or off.

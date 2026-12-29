@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The Rust half of `api/vehicle.lua`: the upgrades table behind `Vehicle.GetUpgrades`, the
-//! performance parts each model takes (`data/vehicle-upgrades.tsv`, from the game catalog).
+//! performance parts each model takes (`data/vehicle-upgrades.tsv`, from the game catalog); its paints
+//! are in `paints`.
+
+mod paints;
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -104,6 +107,7 @@ fn table_of(lua: &Lua, slots: &BTreeMap<String, Slot>) -> mlua::Result<Table> {
 /// `vehicleUpgrades(modelKey)`: the model's upgrades, an empty table for a model with none.
 pub(crate) fn primitives(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let lua = &resource.vm.lua;
+    paints::primitives(lua, primitives)?;
     primitives.set(
         "vehicleUpgrades",
         lua.create_function(|lua, model: i64| match UPGRADES.get(&(model as u64)) {

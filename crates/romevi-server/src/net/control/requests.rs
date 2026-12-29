@@ -310,6 +310,8 @@ impl Hub {
             | ToServer::Seat { .. }
             | ToServer::Radio { .. }
             | ToServer::Plate { .. }
+            | ToServer::Fitted(_)
+            | ToServer::FittedSupport
             | ToServer::Condition { .. }
             | ToServer::Alarm { .. }
             | ToServer::FilledUp { .. }

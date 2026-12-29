@@ -107,6 +107,7 @@ fn kind(order: &Order) -> Kind {
         | Order::MarkerDrop(_)
         | Order::MarksClear(_)
         | Order::VehicleLooks(_)
+        | Order::VehicleParts(_)
         | Order::Station(_)
         | Order::Sits(_)
         | Order::PhoneModels(_)

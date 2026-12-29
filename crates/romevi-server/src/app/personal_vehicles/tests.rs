@@ -20,6 +20,7 @@ fn record(owner: &str) -> Record {
         plate: Some("ROME 6".into()),
         preset: 0,
         parts: vec![7, 9],
+        fitted: vec![2, 7, 9],
         data: Some(r#"{"price":5}"#.into()),
         kept: true,
         access: Access::Owner,
@@ -60,6 +61,18 @@ fn a_kept_vehicle_is_there_after_a_restart_and_no_number_comes_back() {
     assert_eq!(again.book().record(one), Some(&record("ada")));
     assert!(again.book().entity(one).is_none());
     assert!(again.book().add(record("ada")).unwrap() > two);
+}
+
+#[test]
+fn a_scripts_parts_replace_its_earlier_ones_in_what_is_fitted() {
+    let mut van = record("ada");
+    van.set_parts(0, vec![9, 11]);
+    assert_eq!((van.parts, van.fitted), (vec![9, 11], vec![2, 9]));
+    let mut van = record("ada");
+    van.set_parts(5, vec![9]);
+    assert!(van.fitted.is_empty(), "another version brings its own kit");
+    van.fitted = vec![1, 1];
+    assert!(!van.valid());
 }
 
 #[test]

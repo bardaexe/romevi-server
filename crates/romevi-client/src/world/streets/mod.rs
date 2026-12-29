@@ -58,8 +58,8 @@
 //!   ask for a pedestrian's (`street.appearance`, answered with the order `appearances`) for
 //!   each copy they make, and give it to the copy once (`_SET_PRESET_OUTFIT_FOR_PED`, which takes
 //!   only an outfit the game knows). A car's dirt and plate go in its vehicle's detail, which
-//!   every game puts on its copy (`crate::world::vehicles`). The table has no natives for a
-//!   car's colours, so those are the copy's game's own.
+//!   every game puts on its copy (`crate::world::vehicles`). Its colours, livery
+//!   and parts are said by the game that simulates it (`crate::world::vehicles::parts`).
 //! - **Traffic.** A street car's driver this game simulates is told to drive about
 //!   (`TASK_VEHICLE_DRIVE_WANDER`) when it gets it, at about the speed the car had, and at the
 //!   ordinary speed again once a fast car has stayed slow for a while ([`pace`]). A cyclist is

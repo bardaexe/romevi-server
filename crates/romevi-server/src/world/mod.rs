@@ -28,6 +28,7 @@ pub(crate) mod gameui;
 pub(crate) mod looks;
 pub(crate) mod marks;
 pub(crate) mod models;
+mod moment;
 pub(crate) mod money;
 pub(crate) mod motion;
 pub(crate) mod objects;
@@ -55,6 +56,7 @@ pub(crate) mod vehicles;
 pub(crate) mod views;
 pub(crate) mod voice;
 pub(crate) mod wishes;
+pub(crate) use moment::Moment;
 pub(crate) use service::{Service, Settings};
 #[cfg(test)]
 pub(crate) use settings::setting;
@@ -118,6 +120,8 @@ pub(crate) struct World<L> {
     pub(crate) player_grid: views::PlayerGrid,
     /// The looks resources gave shared vehicles.
     pub(crate) vehicle_looks: vehicles::looks::Looks,
+    /// Everything fitted on the shared vehicles.
+    pub(crate) vehicle_parts: vehicles::parts::Parts,
     /// The car alarms that sound, and since when.
     pub(crate) alarms: vehicles::alarms::Alarms,
     /// The looks resources gave shared peds.
@@ -190,6 +194,7 @@ impl<L> World<L> {
             sight: sight::Book::default(),
             player_grid: views::PlayerGrid::default(),
             vehicle_looks: vehicles::looks::Looks::default(),
+            vehicle_parts: vehicles::parts::Parts::default(),
             alarms: vehicles::alarms::Alarms::default(),
             ped_looks: peds::looks::Looks::default(),
             system_rules: features::rules::Rules::default(),
@@ -216,17 +221,4 @@ impl<L> World<L> {
             expiry_walks: 0,
         }
     }
-}
-
-/// When a rule runs, and what the server outside the world says at that time. The server makes
-/// one for each call (`Hub::moment`); a test makes its own.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Moment {
-    /// The time.
-    pub(crate) now: Instant,
-    /// The server's clock: milliseconds since it started, wrapping. What views and claims carry.
-    pub(crate) clock: u32,
-    /// Players enter the world only once a resource spawned them (an account server, or one
-    /// running resources).
-    pub(crate) requires_spawn: bool,
 }

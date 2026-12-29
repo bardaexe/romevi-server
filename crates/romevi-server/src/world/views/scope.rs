@@ -4,7 +4,7 @@
 //! What a game is told of the looks of what it shows, and only of that: the players' looks
 //! (`Order::Looks`), their weapon attachments (`Order::WeaponAttachments`), where they sit
 //! (`Order::Sits`), who carries whom (`Order::Carries`) and the shared vehicles' looks
-//! (`Order::VehicleLooks`).
+//! (`Order::VehicleLooks`, or `Order::VehicleParts` for a game that said it fits everything).
 //!
 //! Each game's [`Given`] is what its last view showed. A look that changes is told only to the
 //! games that show its subject; one that comes into a game's view is told then, as it is now. A
@@ -68,12 +68,16 @@ impl Entered {
 }
 
 impl Scope {
-    /// `order` was decided for every game. Called before the order is cut for any of them, so a
+    /// `order` was decided. Called before the order is cut for any of them, so a
     /// view that did not yet show its subject then sees that there is something to tell.
     pub(crate) fn note(&mut self, order: &Order) {
         self.decided |= matches!(
             order,
-            Order::VehicleLooks(_) | Order::Sits(_) | Order::Carries(_) | Order::Fastened(_)
+            Order::VehicleLooks(_)
+                | Order::VehicleParts(_)
+                | Order::Sits(_)
+                | Order::Carries(_)
+                | Order::Fastened(_)
         );
     }
 
@@ -227,6 +231,11 @@ impl Scope {
     pub(crate) fn scoped(&mut self, viewer: PlayerId, order: Order) -> Option<Order> {
         let told = match order {
             Order::VehicleLooks(told) => told,
+            Order::VehicleParts(mut told) => {
+                let given = self.games.get(&viewer)?;
+                told.vehicles.retain(|one| shown_entity(given, one.entity));
+                return (!told.vehicles.is_empty()).then_some(Order::VehicleParts(told));
+            }
             Order::Sits(told) => return self.sits(viewer, told),
             Order::Carries(told) => return self.carries(viewer, &told.pairs),
             Order::Fastened(told) => return self.fastened(viewer, &told.all),

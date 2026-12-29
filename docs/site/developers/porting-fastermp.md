@@ -120,7 +120,7 @@ dependencies = ["bank"]
 | FasterMP | ROME VI | Note |
 | --- | --- | --- |
 | `spawn_car(id, model, { at, heading })`, `world_car.create` | [`Vehicle.Create(model, position, heading)`](ref:function/Vehicle.Create) | The server owns it: no player has to be near. |
-| `car_lock`, `car_set_fuel`, `set_car_looks` | [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked), [`vehicle:SetFuel(level)`](ref:method/Vehicle:SetFuel), [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts) | |
+| `car_lock`, `car_set_fuel`, `set_car_looks` | [`vehicle:SetLocked(locked)`](ref:method/Vehicle:SetLocked), [`vehicle:SetFuel(level)`](ref:method/Vehicle:SetFuel), [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts), [`vehicle:SetPaint(paint)`](ref:method/Vehicle:SetPaint) | |
 | `car_props` | [`vehicle:GetParts()`](ref:method/Vehicle:GetParts), [`vehicle:GetCondition()`](ref:method/Vehicle:GetCondition) | For cars that players own, use a `PersonalVehicle`. |
 | `entity_data.set`, `entity_data.get` | [`vehicle:SetData(key, value)`](ref:method/Entity:SetData), [`vehicle:GetData(key)`](ref:method/Entity:GetData) | |
 | `remove_object(id)` | [`entity:Delete()`](ref:method/Entity:Delete) | |

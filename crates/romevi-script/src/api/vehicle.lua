@@ -443,6 +443,106 @@ Vehicle:Method('ClearParts', function(self)
     return api.Answer(where, E(where).setLook(found.id, 0, {}))
 end)
 
+-- A list of parts for AddParts and RemoveParts: their hashes, each once.
+local function partList(where, parts)
+    local _, hashes = api.VehicleParts(where, 1, { parts = api.Arg(where, 1, parts, 'table', 'parts') })
+    if #hashes == 0 then api.Fail('%s: give a part', where) end
+    return hashes
+end
+
+Vehicle:Method('AddParts', function(self, parts)
+    local where = 'vehicle:AddParts'
+    parts = partList(where, parts)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).changeParts(found.id, parts, {}))
+end)
+
+Vehicle:Method('RemoveParts', function(self, parts)
+    local where = 'vehicle:RemoveParts'
+    parts = partList(where, parts)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).changeParts(found.id, {}, parts))
+end)
+
+Vehicle:Method('GetAllParts', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    return E('vehicle:GetAllParts').allParts(found.id)
+end)
+
+-- Paint ------------------------------------------------------------------------------------
+
+Vehicle:Function('GetPaints', function(field)
+    api.Arg('Vehicle.GetPaints', 1, field, 'string', 'field')
+    local paints = P.vehiclePaints(field)
+    if not paints then api.Unknown('A field of a paint', field, P.vehiclePaintFields()) end
+    return paints
+end)
+
+-- Everything on a vehicle, or what resources gave it before a game read the rest.
+local function knownParts(primitives, id)
+    local all = primitives.allParts(id)
+    if all then return all end
+    local _, given = primitives.look(id)
+    return given or {}
+end
+
+Vehicle:Method('SetPaint', function(self, paint)
+    local where = 'vehicle:SetPaint'
+    api.Arg(where, 1, paint, 'table', 'paint')
+    if next(paint) == nil then api.Fail('%s: give something to paint', where) end
+    local known = {}
+    for _, field in ipairs(P.vehiclePaintFields()) do known[field] = true end
+    for field, name in pairs(paint) do
+        if not known[field] then api.Unknown('A field of a paint', field, P.vehiclePaintFields()) end
+        if name ~= false and type(name) ~= 'string' then
+            api.Fail("%s: %s must be the name of a paint, or false for none", where, field)
+        end
+    end
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    local primitives = E(where)
+    local on, off, wrong = P.vehicleRepaint(knownParts(primitives, found.id), paint)
+    if wrong then
+        api.Fail("%s: the game has no %s '%s' (Vehicle.GetPaints('%s') lists them)", where, wrong, paint[wrong], wrong)
+    end
+    return api.Answer(where, primitives.changeParts(found.id, on, off))
+end)
+
+Vehicle:Method('GetPaint', function(self)
+    local found = api.State(self)
+    if not found then return nil end
+    return P.vehiclePaintOf(knownParts(E('vehicle:GetPaint'), found.id))
+end)
+
+-- A layer of livery: 1 when none is given.
+local LIVERY_LAYERS = 2
+local function liveryLayer(where, index, layer)
+    layer = api.Arg(where, index, layer, 'integer?', 'layer') or 1
+    if layer < 1 or layer > LIVERY_LAYERS then
+        api.Fail('%s: argument %d (layer) must be from 1 to %d', where, index, LIVERY_LAYERS)
+    end
+    return layer
+end
+
+Vehicle:Method('SetLivery', function(self, livery, layer)
+    local where = 'vehicle:SetLivery'
+    local part = livery ~= nil and lookHash(where, 1, livery, 'livery') or nil
+    layer = liveryLayer(where, 2, layer)
+    local found = api.State(self)
+    if not found then return false, 'gone' end
+    return api.Answer(where, E(where).setLivery(found.id, layer, part))
+end)
+
+Vehicle:Method('GetLivery', function(self, layer)
+    layer = liveryLayer('vehicle:GetLivery', 1, layer)
+    local found = api.State(self)
+    if not found then return nil end
+    return E('vehicle:GetLivery').livery(found.id, layer)
+end)
+
 Vehicle:Method('GetOccupant', function(self, seat)
     seat = seatArg('vehicle:GetOccupant', 1, seat)
     local found = api.State(self)
@@ -500,6 +600,12 @@ Vehicle:Hook('OnPlateChanged', { from = function(ref, plate, previous)
     local vehicle = vehicleOf(ref)
     if vehicle == nil or type(plate) ~= 'string' then return end
     return vehicle, plate, previous
+end })
+
+Vehicle:Hook('OnPartsChanged', { from = function(ref, player, changes)
+    local vehicle, who = vehicleOf(ref), api.Player(player)
+    if vehicle == nil or who == nil or type(changes) ~= 'table' then return end
+    return vehicle, who, changes
 end })
 
 Vehicle:Hook('OnFilledUp', { from = function(ref, player, fillUp)

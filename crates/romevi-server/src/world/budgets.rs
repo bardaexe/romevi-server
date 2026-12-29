@@ -89,6 +89,8 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         ToServer::Plate { .. } | ToServer::Condition { .. } | ToServer::Dirt { .. } => {
             budget("vehicle.state", 40.0, 400.0)
         }
+        // Everything on a vehicle, once for a whole street and then when a shop changes one.
+        ToServer::Fitted(_) => budget("vehicle.parts", 20.0, 400.0),
         // Each tank some fifty times until it is empty, and a whole street's once.
         ToServer::Fuel { .. } => budget("vehicle.fuel", 40.0, 400.0),
         // A pump takes seconds to fill a tank.
@@ -146,6 +148,7 @@ pub(crate) fn of(packet: &ToServer) -> Option<Budget> {
         | ToServer::ConsoleSupport { .. }
         | ToServer::Check { .. }
         | ToServer::PedSupport(_)
+        | ToServer::FittedSupport
         | ToServer::Ended { .. } => budget("session", 1.0, 10.0),
     }
 }

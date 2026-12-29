@@ -472,6 +472,13 @@ pub struct VehicleLooks {
     pub looks: Vec<(u32, u32, Vec<u32>)>,
 }
 
+/// What these shared vehicles have fitted ([`crate::vehicle_parts`]): each entry is all the server
+/// has for that vehicle and replaces the one before.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VehicleParts {
+    pub vehicles: Vec<crate::vehicle_parts::VehicleFitting>,
+}
+
 /// Which other players this game's player passes through (protocol 21): the two do not collide,
 /// nor do the cars they sit in. `everyone`: every other player, those who join later too;
 /// otherwise the players listed. Each order is the whole answer: it replaces the one before.

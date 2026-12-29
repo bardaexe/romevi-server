@@ -52,8 +52,8 @@ pub(crate) fn tick(game: &Game, in_world: bool) {
     with(|looks| looks.frame(&mut garage, registry::vehicle, Instant::now()));
 }
 
-struct GameGarage<'g, 'a> {
-    game: &'g Game<'a>,
+pub(super) struct GameGarage<'g, 'a> {
+    pub(super) game: &'g Game<'a>,
 }
 
 impl GameGarage<'_, '_> {

@@ -366,6 +366,9 @@ pub mod state;
 /// mended a shared vehicle (`vehicle.repaired`), to a server that names the game system
 /// `vehicle_repair_service`. The server mends it for every game when it counts (the views' repair
 /// count, [`condition::VehicleCondition::repairs`]), or says nothing.
+/// Protocol 42, since its second release: everything fitted on a shared vehicle, its paint and liveries
+/// among it, is the same for every player ([`vehicle_parts`]): `vehicle.parts.support`, `vehicle.parts`
+/// and the order `vehicleParts`, said only between two sides that know them.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;
@@ -391,6 +394,7 @@ pub use vehicle_look::VehicleLook;
 pub mod nui;
 pub mod occlusion;
 pub mod order;
+pub mod vehicle_parts;
 pub mod weapon_attachments;
 pub use order::Order;
 pub mod packet;

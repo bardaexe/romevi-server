@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use romevi_link::{Connection, Listener};
 use romevi_script::FightRule;
 use romevi_session::body_pose::{BodyPose, Place, REQUIRED_PLACES, Rig, Turn};
-use romevi_session::packet::ToClient;
+use romevi_session::packet::{ToClient, ToServer};
 use romevi_session::push::Pushed;
 use romevi_session::{Order, PlayerId, Transform, Update};
 
@@ -152,6 +152,11 @@ pub(crate) fn reveals(order: &Order) -> Reveal {
             .looks
             .iter()
             .map(|(entity, ..)| u64::from(*entity))
+            .collect()),
+        Order::VehicleParts(told) => Ids(told
+            .vehicles
+            .iter()
+            .map(|one| u64::from(one.entity))
             .collect()),
         Order::WeaponAttachments(attachments) => Ids(attachments
             .players
@@ -624,4 +629,35 @@ fn a_vehicle_s_look_goes_only_to_the_games_that_show_it() {
     let looked = looked(&received);
     assert!(looked.contains(&near.get()), "{looked:?}");
     assert!(!looked.contains(&far.get()), "{looked:?}");
+}
+
+/// A game that said it can is told everything on the vehicles it shows, each as it comes into its
+/// view, and no older order for them.
+#[test]
+fn everything_on_a_vehicle_goes_only_to_the_games_that_show_it() {
+    use romevi_session::VehicleLook;
+    use romevi_session::entity::Body;
+    let (server, mut watcher, listener, mut other) = two_games(IN_VIEW);
+    let hub = &server.shared;
+    watcher.push(&ToServer::FittedSupport).unwrap();
+    let near = hub
+        .create_vehicle("test", MODEL, &Body::at([IN_VIEW * 2.0, 0.0, 0.0], 0.0))
+        .unwrap();
+    let far = hub
+        .create_vehicle("test", MODEL, &Body::at([OUT_OF_VIEW, 0.0, 0.0], 0.0))
+        .unwrap();
+    for id in [near, far] {
+        hub.restore_vehicle_parts(id, (0, vec![1, 2])).unwrap();
+        hub.set_vehicle_look(id, Some(VehicleLook::new(0, vec![3])))
+            .unwrap();
+    }
+    let received = watch((&mut watcher, &listener, &mut other), IN_VIEW);
+    let told = received.packets.iter().filter_map(|packet| match packet {
+        ToClient::Order(Order::VehicleParts(told)) => Some(&told.vehicles),
+        _ => None,
+    });
+    let last = told.flatten().last().expect("the order vehicleParts");
+    assert_eq!(last.entity, near.get());
+    assert_eq!((&last.fitted.0[..], &last.on[..]), (&[1, 2][..], &[3][..]));
+    assert!(looked(&received).is_empty());
 }

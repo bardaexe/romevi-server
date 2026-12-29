@@ -85,12 +85,13 @@ match = [
     "crates/romevi-client/src/game/every_style/**",
 ]
 
-# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades table, the unlock kinds and the list of plain numbers, game data like the natives table's, take the same license.
+# Before the MIT rule, which covers the folders of the last two. Built from the ScriptHook VI NativeDB (CC BY 4.0), which allows no added restrictions. The vehicle upgrades and paints tables, the unlock kinds and the list of plain numbers, game data like the natives table's, take the same license.
 [[paths]]
 license = "CC-BY-4.0"
 match = [
     "crates/romevi-natives/data/natives.tsv",
     "crates/romevi-script/data/vehicle-upgrades.tsv",
+    "crates/romevi-script/data/vehicle-paints.tsv",
     "crates/romevi-natives/data/unlock-kinds.bin",
     "crates/romevi-natives/data/plain-numbers.tsv",
     "tools/unlocks/more-items.txt",

@@ -20,6 +20,9 @@ pub(crate) mod fuel;
 mod fuel_tests;
 pub(crate) mod held;
 pub(crate) mod owners;
+mod parts;
+#[cfg(test)]
+mod parts_tests;
 mod proposals;
 mod radio;
 pub(crate) mod repair_service;

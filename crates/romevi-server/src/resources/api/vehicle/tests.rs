@@ -505,6 +505,69 @@ fn parts_drop_the_shop_prefix_and_upgrades_come_by_model() {
     assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
 }
 
+/// Paint by the game's names, liveries and single parts: what each method answers and raises.
+#[test]
+fn resources_paint_vehicles_by_the_games_names() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "painter",
+        "scripts = ['server.lua']",
+        r#"
+        local car = Vehicle.Create('airbus', Vector3(10.0, 20.0, 1.0))
+        assert(car:GetAllParts() == nil and next(car:GetPaint()) == nil and car:GetLivery() == nil)
+        -- Fields painted one after the other stay; one painted again is replaced.
+        assert(car:SetPaint({ primary = 'iron_grey', primaryFinish = 'gloss' }))
+        assert(car:SetPaint({ wheels = 'red', windowTint = 'black_50' }))
+        assert(car:SetPaint({ primary = 'race_yellow' }))
+        local paint = car:GetPaint()
+        assert(paint.primary == 'race_yellow' and paint.primaryFinish == 'gloss')
+        assert(paint.wheels == 'red' and paint.windowTint == 'black_50' and paint.secondary == nil)
+        assert(car:SetPaint({ windowTint = false }) and car:GetPaint().windowTint == nil)
+        -- What is not a paint raises and changes nothing.
+        assert(not pcall(car.SetPaint, car, { primary = 'no_such_colour' }))
+        assert(not pcall(car.SetPaint, car, { colour = 'red' }))
+        assert(not pcall(car.SetPaint, car, { primary = 27 }))
+        assert(not pcall(car.SetPaint, car, {}))
+        assert(car:GetPaint().primary == 'race_yellow')
+        -- The names, with their colour.
+        local yellow
+        for _, one in ipairs(Vehicle.GetPaints('primary')) do
+            if one.name == 'race_yellow' then yellow = one.colour end
+        end
+        assert(yellow == 'D9A600' and #Vehicle.GetPaints('primaryFinish') == 40)
+        assert(not pcall(Vehicle.GetPaints, 'bonnet'))
+        -- Single parts.
+        local before = #car:GetParts().parts
+        assert(car:AddParts({ 'some_part', 0x1234 }) and #car:GetParts().parts == before + 2)
+        assert(car:RemoveParts({ 'some_part' }) and #car:GetParts().parts == before + 1)
+        assert(not pcall(car.AddParts, car, {}))
+        -- Liveries, by layer.
+        assert(car:SetLivery('some_livery') and car:SetLivery('some_livery_lyr2_x', 2))
+        assert(car:GetLivery() == Hash.Of('some_livery') and car:GetLivery(2) == Hash.Of('some_livery_lyr2_x'))
+        assert(car:SetLivery(nil) and car:GetLivery() == nil and car:GetLivery(2) ~= nil)
+        assert(not pcall(car.SetLivery, car, 'some_livery', 3))
+        car:Delete()
+        local ok, why = car:SetPaint({ primary = 'red' })
+        assert(not ok and why == 'gone' and car:GetPaint() == nil)
+        "#,
+    );
+    let host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["painter".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+}
+
 /// The vehicles example (`examples/resources/[examples]/valet`) starts as it is: the cars it
 /// parked come back, and it refuses what its rules refuse.
 #[test]

@@ -126,6 +126,9 @@ pub(crate) struct Seat<L> {
     /// What the game said it can do with shared peds (`ped.support`), none before it
     /// did; it says it again each session, so a seat taken back starts without it.
     pub(crate) ped_support: Option<PedSupport>,
+    /// Whether the game said it can read and fit everything on a vehicle (`vehicle.parts.support`), this
+    /// session.
+    pub(crate) fits_parts: bool,
     /// The server's side of the seat.
     pub(crate) link: L,
 }
@@ -158,6 +161,7 @@ impl<L> Seat<L> {
             profile: None,
             account: None,
             ped_support: None,
+            fits_parts: false,
             link,
         }
     }

@@ -115,6 +115,13 @@ pub(crate) fn to_server() -> Vec<ToServer> {
             seat: 1,
         },
         ToServer::PedSupport(romevi_session::entity::PedSupport { knock_down: false }),
+        ToServer::Fitted(romevi_session::vehicle_parts::FittedReading {
+            entity: 1_048_578,
+            revision: 3,
+            parts: romevi_session::vehicle_parts::PartList(vec![0x1122_3344, 0x5566_7788]),
+            liveries: [0x5566_7788, 0],
+        }),
+        ToServer::FittedSupport,
         ToServer::Take { entity: 1_048_579 },
         ToServer::Lost { entity: 1_048_582 },
         ToServer::Street {
@@ -428,6 +435,8 @@ pub(crate) fn to_server_name(packet: &ToServer) -> &'static str {
         ToServer::TaskEnded { .. } => "task_ended",
         ToServer::RideSeat { .. } => "ride_seat",
         ToServer::PedSupport(_) => "ped_support",
+        ToServer::Fitted(_) => "vehicle_parts",
+        ToServer::FittedSupport => "vehicle_parts_support",
         ToServer::Take { .. } => "take",
         ToServer::Street { .. } => "street",
         ToServer::Appearance { .. } => "appearance",

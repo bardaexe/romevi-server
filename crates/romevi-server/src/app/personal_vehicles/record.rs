@@ -9,6 +9,7 @@ use romevi_session::condition::VehicleCondition;
 use romevi_session::entity::FULL_HEALTH;
 use romevi_session::plate::Plate;
 use romevi_session::vehicle_look::VehicleLook;
+use romevi_session::vehicle_parts::PartList;
 use serde::{Deserialize, Serialize};
 
 /// The longest name, in bytes.
@@ -116,6 +117,10 @@ pub(crate) struct Record {
     pub preset: u32,
     #[serde(default)]
     pub parts: Vec<u32>,
+    /// Everything on it as a game read it last, what its owner bought in the game's shops too; empty
+    /// before the first reading.
+    #[serde(default)]
+    pub fitted: Vec<u32>,
     /// What a resource keeps with it, as JSON.
     #[serde(default)]
     pub data: Option<String>,
@@ -136,6 +141,19 @@ impl Record {
     pub(crate) fn look(&self) -> Option<VehicleLook> {
         (self.preset != 0 || !self.parts.is_empty())
             .then(|| VehicleLook::new(self.preset, self.parts.clone()))
+    }
+
+    /// A script gives it this version and these parts instead of the ones it gave before.
+    pub(crate) fn set_parts(&mut self, preset: u32, parts: Vec<u32>) {
+        if preset == self.preset || preset == 0 {
+            let before = &self.parts;
+            self.fitted
+                .retain(|part| !before.contains(part) || parts.contains(part));
+        } else {
+            // Another version brings its own kit.
+            self.fitted.clear();
+        }
+        (self.preset, self.parts) = (preset, parts);
     }
 
     /// Who may take a seat, by key; none: everyone.
@@ -166,6 +184,7 @@ impl Record {
                 .as_ref()
                 .is_none_or(|text| Plate::new(text).is_ok())
             && self.look().is_none_or(|look| look.check().is_ok())
+            && (self.fitted.is_empty() || PartList(self.fitted.clone()).fits_one_vehicle())
             && self.condition.valid()
     }
 }

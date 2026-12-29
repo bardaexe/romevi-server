@@ -325,6 +325,45 @@ impl Hub {
         })
     }
 
+    /// These parts go on vehicle `id` and these come off; every game is told.
+    pub(crate) fn change_vehicle_parts(
+        &self,
+        id: EntityId,
+        change: (Vec<u32>, Vec<u32>),
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.change_vehicle_parts(id, change))
+    }
+
+    /// Vehicle `id` wears a livery on a layer, or none; every game is told.
+    pub(crate) fn set_vehicle_livery(
+        &self,
+        id: EntityId,
+        livery: (usize, Option<u32>),
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.set_vehicle_livery(id, livery))
+    }
+
+    /// Vehicle `id`, just made, has the version and the parts it was put away with.
+    pub(crate) fn restore_vehicle_parts(
+        &self,
+        id: EntityId,
+        parts: (u32, Vec<u32>),
+    ) -> Result<(), Refusal> {
+        self.decide(|world| world.restore_vehicle_parts(id, parts))
+    }
+
+    /// Everything on vehicle `id`, by the games' readings and what resources changed since; none before
+    /// the first reading.
+    pub(crate) fn vehicle_parts(&self, id: EntityId) -> Option<Vec<u32>> {
+        self.world(|world| world.vehicle_parts.everything(id))
+    }
+
+    /// Vehicle `id`'s livery on `layer`; none for none, and while none is known.
+    pub(crate) fn vehicle_livery(&self, id: EntityId, layer: usize) -> Option<u32> {
+        let liveries = self.world(|world| world.vehicle_parts.liveries(id))?;
+        liveries.get(layer).copied().filter(|part| *part != 0)
+    }
+
     /// Vehicle `id`'s look, none when it has none.
     pub(crate) fn vehicle_look(&self, id: EntityId) -> Option<romevi_session::VehicleLook> {
         self.world(|world| world.vehicle_looks.get(id).cloned())

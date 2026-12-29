@@ -83,6 +83,8 @@ pub const PARTICLES_PUT: &str = "particlesPut";
 pub const PARTICLES_STOP: &str = "particlesStop";
 /// [`Order::VehicleLooks`]'s name.
 pub const VEHICLE_LOOKS: &str = "vehicleLooks";
+/// [`Order::VehicleParts`]'s name.
+pub const VEHICLE_PARTS: &str = "vehicleParts";
 
 /// [`Order::Animation`]'s name.
 pub const ANIMATION: &str = "animation";
@@ -172,7 +174,7 @@ pub const EVENT_END: &str = "eventEnd";
 pub const EVENT_ENTITIES: &str = "eventEntities";
 
 /// Every order's name, in the order of [`Order`]'s variants.
-pub const NAMES: [&str; 72] = [
+pub const NAMES: [&str; 73] = [
     WORLD,
     FEATURES,
     SPAWN,
@@ -209,6 +211,7 @@ pub const NAMES: [&str; 72] = [
     MARKER_DROP,
     MARKS_CLEAR,
     VEHICLE_LOOKS,
+    VEHICLE_PARTS,
     ANIMATION,
     INTERIOR_SET,
     STATION,
@@ -287,6 +290,7 @@ impl Order {
             Self::MarkerDrop(_) => MARKER_DROP,
             Self::MarksClear(_) => MARKS_CLEAR,
             Self::VehicleLooks(_) => VEHICLE_LOOKS,
+            Self::VehicleParts(_) => VEHICLE_PARTS,
             Self::Animation(_) => ANIMATION,
             Self::InteriorSet(_) => INTERIOR_SET,
             Self::Station(_) => STATION,

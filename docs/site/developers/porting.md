@@ -281,7 +281,7 @@ has every argument and result.
 | `GetVehicleBodyHealth`, `SetVehicleBodyHealth` | [`vehicle:GetBodyHealth()`](ref:method/Vehicle:GetBodyHealth), [`vehicle:SetBodyHealth(health)`](ref:method/Vehicle:SetBodyHealth) | |
 | `SetVehicleFixed`, `SetVehicleDirtLevel` | [`vehicle:Repair()`](ref:method/Vehicle:Repair), [`vehicle:SetDirt(level)`](ref:method/Vehicle:SetDirt) | |
 | `SetVehicleNumberPlateText`, `GetVehicleNumberPlateText` | [`vehicle:SetPlate(text)`](ref:method/Vehicle:SetPlate), [`vehicle:GetPlate()`](ref:method/Vehicle:GetPlate) | |
-| `SetVehicleMod`, `SetVehicleColours`, `lib.setVehicleProperties` | [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts), [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) | GTA VI's own parts, by name, not by number ([Vehicles](vehicles.md)). |
+| `SetVehicleMod`, `SetVehicleColours`, `lib.setVehicleProperties` | [`vehicle:SetParts(parts)`](ref:method/Vehicle:SetParts), [`vehicle:GetParts()`](ref:method/Vehicle:GetParts) | GTA VI's own parts, by name, not by number; colours with [`vehicle:SetPaint(paint)`](ref:method/Vehicle:SetPaint), also by name ([Paint and liveries](vehicles.md#paint-and-liveries)). |
 | `GetPedInVehicleSeat(vehicle, seat)` | [`vehicle:GetOccupant(seat)`](ref:method/Vehicle:GetOccupant) | A `Player`, a `Ped` or nil. |
 
 ### Peds

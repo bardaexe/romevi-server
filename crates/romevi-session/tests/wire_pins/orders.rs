@@ -370,6 +370,16 @@ pub(crate) fn orders() -> Vec<Order> {
             variants: vec![(1_048_578, vec![(0x0000_0202, 3)])],
             heights: vec![(1_048_578, 162)],
         }),
+        Order::VehicleParts(order::VehicleParts {
+            vehicles: vec![romevi_session::vehicle_parts::VehicleFitting {
+                entity: 1_048_578,
+                revision: 3,
+                preset: 0x0BAD_F00D,
+                fitted: romevi_session::vehicle_parts::PartList(vec![0x1122_3344]),
+                on: vec![0x5566_7788],
+                off: vec![0x0102_0304],
+            }],
+        }),
         Order::PedFights(order::PedFights {
             styles: vec![(1_048_578, 0x0BAD_F00D)],
             falls: vec![(1_048_579, 2000)],

@@ -459,8 +459,10 @@ players together see one crowd.
   streets' own of the asker's routing bucket only), and gives it to the copy once
   (`_SET_PRESET_OUTFIT_FOR_PED`, `SET_VEHICLE_DIRT_LEVEL`). By disassembly, the outfit setter
   looks the outfit up and refuses one the game does not know (it returns false and changes
-  nothing), and every one of these natives checks its entity. The table has no natives for a
-  car's colours, its plate text or a pedestrian's other looks, so those stay each game's own.
+  nothing), and every one of these natives checks its entity. A
+  car's colours, livery and parts are not in it: the game that simulates the car says them
+  (`vehicle.parts`, [ARCHITECTURE](../design/ARCHITECTURE.md)). A pedestrian's other looks stay each
+  game's own.
 - **Views** mark the streets' own (the kind byte's high bit, `entity::STREET`; `Shared::street`).
   A street car's driver this game simulates is told `TASK_VEHICLE_DRIVE_WANDER` once a
   generation; a pedestrian it simulates gets the server's task, wander.

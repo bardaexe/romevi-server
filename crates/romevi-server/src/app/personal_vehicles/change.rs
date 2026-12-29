@@ -52,7 +52,7 @@ impl Change {
         match self {
             Self::Name(name) => record.name = some(name),
             Self::Plate(plate) => record.plate = some(plate),
-            Self::Parts { preset, parts } => (record.preset, record.parts) = (preset, parts),
+            Self::Parts { preset, parts } => record.set_parts(preset, parts),
             Self::Data(data) => record.data = some(data),
             Self::Access(access) => record.access = access,
             Self::Condition(condition) => record.condition = condition,

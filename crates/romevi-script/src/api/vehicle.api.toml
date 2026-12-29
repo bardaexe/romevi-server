@@ -70,6 +70,13 @@ params = [
 ]
 returns = [{ type = "VehicleUpgrades", doc = "An empty table for a model with none." }]
 
+[[class.function]]
+name = "GetPaints"
+summary = "The paints the game has for one field of `vehicle:SetPaint`, by name."
+params = [{ name = "field", type = "string", doc = "A field of `VehiclePaint`, such as `'primary'` or `'wheelFinish'`." }]
+returns = [{ type = "VehiclePaintName[]" }]
+see = ["ref:method/Vehicle:SetPaint"]
+
 [[class.method]]
 name = "GetEngineHealth"
 summary = "Its engine's health: the game's -4000 to 1000."
@@ -422,12 +429,14 @@ summary = "Gives it parts: a version of its model and the parts fitted on it, in
 description = """
 A version (`preset`) is one of the game's own versions of a model, which brings its own kit (a
 police or a taxi version, for example); it goes on first. The parts are the game's own vehicle
-parts, by name or hash: paint, liveries, wheels, body parts. Each game fits them on its copy
-of the vehicle when the car stands still with nobody in it, and fits only the parts the game
-knows for that model: a part of another model, or one the game does not have, is left out. A
-new call replaces the list: a part the game fitted for the old list and the new one leaves out is
-taken off (with the same wait), then the new ones go on. Parts the car came with stay. Every game
-that sees the vehicle later is given them too. They go with the vehicle.
+parts, by name or hash: paint, liveries, wheels, body parts. A part takes the place of the one in
+its slot. A part of another model, or one the game does not have, is left out. A new call replaces
+the list: a part of the old list that the new one leaves out is taken off, then the new ones go on.
+Parts the car came with stay; `AddParts` and `RemoveParts` change single ones, and `SetPaint` paints
+by name. Every game that sees the vehicle later is given them too. They go with the vehicle.
+
+Paint, tints, lights and liveries go on at once, also while the car drives. Body parts wait until it
+stands, and another version until it also is empty.
 
 A name may carry the shop prefix the game's shop items have (`vehiclemod_`, `vehiclepreset_`): it
 is dropped, as the part's key is the hash of the name without it.
@@ -438,14 +447,84 @@ reasons = ["gone"]
 
 [[class.method]]
 name = "GetParts"
-summary = "The parts a resource gave it."
+summary = "The parts resources gave it."
+description = """
+Of `SetParts`, `AddParts`, `SetPaint` and `SetLivery`. One a player replaced in the game's own shops
+is no longer among them. `GetAllParts` has everything that is on the vehicle."""
 returns = [{ type = "VehicleParts?", doc = "Nil when it has none. Names come back as their hashes." }]
 
 [[class.method]]
 name = "ClearParts"
-summary = "Takes its parts away: every game takes off the parts it fitted; the version stays until the car is made again."
+summary = "Takes off the parts resources gave it, in every game; the version stays until the car is made again."
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
+
+[[class.method]]
+name = "AddParts"
+summary = "Fits more parts on it, in every game; everything else on it stays."
+description = "Each takes the place of the part in its slot. A part of another model, or one the game does not have, is left out."
+params = [{ name = "parts", type = "(string|integer)[]", doc = "Up to 256 of the game's vehicle parts, by name or hash." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit"]
+
+[[class.method]]
+name = "RemoveParts"
+summary = "Takes these parts off it, in every game, also ones it came with."
+description = "One it does not have is no mistake. The slot stays empty: give another part for it with `AddParts`."
+params = [{ name = "parts", type = "(string|integer)[]", doc = "Up to 256 of the game's vehicle parts, by name or hash." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetAllParts"
+summary = "Everything fitted on it: what it came with, what resources gave it and what a player bought in the game's shops."
+description = """
+Read by the game that simulates it, some seconds after the vehicle is there; `Vehicle.OnPartsChanged`
+says when a player changed it. Give the list to `SetParts` of another vehicle of the model to make it
+look the same."""
+returns = [{ type = "integer[]?", doc = "The parts' hashes. Nil before a game read them." }]
+
+[[class.method]]
+name = "SetPaint"
+summary = "Paints it by the game's own names: body, wheels, interior, window tint and lights, in every game."
+description = """
+The game has no colour numbers: each colour, finish and tint is one of its own, by name.
+`Vehicle.GetPaints` lists the names for each field, with the colour of most. What is left out of the
+table stays as it is; `false` takes that paint off, for what a vehicle can be without (a tint, neon).
+Which parts of a model a field colours is the model's own: some have nothing in the third colour. Paint
+goes on at once, also while the car drives."""
+params = [{ name = "paint", type = "VehiclePaint" }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit"]
+see = ["ref:function/Vehicle.GetPaints"]
+
+[[class.method]]
+name = "GetPaint"
+summary = "Its paint, by the game's own names."
+description = """
+What a player chose in the game's shops too. A field is missing where the vehicle has nothing, or a
+paint without a name of its own. Some seconds after a vehicle is there its game has read it; before, only what
+resources painted is known."""
+returns = [{ type = "VehiclePaint?" }]
+
+[[class.method]]
+name = "SetLivery"
+summary = "Gives it a livery, or takes it off, in every game."
+description = """
+The liveries are the game's own, by name or hash, each made for one model (the game catalog's page of a
+vehicle lists them). A vehicle has two layers of them, one over the other. One of another model is left out."""
+params = [
+    { name = "livery", type = "string|integer?", doc = "The livery. Nil takes the one it has off." },
+    { name = "layer", type = "integer?", doc = "1 (as when left out) or 2: the names of the second layer's have `_lyr2_` in them." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "limit"]
+
+[[class.method]]
+name = "GetLivery"
+summary = "Its livery."
+params = [{ name = "layer", type = "integer?", doc = "1 (as when left out) or 2." }]
+returns = [{ type = "integer?", doc = "The livery's hash. Nil for none, and before a game read the vehicle's parts." }]
 
 [[class.method]]
 name = "GetOccupant"
@@ -535,6 +614,20 @@ args = [
 ]
 
 [[class.hook]]
+name = "OnPartsChanged"
+summary = "What is fitted on a vehicle changed in a player's game: they had it painted or tuned in one of the game's shops."
+description = """
+Every other player already sees it. `player` is the one whose game simulates the vehicle, most often its
+driver. What resources change does not fire it. A part tried on in a shop may fire it too, and
+again when it is put back."""
+asks = false
+args = [
+  { name = "vehicle", type = "Vehicle" },
+  { name = "player", type = "Player" },
+  { name = "changes", type = "VehiclePartsChange" },
+]
+
+[[class.hook]]
 name = "OnConditionChanged"
 summary = "A vehicle's broken parts changed."
 description = """
@@ -612,6 +705,44 @@ summary = "What `vehicle:SetParts` takes and `vehicle:GetParts` gives."
 fields = [
   { name = "preset", type = "string|integer", optional = true, doc = "One of the game's versions of the model, by name or hash. The vehicle's own version if left out." },
   { name = "parts", type = "(string|integer)[]", optional = true, doc = "Up to 256 of the game's vehicle parts, by name or hash, fitted in this order. A part named twice is fitted once." },
+]
+
+[[shape]]
+name = "VehiclePartsChange"
+summary = "What changed on a vehicle in a player's game, by the parts' hashes."
+fields = [
+  { name = "added", type = "integer[]", doc = "The parts that came." },
+  { name = "removed", type = "integer[]", doc = "The parts that went." },
+]
+
+[[shape]]
+name = "VehiclePaint"
+summary = "A vehicle's paint, each field one of the game's names from `Vehicle.GetPaints`; false takes it off."
+fields = [
+  { name = "primary", type = "string|boolean", optional = true, doc = "The body's first colour." },
+  { name = "secondary", type = "string|boolean", optional = true, doc = "The body's second colour." },
+  { name = "tertiary", type = "string|boolean", optional = true, doc = "The body's third colour." },
+  { name = "primaryFinish", type = "string|boolean", optional = true, doc = "The first colour's finish: `'gloss'`, `'metallic'`, `'pearl'`, `'matte_solid'`, `'metal_chrome'` and more." },
+  { name = "secondaryFinish", type = "string|boolean", optional = true, doc = "The second colour's finish." },
+  { name = "tertiaryFinish", type = "string|boolean", optional = true, doc = "The third colour's finish." },
+  { name = "wheels", type = "string|boolean", optional = true, doc = "The wheels' colour. The makers' own start with `oem_` and bring their finish." },
+  { name = "wheelFinish", type = "string|boolean", optional = true, doc = "The wheels' finish." },
+  { name = "interior", type = "string|boolean", optional = true, doc = "The interior's colour." },
+  { name = "stitching", type = "string|boolean", optional = true, doc = "The colour of the seams inside." },
+  { name = "roof", type = "string|boolean", optional = true, doc = "The colour of a convertible's roof." },
+  { name = "windowTint", type = "string|boolean", optional = true, doc = "The windows' tint, such as `'black_50'`." },
+  { name = "headlights", type = "string|boolean", optional = true, doc = "The headlights' light, for cars. A motorcycle's are parts of their own." },
+  { name = "neonSides", type = "string|boolean", optional = true, doc = "The neon under its sides." },
+  { name = "neonFront", type = "string|boolean", optional = true, doc = "The neon under its front." },
+  { name = "neonBack", type = "string|boolean", optional = true, doc = "The neon under its back." },
+]
+
+[[shape]]
+name = "VehiclePaintName"
+summary = "One of the game's paints."
+fields = [
+  { name = "name", type = "string", doc = "Its name in the game, for `vehicle:SetPaint`." },
+  { name = "colour", type = "string", optional = true, doc = "The colour as `RRGGBB`, where the game names one: finishes, tints and lights have none." },
 ]
 
 [[shape]]

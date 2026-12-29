@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The looks resources gave shared vehicles (protocol 20, `vehicleLooks`), fitted on this game's
-//! copies.
+//! copies: from a server that does not tell everything on a vehicle (`super::parts`).
 //!
 //! - A look is fitted only on a copy that stands still ([`STILL`]) with nobody in it: fitting
 //!   parts on a car that moves or has someone in it can shake it or throw them out. Until then it

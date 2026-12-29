@@ -5,6 +5,8 @@
 //! told to the games that show the vehicle when one changes or goes ([`Order::VehicleLooks`]),
 //! and to a game when the vehicle comes into its view (`crate::world::views::Scope`). Each game
 //! fits a look on its own copy of the vehicle.
+//!
+//! Games that fit everything a vehicle has are told `super::parts` instead.
 
 use std::collections::BTreeMap;
 
@@ -48,6 +50,17 @@ impl Looks {
         self.looks
             .remove(&id)
             .map(|_| order(vec![(id.get(), 0, Vec::new())]))
+    }
+
+    /// A player replaced or took off these parts of vehicle `id` in the game: no resource's any more.
+    /// No game is told: one that hears only of looks would take the parts off and show nothing instead.
+    pub(crate) fn forget_parts(&mut self, id: EntityId, gone: &[u32]) {
+        if let Some(look) = self.looks.get_mut(&id) {
+            look.parts.retain(|part| !gone.contains(part));
+            if look.preset == 0 && look.parts.is_empty() {
+                self.looks.remove(&id);
+            }
+        }
     }
 
     /// The vehicles that are gone, forgotten: what every game is told, none when none went.

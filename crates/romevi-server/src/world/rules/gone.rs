@@ -39,6 +39,7 @@ impl<L> World<L> {
             decisions
                 .everyone
                 .extend(self.vehicle_looks.forget_gone(here));
+            self.vehicle_parts.forget_gone(here);
             decisions.everyone.extend(self.ped_looks.forget_gone(here));
         }
         if self.revision != self.forgotten.roster {

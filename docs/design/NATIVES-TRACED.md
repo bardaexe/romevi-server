@@ -3433,6 +3433,31 @@ Read on game build 1.0.2.1 (offsets from the image base); nothing was run. The f
   keeps invincible (it turns that off around them); whether a moving car keeps its speed, engine,
   dirt and plate through `SET_VEHICLE_FIXED`.
 
+## Everything fitted on a vehicle, paint among it
+
+Read on game build 1.0.2.1 with a disassembler and in one memory dump of the running game (822
+vehicles). `romevi_game::entities::fitted_parts` and
+`romevi-client/src/world/vehicles/parts.rs` rest on it.
+
+- **Paint is parts.** The catalog has 52,783 parts in 871 slots, one part a slot. Each colour, pearl,
+  finish, livery, tint, light, wheel and body part is one. No native takes a colour number or a free
+  colour; `_GET_PURCHASABLE_PAINT_RGB` reads a paint's.
+- **Body:** three colours, each with a slot for colour, pearl and finish: `FDB508CB`, `ACE68306`,
+  `C22B0BD3`; `96853611`, `7F520968`, `1FD596CB`; `5A3D8325`, `05271C29`, `DD9E4400`. Two more on a few
+  special vehicles: `CA4430C4`, `69D2023B`, `FD5446D9`; `E2A9482F`, `68DBE4F2`, `6791DBB5`.
+- **Liveries:** `805D8F10`, and a second layer `46268FEE`.
+- **A bundle stands for other parts** (feature 27 of its definition): fitting `cmn_mf_premix_iron_grey`
+  fits a colour and a pearl for each of the three colours. A bundle never reads as fitted.
+- **The list:** the look component (the plate's) has the count at `+0x304` and the records' array at
+  `+0x308`; a record has its part at `+0x20` and its definition at `+0x10`, which has the slot at `+0xC`
+  (`+0x1244DC0`, the worker behind `_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE`).
+- **Fitting is queued** (`+0x3D1E560`): what waits is at `+0x288` (to fit) and `+0x290` (to take off),
+  counted at `+0xC`. A new part takes the old one of its slot off.
+- Cars of the streets have 33 to 165 parts, chosen at random by each game, not from a preset.
+- Seen in the game on 2026-12-29 (one player, `akane`): 146 parts read from a car just made; a colour,
+  a finish, a wheel colour and a tint fitted by a resource showed at once and read back.
+- Still to see: whether body parts fitted on a copy just made, while it moves, shake it.
+
 ## Plate text, dirt and the engine
 
 Read on game build 1.0.2.1 (offsets from the image base) with a disassembler; nothing was run.

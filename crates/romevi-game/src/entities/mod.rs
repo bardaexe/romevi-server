@@ -8,6 +8,7 @@
 //! broken or looted; what the map lays out to take; and the script pools whose handles natives
 //! take.
 
+pub mod fitted_parts;
 pub mod map_objects;
 pub mod model;
 pub mod number_plate;

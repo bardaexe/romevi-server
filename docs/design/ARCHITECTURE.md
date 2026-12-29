@@ -545,6 +545,20 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   (`_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE`), up to five passes. It remembers which parts it
   fitted on that copy: a new look (or none) takes the ones it leaves out off first
   (`VI_REMOVE_VEHICLE_LOOK_RECIPE`), in the same wait; parts it did not fit are not touched.
+- **Vehicle parts, paint among them.** Everything on a car is a part in a slot, so its look is a list of
+  parts (`romevi_session::vehicle_parts`). The simulating game says the list (`vehicle.parts`) once it
+  settled and when it changed there; the server (`world/vehicles/parts.rs`, rules in
+  `world/rules/vehicles/parts.rs`) keeps it with what resources changed since (`on`, `off`) and a
+  revision each change raises, so a reading that crossed a change is refused. It does not know the
+  parts' slots: the simulating game makes the change and reads the list again. Told with the order
+  `vehicleParts`, to the games that show the vehicle and said `vehicle.parts.support`; every other game
+  still gets `vehicleLooks`, with what resources gave. What is checked: who reads, the revision, at
+  most 256 parts, none twice, the liveries among them, and a budget (`vehicle.parts`). Whether a part
+  belongs to the model is not: over half of the parts on a street car are not in its model's own list.
+  The game: `world/vehicles/parts.rs` (pure, over a `Bench`), `parts_game.rs`,
+  `romevi_game::entities::fitted_parts` (the list, read in memory). Paint names:
+  `romevi-script/data/vehicle-paints.tsv`, `classes/vehicle/paints.rs`. A personal vehicle's record
+  keeps the list (`fitted`).
 - **Vehicle upgrades.** `Vehicle.GetUpgrades(model)` reads `romevi-script`'s
   `data/vehicle-upgrades.tsv` (model, slot, family, level, part; built by the docs' catalog
   script from the game catalog, read once with `include_str!`) through `classes/vehicle.rs`
@@ -648,6 +662,7 @@ left out by a side that does not know it:
 | `vehicle_repair_service`, a game system | nothing | `vehicle.repaired`, from the game | `ToServer::Repaired` |
 | `syncEvery`, a field of `features` | nothing | syncs closer together than 50 ms, see below | `Features::sync_every` |
 | `ped_fights` | `ped.support` | the order `pedFights`: falls and fight styles | `romevi_session::entity::fall` |
+| `vehicle_parts` | `vehicle.parts.support` | the order `vehicleParts` in place of `vehicleLooks`, and `vehicle.parts` from the game | `romevi_session::vehicle_parts` |
 
 `syncEvery` is a field with a default, not a name among the systems: how far apart, in milliseconds, the
 server takes this game's syncs. An older server does not say it and an older game does not read it; both

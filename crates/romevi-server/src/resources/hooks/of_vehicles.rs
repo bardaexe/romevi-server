@@ -41,6 +41,9 @@ impl EntityHooks {
                 seat,
             ],
             Notice::VehicleDestroyed { vehicle } => vec![self.reference(shared, vehicle)?],
+            Notice::PartsChanged { vehicle, changes } => {
+                vec![self.reference(shared, vehicle)?, player, changes]
+            }
             Notice::PlateChanged {
                 vehicle,
                 plate: now,

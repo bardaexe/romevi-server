@@ -77,7 +77,8 @@ called again. After a restart every vehicle is put away; `GetPosition` still say
 [`personal:GetState()`](ref:method/PersonalVehicle:GetState) gives engine and body health, fuel, dirt,
 the lock, whether it is a wreck, and which doors, tyres and windows are broken. While the vehicle is
 out this is at most a second old. `SetState`, `SetPlate` and `SetParts` change it whether it is out
-or not. Paint, liveries and wheels are parts.
+or not. Paint, liveries and wheels are parts. What the owner bought in the game's own shops is kept
+with the vehicle too, and is on it when it comes out again.
 
 `personal:SetData(key, value)` keeps values of your own with it. The server does not know what lies in
 the game's own trunk, so a trunk is such a value too:

@@ -1050,9 +1050,14 @@ it.
 | `vehicle:IsDoorOpen(door)` | `boolean` | Whether the server has door `door` (0 to 5) open. **New (protocol 31).** |
 | `vehicle:GetOpenDoors()` | `integer[]` | The open doors, rising. **New (protocol 31).** |
 | `vehicle:SetDoorOpen(door, open)` | `boolean, reason?` | Opens or shuts one door in every game; `destroyed` for a wreck. The driving game takes up that door alone. **New (protocol 31).** |
-| `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game when it stands still and empty; a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
+| `vehicle:SetParts({ preset, parts })` | `boolean, reason?` | A version of its model and the game's own parts, fitted in every game (paint at once, body parts when it stands, a version when it is empty too); a part a new list leaves out comes off. A name's `vehiclemod_` / `vehiclepreset_` prefix is dropped. **New.** |
 | `vehicle:GetParts()` | `{ preset, parts }?` | The parts a resource gave it. |
-| `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts it fitted (the version stays). |
+| `vehicle:ClearParts()` | `boolean` | Forgets the parts; every game takes off the parts resources gave (the version stays). |
+| `vehicle:AddParts(parts)`, `vehicle:RemoveParts(parts)` | `boolean, reason?` | Single parts on or off; the rest stays. **New.** |
+| `vehicle:GetAllParts()` | `integer[]?` | Everything on it, as its simulating game read it. **New.** |
+| `vehicle:SetPaint(paint)`, `vehicle:GetPaint()` | `boolean, reason?`; `VehiclePaint?` | Colours, finishes, tints and lights by the game's own names. **New.** |
+| `vehicle:SetLivery(livery, layer?)`, `vehicle:GetLivery(layer?)` | `boolean, reason?`; `integer?` | The game's liveries, two layers. **New.** |
+| `Vehicle.GetPaints(field)` | `VehiclePaintName[]` | The names one field of a paint takes, with their colour. **New.** |
 | `Vehicle.GetUpgrades(model)` | `VehicleUpgrades` | A model's performance parts by slot (engine, transmission, induction by family, intakes by family, brakes), lowest level first, from the server's own table. **New.** |
 
 | Hook | Handler | When |

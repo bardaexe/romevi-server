@@ -79,6 +79,10 @@ enum Notice {
         plate: Json,
         previous: Json,
     },
+    PartsChanged {
+        vehicle: Option<u64>,
+        changes: Json,
+    },
     FilledUp {
         vehicle: Option<u64>,
         fill_up: Json,
@@ -225,6 +229,10 @@ impl Notice {
                 plate: body.field("plate"),
                 previous: body.field("previous"),
             },
+            vehicles::PARTS_CHANGED => Self::PartsChanged {
+                vehicle,
+                changes: json!({"added": body.field("added"), "removed": body.field("removed")}),
+            },
             vehicles::FILLED_UP => Self::FilledUp {
                 vehicle,
                 fill_up: body.field("fillUp"),
@@ -298,6 +306,7 @@ impl Notice {
             Self::PedLeftVehicle { .. } => "Vehicle.OnPedLeft",
             Self::VehicleDestroyed { .. } => "Vehicle.OnDestroyed",
             Self::PlateChanged { .. } => "Vehicle.OnPlateChanged",
+            Self::PartsChanged { .. } => "Vehicle.OnPartsChanged",
             Self::ConditionChanged { .. } => "Vehicle.OnConditionChanged",
             Self::AlarmChanged { .. } => "Vehicle.OnAlarmChanged",
             Self::FilledUp { .. } => "Vehicle.OnFilledUp",
@@ -391,6 +400,7 @@ impl EntityHooks {
             | Notice::PedLeftVehicle { .. }
             | Notice::VehicleDestroyed { .. }
             | Notice::PlateChanged { .. }
+            | Notice::PartsChanged { .. }
             | Notice::ConditionChanged { .. }
             | Notice::FilledUp { .. }
             | Notice::AlarmChanged { .. } => self.vehicle(shared, notice, player)?,

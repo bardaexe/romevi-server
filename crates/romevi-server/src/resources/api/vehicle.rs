@@ -20,6 +20,7 @@ pub(super) fn vehicles(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Res
     engine_and_locks(lua, table, world)?;
     wreck_and_occupant(lua, table, world)?;
     look(lua, table, world)?;
+    parts::parts(lua, table, world)?;
     radio(lua, table, world)?;
     emergency(lua, table, world)?;
     state::state(lua, table, world)?;
@@ -352,6 +353,7 @@ fn look(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
 }
 
 mod condition;
+mod parts;
 pub(in crate::resources) mod proposals;
 mod state;
 #[cfg(test)]

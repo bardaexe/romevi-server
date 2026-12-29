@@ -250,6 +250,12 @@ and a resource's word replaces them; a dirt reading within three seconds of a re
 taken. A locked engine is kept off in what the server holds, whatever a game reports, and every
 game stops it again on its copy.
 
+**What is fitted on a vehicle is the server's**, its paint, livery and parts among it (protocol 42,
+announced as `vehicle_parts`): the simulating game reads the whole list back, once it settled and when
+a player changed it in one of the game's shops, and a resource's change goes over it in every game. A
+reading from before a resource's change is not taken. A game that does not know this keeps to what
+resources gave.
+
 **A person's height is the server's**, in their look (protocol 39): checked against the game's own
 grown-up heights, kept with the look, and given by each game to its copy, whose collision and hit
 shapes the game scales with it. A hit is judged as before: the shooter's game says where it struck,

@@ -132,6 +132,14 @@ pub enum ToServer {
     /// first it is told, and every game puts it on its copy.
     #[serde(rename = "vehicle.plate")]
     Plate { entity: u32, plate: String },
+    /// Everything fitted on a shared vehicle this game simulates, to a server that announced it
+    /// ([`crate::vehicle_parts`]): once it is settled, and when it changed in this game.
+    #[serde(rename = "vehicle.parts")]
+    Fitted(crate::vehicle_parts::FittedReading),
+    /// This game can read and fit everything on a vehicle, to a server that announced it
+    /// ([`crate::vehicle_parts::PARTS_ANNOUNCED`]): sent once a session.
+    #[serde(rename = "vehicle.parts.support")]
+    FittedSupport,
     /// Shared vehicle `entity`, which this game simulates, has these parts broken in this game
     /// (`crate::condition`'s bits, protocol 34), read while the views said it was repaired
     /// `repairs` times: sent when a part broke that the views do not have. The server adds them

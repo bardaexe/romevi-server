@@ -184,6 +184,8 @@ impl Host {
             | ToServer::Dirt { .. }
             | ToServer::Condition { .. }
             | ToServer::Plate { .. }
+            | ToServer::Fitted(_)
+            | ToServer::FittedSupport
             | ToServer::FilledUp { .. }
             | ToServer::Repaired { .. }
             | ToServer::Fuel { .. }

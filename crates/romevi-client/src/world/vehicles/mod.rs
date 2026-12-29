@@ -28,8 +28,10 @@
 //! - **Lost.** A copy gone from the game (the game removed it) is made again; when this game
 //!   simulates it, or could not make it, the server is told once a generation (`entity.lost`) and
 //!   hands it to another game (as for the peds' copies).
-//! - **Looks.** A resource's look for a vehicle (`vehicleLooks`) is fitted on its copy when the
-//!   car stands still and empty (`looks`).
+//! - **Parts.** Everything fitted on a vehicle, its paint and livery among it, is the same in every
+//!   game: the simulating game says what is on its car, the others fit it (`vehicleParts`; `parts`).
+//!   From an older server only what a resource gave comes (`vehicleLooks`), fitted when the car
+//!   stands still and empty (`looks`).
 //! - **Radios.** Each copy plays the station the server decided for it; at the wheel, the station
 //!   the player tunes is said (`vehicle.radio`). See `radio`.
 //! - **Emergency vehicles.** Traffic here gives way to the copy of a vehicle a resource made an
@@ -70,6 +72,8 @@ mod lights;
 pub(crate) mod looks;
 mod looks_game;
 mod orders;
+mod parts;
+mod parts_game;
 mod push;
 mod radio;
 mod seat;
@@ -106,6 +110,8 @@ mod flight_tests;
 mod lights_tests;
 #[cfg(test)]
 mod looks_tests;
+#[cfg(test)]
+mod parts_tests;
 #[cfg(test)]
 mod push_tests;
 #[cfg(test)]

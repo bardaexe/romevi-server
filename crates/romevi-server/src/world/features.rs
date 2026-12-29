@@ -365,7 +365,8 @@ impl Features {
             activities: self.activities,
             world_events: self.world_events,
             // And that this server has the camera over the sky (`crate::world::sky`), the character
-            // switcher, resources' apps on the phone, the sign-in to the console and peds that fall.
+            // switcher, resources' apps on the phone, the sign-in to the console, peds that fall and
+            // vehicles that look the same for everyone.
             systems: named(&SYSTEMS, &self.systems)
                 .into_iter()
                 .chain(
@@ -375,6 +376,7 @@ impl Features {
                         apps::ANNOUNCED,
                         romevi_session::console::ANNOUNCED,
                         romevi_session::entity::FIGHTS_ANNOUNCED,
+                        romevi_session::vehicle_parts::PARTS_ANNOUNCED,
                     ]
                     .map(|name| (name.to_owned(), true)),
                 )
@@ -574,12 +576,13 @@ mod tests {
             panic!("the features' order");
         };
         assert_eq!(sent.schema, romevi_session::features::SCHEMA);
-        assert_eq!(sent.systems.len(), SYSTEMS.len() + 5);
+        assert_eq!(sent.systems.len(), SYSTEMS.len() + 6);
         assert!(sent.system(romevi_session::sky::ANNOUNCED));
         assert!(sent.system(switcher::ANNOUNCED));
         assert!(sent.system(apps::ANNOUNCED));
         assert!(sent.system(romevi_session::console::ANNOUNCED));
         assert!(sent.system(romevi_session::entity::FIGHTS_ANNOUNCED));
+        assert!(sent.system(romevi_session::vehicle_parts::PARTS_ANNOUNCED));
         assert_eq!(features.switch(switcher::ANNOUNCED), None);
         assert!(!sent.system("phone"));
         for (name, default) in SYSTEMS.iter().skip(1) {

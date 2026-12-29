@@ -264,6 +264,13 @@ fn packets_round_trip_in_both_directions() {
             seat: 0,
         },
         ToServer::PedSupport(crate::entity::PedSupport { knock_down: true }),
+        ToServer::Fitted(crate::vehicle_parts::FittedReading {
+            entity: 1 << 20,
+            revision: 2,
+            parts: crate::vehicle_parts::PartList(vec![5, 6]),
+            liveries: [6, 0],
+        }),
+        ToServer::FittedSupport,
         ToServer::Take { entity: 1 << 20 },
         ToServer::Lost { entity: 1 << 20 },
         ToServer::Street {

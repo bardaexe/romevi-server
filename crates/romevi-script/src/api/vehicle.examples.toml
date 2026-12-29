@@ -68,6 +68,14 @@ Command.Register('turbo', function(player)
 end)
 '''
 
+[["ref:function/Vehicle.GetPaints"]]
+title = "Print the game's finishes and how many colours it has"
+lua = '''
+for _, finish in ipairs(Vehicle.GetPaints('primaryFinish')) do print(finish.name) end
+local colours = Vehicle.GetPaints('primary')
+print(#colours, 'colours, the first', colours[1].name, colours[1].colour)
+'''
+
 [["ref:method/Vehicle:GetEngineHealth"]]
 title = "Print the engine health of a new vehicle"
 lua = '''
@@ -451,6 +459,85 @@ Command.Register('plain', function(player)
 end)
 '''
 
+[["ref:method/Vehicle:AddParts"]]
+title = "Give the car a player sits in the strongest engine"
+lua = '''
+Command.Register('engine', function(player)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    local levels = Vehicle.GetUpgrades(vehicle.Model).engine
+    if not levels then return print('This model takes no engine') end
+    print(vehicle:AddParts({ levels[#levels] }))
+end)
+'''
+
+[["ref:method/Vehicle:RemoveParts"]]
+title = "Take one part off the car a player sits in: /off <part>"
+lua = '''
+Command.Register('off', function(player, args)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle or not args[1] then return end
+    print(vehicle:RemoveParts({ tonumber(args[1]) or args[1] }))
+end)
+'''
+
+[["ref:method/Vehicle:GetAllParts"]]
+title = "A second car that looks like the one a player sits in"
+lua = '''
+Command.Register('twin', function(player)
+    local vehicle = player and player:GetVehicle()
+    local parts = vehicle and vehicle:GetAllParts()
+    if not parts then return print('Not in a vehicle, or its parts are not read yet') end
+    local at = vehicle:GetPosition()
+    local twin = Vehicle.Create(vehicle.Model, Vector3(at.x + 5.0, at.y, at.z), vehicle:GetHeading())
+    print(twin:SetParts({ parts = parts }))
+end)
+'''
+
+[["ref:method/Vehicle:SetPaint"]]
+title = "Paint the car a player sits in: /paint <colour>"
+lua = '''
+Command.Register('paint', function(player, args)
+    local vehicle = player and player:GetVehicle()
+    if not vehicle then return end
+    for _, paint in ipairs(Vehicle.GetPaints('primary')) do
+        if paint.name == args[1] then
+            return print(vehicle:SetPaint({ primary = paint.name, primaryFinish = 'metallic' }))
+        end
+    end
+    print('The game has no such colour')
+end)
+'''
+
+[["ref:method/Vehicle:GetPaint"]]
+title = "Print the paint of the car a player sits in"
+lua = '''
+Command.Register('colours', function(player)
+    local vehicle = player and player:GetVehicle()
+    local paint = vehicle and vehicle:GetPaint()
+    if not paint then return end
+    for what, name in pairs(paint) do print(what, name) end
+end)
+'''
+
+[["ref:method/Vehicle:SetLivery"]]
+title = "Give the car a player sits in a livery, or none: /livery <name>"
+lua = '''
+Command.Register('livery', function(player, args)
+    local vehicle = player and player:GetVehicle()
+    if vehicle then print(vehicle:SetLivery(args[1])) end
+end)
+'''
+
+[["ref:method/Vehicle:GetLivery"]]
+title = "Say whether the car a player sits in has a livery"
+lua = '''
+Command.Register('haslivery', function(player)
+    local vehicle = player and player:GetVehicle()
+    if vehicle then print(vehicle:GetLivery() and 'It has one' or 'None') end
+end)
+'''
+
 [["ref:method/Vehicle:GetOccupant"]]
 title = "Print who drives a new vehicle"
 lua = '''
@@ -502,6 +589,16 @@ title = "Print when a ped leaves a seat"
 lua = '''
 Vehicle.OnPedLeft(function(vehicle, ped, seat)
     print('Ped', ped.Id, 'left seat', seat)
+end)
+'''
+
+[["ref:hook/Vehicle.OnPartsChanged"]]
+title = "Log what a player had done to a car"
+lua = '''
+Vehicle.OnPartsChanged(function(vehicle, player, changes)
+    local paint = vehicle:GetPaint()
+    print(('%s changed %d parts of vehicle %d, now in %s'):format(
+        player.Name, #changes.added, vehicle.Id, paint?.primary or 'a colour without a name'))
 end)
 '''
 

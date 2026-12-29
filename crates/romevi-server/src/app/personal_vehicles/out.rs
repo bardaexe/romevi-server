@@ -33,6 +33,8 @@ struct Sight {
     spot: Spot,
     plate: Option<Plate>,
     look: Option<romevi_session::VehicleLook>,
+    /// Everything on it, once a game read it.
+    fitted: Option<Vec<u32>>,
     empty: bool,
 }
 
@@ -60,6 +62,7 @@ fn sight(world: &Lobby, id: EntityId) -> Option<Sight> {
         },
         plate: detail.plate,
         look: world.vehicle_looks.get(id).cloned(),
+        fitted: world.vehicle_parts.everything(id),
         empty: entity.seats.is_empty(),
     })
 }
@@ -96,6 +99,9 @@ impl Hub {
     fn dress(&self, entity: EntityId, record: &Record) {
         let _ = self.set_orphan(entity, Orphan::Keep);
         self.dress_plate(entity, record);
+        if !record.fitted.is_empty() {
+            let _ = self.restore_vehicle_parts(entity, (record.preset, record.fitted.clone()));
+        }
         if record.look().is_some() {
             let _ = self.set_vehicle_look(entity, record.look());
         }
@@ -186,6 +192,7 @@ impl Hub {
         if let Some(look) = seen.look {
             (record.preset, record.parts) = (look.preset, look.parts);
         }
+        record.fitted = seen.fitted.unwrap_or_default();
         (record.condition, record.place) = (seen.condition, Some(seen.spot));
         let admitted = record.admitted();
         let id = self.add_personal(record)?;
@@ -290,8 +297,19 @@ impl Hub {
             .look
             .as_ref()
             .map_or((0, Vec::new()), |look| (look.preset, look.parts.clone()));
+        // The first reading is how it came, no change.
+        let known = book
+            .record(id)
+            .is_some_and(|record| !record.fitted.is_empty());
+        let fitted = seen.fitted.clone().unwrap_or_default();
+        if !known && !fitted.is_empty() {
+            let _ = book.edit(id, None, |record| record.fitted.clone_from(&fitted));
+        }
         let _ = book.edit(id, Some("parts"), |record| {
             (record.preset, record.parts) = (preset, parts);
+            if !fitted.is_empty() {
+                record.fitted = fitted;
+            }
         });
         drop(book);
         Some(seen)

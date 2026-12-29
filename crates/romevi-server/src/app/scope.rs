@@ -20,6 +20,7 @@ use crate::app::Hub;
 use crate::world::decisions::Outgoing;
 use crate::world::sits::SITS_PER_ORDER;
 use crate::world::vehicles::looks::LOOKS_PER_ORDER;
+use crate::world::vehicles::parts;
 use crate::world::views::Scope;
 
 /// Whether `order` is one the scope cuts.
@@ -29,6 +30,7 @@ fn scoped_kind(order: &Order) -> bool {
         Order::Looks(_)
             | Order::WeaponAttachments(_)
             | Order::VehicleLooks(_)
+            | Order::VehicleParts(_)
             | Order::Sits(_)
             | Order::Carries(_)
             | Order::Fastened(_)
@@ -60,7 +62,13 @@ impl Hub {
             let looks = &world.vehicle_looks;
             let look = |id| looks.get(id).map(|look| (look.preset, look.parts.clone()));
             let mut scope = self.scope();
-            let mut told = scope.entered_looks(viewer, &entered, (look, LOOKS_PER_ORDER));
+            let mut told = if world.fits_parts(viewer) {
+                let fitted = |id: &EntityId| world.vehicle_parts.told(*id);
+                let entered: Vec<_> = entered.entities.iter().filter_map(fitted).collect();
+                parts::orders(&entered)
+            } else {
+                scope.entered_looks(viewer, &entered, (look, LOOKS_PER_ORDER))
+            };
             let sit = |id| world.sits.get(id);
             told.extend(scope.entered_sits(viewer, &entered, (sit, SITS_PER_ORDER)));
             told.extend(scope.carries(viewer, &world.carries.pairs()));
@@ -109,7 +117,7 @@ impl Hub {
             .map(|streams| streams.keys().copied().collect())
             .unwrap_or_default();
         let mut scope = self.scope();
-        for order in &everyone {
+        for order in everyone.iter().chain(orders.iter().map(|(_, order)| order)) {
             scope.note(order);
         }
         let mut each: Vec<(PlayerId, Order)> = orders
