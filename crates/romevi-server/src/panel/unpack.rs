@@ -4,13 +4,14 @@
 //! A template's zip taken apart into a waiting folder, before anything of it counts: its size, the
 //! number of its files, their names and their kinds are checked first, and nothing runs.
 use std::{
-    fs::{self, File},
+    fs::File,
     io::Read,
     path::{Component, Path},
 };
 
 use super::folder::sound;
 use super::order::Refusal;
+use super::private;
 
 /// The most files, and the most bytes of all of them together, out of the zip.
 const MAX_FILES: usize = 2000;
@@ -68,9 +69,9 @@ pub(crate) fn unpack(zip: &Path, into: &Path) -> Result<(), Refusal> {
         })?;
         let place = into.join(path);
         if let Some(folder) = place.parent() {
-            fs::create_dir_all(folder)?;
+            private::folder(folder)?;
         }
-        fs::write(place, bytes)?;
+        private::write(&place, &bytes)?;
     }
     Ok(())
 }

@@ -12,6 +12,7 @@ use std::{
 use serde::Serialize;
 
 use super::order::Refusal;
+use super::private;
 
 /// Where the panel keeps its own files, in the server's folder.
 pub(crate) const PANEL: &str = "panel";
@@ -36,11 +37,12 @@ fn folder(root: &Path, path: &str) -> PathBuf {
 /// Keeps `text`, which the file `path` held until now.
 pub(crate) fn keep(root: &Path, path: &str, text: &str) -> Result<(), Refusal> {
     let folder = folder(root, path);
-    fs::create_dir_all(&folder)?;
+    private::folder(&root.join(PANEL))?;
+    private::folder(&folder)?;
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(0));
-    fs::write(folder.join(now.to_string()), text)?;
+    private::write(&folder.join(now.to_string()), text.as_bytes())?;
     for old in list(root, path).into_iter().skip(KEPT) {
         let _ = fs::remove_file(folder.join(old.at.to_string()));
     }

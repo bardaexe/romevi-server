@@ -107,6 +107,8 @@ Restart the server after a change here. Each key: [server.toml](server-toml.md#t
 | The log | In your server's `logs` folder, 30 days of it, at most 128 MiB |
 | The versions before of each file you changed | In your server's `panel/history` folder, the last 20 of each file |
 
+On Linux, only the user the server runs as can read the `logs` and `panel` folders.
+
 The portal stores who may do what, the log of actions, and the hourly statistics: sums of the whole server,
 without any player's name or account. It keeps them for 400 days, and you can delete the statistics at any
 time.

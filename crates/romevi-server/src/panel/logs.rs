@@ -10,7 +10,7 @@
 //! ```
 //! A message's further lines begin with a tab.
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::mpsc::{Receiver, sync_channel},
@@ -20,6 +20,7 @@ use std::{
 
 use serde::Serialize;
 
+use super::private;
 use crate::log::{Copied, Level, copy_to};
 
 /// The folder of the files.
@@ -78,7 +79,7 @@ pub(crate) struct Search {
 /// Keeps every line of this process in files of the server's folder `root` from now on.
 pub fn keep(root: &Path) -> std::io::Result<()> {
     let folder = root.join(FOLDER);
-    fs::create_dir_all(&folder)?;
+    private::folder(&folder)?;
     let (send, lines) = sync_channel(MOST_WAITING);
     thread::Builder::new()
         .name("romevi-log-files".into())
@@ -126,7 +127,7 @@ fn open_for(folder: &Path, day: &str) -> Option<File> {
         number
     };
     let path = folder.join(name_of(day, number));
-    OpenOptions::new().create(true).append(true).open(path).ok()
+    private::options().create(true).append(true).open(path).ok()
 }
 
 fn name_of(day: &str, number: u32) -> String {
