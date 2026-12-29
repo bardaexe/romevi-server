@@ -5,7 +5,7 @@
 //! settings say to do with a newer one. The time and the player count are given, so the steps
 //! run the same in the tests as in the server.
 use std::{
-    fs,
+    fs, io,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -334,7 +334,10 @@ fn lock(folder: &Path) -> anyhow::Result<fs::File> {
 /// Whether the updates folder and the program's own can be written to.
 fn can_write(folder: &Path) -> bool {
     let probe = |at: &Path| {
-        let file = at.join(format!("{PROBE}-{}", std::process::id()));
+        // Its own name each time: whoever else probes the same folder does not remove it.
+        let mut name = [0; 8];
+        getrandom::fill(&mut name).map_err(|error| io::Error::other(error.to_string()))?;
+        let file = at.join(format!("{PROBE}-{:016x}", u64::from_le_bytes(name)));
         fs::write(&file, b"").and_then(|()| fs::remove_file(&file))
     };
     let beside = folder.parent().map_or(Ok(()), probe);
