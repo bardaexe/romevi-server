@@ -9,6 +9,7 @@ use super::{
     archive::{Archive, Writing, plain},
     local, now, private, remote, restore, room, settings, size,
 };
+use crate::config::shown;
 use crate::store::database::{Kind as DatabaseKind, Options};
 use anyhow::{Context, bail, ensure};
 use std::{
@@ -102,7 +103,7 @@ impl Backups {
         let entries = match std::fs::read_dir(&self.folder) {
             Ok(entries) => entries,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(error).with_context(|| self.folder.display().to_string()),
+            Err(error) => return Err(error).with_context(|| shown(&self.folder)),
         };
         let mut list = Vec::new();
         for entry in entries {
@@ -241,8 +242,7 @@ impl Backups {
         let last = self.list()?.first().map_or(0, |backup| backup.bytes);
         let needed = last.saturating_add(self.places.largest());
         room::ensure(&self.folder, needed, self.reserve())?;
-        private::folder(&self.folder)
-            .with_context(|| format!("making {}", self.folder.display()))?;
+        private::folder(&self.folder).with_context(|| format!("making {}", shown(&self.folder)))?;
         let made = now();
         let name = self.free_name(kind);
         let part = self.folder.join(format!("{name}{PART}"));
@@ -272,8 +272,10 @@ impl Backups {
     ) -> anyhow::Result<Backup> {
         let mut out = Writing::new(part, self.reserve())?;
         self.step("the server's files");
-        let mut counted = local::save((&self.places, &self.live), scratch, &mut out)?;
         let mut left_out = Vec::new();
+        // What is there may be damaged, which is why a backup is put in its place.
+        let damaged = (kind == Kind::BeforeRestore).then_some(&mut left_out);
+        let mut counted = local::save((&self.places, &self.live), scratch, &mut out, damaged)?;
         if self.database.kind != DatabaseKind::Sqlite {
             self.step("the database");
             counted = remote::save(&self.database, &mut out, &mut left_out)?;

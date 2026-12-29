@@ -4,7 +4,7 @@
 //! `[database]` in server.toml: which database the resources' tables are in and how it is
 //! reached. The password is read from secrets.toml alone.
 
-use crate::config::{Password, Setting, Takes, Value, place};
+use crate::config::{Password, Setting, Takes, Value, place, shown};
 use anyhow::{Context, bail};
 use std::{
     path::{Path, PathBuf},
@@ -222,7 +222,7 @@ impl Options {
     /// Where the tables are, as the console says it; never the password.
     pub fn place(&self) -> String {
         match self.kind {
-            Kind::Sqlite => format!("SQLite in {}", self.file.display()),
+            Kind::Sqlite => format!("SQLite in {}", shown(&self.file)),
             kind => format!(
                 "{} at {}:{}, database {}, user {}",
                 kind.word(),

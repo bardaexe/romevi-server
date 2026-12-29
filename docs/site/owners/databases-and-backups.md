@@ -179,6 +179,8 @@ with the data it had, and the log says why. If the server is cut off in the midd
 on with it, and after three times it gives up and puts the `before-restore` backup back.
 
 - **Everything since the backup is gone**, for every player.
+- If a file of the server is damaged, the `before-restore` backup keeps it as it was in its `damaged`
+  folder, and the restore goes on.
 - A backup goes back into the kind of database it was made from.
 - Tables made since the backup stay as they are. PostgreSQL refuses the restore when such a table or
   view needs one that is replaced: remove it first.

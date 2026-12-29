@@ -151,6 +151,17 @@
 ---@field notNull boolean Whether it is declared `NOT NULL`.
 ---@field primaryKey boolean Whether it is part of the table's primary key.
 
+---One column of `Database.CreateTable`.
+---@class DatabaseColumnOptions
+---@field name string Small letters, digits and `_`.
+---@field type string `id` (counts up by itself, the table's key), `integer`, `number`, `text`, `boolean` (1 or 0) or `time` (UTC, `2026-12-31 23:59:59`).
+---@field length? integer The most characters of a text; needed, up to 512, when it is a key, unique or indexed.
+---@field notNull? boolean Every row has to have a value.
+---@field primaryKey? boolean Part of the table's key.
+---@field unique? boolean No two rows have the same value.
+---@field index? boolean Finding rows by it is fast.
+---@field default? any What a row has that does not say; `'now'` for a time.
+
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
 ---@field sql string The statement, with `?` for each value.

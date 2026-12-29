@@ -81,6 +81,7 @@ pub(super) fn forget(places: &Places) -> anyhow::Result<()> {
 
 /// Puts the backup `name` back now. The server is stopped, and nothing of it is open.
 pub fn restore_now(backups: &Backups, name: &str) -> anyhow::Result<Backup> {
+    unused(backups)?;
     // Checked before anything is noted: a wrong name changes nothing.
     backups.restore_at_next_start(name)?;
     let done = attempt(backups);
@@ -89,11 +90,13 @@ pub fn restore_now(backups: &Backups, name: &str) -> anyhow::Result<Backup> {
 }
 
 /// At the server's start, before it opens anything: puts back the backup that was asked for, if
-/// one was. When that fails, the server starts with what it has, and the log says so.
-pub fn restore_noted(backups: &Backups) {
+/// one was. When that fails, the server starts with what it has, and the log says so. An error,
+/// with the backup still noted, when a server runs on these files: this one cannot start.
+pub fn restore_noted(backups: &Backups) -> anyhow::Result<()> {
     if backups.state().restore.is_none() {
-        return;
+        return Ok(());
     }
+    unused(backups)?;
     match attempt(backups) {
         Ok(backup) => info!(
             "server",
@@ -113,6 +116,12 @@ pub fn restore_noted(backups: &Backups) {
             "the next start would restore the backup again: {error:#}"
         );
     }
+    Ok(())
+}
+
+/// An error when a server runs on these files.
+fn unused(backups: &Backups) -> anyhow::Result<()> {
+    (backups.live.profiles)().map(drop)
 }
 
 /// Restores the backup that is noted, or gives up.
@@ -163,8 +172,6 @@ fn go_back(backups: &Backups, before: String, error: anyhow::Error) -> anyhow::E
 fn carry_out(backups: &Backups, note: &mut Note) -> anyhow::Result<Backup> {
     let places = &backups.places;
     info!("server", "restoring the backup {}", note.name);
-    // An error when a server runs on these files.
-    drop((backups.live.profiles)()?);
     let backup = backups.check(&note.name)?;
     backups.fits(&backup)?;
     // A start that was cut off made it already, and what is there now may be in parts.

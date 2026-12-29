@@ -13,7 +13,7 @@ use super::{
     tables::{Holds, Table},
     text::quoted,
 };
-use crate::store::scripts;
+use crate::{config::shown, store::scripts};
 use anyhow::{Context, bail, ensure};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
 
@@ -40,10 +40,10 @@ pub fn move_tables(options: &Options, say: &mut dyn FnMut(&str)) -> anyhow::Resu
     ensure!(
         file.is_file(),
         "there is no {}: this server has no SQLite tables to move",
-        file.display()
+        shown(file)
     );
     // Whatever is still in the write-ahead log is read too.
-    drop(scripts::connection(file).with_context(|| file.display().to_string())?);
+    drop(scripts::connection(file).with_context(|| shown(file))?);
     let db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     // One state of the whole file, from the first read to the last.
     db.execute_batch("BEGIN")?;

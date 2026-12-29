@@ -23,6 +23,8 @@ const LOCAL: &str = "db/";
 const PROFILES: &str = "db/profiles.redb";
 const WORLD: &str = "db/world.sqlite";
 const SCRIPTS: &str = "db/framework.sqlite";
+/// Where a copy made before a restore has a damaged database.
+const DAMAGED: &str = "damaged/";
 /// The folder of the resources' files.
 const FILES: &str = "db/files/";
 /// How long a database another connection writes to is waited for.
@@ -72,25 +74,35 @@ pub struct Live {
     pub flush_world: Box<dyn Fn() + Send + Sync>,
 }
 
-/// Puts the server's files into `out`; `scratch` is an empty folder for copies on the way.
-/// How many tables and rows the resources' SQLite file has.
+/// Puts the server's files into `out`; `scratch` is an empty folder for copies on the way. A
+/// damaged database is an error, or with `damaged` is kept as it is and named there. How many
+/// tables and rows the resources' SQLite file has.
 pub(super) fn save(
     (places, live): (&Places, &Live),
     scratch: &Path,
     out: &mut Writing,
+    mut damaged: Option<&mut Vec<String>>,
 ) -> anyhow::Result<(u64, u64)> {
+    // Puts the copy in, if there is a sound one.
+    let mut keep = |out: &mut Writing, entry: &str, (path, copy): (&Path, &Path), copied| {
+        let kept = match (copied, &mut damaged) {
+            (Ok(()), _) => out.file(entry, copy).map(|()| true),
+            (Err(error), Some(damaged)) => {
+                damaged.push(format!(
+                    "{entry}, which is damaged ({error:#}) and is in {DAMAGED} as it was"
+                ));
+                let name = entry.trim_start_matches(LOCAL);
+                out.file(&format!("{DAMAGED}{name}"), path).map(|()| false)
+            }
+            (Err(error), None) => Err(error),
+        };
+        remove_any(copy)?;
+        kept
+    };
     if let Some(bytes) = (live.profiles)()? {
         let copy = scratch.join("profiles.redb");
         std::fs::write(&copy, bytes)?;
-        // Opening it finishes the change that may have been under way; what cannot be read is an
-        // error.
-        let mut opened = redb::Database::open(&copy).context("the copy of the profiles")?;
-        opened
-            .check_integrity()
-            .context("the copy of the profiles")?;
-        drop(opened);
-        out.file(PROFILES, &copy)?;
-        std::fs::remove_file(&copy)?;
+        keep(out, PROFILES, (&places.profiles, &copy), sound(&copy))?;
     }
     (live.flush_world)();
     let mut counted = (0, 0);
@@ -99,12 +111,15 @@ pub(super) fn save(
             continue;
         }
         let copy = scratch.join("copy.sqlite");
-        copy_sqlite(path, &copy).with_context(|| format!("copying {}", path.display()))?;
-        if entry == SCRIPTS {
-            counted = count(&copy)?;
-        }
-        out.file(entry, &copy)?;
-        std::fs::remove_file(&copy)?;
+        let copied = copy_sqlite(path, &copy);
+        let copied = copied.with_context(|| format!("copying {}", path.display()));
+        let copied = copied.and_then(|()| {
+            if entry == SCRIPTS {
+                counted = count(&copy)?;
+            }
+            Ok(())
+        });
+        keep(out, entry, (path, &copy), copied)?;
     }
     for (name, path) in files(&places.files, FILES)? {
         match std::fs::symlink_metadata(&path) {
@@ -115,6 +130,15 @@ pub(super) fn save(
         }
     }
     Ok(counted)
+}
+
+/// Whether a copy of the profiles can be read. Opening it finishes the change that may have been
+/// under way.
+fn sound(copy: &Path) -> anyhow::Result<()> {
+    let whole = redb::Database::open(copy)
+        .map_err(anyhow::Error::from)
+        .and_then(|mut opened| Ok(opened.check_integrity()?));
+    whole.map(drop).context("the copy of the profiles")
 }
 
 /// A whole copy of a SQLite database that may be in use, checked.

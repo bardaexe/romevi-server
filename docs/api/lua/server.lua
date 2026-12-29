@@ -151,6 +151,17 @@
 ---@field notNull boolean Whether it is declared `NOT NULL`.
 ---@field primaryKey boolean Whether it is part of the table's primary key.
 
+---One column of `Database.CreateTable`.
+---@class DatabaseColumnOptions
+---@field name string Small letters, digits and `_`.
+---@field type string `id` (counts up by itself, the table's key), `integer`, `number`, `text`, `boolean` (1 or 0) or `time` (UTC, `2026-12-31 23:59:59`).
+---@field length? integer The most characters of a text; needed, up to 512, when it is a key, unique or indexed.
+---@field notNull? boolean Every row has to have a value.
+---@field primaryKey? boolean Part of the table's key.
+---@field unique? boolean No two rows have the same value.
+---@field index? boolean Finding rows by it is fast.
+---@field default? any What a row has that does not say; `'now'` for a time.
+
 ---One statement of `Database.Transaction`.
 ---@class DatabaseStatement
 ---@field sql string The statement, with `?` for each value.
@@ -2808,25 +2819,27 @@ function Command.Run(line) end
 ---@return Handler # Remove it with `handler:Remove()`.
 function Command.OnReply(fn) end
 
----SQL on the server's SQLite database.
+---SQL on the resources' database.
 ---
----The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:
----name your tables after your resource (`bank_accounts`) so they do not meet another's.
+---It is SQLite, in the server's folder (`db/framework.sqlite`), unless the owner chose a MySQL,
+---MariaDB or PostgreSQL database. Every resource shares it: name your tables after your resource
+---(`bank_accounts`) so they do not meet another's.
 ---
----Every call returns at once, with its result: there is no callback and nothing to await. Values go
----in through `?` placeholders, one value each, in order: never put a player's text in the SQL
+---A call gives its result back: there is no callback and nothing to await. The thread that calls waits
+---for the answer, and other threads run meanwhile. While a resource's scripts load, and in a handler
+---that may still refuse what happens, the call is answered on the spot instead. Values go in through `?` placeholders, one value each, in order: never put a player's text in the SQL
 ---itself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so
 ---`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which
 ---must then match. A statement with `?`s and no values at all raises.
 ---
 ---- SQL is up to 64 KiB.
----- A statement has 100 ms; one that runs longer is stopped, and raises.
+---- A statement has 2 seconds, or what the owner set; one that runs longer is stopped, and raises.
 ---- A query gives at most 4096 rows; more raises.
 ---- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.
 ---  Blobs are not supported.
----- Attaching another database, pragmas and loading extensions are refused. `HasTable` and
----  `Columns` read the schema instead.
----- An SQL error raises, with SQLite's message. `pcall` catches it.
+---- What changes the connection is refused: `BEGIN`, `SET`, `PRAGMA`, `ATTACH` and the like. Use
+---  `Transaction`, and `HasTable` and `Columns` to read the schema.
+---- An SQL error raises, with the database's message. `pcall` catches it.
 ---
 ---**Make a table and save each joining player's name**
 ---```lua
@@ -2883,7 +2896,7 @@ function Database.Scalar(sql, params) end
 ---```
 ---@param sql string An `INSERT`, with `?` for each value.
 ---@param params? any[] The values for the `?`s, in order; a `?` past the last is `NULL`.
----@return integer # The `rowid` of the row it made.
+---@return integer # The value of the column that counts up. In a table without one: the `rowid` in SQLite, 0 in the others.
 function Database.Insert(sql, params) end
 
 ---Runs any other statement; how many rows it changed.
@@ -2905,7 +2918,7 @@ function Database.Execute(sql, params) end
 ---Runs statements together: all of them, or none.
 ---
 ---Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the
----error. They share one 100 ms.
+---error. They share one statement's time.
 ---
 ---**Make a table and save two rows together**
 ---```lua
@@ -2920,6 +2933,59 @@ function Database.Execute(sql, params) end
 ---@param statements DatabaseStatement[]
 ---@return boolean # True.
 function Database.Transaction(statements) end
+
+---Saves a row: a new one, or over the one that has the same keys.
+---
+---Works alike in every database. Columns the row does not name keep what they had, or get their default
+---in a new row. The `keys` have to be the table's key or `unique`.
+---
+---**Save how much fuel a car has**
+---```lua
+---Database.CreateTable('demo_cars', {
+---    { name = 'plate', type = 'text', length = 16, primaryKey = true },
+---    { name = 'fuel', type = 'number', default = 100 },
+---})
+---Command.Register('refuel', function()
+---    -- The first time this makes the row, after that it changes it.
+---    Database.Save('demo_cars', { plate = 'ROME 6', fuel = 80 }, 'plate')
+---end)
+---```
+---@param table string The table's name.
+---@param row table The values by column name. A nil is not there, so it changes nothing.
+---@param keys string | string[] The column, or columns, that tell which row it is.
+function Database.Save(table, row, keys) end
+
+---Makes a table that works in every database; whether it made one.
+---
+---Does nothing when there is a table of that name, whatever its columns are. Names are small letters,
+---digits and `_`, at most 63.
+---
+---**Make a table of cars that works in every database**
+---```lua
+---local made = Database.CreateTable('demo_cars', {
+---    { name = 'plate', type = 'text', length = 16, primaryKey = true },
+---    { name = 'fuel', type = 'number', default = 100 },
+---    { name = 'bought', type = 'time', default = 'now' },
+---})
+---print(made and 'Made demo_cars' or 'demo_cars is there already')
+---```
+---@param name string The table's name.
+---@param columns DatabaseColumnOptions[] Its columns, in order: 1 to 256.
+---@return boolean # False when there was one already.
+function Database.CreateTable(name, columns) end
+
+---Which database it is.
+---
+---For the few statements that have to differ. Everything of this class works in all of them.
+---
+---**Print which database the server uses**
+---```lua
+---Command.Register('tables', function()
+---    return 'The tables are in ' .. Database.GetType()
+---end)
+---```
+---@return string # `sqlite`, `mysql` (MariaDB too) or `postgres`.
+function Database.GetType() end
 
 ---Whether the database has a table of this name.
 ---

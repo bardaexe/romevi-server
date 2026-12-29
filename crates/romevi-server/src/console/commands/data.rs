@@ -8,7 +8,7 @@ use crate::{
         Hub,
         backups::{Backups, Kind, now},
     },
-    config::{Command, Param, Runs, Table},
+    config::{Command, Param, Runs, Table, shown},
 };
 use romevi_script::ParamKind;
 use std::fmt::Display;
@@ -106,7 +106,7 @@ fn row(name: &str, value: impl Display) {
 fn state(backups: &Backups) {
     let state = backups.state();
     heading("Backups");
-    row("folder", backups.folder().display());
+    row("folder", shown(backups.folder()));
     if let Some(running) = &state.running {
         let seconds = now().saturating_sub(running.began);
         let (kind, step) = (running.kind.word(), running.step);

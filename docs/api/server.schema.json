@@ -350,6 +350,46 @@
       },
       "type": "object"
     },
+    "backups": {
+      "additionalProperties": false,
+      "properties": {
+        "every_hours": {
+          "default": 24,
+          "description": "How often the server makes a backup of all it keeps, in hours, 0 to 720; 0 makes none by the clock.\n\nConsole: `set backup_every_hours`.",
+          "maximum": 720,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/backup_every_hours"
+            }
+          }
+        },
+        "folder": {
+          "default": "backups",
+          "description": "The folder the backups are in, seen from the server's folder. Read at start.\n\nRead when the server starts.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/backup_folder"
+            }
+          }
+        },
+        "keep": {
+          "default": 7,
+          "description": "How many backups made by the clock are kept, and how many made before a restore.\n\nConsole: `set backup_keep`.",
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/backup_keep"
+            }
+          }
+        }
+      },
+      "type": "object"
+    },
     "combat": {
       "additionalProperties": false,
       "properties": {
@@ -470,6 +510,126 @@
           "x-taplo": {
             "links": {
               "key": "https://docs.romevi.net/reference/setting/weapons_from_game"
+            }
+          }
+        }
+      },
+      "type": "object"
+    },
+    "database": {
+      "additionalProperties": false,
+      "properties": {
+        "ca_file": {
+          "description": "The certificate file (PEM) of the authority that signed the database's certificate, when it is not a public one; seen from the server's folder.\n\nRead when the server starts.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_ca_file"
+            }
+          }
+        },
+        "connections": {
+          "default": 4,
+          "description": "How many statements a MySQL, MariaDB or PostgreSQL database works on at once for this server: 1 to 32.\n\nRead when the server starts.",
+          "maximum": 32,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_connections"
+            }
+          }
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "description": "The address of the MySQL, MariaDB or PostgreSQL server, without the port. Read at start.\n\nRead when the server starts.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_host"
+            }
+          }
+        },
+        "name": {
+          "default": "romevi",
+          "description": "The name of the database the resources' tables are in. Read at start.\n\nRead when the server starts.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_name"
+            }
+          }
+        },
+        "password": {
+          "description": "The database user's password, in `secrets.toml` only.\n\nRead when the server starts. In secrets.toml only.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_password"
+            }
+          }
+        },
+        "port": {
+          "description": "The database server's port; when not set, 3306 for MySQL and MariaDB and 5432 for PostgreSQL. Read at start.\n\nRead when the server starts.",
+          "maximum": 65535,
+          "minimum": 1,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_port"
+            }
+          }
+        },
+        "timeout_ms": {
+          "default": 2000,
+          "description": "How long one statement, or the statements of one transaction together, may take, in milliseconds.\n\nRead when the server starts.",
+          "maximum": 60000,
+          "minimum": 100,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_timeout_ms"
+            }
+          }
+        },
+        "tls": {
+          "default": "auto",
+          "description": "Whether the connection to the database is encrypted: `auto`, `on` or `off`.\n\nRead when the server starts.",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_tls"
+            }
+          }
+        },
+        "type": {
+          "default": "sqlite",
+          "description": "Where the resources' tables (`Database`) are: `sqlite` in the server's own file, `mysql` or `mariadb`, or `postgres`.\n\nRead when the server starts.",
+          "enum": [
+            "sqlite",
+            "mysql",
+            "mariadb",
+            "postgres"
+          ],
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_type"
+            }
+          }
+        },
+        "user": {
+          "default": "romevi",
+          "description": "The user the server signs in to the database as. It needs every right in that database. Read at start.\n\nRead when the server starts.",
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/database_user"
             }
           }
         }

@@ -21,6 +21,7 @@ Settings {
     blocked_names: [],
     license_key: None,
     relay_secret: None,
+    database_password: None,
     development: false,
     permissions: Permissions {
         aces: {
@@ -645,6 +646,46 @@ Settings {
         (
             "files_max_count",
             "1000",
+        ),
+        (
+            "database_type",
+            "sqlite",
+        ),
+        (
+            "database_host",
+            "127.0.0.1",
+        ),
+        (
+            "database_name",
+            "romevi",
+        ),
+        (
+            "database_user",
+            "romevi",
+        ),
+        (
+            "database_connections",
+            "4",
+        ),
+        (
+            "database_timeout_ms",
+            "2000",
+        ),
+        (
+            "database_tls",
+            "auto",
+        ),
+        (
+            "backup_every_hours",
+            "24",
+        ),
+        (
+            "backup_keep",
+            "7",
+        ),
+        (
+            "backup_folder",
+            "backups",
         ),
         (
             "recordings_max_resource_mb",

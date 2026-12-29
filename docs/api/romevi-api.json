@@ -22,19 +22,19 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 41,
+    "aces": 43,
     "classes": 86,
-    "commands": 40,
-    "convars": 194,
+    "commands": 42,
+    "convars": 196,
     "globals": 2,
     "manifest": 16,
-    "members": 1110,
+    "members": 1113,
     "natives": 6829,
     "page": 5,
     "principals": 7,
     "reasons": 38,
-    "settings": 223,
-    "shapes": 124
+    "settings": 236,
+    "shapes": 125
   },
   "classes": [
     {
@@ -3608,8 +3608,8 @@
       ],
       "extends": null,
       "global": true,
-      "summary": "SQL on the server's SQLite database.",
-      "description": "The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:\nname your tables after your resource (`bank_accounts`) so they do not meet another's.\n\nEvery call returns at once, with its result: there is no callback and nothing to await. Values go\nin through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so\n`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which\nmust then match. A statement with `?`s and no values at all raises.\n\n- SQL is up to 64 KiB.\n- A statement has 100 ms; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- Attaching another database, pragmas and loading extensions are refused. `HasTable` and\n  `Columns` read the schema instead.\n- An SQL error raises, with SQLite's message. `pcall` catches it.",
+      "summary": "SQL on the resources' database.",
+      "description": "It is SQLite, in the server's folder (`db/framework.sqlite`), unless the owner chose a MySQL,\nMariaDB or PostgreSQL database. Every resource shares it: name your tables after your resource\n(`bank_accounts`) so they do not meet another's.\n\nA call gives its result back: there is no callback and nothing to await. The thread that calls waits\nfor the answer, and other threads run meanwhile. While a resource's scripts load, and in a handler\nthat may still refuse what happens, the call is answered on the spot instead. Values go in through `?` placeholders, one value each, in order: never put a player's text in the SQL\nitself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so\n`{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which\nmust then match. A statement with `?`s and no values at all raises.\n\n- SQL is up to 64 KiB.\n- A statement has 2 seconds, or what the owner set; one that runs longer is stopped, and raises.\n- A query gives at most 4096 rows; more raises.\n- A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.\n  Blobs are not supported.\n- What changes the connection is refused: `BEGIN`, `SET`, `PRAGMA`, `ATTACH` and the like. Use\n  `Transaction`, and `HasTable` and `Columns` to read the schema.\n- An SQL error raises, with the database's message. `pcall` catches it.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -3725,7 +3725,7 @@
           "returns": [
             {
               "type": "integer",
-              "doc": "The `rowid` of the row it made."
+              "doc": "The value of the column that counts up. In a table without one: the `rowid` in SQLite, 0 in the others."
             }
           ],
           "reasons": [],
@@ -3789,7 +3789,7 @@
             "server"
           ],
           "summary": "Runs statements together: all of them, or none.",
-          "description": "Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the\nerror. They share one 100 ms.",
+          "description": "Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the\nerror. They share one statement's time.",
           "params": [
             {
               "name": "statements",
@@ -3813,6 +3813,119 @@
             {
               "title": "Make a table and save two rows together",
               "lua": "Command.Register('seed', function()\n    Database.Transaction({\n        { sql = 'CREATE TABLE IF NOT EXISTS demo_visits (name TEXT)' },\n        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'first' } },\n        { sql = 'INSERT INTO demo_visits (name) VALUES (?)', params = { 'second' } },\n    })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.Save",
+          "name": "Save",
+          "sides": [
+            "server"
+          ],
+          "summary": "Saves a row: a new one, or over the one that has the same keys.",
+          "description": "Works alike in every database. Columns the row does not name keep what they had, or get their default\nin a new row. The `keys` have to be the table's key or `unique`.",
+          "params": [
+            {
+              "name": "table",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The table's name."
+            },
+            {
+              "name": "row",
+              "type": "table",
+              "optional": false,
+              "variadic": false,
+              "doc": "The values by column name. A nil is not there, so it changes nothing."
+            },
+            {
+              "name": "keys",
+              "type": "string | string[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "The column, or columns, that tell which row it is."
+            }
+          ],
+          "returns": [],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Save how much fuel a car has",
+              "lua": "Database.CreateTable('demo_cars', {\n    { name = 'plate', type = 'text', length = 16, primaryKey = true },\n    { name = 'fuel', type = 'number', default = 100 },\n})\nCommand.Register('refuel', function()\n    -- The first time this makes the row, after that it changes it.\n    Database.Save('demo_cars', { plate = 'ROME 6', fuel = 80 }, 'plate')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.CreateTable",
+          "name": "CreateTable",
+          "sides": [
+            "server"
+          ],
+          "summary": "Makes a table that works in every database; whether it made one.",
+          "description": "Does nothing when there is a table of that name, whatever its columns are. Names are small letters,\ndigits and `_`, at most 63.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The table's name."
+            },
+            {
+              "name": "columns",
+              "type": "DatabaseColumnOptions[]",
+              "optional": false,
+              "variadic": false,
+              "doc": "Its columns, in order: 1 to 256."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False when there was one already."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Make a table of cars that works in every database",
+              "lua": "local made = Database.CreateTable('demo_cars', {\n    { name = 'plate', type = 'text', length = 16, primaryKey = true },\n    { name = 'fuel', type = 'number', default = 100 },\n    { name = 'bought', type = 'time', default = 'now' },\n})\nprint(made and 'Made demo_cars' or 'demo_cars is there already')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/database.api.toml"
+        },
+        {
+          "id": "ref:function/Database.GetType",
+          "name": "GetType",
+          "sides": [
+            "server"
+          ],
+          "summary": "Which database it is.",
+          "description": "For the few statements that have to differ. Everything of this class works in all of them.",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`sqlite`, `mysql` (MariaDB too) or `postgres`."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Print which database the server uses",
+              "lua": "Command.Register('tables', function()\n    return 'The tables are in ' .. Database.GetType()\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/database.api.toml"
@@ -41894,6 +42007,65 @@
       "defined_in": "crates/romevi-script/src/api/database.api.toml"
     },
     {
+      "id": "ref:shape/DatabaseColumnOptions",
+      "name": "DatabaseColumnOptions",
+      "summary": "One column of `Database.CreateTable`.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "Small letters, digits and `_`."
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "optional": false,
+          "doc": "`id` (counts up by itself, the table's key), `integer`, `number`, `text`, `boolean` (1 or 0) or `time` (UTC, `2026-12-31 23:59:59`)."
+        },
+        {
+          "name": "length",
+          "type": "integer",
+          "optional": true,
+          "doc": "The most characters of a text; needed, up to 512, when it is a key, unique or indexed."
+        },
+        {
+          "name": "notNull",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Every row has to have a value."
+        },
+        {
+          "name": "primaryKey",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Part of the table's key."
+        },
+        {
+          "name": "unique",
+          "type": "boolean",
+          "optional": true,
+          "doc": "No two rows have the same value."
+        },
+        {
+          "name": "index",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Finding rows by it is fast."
+        },
+        {
+          "name": "default",
+          "type": "any",
+          "optional": true,
+          "doc": "What a row has that does not say; `'now'` for a time."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/database.api.toml"
+    },
+    {
       "id": "ref:shape/DatabaseStatement",
       "name": "DatabaseStatement",
       "summary": "One statement of `Database.Transaction`.",
@@ -46761,6 +46933,52 @@
       "defined_in": "crates/romevi-server/src/console/commands/anticheat.rs"
     },
     {
+      "id": "ref:command/backup",
+      "name": "backup",
+      "aliases": [
+        "backups"
+      ],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Data",
+      "summary": "What the backups are at, or: make one, list, check or remove them, restore one at the next start",
+      "description": "Alone, it shows what goes on, how the last backup went and when the next is due. `now` makes one while\nthe server runs, with a note; `list` names them; `check` reads one from beginning to end; `remove`\ndeletes one. `restore` has the next start put one back, after a backup of what is there then, and\n`cancel` takes that back.",
+      "usage": "backup [now|list|check|remove|restore|cancel] [backup...]",
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "now",
+            "list",
+            "check",
+            "remove",
+            "restore",
+            "cancel"
+          ],
+          "doc": "What to do; without one, what goes on and when the next is due"
+        },
+        {
+          "name": "backup",
+          "type": "text",
+          "optional": true,
+          "choices": [],
+          "doc": "A backup's name from the list; for now, a note to find it by"
+        }
+      ],
+      "options": [],
+      "ace": "command.backup",
+      "example": "backup now before the event",
+      "see": [
+        "ref:setting/backup_every_hours",
+        "ref:setting/backup_keep"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:command/ban",
       "name": "ban",
       "aliases": [],
@@ -46822,6 +47040,28 @@
       "example": null,
       "see": [],
       "defined_in": "crates/romevi-server/src/console/commands/server.rs"
+    },
+    {
+      "id": "ref:command/database",
+      "name": "database",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Data",
+      "summary": "The resources' database: where it is, its connections, what waits, the last error",
+      "description": "What waits for a connection and the slowest statement tell whether the database keeps up.",
+      "usage": "database",
+      "params": [],
+      "options": [],
+      "ace": "command.database",
+      "example": null,
+      "see": [
+        "ref:setting/database_type",
+        "ref:class/Database"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
       "id": "ref:command/ensure",
@@ -48398,6 +48638,81 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/backup_every_hours",
+      "name": "backup_every_hours",
+      "table": "backups",
+      "key": "every_hours",
+      "summary": "How often the server makes a backup of all it keeps, in hours, 0 to 720; 0 makes none by the clock.",
+      "description": "The first is made a minute after the start when the last one is older than that. One that fails is tried again after an hour.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 0 to 720 hours",
+      "range": {
+        "min": 0.0,
+        "max": 720.0,
+        "unit": "hours"
+      },
+      "default": "24",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[backups]\nevery_hours = 24",
+      "console_example": "set backup_every_hours 24",
+      "see": [
+        "ref:command/backup",
+        "ref:setting/backup_keep"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/backup_folder",
+      "name": "backup_folder",
+      "table": "backups",
+      "key": "folder",
+      "summary": "The folder the backups are in, seen from the server's folder. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"backups\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[backups]\nfolder = \"backups\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/backup_every_hours"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/backup_keep",
+      "name": "backup_keep",
+      "table": "backups",
+      "key": "keep",
+      "summary": "How many backups made by the clock are kept, and how many made before a restore.",
+      "description": "The oldest over that number are deleted. Those made with `backup now` stay until you remove them.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 1000 backups",
+      "range": {
+        "min": 1.0,
+        "max": 1000.0,
+        "unit": "backups"
+      },
+      "default": "7",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[backups]\nkeep = 7",
+      "console_example": "set backup_keep 7",
+      "see": [
+        "ref:setting/backup_every_hours"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/banks",
       "name": "banks",
       "table": "places",
@@ -48698,6 +49013,241 @@
       "example": "[places]\nconvenience_stores = false",
       "console_example": "set convenience_stores off",
       "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_ca_file",
+      "name": "database_ca_file",
+      "table": "database",
+      "key": "ca_file",
+      "summary": "The certificate file (PEM) of the authority that signed the database's certificate, when it is not a public one; seen from the server's folder.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nca_file = \"database-ca.pem\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_tls"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_connections",
+      "name": "database_connections",
+      "table": "database",
+      "key": "connections",
+      "summary": "How many statements a MySQL, MariaDB or PostgreSQL database works on at once for this server: 1 to 32.",
+      "description": "Further ones wait their turn. More help only when `database` on the console shows statements waiting. SQLite has one. Read at start.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 32 connections",
+      "range": {
+        "min": 1.0,
+        "max": 32.0,
+        "unit": "connections"
+      },
+      "default": "4",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nconnections = 4",
+      "console_example": null,
+      "see": [
+        "ref:command/database"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_host",
+      "name": "database_host",
+      "table": "database",
+      "key": "host",
+      "summary": "The address of the MySQL, MariaDB or PostgreSQL server, without the port. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"127.0.0.1\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nhost = \"db.example.com\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_type",
+        "ref:setting/database_port"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_name",
+      "name": "database_name",
+      "table": "database",
+      "key": "name",
+      "summary": "The name of the database the resources' tables are in. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"romevi\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nname = \"romevi\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_type"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_password",
+      "name": "database_password",
+      "table": "database",
+      "key": "password",
+      "summary": "The database user's password, in `secrets.toml` only.",
+      "description": "It is never shown in the log, on the console or to resources. Read at start.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": null,
+      "live": false,
+      "secret": true,
+      "convar": false,
+      "example": "[database]\npassword = \"a long password\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_user"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_port",
+      "name": "database_port",
+      "table": "database",
+      "key": "port",
+      "summary": "The database server's port; when not set, 3306 for MySQL and MariaDB and 5432 for PostgreSQL. Read at start.",
+      "description": "",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 1 to 65535",
+      "range": {
+        "min": 1.0,
+        "max": 65535.0,
+        "unit": null
+      },
+      "default": null,
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nport = 3306",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_host"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_timeout_ms",
+      "name": "database_timeout_ms",
+      "table": "database",
+      "key": "timeout_ms",
+      "summary": "How long one statement, or the statements of one transaction together, may take, in milliseconds.",
+      "description": "One that takes longer is stopped and raises in the script. It counts for SQLite too. Read at start.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 100 to 60000 ms",
+      "range": {
+        "min": 100.0,
+        "max": 60000.0,
+        "unit": "ms"
+      },
+      "default": "2000",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\ntimeout_ms = 2000",
+      "console_example": null,
+      "see": [
+        "ref:class/Database"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_tls",
+      "name": "database_tls",
+      "table": "database",
+      "key": "tls",
+      "summary": "Whether the connection to the database is encrypted: `auto`, `on` or `off`.",
+      "description": "`auto` encrypts it unless the database is on this PC or in a private network. The certificate is always\nchecked. `off` sends everything readable by whoever is on the way. Read at start.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "`\"auto\"`, `\"on\"` or `\"off\"`",
+      "range": null,
+      "default": "\"auto\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\ntls = \"auto\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_ca_file"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_type",
+      "name": "database_type",
+      "table": "database",
+      "key": "type",
+      "summary": "Where the resources' tables (`Database`) are: `sqlite` in the server's own file, `mysql` or `mariadb`, or `postgres`.",
+      "description": "SQLite needs no setup. The other three are a database server of yours or your host's, reached with the\nother settings of `[database]`. Everything else the server keeps stays in its `db` folder. Tables that\nexist already are moved with `romevi-server database move`. Read at start.",
+      "type": "text",
+      "file_type": "string",
+      "takes": "`\"sqlite\"`, `\"mysql\"`, `\"mariadb\"` or `\"postgres\"`",
+      "range": null,
+      "default": "\"sqlite\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\ntype = \"mysql\"",
+      "console_example": null,
+      "see": [
+        "ref:class/Database",
+        "ref:setting/database_host",
+        "ref:setting/database_password"
+      ],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
+      "id": "ref:setting/database_user",
+      "name": "database_user",
+      "table": "database",
+      "key": "user",
+      "summary": "The user the server signs in to the database as. It needs every right in that database. Read at start.",
+      "description": "",
+      "type": "text",
+      "file_type": "string",
+      "takes": "text in quotes",
+      "range": null,
+      "default": "\"romevi\"",
+      "live": false,
+      "secret": false,
+      "convar": false,
+      "example": "[database]\nuser = \"romevi\"",
+      "console_example": null,
+      "see": [
+        "ref:setting/database_password"
+      ],
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
@@ -53128,6 +53678,22 @@
       "setting": "ref:setting/atms"
     },
     {
+      "id": "ref:convar/backup_every_hours",
+      "name": "backup_every_hours",
+      "summary": "How often the server makes a backup of all it keeps, in hours, 0 to 720; 0 makes none by the clock.",
+      "type": "whole",
+      "default": "24",
+      "setting": "ref:setting/backup_every_hours"
+    },
+    {
+      "id": "ref:convar/backup_keep",
+      "name": "backup_keep",
+      "summary": "How many backups made by the clock are kept, and how many made before a restore.",
+      "type": "whole",
+      "default": "7",
+      "setting": "ref:setting/backup_keep"
+    },
+    {
       "id": "ref:convar/banks",
       "name": "banks",
       "summary": "Bank branches in every player's game: off, no blip and nothing happens there. Not yet active: it takes effect when this kind of place opens in a later update.",
@@ -54759,6 +55325,13 @@
       "command": "ref:command/anticheat"
     },
     {
+      "id": "ref:ace/command.backup",
+      "object": "command.backup",
+      "summary": "Run the console command `backup` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/backup"
+    },
+    {
       "id": "ref:ace/command.ban",
       "object": "command.ban",
       "summary": "Run the console command `ban` from a resource's `Command.Run`, or as a player.",
@@ -54771,6 +55344,13 @@
       "summary": "Run the console command `clear` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/clear"
+    },
+    {
+      "id": "ref:ace/command.database",
+      "object": "command.database",
+      "summary": "Run the console command `database` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/database"
     },
     {
       "id": "ref:ace/command.ensure",

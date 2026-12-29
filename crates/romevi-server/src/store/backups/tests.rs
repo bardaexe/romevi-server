@@ -105,7 +105,7 @@ fn a_backup_holds_everything_and_restoring_it_brings_that_back() {
     assert_eq!(folder.cars(), 2);
     let next = folder.backups();
     assert_eq!(next.state().restore.as_deref(), Some(made.name.as_str()));
-    restore_noted(&next);
+    restore_noted(&next).unwrap();
     assert_eq!((folder.cars(), folder.profiles()), (1, 1));
     assert_eq!(std::fs::read_to_string(&note).unwrap(), "first");
     assert!(!folder.places().files.join("new.txt").exists());
@@ -262,27 +262,63 @@ fn a_restore_the_server_dies_in_is_begun_again_and_given_up_after_a_few() {
     // What it left is in parts.
     folder.scripts().execute("DELETE FROM cars", []).unwrap();
     died(&folder, &wanted, Some(&before.name), 1);
-    restore_noted(&folder.backups());
+    restore_noted(&folder.backups()).unwrap();
     assert_eq!((folder.cars(), count()), (1, 2), "no copy of the parts");
     assert!(folder.backups().state().restore.is_none());
 
     folder.scripts().execute("DELETE FROM cars", []).unwrap();
     died(&folder, &wanted, Some(&before.name), 3);
-    restore_noted(&folder.backups());
+    restore_noted(&folder.backups()).unwrap();
     assert_eq!(folder.cars(), 3, "as it was before the restore");
     assert!(folder.backups().state().restore.is_none());
 
     // It never got as far as the copy, so nothing was changed.
     folder.add_car();
     died(&folder, &wanted, None, 3);
-    restore_noted(&folder.backups());
+    restore_noted(&folder.backups()).unwrap();
     assert_eq!((folder.cars(), count()), (4, 2));
     assert!(folder.backups().state().restore.is_none());
 
     // One that fails after it was cut off goes back too.
     died(&folder, "gone", Some(&before.name), 1);
-    restore_noted(&folder.backups());
+    restore_noted(&folder.backups()).unwrap();
     assert_eq!(folder.cars(), 3);
+}
+
+#[test]
+fn a_second_server_on_the_same_files_leaves_the_restore_to_the_first_ones_next_start() {
+    let folder = Folder::new();
+    folder.sign_in("one");
+    let made = folder.backups().make_now(Kind::Manual, "").unwrap();
+    folder.backups().restore_at_next_start(&made.name).unwrap();
+    let running = Store::open(&folder.places().profiles, Default::default()).unwrap();
+    assert!(restore_noted(&folder.backups()).is_err());
+    assert_eq!(folder.backups().state().restore, Some(made.name));
+    drop(running);
+    restore_noted(&folder.backups()).unwrap();
+    assert!(folder.backups().state().restore.is_none());
+}
+
+#[test]
+fn damaged_data_is_kept_aside_and_does_not_stop_a_restore() {
+    let folder = Folder::new();
+    folder.add_car();
+    folder.sign_in("one");
+    let backups = folder.backups();
+    let made = backups.make_now(Kind::Manual, "").unwrap();
+    let places = folder.places();
+    for file in [&places.profiles, &places.scripts] {
+        std::fs::write(file, [7; 5000]).unwrap();
+    }
+    assert!(backups.make_now(Kind::Manual, "").is_err());
+    restore_now(&backups, &made.name).unwrap();
+    assert_eq!((folder.cars(), folder.profiles()), (1, 1));
+    let list = backups.list().unwrap();
+    let before = list.iter().find(|b| b.kind == Kind::BeforeRestore).unwrap();
+    assert_eq!(before.left_out.len(), 2, "{:?}", before.left_out);
+    let mut kept = backups.opened(&before.name).unwrap();
+    let kept = kept.read("damaged/framework.sqlite").unwrap();
+    assert_eq!(kept, [7; 5000]);
 }
 
 #[test]

@@ -123,5 +123,7 @@ end)
 [["ref:function/Database.GetType"]]
 title = "Print which database the server uses"
 lua = '''
-print('The tables are in ' .. Database.GetType())
+Command.Register('tables', function()
+    return 'The tables are in ' .. Database.GetType()
+end)
 '''

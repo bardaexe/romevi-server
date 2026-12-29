@@ -5,6 +5,7 @@
 //! it always stays free.
 
 use super::size;
+use crate::config::shown;
 use anyhow::bail;
 use std::path::Path;
 
@@ -19,14 +20,14 @@ pub(super) fn ensure(folder: &Path, needed: u64, reserve: u64) -> anyhow::Result
         debug!(
             "server",
             "how much is free in {} is not known",
-            folder.display()
+            shown(folder)
         );
         return Ok(());
     };
     if free < needed.saturating_add(reserve) {
         bail!(
             "there is too little room on the disk of {}: {} are free, about {} are needed, and {} always stay free for the server. Remove backups you no longer need (backup list, backup remove), or name a folder on another disk under [backups]",
-            folder.display(),
+            shown(folder),
             size(free),
             size(needed),
             size(reserve)

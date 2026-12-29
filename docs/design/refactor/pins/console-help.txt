@@ -8,6 +8,10 @@ Server
   quit                                Stop the resources, tell the portal, and close the server
   exec <file>                         Apply a .toml file of the server's folder now
 
+Data
+  backup [now|list|check|remove|restore|cancel] [backup...]  What the backups are at, or: make one, list, check or remove them, restore one at the next start
+  database                            The resources' database: where it is, its connections, what waits, the last error
+
 Players
   players                             Who is on the server
   kick <player> [reason...]           Remove a player; they can join again
@@ -91,6 +95,16 @@ quit
 exec <file>
   Apply a .toml file of the server's folder now
   file          A file beside server.toml, such as permissions.toml
+
+# help backup
+backup [now|list|check|remove|restore|cancel] [backup...]
+  What the backups are at, or: make one, list, check or remove them, restore one at the next start
+  action        What to do; without one, what goes on and when the next is due (now, list, check, remove, restore, cancel)
+  backup        A backup's name from the list; for now, a note to find it by
+
+# help database
+database
+  The resources' database: where it is, its connections, what waits, the last error
 
 # help players
 players
@@ -292,6 +306,8 @@ verbosity | Server | loglevel | here
 clear | Server | cls | here
 quit | Server | exit shutdown | here
 exec | Server |  | here
+backup | Data | backups | here
+database | Data |  | here
 players | Players | who | here
 kick | Players |  | forwarded
 ban | Players |  | forwarded

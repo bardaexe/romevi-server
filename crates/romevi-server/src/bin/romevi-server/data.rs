@@ -5,7 +5,7 @@
 //! and the backup a running server was told to restore.
 use anyhow::{Context, Result, bail};
 use romevi_server::{
-    config::Settings,
+    config::{Settings, shown},
     store::{
         backups::{self, Backups, Kind, Live, Places},
         database::{Options, mover},
@@ -50,8 +50,7 @@ fn stopped(settings: &Settings) -> Result<Arc<Backups>> {
 
 /// At the start, before anything is opened: restores the backup that was asked for, if one was.
 pub(crate) fn restore_noted(settings: &Settings) -> Result<()> {
-    backups::restore_noted(&*stopped(settings)?);
-    Ok(())
+    backups::restore_noted(&*stopped(settings)?)
 }
 
 /// `backup ...`: with the server stopped.
@@ -71,7 +70,7 @@ pub(crate) fn backup(command: BackupCommand, options: ServeOptions) -> Result<()
         BackupCommand::List => {
             let list = backups.list()?;
             if list.is_empty() {
-                println!("There is no backup in {}", backups.folder().display());
+                println!("There is no backup in {}", shown(backups.folder()));
             }
             for backup in &list {
                 println!("{}", line(backup));
@@ -125,7 +124,7 @@ pub(crate) fn move_tables(options: ServeOptions) -> Result<()> {
         "Moved {} tables with {rows} rows to {}. {} is as it was: `Storage` stays in it, and its tables are not used any more.",
         moved.tables.len(),
         database.place(),
-        database.file.display()
+        shown(&database.file)
     );
     Ok(())
 }

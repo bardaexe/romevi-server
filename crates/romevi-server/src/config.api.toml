@@ -135,7 +135,6 @@ see = ["ref:setting/backup_every_hours", "ref:setting/backup_keep"]
 [[command]]
 name = "database"
 description = "What waits for a connection and the slowest statement tell whether the database keeps up."
-example = "database"
 see = ["ref:setting/database_type", "ref:class/Database"]
 
 [[command]]

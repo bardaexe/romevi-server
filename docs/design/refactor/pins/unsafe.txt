@@ -1810,7 +1810,8 @@ romevi-script-plugin: SAFETY: the host guarantees the callback it gave; both buf
 romevi-script-plugin: SAFETY: the runtime passes live, disjoint buffers of these lengths.
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-script-plugin: SAFETY: the text lives for the call.
-romevi-server: blocks 6, unsafe fn 1, unsafe impl 0
+romevi-server: blocks 7, unsafe fn 1, unsafe impl 0
+romevi-server: SAFETY: `wide` ends in a zero and lives through the call, `available` is a live local of the width Windows writes, and the other two may be null.
 romevi-server: SAFETY: loading runs the file's own start code. It is the file beside the server, put there by whoever installed it, as this program was.
 romevi-server: SAFETY: the caller gives one slice's pointer and length.
 romevi-server: SAFETY: the functions are the library's own, loaded for good, and used only here.
