@@ -20,6 +20,7 @@ pub mod link;
 pub mod logs;
 pub mod order;
 pub(crate) mod pieces;
+pub(crate) mod private;
 pub(crate) mod secrets;
 pub mod settings;
 pub(crate) mod template;

@@ -5,7 +5,7 @@
 //! The running server and its keeper answer them alike, so a server that does not start can be put
 //! right from the portal.
 use std::{
-    fs::{self, OpenOptions},
+    fs,
     io::{Seek, SeekFrom, Write},
     path::Path,
     time::Duration,
@@ -16,9 +16,10 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use serde_json::json;
 
 use super::folder::{Folder, alone, fingerprint};
+use super::history::PANEL;
 use super::logs::{self, Search};
 use super::order::{Order, Outcome, Refusal};
-use super::{history, pieces, secrets, template};
+use super::{history, pieces, private, secrets, template};
 use crate::config::Registry;
 use crate::log::Level;
 
@@ -156,9 +157,10 @@ impl Desk {
             // One waits at a time: none is left behind for good.
             template::forget_waiting(self.0.root())?;
         }
-        fs::create_dir_all(&folder)?;
+        private::folder(&self.0.root().join(PANEL))?;
+        private::folder(&folder)?;
         let zip = folder.join("template.zip");
-        let mut file = OpenOptions::new()
+        let mut file = private::options()
             .create(true)
             .truncate(at == 0)
             .write(true)
