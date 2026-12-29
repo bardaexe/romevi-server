@@ -117,11 +117,15 @@ impl Host {
                 resource,
             } => self.native(target, id, hash, args, resource),
             Outbound::NuiReply {
+                resource,
                 player,
                 id,
                 status,
                 body,
-            } => self.send_to_player(player, ToClient::NuiReply { id, status, body }),
+            } => {
+                let reply = ToClient::NuiReply { id, status, body };
+                self.send_to_player(&resource, player, &reply);
+            }
             Outbound::Command {
                 resource,
                 line,
@@ -142,18 +146,10 @@ impl Host {
                 resource,
                 function,
                 compatible,
-            } => {
-                self.told_function(&resource, &function);
-                self.send_to_player(
-                    target,
-                    ToClient::Define {
-                        resource,
-                        function,
-                        compatible,
-                    },
-                );
+            } => self.define(target, resource, function, compatible),
+            Outbound::Forget { resource } => {
+                self.send(-1, &ToClient::Forget { resource });
             }
-            Outbound::Forget { resource } => self.send(-1, &ToClient::Forget { resource }),
             Outbound::Run {
                 player,
                 resource,
@@ -166,21 +162,25 @@ impl Host {
                 resource,
                 task,
                 data,
-            } => self.send_to_player(
-                player,
-                ToClient::Send {
-                    resource,
+            } => {
+                let send = ToClient::Send {
+                    resource: resource.clone(),
                     task,
                     data,
-                },
-            ),
+                };
+                self.send_to_player(&resource, player, &send);
+            }
             Outbound::Cancel {
                 player,
                 resource,
                 task,
             } => {
                 self.run_over(player, task);
-                self.send_to_player(player, ToClient::Cancel { resource, task });
+                let cancel = ToClient::Cancel {
+                    resource: resource.clone(),
+                    task,
+                };
+                self.send_to_player(&resource, player, &cancel);
             }
             Outbound::Profile {
                 player, id, fields, ..
@@ -204,10 +204,27 @@ impl Host {
         }
     }
 
-    /// `packet` to player `player`'s game (none to a number no game can have).
-    fn send_to_player(&mut self, player: u64, packet: ToClient) {
+    /// In-game function `function` of `resource` to player `target`'s game.
+    fn define(
+        &mut self,
+        target: u64,
+        resource: String,
+        function: romevi_session::packet::Function,
+        compatible: bool,
+    ) {
+        self.told_function(&resource, &function);
+        let define = ToClient::Define {
+            resource: resource.clone(),
+            function,
+            compatible,
+        };
+        self.send_to_player(&resource, target, &define);
+    }
+
+    /// `packet` of `resource` to player `player`'s game (none to a number no game can have).
+    fn send_to_player(&mut self, resource: &str, player: u64, packet: &ToClient) {
         if let Ok(target) = i64::try_from(player) {
-            self.send(target, &packet);
+            self.send_for(resource, target, packet);
         }
     }
 
@@ -254,7 +271,11 @@ impl Host {
     /// A message to a resource's page.
     fn nui_message(&mut self, target: i64, resource: String, data: serde_json::Value) {
         if self.has_page(&resource, "Nui.Send") {
-            self.send(target, &ToClient::NuiMessage { resource, data });
+            let message = ToClient::NuiMessage {
+                resource: resource.clone(),
+                data,
+            };
+            self.send_for(&resource, target, &message);
         }
     }
 
@@ -282,15 +303,13 @@ impl Host {
         resource: String,
     ) {
         self.told_native(target, hash);
-        self.send(
-            target,
-            &ToClient::Native {
-                id,
-                name: format!("0x{hash:016X}"),
-                args,
-                resource: Some(resource),
-            },
-        );
+        let native = ToClient::Native {
+            id,
+            name: format!("0x{hash:016X}"),
+            args,
+            resource: Some(resource.clone()),
+        };
+        self.send_for(&resource, target, &native);
     }
 
     /// What a player typed into a page, run as that player.
@@ -334,7 +353,7 @@ impl Host {
         match i64::try_from(player) {
             Ok(target) if run.encode().is_ok() => {
                 self.told_run(player, task, (&ran.0, &ran.1));
-                self.send(target, &run);
+                self.send_for(&ran.0, target, &run);
             }
             _ => self.runtime.function_failed(
                 player,

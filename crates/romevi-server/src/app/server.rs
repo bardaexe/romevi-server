@@ -75,6 +75,7 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         slot_limit: AtomicUsize::new(MAX_PLAYERS),
         load: Load::default(),
         traffic: Default::default(),
+        profiling: Default::default(),
         key: options.key,
         endpoint,
         server_key,

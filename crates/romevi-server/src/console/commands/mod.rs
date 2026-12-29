@@ -19,6 +19,7 @@ mod anticheat;
 mod exec;
 mod permissions;
 mod players;
+mod profiler;
 mod reach;
 mod resources;
 mod server;
@@ -45,6 +46,7 @@ pub static REGISTRY: Registry = Registry {
         players::TABLE,
         permissions::TABLE,
         resources::TABLE,
+        profiler::TABLE,
         reach::TABLE,
         settings::TABLE,
         world_events::TABLE,
@@ -121,6 +123,7 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
             Err(why) => fail(&why),
         },
         "resources" => resources(shared),
+        "profiler" => profiler::profiler(shared, args),
         "reach" => reach::reach(shared),
         "relays" => reach::relays(shared),
         "sv_hostname" => hostname(shared, &args.join(" ")),

@@ -82,6 +82,8 @@ pub(crate) struct Hub {
     pub(crate) load: Load,
     /// The bytes each lane sent and received.
     pub(crate) traffic: Arc<Traffic>,
+    /// The resources' figures and recordings.
+    pub(crate) profiling: resources::profiling::Published,
     /// The join key; empty on account servers and open servers.
     pub(crate) key: String,
     /// The QUIC endpoint.

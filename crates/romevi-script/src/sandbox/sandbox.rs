@@ -5,6 +5,7 @@
 //! `allowed.rs`), a memory limit, and an instruction budget no script can get around.
 use super::{allowed, warnings::Warnings};
 use mlua::{HookTriggers, Lua, LuaOptions, StdLib, Thread, VmState};
+use romevi_pluto::record::Recorder;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -94,6 +95,10 @@ pub struct Sandbox {
     exhausted: Option<Arc<AtomicBool>>,
     /// How long its threads have run in all.
     busy: Arc<super::busy::Busy>,
+    /// What it costs besides (`crate::figures`).
+    counters: Arc<crate::figures::Counters>,
+    /// The recording of its functions, on or off.
+    recorder: Arc<Recorder>,
     /// Where its warnings go.
     warnings: Arc<Warnings>,
     /// Whether it is in Pluto's compatible mode.
@@ -144,6 +149,9 @@ impl Sandbox {
         }
         let warnings = Arc::new(Warnings::new(kind.compatible));
         lua.set_app_data(Arc::clone(&warnings));
+        let counters = Arc::new(crate::figures::Counters::default());
+        // Found again by what the server does for its scripts (`figures::database_call`).
+        lua.set_app_data(Arc::clone(&counters));
         let sink = Arc::clone(&warnings);
         lua.set_warning_function(move |_, text, more| {
             sink.piece(text, more);
@@ -166,6 +174,8 @@ impl Sandbox {
             budget,
             exhausted: None,
             busy: Arc::default(),
+            counters,
+            recorder: Arc::default(),
             warnings,
             compatible: kind.compatible,
         })
@@ -255,7 +265,9 @@ impl Sandbox {
         args: mlua::MultiValue,
     ) -> mlua::Result<mlua::MultiValue> {
         self.budget.store(INSTRUCTIONS, Ordering::Relaxed);
-        let result = self.busy.time(|| thread.resume::<mlua::MultiValue>(args));
+        let result = self.recorder.run(&self.lua, thread, || {
+            self.busy.time(|| thread.resume::<mlua::MultiValue>(args))
+        });
         // Whatever the thread made of it (it may have caught the error), a spent budget ends it.
         if self.budget.load(Ordering::Relaxed) < STEP {
             return Err(mlua::Error::runtime(LIMIT));
@@ -275,6 +287,16 @@ impl Sandbox {
     /// How long this sandbox's threads have run since it was made.
     pub fn busy(&self) -> std::time::Duration {
         self.busy.total()
+    }
+
+    /// What this sandbox costs besides its time.
+    pub(crate) fn counters(&self) -> &crate::figures::Counters {
+        &self.counters
+    }
+
+    /// The recording of this sandbox's functions.
+    pub(crate) fn recorder(&self) -> &Arc<Recorder> {
+        &self.recorder
     }
 
     /// Run `bytes` (Pluto source; bytecode is refused) to the end as a new thread.

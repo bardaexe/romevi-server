@@ -14,8 +14,10 @@ pub(crate) const KIB: usize = 1024;
 
 pub mod ace;
 mod classes;
+pub mod figures;
 pub mod ingame;
 pub mod manifest;
+pub mod recording;
 #[doc(hidden)]
 pub mod reference;
 mod runtime;
@@ -47,6 +49,8 @@ use sandbox::{failure, output, pattern};
 #[doc(hidden)]
 pub use sandbox::lex;
 // The state a resource runs in, for the crate's own tests (speed, limits) only.
+/// The memory one resource's state may use, in bytes.
+pub use sandbox::MEMORY_LIMIT;
 #[doc(hidden)]
 pub use sandbox::Sandbox;
 pub use spec::{CommandOption, CommandParam, CommandSpec, ParamKind, Parsed};

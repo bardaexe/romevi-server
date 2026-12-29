@@ -35,6 +35,7 @@ mod gfx;
 mod install;
 mod keyboard;
 mod map_props;
+mod profile;
 mod space;
 
 use dui::*;
@@ -93,6 +94,8 @@ pub struct Runner {
     /// Frames counted, and how many of them ran out of time with runs left to resume: said in
     /// the log every [`SHORT_EVERY`] frames when any did.
     short: (u32, u32),
+    /// Recordings of the functions, when the player switched them on.
+    recordings: Option<profile::Recordings>,
 }
 
 /// How many frames the runner counts before it says how many ran out of time.
@@ -134,7 +137,14 @@ impl Runner {
             turn: Turn::default(),
             cursor: 0,
             short: (0, 0),
+            recordings: None,
         }
+    }
+
+    /// Record the in-game functions from now on, a file a minute in `folder`: the player's own wish,
+    /// for a resource they work on.
+    pub fn record(&mut self, folder: std::path::PathBuf) {
+        self.recordings = Some(profile::Recordings::new(folder));
     }
 
     /// The resources that have in-game functions here.
@@ -200,6 +210,9 @@ impl Runner {
             let space = self
                 .make(resource, compatible)
                 .map_err(|error| format!("{resource}: {}", describe(&error)))?;
+            if let Some(recordings) = &mut self.recordings {
+                recordings.follow(resource, space.resource.vm.recorder());
+            }
             self.spaces.insert(resource.to_owned(), space);
         }
         self.spaces
@@ -461,6 +474,9 @@ impl Runner {
     pub fn frame(&mut self, now: Duration, mut keys: Keys, budget: Duration) {
         let deadline = Instant::now() + budget;
         self.now = now;
+        if let Some(recordings) = &mut self.recordings {
+            self.turn.errors.extend(recordings.frame(now));
+        }
         if let Ok(mut duis) = self.duis.lock() {
             duis.models.frame(std::mem::take(&mut keys.screens));
             duis.focused = keys.focus;

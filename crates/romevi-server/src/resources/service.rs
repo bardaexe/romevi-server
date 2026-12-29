@@ -22,10 +22,14 @@ pub(crate) use super::assets::pacing::Bucket as AssetPace;
 /// The recordings under way, for the capture streams: what became of a part, and the table.
 pub(crate) use super::recordings::{Kept as RecordingKept, lock as lock_recordings};
 
+use super::profiling::{ProfileStatus, Wish};
 use super::queue::{NotTaken, Queue};
 
 /// How long a caller waits for the service's answer.
 const ANSWER_WITHIN: Duration = Duration::from_secs(2);
+
+/// Where the answer to a wish about recordings goes.
+pub(super) type ProfileReply = mpsc::SyncSender<Result<ProfileStatus, String>>;
 
 /// What the resource service is asked.
 pub(super) enum Request {
@@ -55,6 +59,8 @@ pub(super) enum Request {
     Arrive(u64),
     /// A console line.
     Console(String),
+    /// A recording of the resources' functions, to start or to end.
+    Profile(Wish, ProfileReply),
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
 }
@@ -275,6 +281,13 @@ impl Service {
     /// A console line for the resources (start, stop, kick, a resource's command...).
     pub fn console(&self, line: String) -> bool {
         self.requests.put(Request::Console(line)).is_ok()
+    }
+
+    /// Start or end a recording: what came of it, or none when the resources did not answer.
+    pub(crate) fn profile(&self, wish: Wish) -> Option<Result<ProfileStatus, String>> {
+        let (reply, answer) = mpsc::sync_channel(1);
+        self.requests.put(Request::Profile(wish, reply)).ok()?;
+        answer.recv_timeout(ANSWER_WITHIN).ok()
     }
 
     /// Stops every resource, before all that waits in the queue, waiting at most `timeout`. False

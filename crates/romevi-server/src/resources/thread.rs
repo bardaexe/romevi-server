@@ -6,8 +6,9 @@
 
 use super::api::{arrival, bucket, entity, voice, worldevent};
 use super::exchange::{PlayerList, Seen, apply, publish, respawn};
+use super::profiling::Wish;
 use super::queue::Requests;
-use super::service::{Heard, Request};
+use super::service::{Heard, ProfileReply, Request};
 use super::{hooks, host};
 use crate::app::Hub;
 use romevi_session::Error;
@@ -42,7 +43,6 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
         };
         let began = Instant::now();
         if console_ran || published.is_none_or(|at| at.elapsed() >= PUBLISH_EVERY) {
-            host.measure_script_time(Instant::now());
             publish(&server, &host);
             published = Some(Instant::now());
             console_ran = false;
@@ -95,6 +95,7 @@ pub(super) fn run(world: &Weak<Hub>, mut host: host::Host, (requests, heard): (&
             console_ran = true;
         }
         finish(&server, &mut host);
+        host.turn_ended(&server, Instant::now());
         heard.publish(&host.runtime);
         server.load.scripts.worked(began, Instant::now());
     }
@@ -209,12 +210,18 @@ fn handle(
             run_console(host, &line);
             return true;
         }
+        Request::Profile(wish, reply) => profile(server, host, wish, &reply),
         Request::Shutdown(done) => {
             shut_down(server, host);
             let _ = done.send(());
         }
     }
     false
+}
+
+/// A recording started or ended, and what came of it told.
+fn profile(server: &Hub, host: &mut host::Host, wish: Wish, reply: &ProfileReply) {
+    let _ = reply.send(host.profile_wish(server, wish, Instant::now()));
 }
 
 /// Every resource stops, dependants first, and what their stop handlers asked for is carried out

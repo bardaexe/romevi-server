@@ -197,14 +197,6 @@ impl Runtime {
         let resource = self.resources.get(name);
         resource.map_or(0, |resource| resource.vm.warnings().count())
     }
-
-    /// How long each running resource's scripts have run since it started, by name.
-    pub fn script_time(&self) -> BTreeMap<String, std::time::Duration> {
-        self.resources
-            .iter()
-            .map(|(name, resource)| (name.clone(), resource.vm.busy()))
-            .collect()
-    }
 }
 
 /// The manifest among `bundle`'s files: its name, and its text.

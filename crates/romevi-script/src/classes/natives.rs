@@ -188,6 +188,7 @@ impl Runtime {
         let Some((name, waiting)) = found else {
             return false;
         };
+        self.count_received(&name);
         self.answer(&name, waiting, error, results);
         true
     }

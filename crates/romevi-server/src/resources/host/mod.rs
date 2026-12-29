@@ -32,6 +32,7 @@ mod phone;
 mod photos;
 mod players;
 mod presence;
+mod profiling;
 mod recordings;
 mod scope;
 mod screens;
@@ -120,8 +121,10 @@ pub(super) struct Host {
     recordings: crate::resources::recordings::Shared,
     /// Per player: when their game's answers to spawns within the last second came.
     answers: BTreeMap<u64, VecDeque<Instant>>,
-    /// Each running resource's script time per second (`resources::script_time`).
-    script_time: super::script_time::ScriptTime,
+    /// The counts the resources' figures are worked out from (`resources::figures`).
+    meter: super::figures::Meter,
+    /// When the recording under way ends.
+    profiling_until: Option<Instant>,
     /// What the resources printed, as `(resource, message)`.
     #[cfg(test)]
     pub(super) printed: Vec<(String, String)>,

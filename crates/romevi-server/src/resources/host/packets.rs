@@ -73,7 +73,10 @@ impl Host {
                 Ok(packet) if for_resources(&packet) && !self.within_budget(source, &packet) => {
                     continue;
                 }
-                Ok(packet) => self.take(source, packet),
+                Ok(packet) => {
+                    self.runtime.arriving(line.len());
+                    self.take(source, packet)
+                }
                 Err(error) => Err(error),
             };
             answer = answer.and(taken);
@@ -392,11 +395,17 @@ impl Host {
             .support(source, support);
     }
 
-    /// Queue `packet` for `target`'s game (-1: every player's).
-    pub(super) fn send(&mut self, target: i64, packet: &ToClient) {
+    /// [`Host::send`] for `resource`, whose bytes it counts as.
+    pub(super) fn send_for(&mut self, resource: &str, target: i64, packet: &ToClient) {
+        let bytes = self.send(target, packet);
+        self.runtime.count_sent(resource, bytes);
+    }
+
+    /// Queue `packet` for `target`'s game (-1: every player's): the bytes queued in all.
+    pub(super) fn send(&mut self, target: i64, packet: &ToClient) -> usize {
         let Ok(bytes) = packet.encode() else {
             warn!("resource", "a packet was too large to send and was dropped");
-            return;
+            return 0;
         };
         let ids: Vec<u64> = self
             .players
@@ -404,6 +413,7 @@ impl Host {
             .copied()
             .filter(|id| target == EVERYONE || u64::try_from(target).ok() == Some(*id))
             .collect();
+        let queued = bytes.len() * ids.len();
         let mut lost = Vec::new();
         for id in ids {
             let (queue, size) = self.packets.entry(id).or_default();
@@ -434,5 +444,6 @@ impl Host {
                 "the player's game fell behind and the run was dropped before it started",
             );
         }
+        queued
     }
 }

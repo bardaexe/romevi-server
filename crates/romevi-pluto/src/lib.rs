@@ -7,6 +7,8 @@
 use std::ffi::CString;
 use std::os::raw::{c_char, c_int};
 
+pub mod record;
+
 /// The Pluto release the vendored sources are (`pluto/UPSTREAM.md`).
 pub const PLUTO_VERSION: &str = "0.14.0";
 

@@ -12,6 +12,7 @@ mod data_shelf;
 mod exchange;
 #[cfg(test)]
 mod exchange_tests;
+pub(crate) mod figures;
 mod gameui;
 /// The asset tools of the program (`asset check`, `asset survey`).
 pub use assets::tools as asset_tools;
@@ -31,12 +32,12 @@ mod particles;
 mod player_list_tests;
 pub(crate) use host::Outgoing;
 mod probe;
+pub(crate) mod profiling;
 pub(crate) mod push_queue;
 mod queue;
 #[cfg(test)]
 mod queue_tests;
 pub(crate) mod recordings;
-mod script_time;
 pub(crate) use probe::{surface, try_resources};
 pub(crate) mod service;
 pub(crate) use service::Service;

@@ -123,6 +123,8 @@ pub enum Outbound {
     },
     /// What a `Nui.OnCallback` handler answered the page with.
     NuiReply {
+        /// The resource whose page called.
+        resource: String,
         player: u64,
         id: u64,
         status: u16,

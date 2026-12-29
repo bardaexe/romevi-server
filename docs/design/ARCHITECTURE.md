@@ -118,7 +118,9 @@ src/
                       recordings/ (the recordings of players under way, shared with net),
                       api/ (one file per class, named as the class), hooks.rs, listing.rs
                       (what it publishes for the console), push_queue.rs (what waits for
-                      each push stream, bounded; `net/push.rs` writes it)
+                      each push stream, bounded; `net/push.rs` writes it), figures.rs (what each
+                      resource costs, pure), profiling.rs and host/profiling.rs (recordings of
+                      their functions; `app/profiling.rs` is what the console and the panel ask)
   net/                connections and streams: accept, connection, control/ (join.rs,
                       held.rs: a join waiting for the resources, its HELD lines), push,
                       files, capture (the recordings' parts), datagrams, voice, discovery,

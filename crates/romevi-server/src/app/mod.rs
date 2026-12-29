@@ -27,6 +27,7 @@ pub(crate) mod owner_relay;
 pub(crate) mod personal_vehicles;
 mod players;
 mod portal;
+pub(crate) mod profiling;
 mod questions;
 pub(crate) mod reach;
 mod registry;

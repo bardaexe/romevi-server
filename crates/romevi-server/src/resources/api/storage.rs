@@ -7,6 +7,7 @@
 
 use romevi_script::{
     Runtime,
+    figures::database_call,
     mlua::{self},
 };
 use rusqlite::Connection;
@@ -57,8 +58,9 @@ fn primitives(owner: &str, lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua
     let (kept, resource) = (Arc::clone(db), owner.to_owned());
     primitives.set(
         "storageGet",
-        lua.create_function(move |_, key: String| {
+        lua.create_function(move |lua, key: String| {
             use rusqlite::OptionalExtension;
+            let _counted = database_call(lua);
             locked(&kept)?
                 .query_row(
                     "SELECT value FROM resource_kvp WHERE resource=?1 AND key=?2",
@@ -72,7 +74,8 @@ fn primitives(owner: &str, lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua
     let (kept, resource) = (Arc::clone(db), owner.to_owned());
     primitives.set(
         "storageSet",
-        lua.create_function(move |_, (key, value): (String, Option<String>)| {
+        lua.create_function(move |lua, (key, value): (String, Option<String>)| {
+            let _counted = database_call(lua);
             let db = locked(&kept)?;
             match value {
                 Some(value) => db.execute(

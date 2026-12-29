@@ -1767,13 +1767,22 @@ romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: this thread's own pseudo-handle.
 romevi-nui: SAFETY: valid strings; no capabilities in the profile (they are given at start).
 romevi-nui: SAFETY: whoever started this process handed it these two pipe ends, for it alone.
-romevi-pluto: blocks 6, unsafe fn 2, unsafe impl 0
+romevi-pluto: blocks 15, unsafe fn 4, unsafe impl 0
+romevi-pluto: SAFETY: `frame` is a call under way of this thread, as in `up_to`; asking for its source and name neither raises nor touches the stack.
+romevi-pluto: SAFETY: `frame` is a call under way of this thread, which does not run meanwhile (it is in its hook, or not resumed yet), and so is each one below it.
+romevi-pluto: SAFETY: as above.
+romevi-pluto: SAFETY: both point into strings of the state that the call keeps alive, or are null; the name ends in a zero.
 romevi-pluto: SAFETY: reads an atomic counter; no argument, no state.
 romevi-pluto: SAFETY: stores the address of a function that lives as long as the program.
+romevi-pluto: SAFETY: stores the address of a function that lives as long as the program.
 romevi-pluto: SAFETY: the callback gets the state's main `lua_State`, alive for the call, and only sets a flag of its global state; it neither raises nor touches the stack.
+romevi-pluto: SAFETY: the callback runs protected with the thread alone on the stack; it sets that thread's hook, which any thread that is not running may be given.
 romevi-pluto: SAFETY: the callback runs protected, and holds nothing to drop if Pluto raises. The bytes and the name live in `self` for the call, and the chunk is one Pluto's own `lua_dump` made in this process (`new` is the only constructor), so it is whole and of this build.
 romevi-pluto: SAFETY: the callback runs protected, on the state's stack with exactly the two arguments it names; it only reads and sets fields of the state's globals.
 romevi-pluto: SAFETY: the caller's promise above; the strings are on the stack of the running state, so they stay for the call, and neither pointer is null (Pluto's strings end in a zero).
+romevi-pluto: SAFETY: the shim's word, above.
+romevi-pluto: SAFETY: the thread is alive (`thread` holds it) and does not run yet.
+romevi-pluto: SAFETY: the thread is alive (`thread` holds it) and runs no more; only its hook is set.
 romevi-prompts: blocks 0, unsafe fn 0, unsafe impl 0
 romevi-quic: blocks 2, unsafe fn 0, unsafe impl 0
 romevi-quic: SAFETY: as above.

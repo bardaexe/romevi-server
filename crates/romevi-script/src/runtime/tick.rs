@@ -23,6 +23,7 @@ impl Runtime {
         (player, id): (u64, u64),
         body: &serde_json::Value,
     ) {
+        self.count_received(resource);
         if !self.within_rate(resource, &super::rate::callback(name), player) {
             self.nui_refuse(resource, (player, id), STATUS_LIMITED, "too many calls");
             return;
@@ -49,6 +50,7 @@ impl Runtime {
             && state.outgoing.len() < RESOURCE_QUEUE
         {
             state.outgoing.push_back(Outbound::NuiReply {
+                resource: resource.to_owned(),
                 player,
                 id,
                 status,

@@ -7,6 +7,7 @@
 
 use super::storage::locked;
 use crate::store::scripts::{columns, deadline, filled, run, statement};
+use romevi_script::figures::database_call;
 use romevi_script::mlua::{self, LuaSerdeExt, Value};
 use rusqlite::{Connection, types::Value as SqlValue};
 use std::sync::{Arc, Mutex};
@@ -24,6 +25,7 @@ pub(in crate::resources) fn primitives(
             move |lua, (operation, sql, params): (String, String, mlua::Table)| {
                 let values = values(lua, &params)?;
                 let result = {
+                    let _counted = database_call(lua);
                     let db = locked(&kept)?;
                     values
                         .bound(&db, &sql)
@@ -51,6 +53,7 @@ pub(in crate::resources) fn primitives(
                     ))
                 })
                 .collect::<mlua::Result<Vec<_>>>()?;
+            let _counted = database_call(lua);
             let mut db = locked(&kept)?;
             let done = (|| -> anyhow::Result<()> {
                 deadline(&db)?;
@@ -76,6 +79,7 @@ fn columns_primitive(lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua::Resu
     let kept = Arc::clone(db);
     lua.create_function(move |lua, name: String| {
         let result = {
+            let _counted = database_call(lua);
             let db = locked(&kept)?;
             columns(&db, &name)
         };
