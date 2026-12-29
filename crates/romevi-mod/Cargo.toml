@@ -14,20 +14,34 @@ crate-type = ["cdylib"]
 
 [dependencies]
 romevi-abi.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-base64.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
 # The signature of an installed version's manifest.
-ed25519-dalek = "2"
+ed25519-dalek = { version = "2", optional = true }
 # A downloaded version, as the portal gives it out.
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "2", default-features = false, features = ["deflate"], optional = true }
+
+[features]
+default = ["updater"]
+# Brings ROME VI from the portal, keeps it whole and starts its repair. The package for Vice Mods is built
+# without it (scripts/vice-mods-package.py), so that none of that is in its DLL.
+updater = ["dep:serde", "dep:serde_json", "dep:base64", "dep:ed25519-dalek", "dep:zip"]
 
 [dev-dependencies]
 # A key of its own for a package made on this PC (examples/sign.rs).
 getrandom.workspace = true
 hex.workspace = true
+
+[[example]]
+name = "sign"
+required-features = ["updater"]
+
+[[example]]
+name = "stand_in"
+required-features = ["updater"]
 
 [lints]
 workspace = true

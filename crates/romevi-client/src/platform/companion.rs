@@ -98,6 +98,14 @@ impl std::fmt::Debug for Start {
 }
 
 impl Start {
+    /// This start without the variable `off`, the runtime's switch that turns its mods off: a start by the
+    /// launcher needs the runtime to load ROME VI, also when another loader brought it into this game.
+    #[must_use]
+    pub fn without(mut self, off: &str) -> Self {
+        (self.environment).retain(|name, _| !name.eq_ignore_ascii_case(off));
+        self
+    }
+
     /// The start as `variables` have it, without what ROME VI set itself. Windows' own hidden
     /// variables (their names begin with `=`) are left out.
     pub fn new(
@@ -253,6 +261,14 @@ mod tests {
             "C:/game".into(),
             variables.into_iter(),
         )
+    }
+
+    #[test]
+    fn a_start_leaves_out_the_switch_that_turns_mods_off() {
+        let start = start().without("path");
+        assert_eq!(start.command_line, "runtime.exe run");
+        let kept: Vec<_> = start.environment.into_keys().collect();
+        assert_eq!(kept, ["ROMEVI_MOD_HOME"]);
     }
 
     #[test]

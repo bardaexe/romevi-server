@@ -41,7 +41,7 @@ impl Home {
     /// The version the next start takes.
     fn next(&self) -> Option<String> {
         let key = TestKey::new(1).public();
-        let (found, _) = package::newest(&home::versions(&self.0), &[&key]);
+        let (found, _) = installed::newest(&versions::versions(&self.0), &[&key]);
         found.map(|package| package.version)
     }
 }
@@ -198,7 +198,7 @@ fn nothing_unsigned_or_changed_is_laid() {
         let brought = home.bring(&feed);
         assert!(matches!(brought, Err(Why::NotSigned(_))), "{brought:?}");
         assert_eq!(feed.asked.borrow().len(), downloads);
-        assert_eq!(home::versions(&home.0), []);
+        assert_eq!(versions::versions(&home.0), []);
         assert!(!home.making().exists());
     };
     let signed = payload(version, &package);
@@ -277,7 +277,7 @@ fn a_version_in_the_game_gets_its_wrong_files_back_in_place() {
     home.bring(&feed).unwrap();
     let key = TestKey::new(1).public();
     let folder = home.0.join(VERSIONS).join("1.0.0");
-    let in_the_game = package::open(&folder, "1.0.0", &[&key]).unwrap();
+    let in_the_game = installed::open(&folder, "1.0.0", &[&key]).unwrap();
     std::fs::write(home.file("1.0.0", LAUNCHER), "something else").unwrap();
     std::fs::write(home.file("1.0.0", "launcher/version.dll"), "planted").unwrap();
     assert!(in_the_game.lacks_its_program(&[&key]));

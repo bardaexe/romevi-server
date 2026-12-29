@@ -10,7 +10,11 @@ use std::path::PathBuf;
 use romevi_abi::runtimes;
 
 use crate::package::Package;
-use crate::{hold, home, join, log, manifest, os, package, update};
+#[cfg(not(feature = "updater"))]
+use crate::packaged as source;
+#[cfg(feature = "updater")]
+use crate::update as source;
+use crate::{hold, home, join, log, os};
 
 /// DLL_PROCESS_ATTACH
 const LOADED: u32 = 1;
@@ -87,23 +91,19 @@ fn run(held: bool) -> Result<bool, String> {
         },
         runtime.name()
     ));
-    let versions = home::versions(&home);
-    let (found, passed) = package::newest(&versions, &manifest::keys());
-    for (version, why) in passed {
-        log::line(&format!("version {version} is passed over: {why}"));
+    if os::another_came_first() {
+        log::line("another romevi.dll is in this game already: this one does nothing");
+        return Ok(true);
     }
-    let Some(package) = found else {
-        log::line(&format!(
-            "ROME VI stays off in this game: no complete version in {}",
-            home.display()
-        ));
-        // Whatever is downloaded now comes too late for a join.
+    let Some(package) = source::package(&home) else {
+        log::line("ROME VI stays off in this game");
+        // Whatever is brought now comes too late for a join.
         if join::asked() {
             return Ok(false);
         }
         // The title waits for nothing that takes long.
         hold::release();
-        update::without_a_version(&home, &versions);
+        source::without_a_version(&home);
         return Ok(false);
     };
     let data = home.join(FRAMEWORK_HOME);
@@ -114,7 +114,7 @@ fn run(held: bool) -> Result<bool, String> {
         std::env::set_var(FRAMEWORK_HOME_VARIABLE, &data);
     }
     host(&package, held)?;
-    update::beside(&home, &package);
+    source::beside(&home, &package);
     Ok(true)
 }
 

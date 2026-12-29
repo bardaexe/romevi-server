@@ -12,7 +12,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::time::Duration;
 
-use super::older;
+use super::{older, program};
 use crate::platform::companion::{Answer, read};
 
 type Handle = *mut c_void;
@@ -127,7 +127,7 @@ pub(super) fn launcher_pipe() -> Option<String> {
 fn objection(pipe: &File) -> Option<String> {
     let mut server = 0;
     // SAFETY: an open pipe's handle; the process's handle is ours and closed.
-    let (user, program) = unsafe {
+    let (user, answering) = unsafe {
         let asked = GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut server) != 0;
         let process = match asked {
             true => OpenProcess(ASK_PROCESS, 0, server),
@@ -144,7 +144,9 @@ fn objection(pipe: &File) -> Option<String> {
     if user.is_none() || user != own_user() {
         return Some("the program that answers is another user's".into());
     }
-    older::objection(program.as_deref().and_then(older::version_of))
+    let answering = answering.as_deref();
+    older::objection(answering.and_then(older::version_of))
+        .or_else(|| program::objection(answering))
 }
 
 fn connect(pipe: &str) -> Option<File> {
