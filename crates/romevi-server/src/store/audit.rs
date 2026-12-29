@@ -12,6 +12,9 @@ use std::{
 
 /// The most bytes of one file.
 const FULL: u64 = 1024 * 1024;
+/// Who may read it where files have such permissions: the server's own user.
+#[cfg(unix)]
+const OWNER_ONLY: u32 = 0o600;
 
 /// The file, written by any thread.
 #[derive(Debug)]
@@ -38,10 +41,11 @@ impl AuditFile {
         if size >= self.full {
             std::fs::rename(&self.path, self.path.with_extension("log.old"))?;
         }
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.path)?;
+        let mut options = OpenOptions::new();
+        options.create(true).append(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, OWNER_ONLY);
+        let mut file = options.open(&self.path)?;
         writeln!(file, "{line}")
     }
 }
@@ -67,6 +71,12 @@ mod tests {
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap();
         assert_eq!(read("rcon_audit.log.old"), "one\ntwo\n");
         assert_eq!(read("rcon_audit.log"), "three\nfour\n");
+        #[cfg(unix)]
+        for name in ["rcon_audit.log.old", "rcon_audit.log"] {
+            use std::os::unix::fs::PermissionsExt;
+            let about = std::fs::metadata(folder.join(name)).unwrap();
+            assert_eq!(about.permissions().mode() & 0o777, OWNER_ONLY, "{name}");
+        }
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

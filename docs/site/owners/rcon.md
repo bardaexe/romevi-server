@@ -153,7 +153,8 @@ do not trust, all of this is off.
 The server writes each sign-in, each wrong password and each command to `db/rcon_audit.log`, with the time and
 who it was: the address of a tool, or the name and id of a player. It never holds a password, and what a
 secret setting is set to is left out. At 1 MiB the file becomes `rcon_audit.log.old` and a new one begins. The
-console shows the same lines under the topic `rcon`.
+console shows the same lines under the topic `rcon`. On Linux, only the user the server runs as can read the
+file.
 
 ## Write your own tool
 
