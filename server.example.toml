@@ -475,6 +475,30 @@ max_file_mb = 4
 max_resource_mb = 256
 max_count = 1000
 
+[database]
+# Where the resources' tables (Database) are: sqlite (nothing to set up), mysql, mariadb or
+# postgres. The rest is for those three; the password goes in secrets.toml, under [database].
+type = "sqlite"
+host = "127.0.0.1"
+# 3306 for mysql and mariadb, 5432 for postgres when not set.
+# port = 3306
+name = "romevi"
+user = "romevi"
+# How many statements the database works on at once for this server, and how long one may take.
+connections = 4
+timeout_ms = 2000
+# auto encrypts the connection unless the database is on this PC or in a private network.
+tls = "auto"
+# The certificate file of the authority that signed the database's certificate, if it is your own.
+# ca_file = "database-ca.pem"
+
+[backups]
+# A backup of all the server keeps every so many hours (0: none), how many of them stay, and the
+# folder they are in. Copy them to another PC now and then.
+every_hours = 24
+keep = 7
+folder = "backups"
+
 [recordings]
 # Resources' recordings of players, which each player allows before joining, kept in
 # db/recordings/<resource>/: the most one resource keeps (MiB; 0 turns recordings off), the most

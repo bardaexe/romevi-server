@@ -4,6 +4,7 @@
 mod bot;
 mod check;
 mod cli;
+mod data;
 mod development;
 mod inspect;
 mod keys;
@@ -17,7 +18,7 @@ use anyhow::Result;
 use clap::Parser;
 use romevi_server::config::Settings;
 
-use cli::{AssetCommand, Cli, Command, ServeOptions};
+use cli::{AssetCommand, Cli, Command, DatabaseCommand, ServeOptions};
 use inspect::inspect;
 use keys::{open_accounts, server_identity};
 use serve::serve;
@@ -35,6 +36,8 @@ fn run(command: Option<Command>) -> Result<()> {
         None => serve(ServeOptions::default()),
         Some(Command::Serve(options)) => serve(options),
         Some(Command::Check(options)) => check::check(options),
+        Some(Command::Backup { command, options }) => data::backup(command, options),
+        Some(Command::Database(DatabaseCommand::Move(options))) => data::move_tables(options),
         Some(Command::Init { directory }) => {
             for path in Settings::initialize(&directory)? {
                 println!("Created {}", path.display());

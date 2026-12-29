@@ -45,6 +45,7 @@ fn every_setting_reads_as_the_console_writes_it() {
         let kept = [
             "license_key",
             "sv_relay_secret",
+            "database_password",
             "development_mode",
             "verbosity",
             "voice_radius",
@@ -184,6 +185,11 @@ fn secrets_are_read_from_their_own_file_and_never_shown() {
     assert_eq!(kept.map(|text| text.to_string()), Some(secret.to_owned()));
     assert_eq!(settings.secret_variables, strings(&["database"]));
     assert_eq!(settings.convars.len(), 1, "no secret is a variable");
+
+    let password = "[database]\npassword = \"hunter2\"";
+    let settings = Settings::check_text(SECRETS_FILE, password, &REGISTRY).unwrap();
+    assert!(settings.database_password.is_some() && settings.convars.is_empty());
+    assert!(!format!("{settings:?}").contains("hunter2"));
 
     // Empty ones: none yet.
     let empty = "[server]\nlicense_key = \"\"\n[network]\nrelay_secret = \"\"";

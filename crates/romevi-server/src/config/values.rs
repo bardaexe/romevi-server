@@ -8,7 +8,7 @@
 //! with the variables, which resources read. Values are never written to the log or to a
 //! message: one may be a key or a password.
 use super::{
-    MAX_EVENT_ZONES, Setting, Settings,
+    MAX_EVENT_ZONES, Password, Setting, Settings,
     keys::MAX_BLOCKED_NAMES,
     statement::{Says, Statement},
 };
@@ -102,6 +102,11 @@ impl Settings {
                     )
                 })?;
                 self.relay_secret = Some(secret);
+            }
+            "database_password" => {
+                self.database_password = Some(value)
+                    .filter(|value| !value.is_empty())
+                    .map(Password::new);
             }
             "development_mode" => self.development = switch(value).unwrap_or(false),
             "verbosity" => {

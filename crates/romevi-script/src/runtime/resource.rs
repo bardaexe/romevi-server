@@ -15,6 +15,9 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+/// `P.loading`: whether the resource's scripts are running for the first time.
+const LOADING: &str = "loading";
+
 /// A resource: its Lua state and the state its callbacks share with the runtime.
 pub(crate) struct Resource {
     pub vm: Sandbox,
@@ -82,6 +85,10 @@ impl Runtime {
         crate::ingame::server::open(resource, scripts)?;
         lock(&resource.state)?.functions.joined = self.joined.clone();
         crate::classes::map::start(resource, bundle, &manifest.maps)?;
+        // While its scripts load, `Database` answers at once (`api/database.lua`): what a script
+        // registers is there when the resources after it start.
+        let primitives = crate::primitives(&resource.vm.lua)?;
+        primitives.set(LOADING, true)?;
         for path in &manifest.scripts {
             let Some(bytes) = bundle.files.get(path) else {
                 return Err(mlua::Error::runtime(format!("missing script {path}")));
@@ -95,6 +102,7 @@ impl Runtime {
             let chunk = format!("@{name}/{path}");
             crate::classes::exec(resource, bytes, (chunk.as_str(), path.as_str()), &ran)?;
         }
+        primitives.set(LOADING, false)?;
         let warnings = crate::ingame::server::finish(resource, name)?;
         resource.vm.warnings().add(warnings.len());
         let mut state = lock(&resource.state)?;

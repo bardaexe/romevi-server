@@ -55,6 +55,8 @@ pub(super) enum Request {
     Arrive(u64),
     /// A console line.
     Console(String),
+    /// The resources' database answered: a thread that waits for it goes on in the next turn.
+    Answered,
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
 }

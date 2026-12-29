@@ -21,7 +21,7 @@ use redb::{Database, ReadableTable, TableDefinition, WriteTransaction};
 use crate::store::names::{NameError, Rules, key, numbered};
 
 use super::bans;
-use super::profile_file::{FileWriter, InFront};
+use super::profile_file::{Bytes, FileWriter, InFront};
 
 /// Profile id -> profile record.
 pub(super) const PROFILES: TableDefinition<u64, &str> = TableDefinition::new("profiles");
@@ -103,12 +103,31 @@ pub struct Store {
     /// None for a store that lives in memory only. After `db`: a database that closes gives its
     /// last steps to the writer, which then writes them.
     file: Option<FileWriter>,
+    /// The file's bytes, for a backup; none for a store that lives in memory only.
+    bytes: Option<Bytes>,
     rules: Rules,
 }
 
 /// The memory the database itself keeps read pages and unwritten ones in: small, its file is in
 /// memory already.
 const CACHE_BYTES: usize = 4 * 1024 * 1024;
+
+/// The bytes of the store at `path` when no server has it open, which is an error; none when
+/// there is no such file.
+pub(crate) fn read_closed(path: &Path) -> anyhow::Result<Option<Vec<u8>>> {
+    use redb::StorageBackend;
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let opening = || format!("{} is in use: stop the server first", path.display());
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)?;
+    let file = redb::backends::FileBackend::new(file).with_context(opening)?;
+    let length = usize::try_from(file.len()?)?;
+    Ok(Some(file.read(0, length)?))
+}
 
 impl Store {
     /// The database at `path`, made if it is not there.
@@ -129,12 +148,14 @@ impl Store {
     /// The database kept in `file`, which the console calls `name`.
     fn on(file: impl redb::StorageBackend, name: String, rules: Rules) -> anyhow::Result<Self> {
         let (front, writer) = InFront::of(file, name)?;
+        let bytes = Some(front.bytes());
         let db = Database::builder()
             .set_cache_size(CACHE_BYTES)
             .create_with_backend(front)?;
         let store = Self {
             db,
             file: Some(writer),
+            bytes,
             rules,
         };
         store.ready()?;
@@ -146,6 +167,13 @@ impl Store {
         if let Some(file) = &self.file {
             file.finish();
         }
+    }
+
+    /// The store's file as it is now, whole enough to be opened; none for a store that lives in
+    /// memory only.
+    pub fn snapshot(&self) -> Option<Vec<u8>> {
+        let bytes = self.bytes.as_ref()?;
+        Some(bytes.read().unwrap_or_else(|e| e.into_inner()).clone())
     }
 
     /// The store on a test's disk.
@@ -174,6 +202,7 @@ impl Store {
         let store = Self {
             db,
             file: None,
+            bytes: None,
             rules: Rules::default(),
         };
         store.ready().expect("an in-memory database set up");

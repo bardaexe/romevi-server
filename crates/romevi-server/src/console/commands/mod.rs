@@ -16,6 +16,7 @@ use romevi_script::CommandSpec;
 use std::sync::{Arc, OnceLock};
 
 mod anticheat;
+mod data;
 mod exec;
 mod permissions;
 mod players;
@@ -42,6 +43,7 @@ use settings::{hostname, set, slots, unset};
 pub static REGISTRY: Registry = Registry {
     commands: &[
         server::TABLE,
+        data::TABLE,
         players::TABLE,
         permissions::TABLE,
         resources::TABLE,
@@ -95,6 +97,8 @@ pub(super) fn run(shared: &Arc<Hub>, name: &str, args: &[&str]) -> Flow {
         "help" => help(shared, args.first().copied()),
         "status" => status(shared),
         "verbosity" => verbosity(args),
+        "backup" => data::backup(shared, args),
+        "database" => data::database(shared),
         "clear" => {
             if log::color() {
                 print!("\x1b[2J\x1b[3J\x1b[H");

@@ -4,6 +4,7 @@
 //! `Storage` and `Database` as resources use them: real resources started in the test host,
 //! ticked by hand.
 use crate::resources::host::Host;
+use crate::store::database::{Job, Statement, Value, Wants};
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
@@ -47,6 +48,23 @@ impl Folder {
         .unwrap();
         assert!(host.failed.is_empty(), "{:?}", host.failed);
         host
+    }
+
+    /// Ticks `host` until `owner` keeps something under `key`: the database answers from a thread
+    /// of its own, whenever that is.
+    fn ticked_until_kept(&self, host: &mut Host, owner: &str, key: &str) -> String {
+        const GIVE_UP: Duration = Duration::from_secs(60);
+        let began = std::time::Instant::now();
+        for ms in (0..).step_by(10) {
+            tick(host, ms);
+            clean(host);
+            if let Some(kept) = self.kept(owner, key) {
+                return kept;
+            }
+            assert!(began.elapsed() < GIVE_UP, "{owner} never kept {key}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        unreachable!()
     }
 
     /// What resource `owner` keeps under `key`, as text.
@@ -138,6 +156,7 @@ fn storage_keeps_json_values_per_resource_across_restarts() {
     );
     super::open(&folder.database())
         .unwrap()
+        .kept
         .lock()
         .unwrap()
         .execute(
@@ -208,7 +227,7 @@ fn database_queries_return_at_once_and_errors_raise() {
             assert(not ok, 'expected a failure: ' .. pattern)
             assert(tostring(why):find(pattern), tostring(why))
         end
-        fails('Database.Query: Wrong number of parameters', Database.Query, 'SELECT name FROM ledger_rows WHERE money > ?')
+        fails('Database.Query: the statement has 1 %? and was given 0 values', Database.Query, 'SELECT name FROM ledger_rows WHERE money > ?')
         fails('Database.Query: no such table', Database.Query, 'SELECT * FROM missing')
         fails('Database.Execute:', Database.Execute, 'NOT SQL AT ALL')
         fails('Database.Query: argument 1 %(sql%) must be a string', Database.Query, nil)
@@ -216,7 +235,7 @@ fn database_queries_return_at_once_and_errors_raise() {
         fails('value 1 must be a string, a number, a boolean or nil, not a Vector3', Database.Query, 'SELECT ?', { Vector3(1, 2, 3) })
         fails('has the key name', Database.Query, 'SELECT ?', { name = 'x' })
         fails('Database.Scalar: argument 1 %(sql%) is 70000 bytes', Database.Scalar, string.rep(' ', 70000))
-        fails('Database.Execute: not authorized', Database.Execute, 'PRAGMA user_version = 3')
+        fails('Database.Execute: PRAGMA is not for scripts', Database.Execute, 'PRAGMA user_version = 3')
 
         -- All or none.
         assert(Database.Transaction({
@@ -269,14 +288,46 @@ fn hook_handlers_wait_and_await_around_the_database() {
         "#,
     );
     let mut host = folder.host(&["waiter"]);
-    for ms in (0..=200).step_by(10) {
-        tick(&mut host, ms);
-    }
-    clean(&host);
-    assert_eq!(
-        folder.kept("waiter", "logged").as_deref(),
-        Some(r#"{"id":1,"words":1}"#)
+    let logged = folder.ticked_until_kept(&mut host, "waiter", "logged");
+    assert_eq!(logged, r#"{"id":1,"words":1}"#);
+}
+
+#[test]
+fn a_call_lets_other_threads_run_unless_its_handler_still_has_to_answer() {
+    let folder = Folder::new();
+    folder.resource(
+        "order",
+        r#"
+        assert(Database.GetType() == 'sqlite')
+        assert(Database.CreateTable('order_log', {
+            { name = 'word', type = 'text', length = 16, primaryKey = true },
+            { name = 'times', type = 'integer', default = 1 },
+        }))
+        assert(not Database.CreateTable('order_log', { { name = 'other', type = 'text' } }))
+        local said = {}
+        local function say(word) said[#said + 1] = word end
+        Thread.Create(function()
+            Thread.Wait(10)
+            Thread.Create(function()
+                Database.Save('order_log', { word = 'a', times = 2 }, 'word')
+                Database.Save('order_log', { word = 'a', times = 3 }, { 'word' })
+                Database.Save('order_log', { word = 'a' }, 'word')
+                say('saved ' .. Database.Scalar('SELECT times FROM order_log'))
+                Storage.Set('said', said)
+            end)
+            say('other')
+        end)
+        local ok, why = pcall(Database.Save, 'order_log', { word = 'b' }, 'times')
+        assert(not ok and why:find('times is no column of the row'), why)
+        ok, why = pcall(Database.Save, 'order_log', { ['word"'] = 'b' }, 'word"')
+        assert(not ok and why:find('is not one every database takes'), why)
+        ok, why = pcall(Database.CreateTable, 'order_more', { { name = 'a', type = 'blob' } })
+        assert(not ok and why:find('Database.CreateTable'), why)
+        "#,
     );
+    let mut host = folder.host(&["order"]);
+    let said = folder.ticked_until_kept(&mut host, "order", "said");
+    assert_eq!(said, r#"["other","saved 3"]"#);
 }
 
 #[test]
@@ -314,36 +365,34 @@ fn without_the_server_the_groups_say_so() {
 #[test]
 fn queries_are_bounded_in_rows_kinds_time_and_reach() {
     let folder = Folder::new();
-    let db = super::open(&folder.database()).unwrap();
-    let db = db.lock().unwrap();
-    let run = |sql: &str, operation: &str| super::query(&db, (sql, &[]), operation);
+    let database = super::open(&folder.database()).unwrap().database;
+    let run = |sql: &str, wants: Wants| {
+        let job = Job::One(wants, Statement::new(sql, Vec::new()));
+        database
+            .now(job)
+            .map_err(|fault| fault.message().to_owned())
+    };
     let counted = |rows: usize| {
         format!(
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {rows}) \
              SELECT i FROM n"
         )
     };
-    let rows = run(&counted(4096), "query").unwrap();
+    let rows = run(&counted(4096), Wants::Rows).unwrap();
     assert_eq!(rows.as_array().map(Vec::len), Some(4096));
+    let error = run(&counted(4097), Wants::Rows).unwrap_err();
+    assert!(error.contains("SQL row limit"), "{error}");
+    let error = run("SELECT x'00' AS b", Wants::Rows).unwrap_err();
+    assert!(error.contains("holds a blob"), "{error}");
     assert_eq!(
-        run(&counted(4097), "query").unwrap_err().to_string(),
-        "SQL row limit"
-    );
-    assert_eq!(
-        run("SELECT x'00' AS b", "query").unwrap_err().to_string(),
-        "SQL blobs are unsupported"
-    );
-    assert_eq!(
-        run("SELECT 7 AS z, 8 AS a", "scalar").unwrap(),
+        run("SELECT 7 AS z, 8 AS a", Wants::First).unwrap(),
         serde_json::json!(7)
     );
     // A query that would run for a long time is stopped at its deadline.
-    let started = std::time::Instant::now();
     let endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) \
                    SELECT count(*) FROM n";
-    let error = run(endless, "scalar").unwrap_err().to_string();
-    assert!(error.contains("interrupted"), "{error}");
-    assert!(started.elapsed() < Duration::from_millis(600));
+    let error = run(endless, Wants::First).unwrap_err();
+    assert!(error.contains("took longer than"), "{error}");
     // Nothing of the connection's settings, no other file and no native code.
     for refused in [
         "PRAGMA journal_mode",
@@ -351,15 +400,9 @@ fn queries_are_bounded_in_rows_kinds_time_and_reach() {
         "SELECT LOAD_EXTENSION('anything')",
         "ATTACH DATABASE 'other.sqlite' AS other",
     ] {
-        assert!(run(refused, "query").is_err(), "{refused}");
+        assert!(run(refused, Wants::Rows).is_err(), "{refused}");
     }
-    let parameterised = super::query(
-        &db,
-        (
-            "ATTACH DATABASE ?1 AS other",
-            &[rusqlite::types::Value::Text("other.sqlite".into())],
-        ),
-        "query",
-    );
-    assert!(parameterised.is_err());
+    let named = vec![Value::Text("other.sqlite".into())];
+    let attach = Statement::new("ATTACH DATABASE ? AS other", named);
+    assert!(database.now(Job::One(Wants::Rows, attach)).is_err());
 }

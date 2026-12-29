@@ -95,3 +95,33 @@ if not found then
     Database.Execute('ALTER TABLE demo_visits ADD COLUMN visited TEXT')
 end
 '''
+
+[["ref:function/Database.CreateTable"]]
+title = "Make a table of cars that works in every database"
+lua = '''
+local made = Database.CreateTable('demo_cars', {
+    { name = 'plate', type = 'text', length = 16, primaryKey = true },
+    { name = 'fuel', type = 'number', default = 100 },
+    { name = 'bought', type = 'time', default = 'now' },
+})
+print(made and 'Made demo_cars' or 'demo_cars is there already')
+'''
+
+[["ref:function/Database.Save"]]
+title = "Save how much fuel a car has"
+lua = '''
+Database.CreateTable('demo_cars', {
+    { name = 'plate', type = 'text', length = 16, primaryKey = true },
+    { name = 'fuel', type = 'number', default = 100 },
+})
+Command.Register('refuel', function()
+    -- The first time this makes the row, after that it changes it.
+    Database.Save('demo_cars', { plate = 'ROME 6', fuel = 80 }, 'plate')
+end)
+'''
+
+[["ref:function/Database.GetType"]]
+title = "Print which database the server uses"
+lua = '''
+print('The tables are in ' .. Database.GetType())
+'''

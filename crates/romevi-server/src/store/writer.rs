@@ -141,7 +141,6 @@ impl<J: Send + 'static> Writer<J> {
 
     /// Waits until every job given so far is on the disk; false when the writer ended without
     /// writing them.
-    #[cfg(test)]
     pub(crate) fn flush(&self) -> bool {
         let mut state = self.desk.state();
         let given = state.given;

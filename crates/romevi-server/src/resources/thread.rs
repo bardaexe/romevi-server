@@ -209,6 +209,8 @@ fn handle(
             run_console(host, &line);
             return true;
         }
+        // The turn it began is all it is for.
+        Request::Answered => {}
         Request::Shutdown(done) => {
             shut_down(server, host);
             let _ = done.send(());

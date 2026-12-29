@@ -1,25 +1,27 @@
 [[class]]
 name = "Database"
 kind = "group"
-summary = "SQL on the server's SQLite database."
+summary = "SQL on the resources' database."
 description = """
-The database is SQLite, in the server's folder (`db/framework.sqlite`), shared by every resource:
-name your tables after your resource (`bank_accounts`) so they do not meet another's.
+It is SQLite, in the server's folder (`db/framework.sqlite`), unless the owner chose a MySQL,
+MariaDB or PostgreSQL database. Every resource shares it: name your tables after your resource
+(`bank_accounts`) so they do not meet another's.
 
-Every call returns at once, with its result: there is no callback and nothing to await. Values go
-in through `?` placeholders, one value each, in order: never put a player's text in the SQL
+A call gives its result back: there is no callback and nothing to await. The thread that calls waits
+for the answer, and other threads run meanwhile. While a resource's scripts load, and in a handler
+that may still refuse what happens, the call is answered on the spot instead. Values go in through `?` placeholders, one value each, in order: never put a player's text in the SQL
 itself. Every `?` after the last value is `NULL`: Lua keeps no nil at the end of a list, so
 `{ 'a', nil }` still fills two. A list from `table.pack(...)` counts its own values (`n`), which
 must then match. A statement with `?`s and no values at all raises.
 
 - SQL is up to 64 KiB.
-- A statement has 100 ms; one that runs longer is stopped, and raises.
+- A statement has 2 seconds, or what the owner set; one that runs longer is stopped, and raises.
 - A query gives at most 4096 rows; more raises.
 - A value in or out is nil (SQL's `NULL`), a boolean (saved as 1 or 0), a number or a string.
   Blobs are not supported.
-- Attaching another database, pragmas and loading extensions are refused. `HasTable` and
-  `Columns` read the schema instead.
-- An SQL error raises, with SQLite's message. `pcall` catches it.
+- What changes the connection is refused: `BEGIN`, `SET`, `PRAGMA`, `ATTACH` and the like. Use
+  `Transaction`, and `HasTable` and `Columns` to read the schema.
+- An SQL error raises, with the database's message. `pcall` catches it.
 """
 
 [[class.function]]
@@ -48,7 +50,7 @@ params = [
   { name = "sql", type = "string", doc = "An `INSERT`, with `?` for each value." },
   { name = "params", type = "any[]", optional = true, doc = "The values for the `?`s, in order; a `?` past the last is `NULL`." },
 ]
-returns = [{ type = "integer", doc = "The `rowid` of the row it made." }]
+returns = [{ type = "integer", doc = "The value of the column that counts up. In a table without one: the `rowid` in SQLite, 0 in the others." }]
 
 [[class.function]]
 name = "Execute"
@@ -65,10 +67,42 @@ name = "Transaction"
 summary = "Runs statements together: all of them, or none."
 description = """
 Up to 64 statements, in order. If one fails, none of them is kept, and the call raises with the
-error. They share one 100 ms.
+error. They share one statement's time.
 """
 params = [{ name = "statements", type = "DatabaseStatement[]" }]
 returns = [{ type = "boolean", doc = "True." }]
+
+[[class.function]]
+name = "Save"
+summary = "Saves a row: a new one, or over the one that has the same keys."
+description = """
+Works alike in every database. Columns the row does not name keep what they had, or get their default
+in a new row. The `keys` have to be the table's key or `unique`.
+"""
+params = [
+  { name = "table", type = "string", doc = "The table's name." },
+  { name = "row", type = "table", doc = "The values by column name. A nil is not there, so it changes nothing." },
+  { name = "keys", type = "string | string[]", doc = "The column, or columns, that tell which row it is." },
+]
+
+[[class.function]]
+name = "CreateTable"
+summary = "Makes a table that works in every database; whether it made one."
+description = """
+Does nothing when there is a table of that name, whatever its columns are. Names are small letters,
+digits and `_`, at most 63.
+"""
+params = [
+  { name = "name", type = "string", doc = "The table's name." },
+  { name = "columns", type = "DatabaseColumnOptions[]", doc = "Its columns, in order: 1 to 256." },
+]
+returns = [{ type = "boolean", doc = "False when there was one already." }]
+
+[[class.function]]
+name = "GetType"
+summary = "Which database it is."
+description = "For the few statements that have to differ. Everything of this class works in all of them."
+returns = [{ type = "string", doc = "`sqlite`, `mysql` (MariaDB too) or `postgres`." }]
 
 [[class.function]]
 name = "HasTable"
@@ -95,6 +129,20 @@ fields = [
   { name = "type", type = "string", optional = true, doc = "Its declared type as written (`INTEGER`, `TEXT`); nil when it declares none." },
   { name = "notNull", type = "boolean", doc = "Whether it is declared `NOT NULL`." },
   { name = "primaryKey", type = "boolean", doc = "Whether it is part of the table's primary key." },
+]
+
+[[shape]]
+name = "DatabaseColumnOptions"
+summary = "One column of `Database.CreateTable`."
+fields = [
+  { name = "name", type = "string", doc = "Small letters, digits and `_`." },
+  { name = "type", type = "string", doc = "`id` (counts up by itself, the table's key), `integer`, `number`, `text`, `boolean` (1 or 0) or `time` (UTC, `2026-12-31 23:59:59`)." },
+  { name = "length", type = "integer", optional = true, doc = "The most characters of a text; needed, up to 512, when it is a key, unique or indexed." },
+  { name = "notNull", type = "boolean", optional = true, doc = "Every row has to have a value." },
+  { name = "primaryKey", type = "boolean", optional = true, doc = "Part of the table's key." },
+  { name = "unique", type = "boolean", optional = true, doc = "No two rows have the same value." },
+  { name = "index", type = "boolean", optional = true, doc = "Finding rows by it is fast." },
+  { name = "default", type = "any", optional = true, doc = "What a row has that does not say; `'now'` for a time." },
 ]
 
 [[shape]]

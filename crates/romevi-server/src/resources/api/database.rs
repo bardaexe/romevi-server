@@ -1,119 +1,122 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The server's half of `Database` (`romevi-script/src/api/database.lua`): SQL on the resources'
-//! database, one statement or a transaction, and a table's columns. The group checks its
-//! arguments; an SQL error is handed back as text.
+//! The server's half of `Database` (`romevi-script/src/api/database.lua`): it hands the group's
+//! statements to the resources' database (`store::database`) and its answers back. The group
+//! checks its arguments and waits; an SQL error is handed back as text.
 
-use super::storage::locked;
-use crate::store::scripts::{columns, deadline, filled, run, statement};
-use romevi_script::mlua::{self, LuaSerdeExt, Value};
-use rusqlite::{Connection, types::Value as SqlValue};
-use std::sync::{Arc, Mutex};
+use crate::store::database::{
+    Database, Fault, Job, Statement, Value as SqlValue, Wants,
+    tables::{Table, portable_name},
+};
+use romevi_script::mlua::{self, IntoLuaMulti, LuaSerdeExt, MultiValue, Value};
+use std::sync::Arc;
 
-/// Add `P.sql`, `P.sqlTransaction` and `P.sqlColumns` to a resource's primitives.
+/// Adds the group's primitives to a resource's:
+///
+/// - `P.sqlType`: the database's word (`sqlite`, `mysql`, `postgres`).
+/// - `P.sql(now, wants, sql, params)`, `P.sqlTransaction(now, statements)`,
+///   `P.sqlColumns(now, name)` and `P.sqlCreate(now, name, columns)` each give the database a
+///   job. With `now` they wait for it and return true and the answer; without, false and a
+///   function that returns true and the answer once it is there, and false until then.
+/// - `P.sqlName(name)`: why `name` is not one every database takes; nil when it is.
+///
+/// An answer is true and its value, or false and why there is none.
 pub(in crate::resources) fn primitives(
     lua: &mlua::Lua,
-    db: &Arc<Mutex<Connection>>,
+    database: &Arc<Database>,
 ) -> mlua::Result<()> {
     let table = romevi_script::primitives(lua)?;
-    let kept = Arc::clone(db);
+    table.set("sqlType", database.kind().word())?;
+    let kept = Arc::clone(database);
     table.set(
         "sql",
         lua.create_function(
-            move |lua, (operation, sql, params): (String, String, mlua::Table)| {
-                let values = values(lua, &params)?;
-                let result = {
-                    let db = locked(&kept)?;
-                    values
-                        .bound(&db, &sql)
-                        .and_then(|values| statement(&db, &sql, &values, &operation))
+            move |lua, (now, wants, sql, params): (bool, String, String, mlua::Table)| {
+                let wants = match wants.as_str() {
+                    "scalar" => Wants::First,
+                    "insert" => Wants::Id,
+                    "execute" => Wants::Changed,
+                    _ => Wants::Rows,
                 };
-                match result {
-                    Ok(value) => Ok((true, to_lua(lua, &value)?)),
-                    Err(why) => Ok((false, Value::String(lua.create_string(why.to_string())?))),
-                }
+                let statement = statement(lua, sql, &params)?;
+                given(lua, &kept, (Job::One(wants, statement), now))
             },
         )?,
     )?;
-    table.set("sqlColumns", columns_primitive(lua, db)?)?;
-    let kept = Arc::clone(db);
+    let kept = Arc::clone(database);
     table.set(
         "sqlTransaction",
-        lua.create_function(move |lua, statements: mlua::Table| {
+        lua.create_function(move |lua, (now, statements): (bool, mlua::Table)| {
             let list = statements
                 .sequence_values::<mlua::Table>()
-                .map(|statement| {
-                    let statement = statement?;
-                    Ok((
-                        statement.get::<String>("sql")?,
-                        values(lua, &statement.get::<mlua::Table>("params")?)?,
-                    ))
+                .map(|entry| {
+                    let entry = entry?;
+                    statement(lua, entry.get("sql")?, &entry.get("params")?)
                 })
                 .collect::<mlua::Result<Vec<_>>>()?;
-            let mut db = locked(&kept)?;
-            let done = (|| -> anyhow::Result<()> {
-                deadline(&db)?;
-                let tx = db.transaction()?;
-                for (sql, values) in list {
-                    run(&tx, &sql, &values.bound(&tx, &sql)?)?;
-                }
-                tx.commit()?;
-                Ok(())
-            })();
-            Ok(match done {
-                Ok(()) => (true, None),
-                Err(why) => (false, Some(why.to_string())),
-            })
+            given(lua, &kept, (Job::Together(list), now))
         })?,
     )?;
-    Ok(())
+    let kept = Arc::clone(database);
+    table.set(
+        "sqlColumns",
+        lua.create_function(move |lua, (now, name): (bool, String)| {
+            given(lua, &kept, (Job::Columns(name), now))
+        })?,
+    )?;
+    let kept = Arc::clone(database);
+    table.set(
+        "sqlCreate",
+        lua.create_function(move |lua, (now, name, columns): (bool, String, Value)| {
+            match Table::described(name, romevi_script::from_lua(lua, columns)?) {
+                Ok(table) => given(lua, &kept, (Job::Create(table), now)),
+                Err(why) => (true, false, why).into_lua_multi(lua),
+            }
+        })?,
+    )?;
+    table.set(
+        "sqlName",
+        lua.create_function(|_, name: String| Ok(portable_name(&name).err()))?,
+    )
 }
 
-/// `P.sqlColumns(name)`: true and the table's columns (nil when there is no such table), or
-/// false and why.
-fn columns_primitive(lua: &mlua::Lua, db: &Arc<Mutex<Connection>>) -> mlua::Result<mlua::Function> {
-    let kept = Arc::clone(db);
-    lua.create_function(move |lua, name: String| {
-        let result = {
-            let db = locked(&kept)?;
-            columns(&db, &name)
-        };
-        match result {
-            Ok(Some(list)) => Ok((true, to_lua(lua, &list)?)),
-            Ok(None) => Ok((true, Value::Nil)),
-            Err(why) => Ok((false, Value::String(lua.create_string(why.to_string())?))),
-        }
-    })
+/// Gives `job` to the database: its answer when it is wanted `now`, else what to take it with.
+fn given(
+    lua: &mlua::Lua,
+    database: &Database,
+    (job, now): (Job, bool),
+) -> mlua::Result<MultiValue> {
+    if now {
+        return answer(lua, database.now(job));
+    }
+    let ticket = database.ask(job);
+    let take = lua.create_function(move |lua, ()| match ticket.take() {
+        Some(answered) => answer(lua, answered),
+        None => false.into_lua_multi(lua),
+    })?;
+    (false, take).into_lua_multi(lua)
 }
 
-/// A statement's placeholder values.
-struct Values {
-    list: Vec<SqlValue>,
-    /// The script's list did not say how many it holds, so nils at its end may be missing.
-    open: bool,
-}
-
-impl Values {
-    /// The values to run `sql` with: an open list's missing ones `NULL`.
-    fn bound(self, db: &Connection, sql: &str) -> anyhow::Result<Vec<SqlValue>> {
-        if self.open {
-            return Ok(filled(db, sql, self.list)?);
-        }
-        Ok(self.list)
+/// `true` (it is there), whether it went well, and the value or why not.
+fn answer(lua: &mlua::Lua, answered: Result<serde_json::Value, Fault>) -> mlua::Result<MultiValue> {
+    match answered {
+        Ok(value) => (true, true, to_lua(lua, &value)?).into_lua_multi(lua),
+        Err(fault) => (true, false, fault.message()).into_lua_multi(lua),
     }
 }
 
-/// A list of placeholder values as `database.lua` hands it over: `n` of them, holes nil, and
-/// whether it is `open`.
-fn values(lua: &mlua::Lua, params: &mlua::Table) -> mlua::Result<Values> {
+/// A statement and its placeholders' values as `database.lua` hands them over: `n` of them,
+/// holes nil, and whether the list is `open`.
+fn statement(lua: &mlua::Lua, sql: String, params: &mlua::Table) -> mlua::Result<Statement> {
     let n: Option<usize> = params.get("n")?;
-    let list = (1..=n.unwrap_or(0))
+    let values = (1..=n.unwrap_or(0))
         .map(|index| parameter(lua, params.raw_get(index)?))
         .collect::<mlua::Result<_>>()?;
     let open: Option<bool> = params.get("open")?;
-    Ok(Values {
-        list,
+    Ok(Statement {
+        sql,
+        values,
         open: open.unwrap_or(false),
     })
 }

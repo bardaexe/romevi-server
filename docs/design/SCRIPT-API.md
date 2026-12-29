@@ -1469,9 +1469,12 @@ its own keys.
 
 ### 3.19 `Database`
 
-SQL, on the server's SQLite database. All of it returns at once: there is no callback and no
-awaiting form. SQL up to 64 KiB with `?` placeholders; a query has 100 ms and gives at most 4096
-rows. An SQL error raises.
+SQL, on the resources' database: SQLite, or the MySQL, MariaDB or PostgreSQL database the owner
+chose. There is no callback and no awaiting form: the calling thread waits for the answer and the
+others run. A call is answered in place while the scripts load, in a handler that must still answer,
+where nothing may wait, and when 64 threads of the resource wait already. SQL up to 64 KiB with `?`
+placeholders; a statement has `database.timeout_ms` (2 seconds) and gives at most 4096 rows. An SQL
+error raises.
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
@@ -1480,6 +1483,9 @@ rows. An SQL error raises.
 | `Database.Insert(sql, params?)` | `integer` | Runs an insert; the new row's id. |
 | `Database.Execute(sql, params?)` | `integer` | Runs any other statement; how many rows it changed. |
 | `Database.Transaction(statements)` | `boolean` | Runs up to 64 statements together, all or none. Each is `{ sql = '...', params = { ... } }`. |
+| `Database.CreateTable(name, columns)` | `boolean` | Makes a table in whichever database it is; false when there is one. |
+| `Database.Save(table, row, keys)` |  | Inserts a row, or changes the one with the same keys. |
+| `Database.GetType()` | `string` | `sqlite`, `mysql` (MariaDB too) or `postgres`. |
 | `Database.HasTable(name)` | `boolean` | Whether the database has that table (a view is not one). |
 | `Database.Columns(table)` | `DatabaseColumn[]?` | The table's columns in order (`name`, `type`, `notNull`, `primaryKey`), or nil when there is none. |
 
@@ -2986,12 +2992,12 @@ Stream 3c (`Bucket`, `Storage`, `Database`) took these:
   `P.setEntityBucket(id, n)` (which returns `false, 'gone'` for no such entity).
 - `Bucket.OnClosed` is fired by the resource worker when the server's bucket-closed event reaches
   the resources, after the old event's handlers.
-- `Database` returns at once, as 3.19 and 1.9 say: there is no promise form.
+- `Database` lets its thread wait, as 3.19 says: there is no promise form.
 - `Database` takes a `params` list with holes as `NULL` (the highest index counts, or `n` as
   `table.pack` sets it) and booleans as 1 and 0; without an `n`, every `?` past the last value is
   `NULL`; a key that is not a positive integer (or `n`) raises. `Database.Scalar` of a statement with no
   columns is nil; `Database.Query` of one is an empty list. A transaction's statements share one
-  100 ms.
+  statement's time.
 - `Storage` keeps its values in the same table as the old key-value calls, so a value saved
   before the port is still there: one that is not JSON reads as its text. A key is 1 to 128 bytes.
 

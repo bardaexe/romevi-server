@@ -521,6 +521,7 @@ fn the_valet_example_brings_parked_cars_back_and_keeps_its_rules() {
     // What an earlier run saved with /park.
     storage::open(&database)
         .unwrap()
+        .kept
         .lock()
         .unwrap()
         .execute(

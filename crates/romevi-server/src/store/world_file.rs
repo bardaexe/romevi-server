@@ -62,10 +62,9 @@ impl WorldFile {
         self.writer.finish();
     }
 
-    /// Waits until what was given so far is in the file.
-    #[cfg(test)]
-    pub(crate) fn flush(&self) {
-        assert!(self.writer.flush());
+    /// Waits until what was given so far is in the file; false when it cannot be any more.
+    pub(crate) fn flush(&self) -> bool {
+        self.writer.flush()
     }
 }
 

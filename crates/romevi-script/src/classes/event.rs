@@ -216,6 +216,7 @@ fn run_entry(
     let handling = lua.create_table()?;
     handling.set("thread", thread.clone())?;
     handling.set("cancellable", kind.cancellable)?;
+    handling.set("asks", kind.asks)?;
     let outer: Value = primitives.get(HANDLING)?;
     primitives.set(HANDLING, handling.clone())?;
     let result = resource.vm.resume(&thread, args);

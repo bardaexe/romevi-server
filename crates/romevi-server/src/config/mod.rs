@@ -19,6 +19,7 @@ mod files;
 pub mod keys;
 pub mod occluder;
 mod own;
+mod password;
 mod permissions;
 mod problems;
 pub mod registry;
@@ -37,6 +38,7 @@ pub use event_zone::{
 pub use files::SECRETS_FILE;
 pub(crate) use files::{Reading, find, read};
 pub use keys::{FileKey, KEYS, Shape};
+pub use password::Password;
 pub(crate) use permissions::to_keep;
 pub use problems::Problems;
 pub(crate) use problems::closest;
@@ -92,6 +94,8 @@ pub struct Settings {
     /// `network.relay_secret`: the secret shared with the owner's relays. Never logged, never a
     /// variable.
     pub relay_secret: Option<romevi_relay::Secret>,
+    /// `database.password`: the resources' database's. Never logged, never a variable.
+    pub database_password: Option<Password>,
     /// `server.development`: a development server on this PC, without a license, that
     /// lets in players without an account (the `bot` command's headless players).
     pub development: bool,

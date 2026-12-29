@@ -37,6 +37,17 @@ pub(crate) enum Command {
     /// Read the configuration as `serve` does and say what is wrong with it, or what it holds;
     /// starts nothing
     Check(ServeOptions),
+    /// Make, list, check, remove or restore backups while the server is stopped (while it runs,
+    /// its console has the same)
+    Backup {
+        #[command(subcommand)]
+        command: BackupCommand,
+        #[command(flatten)]
+        options: ServeOptions,
+    },
+    /// The database of the resources' tables
+    #[command(subcommand)]
+    Database(DatabaseCommand),
     /// Print the server key, which players' games check. It lives in db/profiles.redb: move the
     /// db folder along with the server
     ServerKey {
@@ -87,6 +98,30 @@ pub(crate) enum Command {
         #[arg(long)]
         version: Option<u64>,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum BackupCommand {
+    /// Make a backup
+    Now {
+        /// A note to find it by
+        note: Vec<String>,
+    },
+    /// List the backups, the latest first
+    List,
+    /// Read a backup from beginning to end and say whether it is whole
+    Check { name: String },
+    /// Delete a backup
+    Remove { name: String },
+    /// Put a backup in the place of what the server has now, after a backup of that
+    Restore { name: String },
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum DatabaseCommand {
+    /// Copy the resources' tables from SQLite to the MySQL, MariaDB or PostgreSQL database under
+    /// [database] in server.toml, and compare every row; the SQLite file stays as it is
+    Move(ServeOptions),
 }
 
 #[derive(Args, Debug)]
@@ -301,6 +336,21 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        match parse(&["backup", "now", "before", "the", "event"])
+            .unwrap()
+            .command
+        {
+            Some(Command::Backup {
+                command: BackupCommand::Now { note },
+                ..
+            }) => {
+                assert_eq!(note, ["before", "the", "event"]);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(parse(&["backup", "--config", "x.toml", "restore", "a"]).is_ok());
+        assert!(parse(&["backup", "restore"]).is_err());
+        assert!(parse(&["database", "move", "--config", "x.toml"]).is_ok());
         // One plan at a time; the path's and the seat's options need theirs.
         assert!(parse(&["bot", "--walk", "--path", "a.csv"]).is_err());
         assert!(parse(&["bot", "--walk", "--vehicle", "1048576"]).is_err());

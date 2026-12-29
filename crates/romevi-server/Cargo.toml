@@ -37,6 +37,15 @@ romevi-guard-api.workspace = true
 # Loads the anti-cheat library, in the process of its own that `guard-host` is.
 libloading = "0.8"
 rusqlite = { version = "0.38", features = ["bundled", "hooks", "limits"] }
+# The databases an owner may choose instead of SQLite (`store/database`): each connection has a
+# thread with a small runtime of its own.
+mysql_async = { version = "0.37", default-features = false, features = ["minimal-rust", "rustls-tls", "aws-lc-rs", "tls12"] }
+tokio-postgres = "0.7.19"
+tokio-postgres-rustls = { version = "0.14", default-features = false, features = ["aws-lc-rs"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time"] }
+rustls = { version = "0.23.48", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+webpki-roots = "1"
+futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 hmac = "0.12"
 redb = "2"
