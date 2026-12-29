@@ -1,6 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 //! The dedicated server's program: `romevi-server` and its commands.
+#[cfg(test)]
+mod amp_tests;
 mod bot;
 mod check;
 mod cli;
