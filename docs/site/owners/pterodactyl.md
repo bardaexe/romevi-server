@@ -120,7 +120,8 @@ in `server.toml`, or start it on the console. [Resources](resources.md) explains
 key, the players' profiles, the world and their money; the panel's backups include it, and
 keeping it keeps the server key the same. The server makes [backups of its own](databases-and-backups.md) too,
 in `backups/`. A database your panel gives you works as well: put its address, name and user under
-`[database]` in `server.toml`, and its password in `secrets.toml`.
+`[database]` in `server.toml`, and its password in `secrets.toml`. Leave spaces before `name` there, as in
+`  name = "romevi"`: the panel writes your server's name over every line that starts with `name =`.
 
 ## Updating
 

@@ -503,7 +503,9 @@ type = "sqlite"
 host = "127.0.0.1"
 # 3306 for mysql and mariadb, 5432 for postgres when not set.
 # port = 3306
-name = "romevi"
+# The database's name. Keep the spaces before it: hosting panels write the server's name over every
+# line that starts with it.
+  name = "romevi"
 user = "romevi"
 # How many statements the database works on at once for this server, and how long one may take.
 connections = 4
