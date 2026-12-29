@@ -94,3 +94,20 @@ its page: download it there.
 On Linux the launcher's data is in `~/.local/share/romevi`.
 
 Updates never touch your saves, settings or caches.
+
+## Portraits of characters
+
+When a server shows your characters or puts you on your phone, your game makes a portrait of each
+character. It keeps them on your PC, so they are there at once the next time you play:
+
+| You play with | The portraits are in |
+| --- | --- |
+| The ROME VI launcher | `framework\home\portraits` in the build's folder (**⋮** › **Show in folder**) |
+| [ROME VI in your own game runtime](other-launchers.md) | `%LOCALAPPDATA%\ROME VI\mod\data\portraits` |
+
+There is one folder for each server, and no server learns what is in another's. The files are plain
+pictures of characters; neither they nor their names say who you are, and they are never sent
+anywhere. At most 128 MB are kept, and those not used for longest go first.
+
+You can delete the `portraits` folder whenever the game is closed. Your game makes the portraits
+again when it needs them.

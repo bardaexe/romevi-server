@@ -636,3 +636,4 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static STANDS_
 run	game knowledge, hooks and the game's own threads	romevi-game: static WANTED: AtomicBool = AtomicBool::new(true)
 server	look	romevi-client: static DROPPED: Mutex<Vec<Body>> = Mutex::new(Vec::new())
 run	portraits of looks, which belong to no server	romevi-game: static READY: Mutex<Vec<(u32, Result<Portrait, NoPortrait>)>> = Mutex::new(Vec::new())
+run	the server the game is for: each join replaces it	romevi-client: static JOINED: Mutex<Option<String>> = Mutex::new(None)

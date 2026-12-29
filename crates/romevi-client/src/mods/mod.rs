@@ -156,6 +156,11 @@ pub(crate) fn any() -> bool {
     !loaded.hashes.is_empty() || loaded.failed.is_some()
 }
 
+/// The hashes of the loaded programs, in the server's order.
+pub(crate) fn hashes() -> Vec<String> {
+    loaded().hashes.clone()
+}
+
 /// The files of the loaded programs, each by its full path.
 pub(crate) fn files() -> Vec<PathBuf> {
     loaded().files.clone()

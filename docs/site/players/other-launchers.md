@@ -66,6 +66,8 @@ address.
   signed with our key, or a file in it that was changed, is not used.
 - **Everything goes into one folder**, `%LOCALAPPDATA%\ROME VI\mod`. Only `romevi.dll` itself lies in
   the `mods` folder.
+- **Portraits of characters** your game made are kept there too, in `data\portraits`. You can delete
+  them ([Portraits of characters](launcher.md#portraits-of-characters)).
 - **A program of ours runs beside the game.** It has your account, your friends and the server
   list, and shows an icon near the clock. It ends shortly after the game. If the ROME VI launcher is
   open already, that one does it.

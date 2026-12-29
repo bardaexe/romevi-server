@@ -118,6 +118,36 @@ pub struct Portrait {
     pub whole: bool,
 }
 
+impl Portrait {
+    /// A picture kept from an earlier run of the game, if it is as good as one just made: of a portrait's
+    /// size, and a whole person.
+    pub fn checked(width: u32, height: u32, pixels: Vec<u8>) -> Result<Self, String> {
+        let (wide, tall) = (width as usize, height as usize);
+        let fits = |side: usize| (1..=SIDE).contains(&side);
+        if !fits(wide) || !fits(tall) || pixels.len() != wide * tall * RGBA {
+            return Err(format!("{width}x{height} is no portrait's size"));
+        }
+        let portrait = Self::of(wide, tall, pixels);
+        if portrait.covered < LEAST_COVERED || !portrait.whole {
+            return Err("it shows no whole person".into());
+        }
+        Ok(portrait)
+    }
+
+    fn of(width: usize, height: usize, pixels: Vec<u8>) -> Self {
+        let whole = [FACE, SHOULDERS]
+            .iter()
+            .all(|place| covered_in(&pixels, width, height, place) >= LEAST_OF_PLACE);
+        Self {
+            width: width as u32,
+            height: height as u32,
+            covered: covered(&pixels),
+            pixels,
+            whole,
+        }
+    }
+}
+
 /// Why an order brought no portrait.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NoPortrait {
@@ -343,21 +373,13 @@ unsafe fn read(writer: *const c_void) -> Result<Portrait, String> {
     let (width, height) = (usize::from(width), usize::from(height));
     let at = |x: usize, y: usize| place_of(places, x as u32, y as u32, 0, 0) as usize;
     let (width, height, pixels) = smaller(width, height, format, data, at)?;
-    let covered = covered(&pixels);
+    let portrait = Portrait::of(width, height, pixels);
+    let covered = portrait.covered;
     if covered < LEAST_COVERED {
         return Err(format!("a portrait shows nobody ({covered} % covered)"));
     }
     tracing::debug!("portraits: one covers {covered} % ({width}x{height}, format {format:#x})");
-    let whole = [FACE, SHOULDERS]
-        .iter()
-        .all(|place| covered_in(&pixels, width, height, place) >= LEAST_OF_PLACE);
-    Ok(Portrait {
-        width: width as u32,
-        height: height as u32,
-        pixels,
-        covered,
-        whole,
-    })
+    Ok(portrait)
 }
 
 /// How much of the part `place` (in percent of the sides: left, right, top, bottom) of a picture is not
@@ -478,6 +500,20 @@ mod tests {
         assert_eq!(picture(0..SIDES), [100, 100]);
         assert_eq!(picture(0..60), [100, 0], "the hair");
         assert_eq!(picture(70..SIDES), [0, 100], "the shoulders");
+    }
+
+    #[test]
+    fn a_kept_picture_is_checked_like_a_new_one() {
+        let picture = |side: usize, alpha: u8| [9, 9, 9, alpha].repeat(side * side);
+        assert!(Portrait::checked(64, 64, picture(64, 255)).is_ok_and(|one| one.whole));
+        assert!(Portrait::checked(64, 64, picture(64, 0)).is_err());
+        assert!(Portrait::checked(64, 63, picture(64, 255)).is_err());
+        assert!(Portrait::checked(0, 0, Vec::new()).is_err());
+        let large = SIDE + 1;
+        assert!(Portrait::checked(large as u32, large as u32, picture(large, 255)).is_err());
+        let mut hair = picture(100, 255);
+        hair[60 * 100 * RGBA..].fill(0);
+        assert!(Portrait::checked(100, 100, hair).is_err());
     }
 
     #[test]

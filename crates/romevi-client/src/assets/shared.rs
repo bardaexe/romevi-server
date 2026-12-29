@@ -32,10 +32,14 @@ pub struct Shared {
     pub failure: Option<Failure>,
     /// Whether the server said what it streams yet.
     pub known: bool,
+    /// The server streams nothing, as it said last.
+    pub nothing: bool,
     /// The total size of the last index.
     pub total: u64,
     /// The streamed textures: their stores, their names and what the game holds.
     pub textures: super::textures::Textures,
+    /// What the files given last could change of how a person looks ([`clothes_of`]).
+    pub clothes: [u8; 32],
     /// The development trial's files.
     pub trial: super::trial::Trial,
 }
@@ -67,6 +71,37 @@ pub(crate) fn needs_a_restart() -> bool {
         .is_some_and(|shared| shared.report().state == State::Restart)
 }
 
+/// A hash of `placed`'s files a person's look could be drawn from: another one when any of them changes.
+/// Of none it is all zeros.
+pub(super) fn clothes_of(placed: &[Placed]) -> [u8; 32] {
+    let mut files: Vec<(&str, &str)> = placed
+        .iter()
+        .filter(|file| {
+            !matches!(
+                file.kind,
+                Kind::Bounds | Kind::Archetypes | Kind::Map | Kind::Animation
+            )
+        })
+        .map(|file| (file.key.as_str(), file.hash.as_str()))
+        .collect();
+    if files.is_empty() {
+        return Default::default();
+    }
+    files.sort_unstable();
+    let mut all = blake3::Hasher::new();
+    for part in files.iter().flat_map(|(key, hash)| [key, hash]) {
+        all.update(&(part.len() as u64).to_le_bytes());
+        all.update(part.as_bytes());
+    }
+    *all.finalize().as_bytes()
+}
+
+/// [`clothes_of`] the server's files the game has now; none while they are still coming, or when some count
+/// only after a restart of the game.
+pub(crate) fn clothes() -> Option<[u8; 32]> {
+    lock().as_ref()?.clothes_now()
+}
+
 /// Whether files of `kind` name a model the game spawns by name (its key is the name's).
 pub fn names_a_model(kind: Kind) -> bool {
     matches!(kind, Kind::Model | Kind::Archetypes)
@@ -82,6 +117,7 @@ impl Shared {
     /// until their files are live.
     pub fn listed(&mut self, files: &[(String, Kind, bool)], total: u64) {
         self.known = true;
+        self.nothing = false;
         self.total = total;
         self.failure = None;
         self.listed = files.iter().map(|(key, ..)| key.clone()).collect();
@@ -91,6 +127,15 @@ impl Shared {
                 let model = romevi_natives::model_key(stem_of(key));
                 self.waiting.entry(model).or_default().insert(key.clone());
             }
+        }
+    }
+
+    /// [`clothes`]: of a server that streams nothing they are known as well.
+    fn clothes_now(&self) -> Option<[u8; 32]> {
+        match self.report().state {
+            State::Ready | State::Refused => Some(self.clothes),
+            State::Unknown if self.nothing => Some(self.clothes),
+            _ => None,
         }
     }
 
@@ -148,6 +193,47 @@ impl Shared {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_files_a_person_is_drawn_from_change_the_clothes() {
+        let file = |key: &str, kind, hash: &str| Placed {
+            key: key.into(),
+            hash: hash.into(),
+            kind,
+            path: String::new(),
+            host: Default::default(),
+            replace: false,
+            registers: true,
+        };
+        let shirt = || file("ztd:shirt", Kind::Texture, "aa");
+        let coat = || file("zdr:coat", Kind::Model, "bb");
+        let worn = clothes_of(&[shirt(), coat()]);
+        assert_eq!(clothes_of(&[coat(), shirt()]), worn, "in any order");
+        assert_eq!(
+            clothes_of(&[shirt(), coat(), file("zmap:town", Kind::Map, "cc")]),
+            worn
+        );
+        assert_ne!(
+            clothes_of(&[shirt(), file("zdr:coat", Kind::Model, "dd")]),
+            worn
+        );
+        assert_ne!(clothes_of(&[shirt()]), worn);
+        assert_eq!(clothes_of(&[]), [0; 32]);
+    }
+
+    #[test]
+    fn the_clothes_are_known_once_the_server_said_what_it_streams_even_if_that_is_nothing() {
+        let mut shared = Shared::default();
+        assert_eq!(shared.clothes_now(), None);
+        shared.nothing = true;
+        assert_eq!(shared.clothes_now(), Some([0; 32]));
+        // Files after all: not before they are here.
+        shared.listed(&[("ztd:shirt".into(), Kind::Texture, true)], 10);
+        shared.downloading = Some((1, 10));
+        assert_eq!(shared.clothes_now(), None);
+        shared.downloading = None;
+        assert_eq!(shared.clothes_now(), Some(shared.clothes));
+    }
 
     #[test]
     fn a_model_waits_until_its_files_are_live_and_the_state_follows() {

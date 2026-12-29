@@ -67,6 +67,8 @@ pub(in crate::gameui) struct Switcher {
     art: Option<Result<Art, String>>,
     /// The look of the phone's owner, whose portrait is made too ([`super::super::owner`]).
     owner: Option<Look>,
+    /// The look they have only just taken on: shown at once if its portrait is kept, made later.
+    passing: Option<Look>,
     /// The server was told what this game can show.
     told: bool,
 }
@@ -116,8 +118,8 @@ impl Switcher {
         }
     }
 
-    /// The session was taken back: nothing of its server's stays but the portraits, which are of
-    /// looks and are made once.
+    /// The session was taken back: nothing of its server's stays but the portraits, for when
+    /// the player comes back to it.
     pub(in crate::gameui) fn clear(&mut self, game: &Game) {
         self.wheel = Wheel::default();
         self.portraits.clear(game);
@@ -131,18 +133,19 @@ impl Switcher {
         self.sent.clear();
         self.pictures.clear();
         self.owner = None;
+        self.passing = None;
         self.told = false;
     }
 
     /// The phone shows its owner by the portrait of `look` from now: it is made like an entry's,
-    /// after them.
-    pub(in crate::gameui) fn owner_looks(&mut self, look: Option<Look>) {
-        self.owner = look;
+    /// after them. While they look so only for a moment (`passing`), one made earlier is all it gets.
+    pub(in crate::gameui) fn owner_looks(&mut self, look: Option<Look>, passing: bool) {
+        (self.owner, self.passing) = if passing { (None, look) } else { (look, None) };
     }
 
     /// The owner's portrait in the game's picture store, once it is made.
     pub(in crate::gameui) fn owner_picture(&mut self, game: &Game) -> Option<Picture> {
-        let look = self.owner.as_ref()?;
+        let look = self.owner.as_ref().or(self.passing.as_ref())?;
         self.portraits.check(game);
         self.portraits.of(look)
     }
@@ -214,7 +217,8 @@ impl Switcher {
     /// and the portraits, one after another.
     fn prepare(&mut self, game: &Game, at: Option<[f32; 3]>, now: Instant) {
         let entries = !self.wheel.entries().is_empty();
-        if !entries && self.owner.is_none() && self.portraits.idle() {
+        let owner = self.owner.is_some() || self.passing.is_some();
+        if !entries && !owner && self.portraits.idle() {
             return;
         }
         let image = game.image();
@@ -249,7 +253,8 @@ impl Switcher {
                 .filter_map(|(_, entry)| entry.look.as_ref())
                 .chain(self.owner.as_ref())
                 .collect();
-            self.portraits.step(game, &wanted, at, now);
+            let passing = self.passing.as_ref();
+            self.portraits.step(game, (&wanted, passing), at, now);
         }
     }
 

@@ -115,6 +115,7 @@ romevi-client: static INSIDE: Cell<u8> = const { Cell::new(0) }
 romevi-client: static INSTALLED: AtomicBool = AtomicBool::new(false)
 romevi-client: static INSTALLED: AtomicBool = AtomicBool::new(false)
 romevi-client: static INTERIORS: Mutex<Option<Interiors>> = Mutex::new(None)
+romevi-client: static JOINED: Mutex<Option<String>> = Mutex::new(None)
 romevi-client: static JOINED_HERE: AtomicBool = AtomicBool::new(false)
 romevi-client: static KEPT: AtomicBool = AtomicBool::new(false)
 romevi-client: static KEPT: Mutex<Kept<Original>> = Mutex::new(Kept::new())

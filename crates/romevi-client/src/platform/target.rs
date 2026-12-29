@@ -36,6 +36,24 @@ pub(crate) const TELEMETRY: &str = "ROMEVI_TELEMETRY";
 /// None until first read: then the environment's, or a switch's.
 static TARGET: Mutex<Option<Target>> = Mutex::new(None);
 
+/// Who the server the game joined last is ([`joined`]).
+static JOINED: Mutex<Option<String>> = Mutex::new(None);
+
+/// The game joined the server at `address`, which proved to have `key` (none: one on this PC).
+pub(crate) fn joined(address: std::net::SocketAddr, key: Option<&str>) {
+    let who = match key {
+        Some(key) => format!("key {}", key.to_ascii_lowercase()),
+        None => format!("address {address}"),
+    };
+    *JOINED.lock().unwrap_or_else(|e| e.into_inner()) = Some(who);
+}
+
+/// Who the server the game joined last is: the key it proved, else its address. No other server can be
+/// taken for it.
+pub(crate) fn known_by() -> Option<String> {
+    JOINED.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 fn from_environment() -> Target {
     Target {
         server: settings::server(),

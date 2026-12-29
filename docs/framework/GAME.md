@@ -645,8 +645,10 @@ What tells them apart is the count at `+0x2C4` of the ped's appearance: the part
 starts a person in, which the look's pieces take the place of one by one. When the last one goes the body is no longer
 drawn. It was 0 for all 57 bad pictures and for none of about 200 good ones, and is mostly 0 within 0.3 seconds of the
 dressing. The switcher makes another person at once (`world/look/sitter.rs`). As a second check a picture must be covered
-where the face and the shoulders are. Why the last part matters is not known, nor whether a person dressed in the world
-can lose it the same way.
+where the face and the shoulders are. Why the last part matters is not known. It matters only in the portrait studio:
+in the world the count reaches 0 too (shared peds, 13 of 480 dressings; the player's own look, 3 of 50), and the person
+is drawn whole all the same (looked at on 2026-12-29: five shared peds, and the player twice), so nobody is made again
+there.
 
 Where the pixels cannot be had, the game's own picture is shown and six looks at most have one. The switcher then
 asks for the texture again as it draws, says in the log when one is gone (`switcher: the game lost the portrait`), makes it again
