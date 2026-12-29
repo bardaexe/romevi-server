@@ -216,6 +216,9 @@ fn arriving() -> (Rule, Instant) {
     assert!(!rule.takes_over(&RISING, start), "the first one stays");
     assert!(rule.takes_over(&LOADING, start));
     assert!(!rule.takes_over(&LOADING, start), "once");
+    // The first one's end took the way's own along.
+    assert_eq!(rule.step(&RISING, start), [Act::RaiseAgain]);
+    assert_eq!(rule.step(&RISING, start), [], "asked for once");
     let under = Facts {
         waits: false,
         ..LOADING

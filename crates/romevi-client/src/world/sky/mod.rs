@@ -105,6 +105,7 @@ pub(crate) fn arrive(game: &Game, stands: bool) -> Arrival {
     let mut sky = sky();
     if sky.rule.is_arriving() {
         return if sky.rule.takes_over(&facts(game), now) {
+            sky.carry_out(game, vec![Act::HandOver]);
             Arrival::TakesOver
         } else if sky.rule.has_arrived() {
             Arrival::Above

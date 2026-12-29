@@ -51,6 +51,10 @@ pub(crate) enum Act {
     /// The loading screen went while it was wanted (a switch ends the script thread that asked for it, and
     /// the game takes back what that thread asked): it is asked for again, without a fade.
     RaiseAgain,
+    /// The game's first loading screen goes over to the way's own. A fade out brings the loading screen only
+    /// if the game faded in since the last one, and a game that just started never did: so it does now, too
+    /// slowly to be seen, and [`Act::RaiseAgain`] follows once the first one is gone.
+    HandOver,
     /// The loading screen did not come: the plain cover stands in for it.
     Plain,
     /// The camera hears where it goes down.
@@ -162,6 +166,8 @@ impl Rule {
         let takes = self.stage == Stage::Arriving && self.taken_over.is_none() && facts.black;
         if takes {
             self.taken_over = Some(now);
+            // The first one's end takes the way's own along: it is asked for again in the next frame.
+            self.loaded = true;
         }
         takes
     }
@@ -277,7 +283,6 @@ impl Rule {
             Stage::Down => {}
             Stage::Rising => self.rising(facts, waited, now, &mut acts),
             Stage::Arriving => {
-                // The first one's end may take this one along.
                 if self.taken_over.is_some() {
                     self.loaded |= facts.loading;
                     if self.loaded && !facts.loading {

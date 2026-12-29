@@ -21,6 +21,9 @@ const FADE_KIND: i64 = 21;
 const FADE_MS: i64 = 500;
 /// The same where it was up a frame ago: at once, so that nothing of the world shows between.
 const AT_ONCE_MS: i64 = 0;
+/// The fade in between the game's first loading screen and the way's own, which is over a few frames later:
+/// so slow that nothing of the world shows until then.
+const HAND_OVER_MS: i64 = 5000;
 
 /// The camera's flags: it stops before it comes down, and hears later where that is.
 const STOPS_IN_THE_SKY: u32 = 0x200;
@@ -105,16 +108,17 @@ fn raise(ms: i64) -> (&'static NamedNative, Vec<Value>) {
     )
 }
 
-fn lower() -> (&'static NamedNative, Vec<Value>) {
+/// The fade back in within `ms`, which takes the loading screen along.
+fn lower(ms: i64) -> (&'static NamedNative, Vec<Value>) {
     (
         native!("_REVOKE_SCREEN_FADE_OUT"),
-        vec![json!(FADE_OWNER), json!(FADE_MS), json!(FADE_KIND)],
+        vec![json!(FADE_OWNER), json!(ms), json!(FADE_KIND)],
     )
 }
 
 /// The loading screen goes, whatever is drawn over it.
 pub(super) fn let_the_screen_go(game: &Game) {
-    let (native, args) = lower();
+    let (native, args) = lower(FADE_MS);
     game.run(native, &args);
 }
 
@@ -124,8 +128,9 @@ pub(super) fn act(game: &Game, what: Act, to: Option<([f32; 3], f32)>) {
         Act::RaiseAgain => raise(AT_ONCE_MS),
         Act::Lower => {
             join::set_cover(Cover::Gone);
-            lower()
+            lower(FADE_MS)
         }
+        Act::HandOver => lower(HAND_OVER_MS),
         Act::Plain => {
             tracing::warn!("sky: the game's loading screen did not come; the plain cover is up");
             return join::set_cover(Cover::Plain);
@@ -155,7 +160,7 @@ mod tests {
     fn the_fade_brings_the_loading_screen_and_is_taken_back_under_its_own_owner() {
         let owner = romevi_game::ui::list_menu::joaat("romevi_switch_cover");
         assert_eq!(owner, FADE_OWNER);
-        for (native, args) in [raise(FADE_MS), raise(AT_ONCE_MS), lower()] {
+        for (native, args) in [raise(FADE_MS), raise(AT_ONCE_MS), lower(FADE_MS)] {
             assert_eq!(args[0], json!(owner));
             assert_eq!(args.last(), Some(&json!(FADE_KIND)));
             let native = romevi_natives::table()
