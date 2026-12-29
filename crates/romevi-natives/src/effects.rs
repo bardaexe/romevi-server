@@ -169,6 +169,11 @@ fn words(name: &str) -> impl Iterator<Item = &str> {
 impl Native {
     /// What it does to a player or what carries them, as its name has it.
     pub fn effects(&self) -> Effects {
+        *self.known.effects.get_or_init(|| self.effects_by_name())
+    }
+
+    /// [`effects`](Self::effects), worked out from the words of its name.
+    pub(crate) fn effects_by_name(&self) -> Effects {
         let mut first = words(self.name);
         // Some names start with the table's own mark before their first word.
         let verb = match first.next() {

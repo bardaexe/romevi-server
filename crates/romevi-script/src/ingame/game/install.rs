@@ -142,7 +142,7 @@ impl Runner {
                     Ok(results) => {
                         let mut values = MultiValue::from_iter([Value::Boolean(true)]);
                         for value in &results {
-                            values.push_back(crate::to_lua(lua, value)?);
+                            values.push_back(crate::natives::result(lua, value)?);
                         }
                         Ok(values)
                     }

@@ -298,6 +298,18 @@ pub(crate) fn project(camera: &View, quad: &Quad) -> Option<[[f32; 4]; 4]> {
     Some(clip)
 }
 
+/// How much wider and higher than the picture [`nearly_shows`] looks.
+const AROUND: f32 = 1.5;
+
+/// Whether [`project`] shows `quad`, or would with the camera turned a little.
+pub(super) fn nearly_shows(camera: &View, quad: &Quad) -> bool {
+    let wider = View {
+        half: camera.half.map(|half| half * AROUND),
+        ..*camera
+    };
+    project(&wider, quad).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

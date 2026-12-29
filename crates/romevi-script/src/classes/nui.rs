@@ -5,12 +5,14 @@
 //! with the `Nui` group (`api/nui.lua`), built on [`primitives`] and [`Runtime::nui_hook`].
 use crate::runtime::{Outbound, Resource, Runtime, State};
 use mlua::{MultiValue, Table, Value};
-use romevi_session::packet::{MAX_PACKET, ToClient};
+use romevi_session::packet::{MAX_PACKET, ToClient, surely_within};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
 
+/// Data this small fits a packet with whatever goes around it.
+const SMALL: usize = MAX_PACKET / 2;
 /// The longest name of a page's callback.
 const MAX_CALLBACK_NAME: usize = 64;
 
@@ -39,7 +41,7 @@ pub(crate) fn here(state: &State, id: i64) -> bool {
 
 /// The primitives of `Nui` (`api/nui.lua`):
 ///
-/// - `nuiSend(target, json)`: hands the JSON text to the resource's page of player `target`
+/// - `nuiSend(target, data)`: hands the data (plain values and tables) as JSON to the resource's page of player `target`
 ///   (-1: everyone here). False when the player is not here; an error text when it is too large.
 /// - `nuiFocus(target, focus, cursor)`: the page gets the keyboard, and the mouse. False when the
 ///   player is not here.
@@ -110,16 +112,18 @@ fn nui_send(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let state = Arc::clone(&resource.state);
     primitives.set(
         "nuiSend",
-        lua.create_function(move |_, (target, text): (i64, String)| {
-            let data: serde_json::Value = match serde_json::from_str(&text) {
+        lua.create_function(move |lua, (target, data): (i64, Value)| {
+            let data: serde_json::Value = match crate::from_lua(lua, data) {
                 Ok(data) => data,
-                Err(error) => return Ok((false, Some(error.to_string()))),
+                Err(error) => return Ok((false, Some(crate::failure::message(&error)))),
             };
+            let small = surely_within(&data, SMALL);
             let packet = ToClient::NuiMessage {
                 resource: owner.clone(),
                 data,
             };
-            if packet.encode().is_err() {
+            // The host encodes it to send it; here only one that may be too large is tried.
+            if !small && packet.encode().is_err() {
                 return Ok((
                     false,
                     Some(format!(
@@ -233,14 +237,15 @@ impl Runtime {
                 return Ok(MultiValue::new());
             }
             let (state, once) = (Arc::clone(&state), Arc::clone(&answered));
-            let reply = lua.create_function(move |_, (ok, text): (bool, Option<String>)| {
+            let reply = lua.create_function(move |lua, (ok, data): (bool, Value)| {
+                let body: serde_json::Value = match crate::from_lua(lua, data) {
+                    Ok(body) => body,
+                    Err(error) => return Ok(Some(crate::failure::message(&error))),
+                };
                 if once.swap(true, Ordering::AcqRel) {
-                    return Ok(());
+                    return Ok(None);
                 }
                 let (status, body) = if ok {
-                    let body = text
-                        .and_then(|text| serde_json::from_str(&text).ok())
-                        .unwrap_or(serde_json::Value::Null);
                     (crate::runtime::STATUS_OK, body)
                 } else {
                     (
@@ -259,7 +264,7 @@ impl Runtime {
                         body,
                     });
                 }
-                Ok(())
+                Ok(None)
             })?;
             Ok(MultiValue::from_vec(vec![
                 Value::String(lua.create_string(resource)?),

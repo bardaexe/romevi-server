@@ -468,26 +468,25 @@ impl Runner {
         if let Ok(mut keyboard) = self.keys.lock() {
             keyboard.next(keys);
         }
-        let names: Vec<String> = self.spaces.keys().cloned().collect();
-        if names.is_empty() {
+        let count = self.spaces.len();
+        if count == 0 {
             return;
         }
+        let mut spaces: Vec<&mut Space> = self.spaces.values_mut().collect();
+        spaces.rotate_left(self.cursor % count);
         let (mut done, mut cut) = (0, false);
-        for offset in 0..names.len() {
+        for space in spaces {
             if Instant::now() >= deadline {
                 cut = true;
                 break;
             }
-            let name = &names[(self.cursor + offset) % names.len()];
-            if let Some(space) = self.spaces.get_mut(name) {
-                if let Ok(mut state) = space.resource.state.lock() {
-                    state.now = now;
-                }
-                cut |= space.step(now, deadline, &mut self.turn.packets);
+            if let Ok(mut state) = space.resource.state.lock() {
+                state.now = now;
             }
+            cut |= space.step(now, deadline, &mut self.turn.packets);
             done += 1;
         }
-        self.cursor = (self.cursor + done.max(1)) % names.len();
+        self.cursor = (self.cursor + done.max(1)) % count;
         self.short.0 += 1;
         self.short.1 += u32::from(cut);
         if self.short.0 >= SHORT_EVERY {

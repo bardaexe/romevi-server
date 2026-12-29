@@ -242,9 +242,9 @@ fn drivetrain(args: &[Value]) -> Result<Vec<Value>, String> {
 }
 
 /// The Lua runtime's way into the game (`romevi_script_plugin::native::NativeBridge`):
-/// operation 1 runs the native `value` names for a resource, with `{"resource": …, "args":
-/// […]}` as `input`, and writes its results to `output` as a JSON array, or `{"error": …}`
-/// with the game's reason. Operation 2 is the game's voice call `value`, the same way, and
+/// operation 1 runs the native `value` names for a resource, with the resource and the arguments
+/// as `input`, and writes its results to `output`, or the game's reason, both in the bytes of
+/// `romevi_natives::bridge`. Operation 2 is the game's voice call `value`, the same way, and
 /// operation 3 the call `value` of its text on the screen, operation 4 the game movie call `value`
 /// (`crate::gfx::local`), operation 5 a search for the map's own props, and operation 6 a car's
 /// drivetrain. Nothing else is offered.
@@ -291,38 +291,27 @@ fn answer(
     output: &mut [u8],
     run: impl Fn(&str, u64, &[Value]) -> Result<Vec<Value>, String>,
 ) -> isize {
-    #[derive(serde::Deserialize)]
-    struct Named {
-        resource: String,
-        args: Vec<Value>,
+    if !(NATIVE..=DRIVETRAIN).contains(&operation) {
+        return -1;
     }
-    let (resource, args) = match operation {
-        NATIVE | VOICE | SCREEN_TEXT | GFX | MAP_PROPS | DRIVETRAIN => {
-            match serde_json::from_slice::<Named>(input) {
-                // The name is only a label for errors and the log; one that is not a resource's
-                // name is not used.
-                Ok(named) => match romevi_session::resource::check_name(&named.resource) {
-                    Ok(()) => (named.resource, named.args),
-                    Err(_) => (SCRIPT.to_owned(), named.args),
-                },
-                Err(_) => return -1,
-            }
-        }
-        _ => return -1,
+    let Ok((named, args)) = romevi_natives::bridge::read_call(input) else {
+        return -1;
     };
-    let reply = match run(&resource, value, &args) {
-        Ok(results) => Value::Array(results),
-        Err(error) => {
-            tracing::debug!("a call of {resource} into the game was refused: {error}");
-            serde_json::json!({ "error": error })
-        }
+    // The name is only a label for errors and the log; one that is not a resource's name is not
+    // used.
+    let resource = match romevi_session::resource::check_name(named) {
+        Ok(()) => named,
+        Err(_) => SCRIPT,
     };
-    match serde_json::to_vec(&reply) {
-        Ok(bytes) if bytes.len() <= output.len() => {
-            output[..bytes.len()].copy_from_slice(&bytes);
-            isize::try_from(bytes.len()).unwrap_or(-1)
-        }
-        _ => -1,
+    let reply = run(resource, value, &args);
+    if let Err(error) = &reply {
+        tracing::debug!("a call of {resource} into the game was refused: {error}");
+    }
+    let capacity = output.len();
+    let mut room = output;
+    match romevi_natives::bridge::write_answer(&mut room, &reply) {
+        Ok(()) => isize::try_from(capacity - room.len()).unwrap_or(-1),
+        Err(_) => -1,
     }
 }
 
@@ -357,7 +346,8 @@ mod tests {
     }
 
     #[test]
-    fn the_runtime_gets_json_back_or_the_game_s_reason() {
+    fn the_runtime_gets_results_back_or_the_game_s_reason() {
+        use romevi_natives::bridge::{read_answer, write_call};
         let mut output = [0u8; 96];
         let game = |resource: &str, hash: u64, args: &[Value]| {
             if hash == 7 {
@@ -369,83 +359,40 @@ mod tests {
                 Err(format!("NATIVE: refused for {resource}"))
             }
         };
-        let reply = |written: isize, output: &[u8]| {
-            serde_json::from_slice::<Value>(&output[..usize::try_from(written).unwrap()]).unwrap()
+        let call = |resource: &str, args: &[Value]| {
+            let mut bytes = Vec::new();
+            write_call(&mut bytes, resource, args).unwrap();
+            bytes
         };
-        let written = answer(
-            1,
-            7,
-            br#"{"resource":"hud","args":[1,"a"]}"#,
-            &mut output,
-            game,
-        );
-        assert_eq!(
-            reply(written, &output),
-            json!([2, {"x": 1.0, "y": 2.0, "z": 3.0}])
-        );
+        let reply = |written: isize, output: &[u8]| {
+            read_answer(&output[..usize::try_from(written).unwrap()]).unwrap()
+        };
+        let place = json!({"x": 1.0, "y": 2.0, "z": 3.0});
+        let two = call("hud", &[json!(1), json!("a")]);
+        let written = answer(NATIVE, 7, &two, &mut output, game);
+        assert_eq!(reply(written, &output), Ok(vec![json!(2), place.clone()]));
         // A refusal comes back with its reason, naming who asked.
-        let written = answer(1, 8, br#"{"resource":"hud","args":[]}"#, &mut output, game);
+        let none = call("hud", &[]);
+        let written = answer(NATIVE, 8, &none, &mut output, game);
         assert_eq!(
             reply(written, &output),
-            json!({"error": "NATIVE: refused for hud"})
+            Err("NATIVE: refused for hud".into())
         );
         // A name that is no resource's is not used as one.
-        let written = answer(
-            1,
-            8,
-            br#"{"resource":"../x y","args":[]}"#,
-            &mut output,
-            game,
-        );
+        let written = answer(NATIVE, 8, &call("../x y", &[]), &mut output, game);
         assert_eq!(
             reply(written, &output),
-            json!({"error": "NATIVE: refused for an in-game function"})
+            Err("NATIVE: refused for an in-game function".into())
         );
-        assert_eq!(answer(1, 7, b"not json", &mut output, game), -1);
-        assert_eq!(answer(1, 7, b"[]", &mut output, game), -1);
+        // Every operation the same way, and none with bytes that are no call.
+        for operation in [NATIVE, VOICE, SCREEN_TEXT, GFX, MAP_PROPS, DRIVETRAIN] {
+            let written = answer(operation, 7, &none, &mut output, game);
+            assert_eq!(reply(written, &output), Ok(vec![json!(0), place.clone()]));
+            assert_eq!(answer(operation, 7, b"[]", &mut output, game), -1);
+        }
         // Too long for the runtime's buffer, and the operations this game does not offer.
-        assert_eq!(
-            answer(
-                1,
-                7,
-                br#"{"resource":"hud","args":[]}"#,
-                &mut output[..4],
-                game
-            ),
-            -1
-        );
-        assert_eq!(answer(0, 7, b"[]", &mut output, game), -1);
-        // The game's voice, the same way.
-        let written = answer(
-            VOICE,
-            7,
-            br#"{"resource":"hud","args":[]}"#,
-            &mut output,
-            game,
-        );
-        assert_eq!(
-            reply(written, &output),
-            json!([0, {"x": 1.0, "y": 2.0, "z": 3.0}])
-        );
-        assert_eq!(
-            answer(3, 7, b"[]", &mut output, game),
-            -1,
-            "not JSON of a call"
-        );
-        assert_eq!(answer(5, 7, b"[]", &mut output, game), -1);
-        assert_eq!(answer(MAP_PROPS, 7, b"[]", &mut output, game), -1);
-        // The map's props, the same way.
-        let written = answer(
-            MAP_PROPS,
-            7,
-            br#"{"resource":"hud","args":[1]}"#,
-            &mut output,
-            game,
-        );
-        assert_eq!(
-            reply(written, &output),
-            json!([1, {"x": 1.0, "y": 2.0, "z": 3.0}])
-        );
-        assert_eq!(answer(4, 0, b"[\"res\"]", &mut output, game), -1);
+        assert_eq!(answer(NATIVE, 7, &none, &mut output[..4], game), -1);
+        assert_eq!(answer(0, 7, &none, &mut output, game), -1);
+        assert_eq!(answer(DRIVETRAIN + 1, 7, &none, &mut output, game), -1);
     }
 }

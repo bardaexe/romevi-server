@@ -17,7 +17,7 @@
 --
 -- A rejection nobody handles (no Then, no Await, no promise built on it) by the end of the tick
 -- is the resource's error, with the traceback of where it was rejected: Rust calls
--- P.unhandledRejections after each tick. A state with `handled` set is never reported (a Task's
+-- P.unhandledRejections after a tick in which P.rejected was set. A state with `handled` set is never reported (a Task's
 -- failures are on the console already, or were asked for).
 local api, P = ...
 local select, error, rawequal, type, tostring, xpcall, setmetatable =
@@ -49,6 +49,7 @@ local function settle(state, how, values, trace)
             state.trace = trace or traceback()
             unhandledCount = unhandledCount + 1
             unhandled[unhandledCount] = state
+            P.rejected = true
         end
     end
 end
@@ -133,6 +134,7 @@ end)
 
 -- What Rust reports after a tick: the reason and traceback of each rejection still unhandled.
 function P.unhandledRejections()
+    P.rejected = false
     if unhandledCount == 0 then return nil end
     local list, found = {}, 0
     for i = 1, unhandledCount do

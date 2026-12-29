@@ -22,6 +22,10 @@ pub(crate) fn tick(resource: &Resource, (now, deadline): (Duration, Instant)) ->
     let tasks = match resource.state.lock() {
         Ok(mut state) => {
             state.now = now;
+            // Most ticks have nothing due: the list stays where it is.
+            if state.tasks.iter().all(|task| task.due > now) {
+                return Vec::new();
+            }
             std::mem::take(&mut state.tasks)
         }
         Err(error) => return poisoned(error.to_string()),

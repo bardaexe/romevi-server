@@ -171,9 +171,14 @@ pub fn deliver(packet: ToClient) {
 /// From the game's frame: an in-game function of `resource` runs `native` now. The server is told
 /// what that does to this player, when it is news.
 pub(super) fn ran(resource: &str, native: &romevi_natives::Native) {
+    let effects = native.effects();
+    // Most calls only read something: nothing to say, and nothing to wait for.
+    if effects.is_none() {
+        return;
+    }
     let now = std::time::Instant::now();
     with(|mailbox| {
-        if let Some(news) = mailbox.effects.note(resource, native.effects(), now) {
+        if let Some(news) = mailbox.effects.note(resource, effects, now) {
             push_answer(mailbox, news);
         }
     });

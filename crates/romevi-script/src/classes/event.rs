@@ -370,8 +370,8 @@ impl Runtime {
     ) -> Said {
         let mut all = Said::default();
         let mut errors = Vec::new();
-        for name in self.order.clone() {
-            let Some(resource) = self.resources.get(&name) else {
+        for name in &self.order {
+            let Some(resource) = self.resources.get(name) else {
                 continue;
             };
             let listening = resource
@@ -381,9 +381,9 @@ impl Runtime {
             if !listening {
                 continue;
             }
-            match args(&name, &resource.vm.lua) {
+            match args(name, &resource.vm.lua) {
                 Ok(values) => {
-                    let (said, mut failed) = fire_hook_from(resource, (&name, id), values, emitter);
+                    let (said, mut failed) = fire_hook_from(resource, (name, id), values, emitter);
                     all = all.with(said);
                     errors.append(&mut failed);
                     // A cancelled event reaches no resource after this one.
@@ -391,7 +391,7 @@ impl Runtime {
                         break;
                     }
                 }
-                Err(error) => errors.push(crate::failure::with_traceback(&name, id, &error)),
+                Err(error) => errors.push(crate::failure::with_traceback(name, id, &error)),
             }
         }
         for error in errors {

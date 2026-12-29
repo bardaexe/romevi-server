@@ -15,10 +15,11 @@ use std::{
 mod native;
 mod request;
 pub use native::NativeBridge;
+/// 5: a call of the game crosses as the bytes of `romevi_natives::bridge` (JSON before).
 /// 4: in-game functions only (`define` to `frame`, `callback`); `logs`, `errors`, `packets` and
 /// `pages` out; a handle's calls may come from any thread, one at a time. 3 held each handle to
 /// the thread that made it; 2 also ran client scripts (`start`, `stop`, `event`, `tick`).
-pub const ABI_VERSION: u32 = 4;
+pub const ABI_VERSION: u32 = 5;
 /// The largest request taken.
 const MAX_PACKET: usize = 64 * 1024 * 1024;
 /// The most instances alive at once.
@@ -69,7 +70,7 @@ fn create_in(instances: &mut BTreeMap<u64, Instance>, bridge: Option<NativeBridg
         return NO_HANDLE;
     }
     let game =
-        bridge.map(|bridge| Arc::new(native::Bridge(bridge)) as Arc<dyn romevi_script::Game>);
+        bridge.map(|bridge| Arc::new(native::Bridge::new(bridge)) as Arc<dyn romevi_script::Game>);
     let handle = NEXT.fetch_add(1, Ordering::Relaxed);
     instances.insert(
         handle,

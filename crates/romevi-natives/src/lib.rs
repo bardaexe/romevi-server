@@ -40,6 +40,7 @@ pub use scratch::{ALIGN, Exhausted, SCRATCH_BYTES, Scratch};
 
 #[cfg(test)]
 mod array_limit_tests;
+pub mod bridge;
 mod buffers;
 #[cfg(test)]
 mod buffers_tests;
@@ -58,6 +59,7 @@ mod hash;
 #[cfg(test)]
 mod index_limit_tests;
 mod kinds;
+mod known;
 mod layout;
 mod limits;
 #[cfg(test)]

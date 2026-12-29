@@ -51,7 +51,7 @@ fn golden(path: &str, write: &str, actual: &str) {
 
 #[test]
 fn the_exports_keep_their_signatures() {
-    assert_eq!(ABI_VERSION, 4);
+    assert_eq!(ABI_VERSION, 5);
     // A signature that changed does not compile.
     let _: extern "C" fn() -> u32 = romevi_script_abi_version;
     let _: extern "C" fn(Option<NativeBridge>) -> u64 = romevi_script_create;

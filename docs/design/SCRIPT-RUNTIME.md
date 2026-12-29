@@ -269,6 +269,36 @@ the difference, not the tenths):
 | The first in the process | 15 | 68 | 83 |
 | In a game, until its first function is ready | 2.2 | not timed | 2.4 |
 
+### Natives, events and page messages
+
+Three more reports, ignored tests like the first, measure what lies around the language: the way to
+the game, to other resources and to pages.
+
+```text
+cargo test --release -p romevi-script-plugin --test native_speed -- --ignored --nocapture
+cargo test --release -p romevi-script --test traffic_speed -- --ignored --nocapture
+cargo test --release -p romevi-nui --test picture_speed -- --ignored --nocapture
+```
+
+Measured on 2026-12-29 on the same PC, with other builds running beside: `338224b50` against the
+same with natives called through bytes (`romevi_natives::bridge`) in place of JSON. The game is a
+stand-in that answers at once, so its own time is not in the numbers.
+
+| Case | Before | After |
+| --- | --- | --- |
+| native: no argument, a number back | 6.25 µs | 2.70 µs |
+| native: no argument, an entity back | 6.48 µs | 3.07 µs |
+| native: an entity and a switch, a vector back | 15.35 µs | 9.72 µs |
+| native: an entity and a number, nothing back | 10.91 µs | 5.77 µs |
+| native: an entity and three switches, a switch back | 11.61 µs | 6.29 µs |
+| a frame with nothing due, 30 resources x 4 runs | 14.97 µs | 4.60 µs |
+| a server tick with nothing due, 60 resources x 4 threads | 154.20 µs | 54.37 µs |
+| an event that three resources hear | 54.90 µs | 48.61 µs |
+| a small message to a page | 13.16 µs | 10.05 µs |
+| a message of 50 rows to a page | 424.24 µs | 372.96 µs |
+| a page's call answered | 28.06 µs | 25.16 µs |
+| a native sent to a player's game | 16.68 µs | 16.63 µs |
+
 ## Updating Pluto
 
 `crates/romevi-pluto/pluto/UPSTREAM.md` has the steps. In short:

@@ -818,7 +818,9 @@ when the game does not have one) and hands everything to `romevi-lua.dll` throug
 `romevi-script-loader` (`functions.rs`). There each resource has a Lua state of its own
 (`Sandbox::for_game`); the function is compiled from its text on its own line under the script's
 name, so an error names the server script's file and line, and runs as a thread: `Thread.Wait(0)`
-is the next frame, and all runs together get 2 ms a frame. What it returns goes back as
+is the next frame, and all runs together get 2 ms a frame. A native it calls goes to the DLL and back
+at once, as bytes and not as JSON (`romevi_natives::bridge`), in one buffer kept for all calls; a run
+that waits costs a frame nothing. What it returns goes back as
 `fn.done`, an error or a limit as `fn.failed`, and `Server.Report(data)` as `fn.report`, all with
 the next `PUSH`; on the server they end or feed the run's `Task`. `fn.send` (`task:Send(data)`)
 gives a running function data for its `Server.OnMessage` handler; `fn.cancel` (`task:Cancel()`)
@@ -919,7 +921,11 @@ server ── files stream: UI / BLOB (files by hash) ▶ romevi-client.dll ─�
    with the same struct, when the back buffer has only the game's picture and not yet its HUD and
    menus: the pages in the world are drawn there, behind what the game drew nearer
    (`pages/compose/depth/`), unless they already are in the game's own picture
-   (`pages/compose/scene/`). `romevi_input_v1`, on every input poll, gives the
+   (`pages/compose/scene/`). A page in the world that nobody can see (behind the camera, out of the
+   distance it is drawn at, on no surface) is painted twice a second at most: the game says so in the
+   page's shared memory each frame (`pages/dui/unseen.rs`, `Shared::set_unseen`), and the host goes
+   back to the full rate the moment it does not. What is just beside the picture counts as seen, and
+   so does a page for a second after it went out of sight. `romevi_input_v1`, on every input poll, gives the
    keys, mouse and wheel; the DLL forwards them to the host while a page has the focus and
    answers who has them: `Nui.SetFocus(player, true)` gives the keyboard,
    `Nui.SetFocus(player, true, true)` the mouse as well. Pages that were not drawn in the last few frames hold neither, whatever their

@@ -93,7 +93,12 @@ pub fn all_limits() -> impl Iterator<Item = &'static Limit> {
 impl Native {
     /// The limits on what a resource may give this native, one per limited parameter.
     pub fn limits(&self) -> impl Iterator<Item = &'static Limit> + '_ {
-        all_limits().filter(move |limit| limit.native == self.name)
+        let listed = || {
+            all_limits()
+                .filter(|limit| limit.native == self.name)
+                .collect()
+        };
+        self.known.limits.get_or_init(listed).iter().copied()
     }
 
     /// Every limit of this native in sentences, for the reference, or none: the limits, then

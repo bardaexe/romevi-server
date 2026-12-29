@@ -402,12 +402,19 @@ impl Host {
             warn!("resource", "a packet was too large to send and was dropped");
             return;
         };
-        let ids: Vec<u64> = self
-            .players
-            .keys()
-            .copied()
-            .filter(|id| target == EVERYONE || u64::try_from(target).ok() == Some(*id))
-            .collect();
+        self.send_encoded(target, &bytes);
+    }
+
+    /// [`Self::send`] for a packet that is encoded already.
+    pub(super) fn send_encoded(&mut self, target: i64, bytes: &[u8]) {
+        let ids: Vec<u64> = if target == EVERYONE {
+            self.players.keys().copied().collect()
+        } else {
+            let one = u64::try_from(target).ok();
+            one.filter(|id| self.players.contains_key(id))
+                .into_iter()
+                .collect()
+        };
         let mut lost = Vec::new();
         for id in ids {
             let (queue, size) = self.packets.entry(id).or_default();
@@ -427,7 +434,7 @@ impl Host {
                 );
             }
             *size += bytes.len();
-            queue.push_back(bytes.clone());
+            queue.push_back(bytes.to_vec());
         }
         // A run that never reaches the game fails, rather than waiting forever.
         for (id, task) in lost {

@@ -28,6 +28,7 @@ pub(crate) mod model_screen;
 mod phone;
 mod seen;
 pub(crate) mod space;
+mod unseen;
 
 pub(crate) use hands::{Spot, pointed};
 pub(crate) use phone::{app_answers, close_app, on_phone, open_app};
@@ -53,6 +54,8 @@ pub(crate) struct Dui {
     surfaces: BTreeMap<String, Quad>,
     /// Its page stopped answering: it is not drawn, and a new host does not load it.
     held: bool,
+    /// When a surface of it last showed, or nearly ([`unseen`]).
+    showed: Option<std::time::Instant>,
 }
 
 static DUIS: Mutex<BTreeMap<u32, Dui>> = Mutex::new(BTreeMap::new());
@@ -91,6 +94,7 @@ fn make(id: u32, (resource, page): (String, String), picture: Picture, turned: b
         turned,
         surfaces: BTreeMap::new(),
         held: false,
+        showed: None,
     };
     if let Some(old) = duis().insert(id, dui) {
         tracing::warn!(
@@ -190,7 +194,8 @@ pub(crate) fn hold(id: u32) -> bool {
         .is_some_and(|dui| !std::mem::replace(&mut dui.held, true))
 }
 
-/// The framework's tick: the camera, read while a DUI has a surface, and what ends a DUI's focus.
+/// The framework's tick: the camera, read while a DUI has a surface, what ends a DUI's focus, and
+/// which DUIs nobody can see.
 pub(crate) fn tick(game: &crate::game::Game) {
     let shown = duis()
         .values()
@@ -203,4 +208,5 @@ pub(crate) fn tick(game: &crate::game::Game) {
         camera::forget();
     }
     hands::tick(game);
+    unseen::tick();
 }

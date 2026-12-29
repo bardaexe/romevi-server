@@ -18,7 +18,7 @@ mod tests;
 mod to_client;
 mod to_server;
 
-pub use codec::{kind, lines};
+pub use codec::{kind, lines, surely_within};
 pub use page::{Function, Keys, ModelScreen, ModelScreens, Page};
 pub use to_client::ToClient;
 pub use to_server::{

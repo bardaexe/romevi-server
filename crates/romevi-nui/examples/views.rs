@@ -15,7 +15,7 @@
 //!
 //! The rounds: one view of each page at 512 x 256 and at 1280 x 720; 1, 4 and 8 views of the
 //! animation at 1280 x 720 (the host's memory); the animation's rate while another view plays
-//! the video. `ROMEVI_NUI_STATS=1` is set for the host, so it also says where each view's
+//! the video; the animation and the video while nobody sees them. `ROMEVI_NUI_STATS=1` is set for the host, so it also says where each view's
 //! pictures' time goes (its own lines, printed as they come).
 use romevi_nui::{
     ipc::{self, FromHost, ToHost},
@@ -61,6 +61,8 @@ const VIDEO: &str = r#"<!doctype html><html><body style="margin:0;background:#00
 /// One view of a round: its page and size.
 #[derive(Clone, Copy)]
 struct Asked {
+    /// Nobody can see it ([`Shared::set_unseen`]).
+    unseen: bool,
     page: &'static str,
     size: (u32, u32),
 }
@@ -211,6 +213,7 @@ fn round(
     let mut memories = Vec::new();
     for (number, view) in asked.iter().enumerate() {
         let memory = Shared::create_sized(view.size.0, view.size.1).unwrap();
+        memory.set_unseen(view.unseen);
         let frame = host.hand(memory.handle()).unwrap();
         ipc::write(
             &mut output,
@@ -322,7 +325,16 @@ fn main() {
     let large = (1280, 720);
     if let Some(page) = only {
         let page: &'static str = page.leak();
-        let measured = round(program, &files, &[Asked { page, size: large }], seconds);
+        let measured = round(
+            program,
+            &files,
+            &[Asked {
+                page,
+                size: large,
+                unseen: false,
+            }],
+            seconds,
+        );
         show(&format!("one view, {page} 1280x720"), &measured);
         return;
     }
@@ -330,7 +342,16 @@ fn main() {
     show("no view", &baseline);
     for size in [small, large] {
         for page in ["still.html", "animation.html", "video.html"] {
-            let measured = round(program, &files, &[Asked { page, size }], seconds);
+            let measured = round(
+                program,
+                &files,
+                &[Asked {
+                    page,
+                    size,
+                    unseen: false,
+                }],
+                seconds,
+            );
             show(
                 &format!("one view, {page} {}x{}", size.0, size.1),
                 &measured,
@@ -342,6 +363,7 @@ fn main() {
             Asked {
                 page: "animation.html",
                 size: large,
+                unseen: false,
             };
             count
         ];
@@ -351,14 +373,25 @@ fn main() {
             &measured,
         );
     }
+    for page in ["animation.html", "video.html"] {
+        let asked = Asked {
+            page,
+            size: large,
+            unseen: true,
+        };
+        let measured = round(program, &files, &[asked], seconds);
+        show(&format!("{page} 1280x720 that nobody sees"), &measured);
+    }
     let beside = [
         Asked {
             page: "animation.html",
             size: large,
+            unseen: false,
         },
         Asked {
             page: "video.html",
             size: large,
+            unseen: false,
         },
     ];
     let measured = round(program, &files, &beside, seconds);

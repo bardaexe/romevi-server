@@ -16,7 +16,7 @@ mod error;
 pub mod functions;
 mod messages;
 /// The runtime module's ABI this host speaks (`romevi_script.h`).
-pub const ABI_VERSION: u32 = 4;
+pub const ABI_VERSION: u32 = 5;
 
 static LOGGER: OnceLock<fn(&str, &str)> = OnceLock::new();
 

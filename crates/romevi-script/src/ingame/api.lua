@@ -16,12 +16,13 @@
 local api, P = ...
 local type, select, next, ipairs, tostring, setmetatable, rawequal, error = type, select, next,
     ipairs, tostring, setmetatable, rawequal, error
-local pack, unpack, remove, mathtype = table.pack, table.unpack, table.remove, math.type
+local unpack, remove, mathtype = table.unpack, table.remove, math.type
 
 -- Handles: the game's own values for its entities, one per entity, so that == works.
 local HANDLE = { __name = 'handle' }
 local guids = setmetatable({}, { __mode = 'k' })   -- handle -> guid
 local byGuid = setmetatable({}, { __mode = 'v' })  -- guid -> handle
+local wires = setmetatable({}, { __mode = 'k' })   -- handle -> how a native is given it
 local structs = setmetatable({}, { __mode = 'k' }) -- Native.Struct -> its state (below)
 HANDLE.__tostring = function(handle) return 'Handle ' .. guids[handle] end
 HANDLE.__index = function()
@@ -35,6 +36,7 @@ local function handle(guid)
         found = setmetatable({}, HANDLE)
         guids[found] = guid
         byGuid[guid] = found
+        wires[found] = { handle = guid }
     end
     return found
 end
@@ -189,12 +191,12 @@ end
 
 local function argument(value, where, index)
     if type(value) ~= 'table' then return value end
+    local wire = wires[value]
+    if wire then return wire end
     local kind = outs[value]
     if kind then return { out = kind } end
     local found = structs[value]
     if found then return structWire(found) end
-    local guid = guids[value]
-    if guid then return { handle = guid } end
     if api.Is(value, 'Vector3') or api.Is(value, 'Vector4') then
         return { x = value.x, y = value.y, z = value.z }
     end
@@ -203,34 +205,53 @@ local function argument(value, where, index)
     return value
 end
 
--- A result as a script sees it; `given` is the structs the call was given, in order.
+-- A result as a script sees it; `given` is the structs the call was given, in order, or nil.
 local function result(value, given)
-    if type(value) == 'string' then return handle(value) end
-    if type(value) == 'table' and type(value.struct) == 'string' and given[1] then
-        local struct = table.remove(given, 1)
+    local kind = type(value)
+    if kind == 'string' then return byGuid[value] or handle(value) end
+    if kind ~= 'table' then return value end
+    if given and type(value.struct) == 'string' and given[1] then
+        local struct = remove(given, 1)
         local found = structs[struct]
         found.bytes, found.set = value.struct, {}
         return struct
     end
-    if type(value) == 'table' and type(value.x) == 'number' and type(value.y) == 'number'
-        and type(value.z) == 'number' then
-        return api.Vector(3, value.x, value.y, value.z)
+    local x, y, z = value.x, value.y, value.z
+    if type(x) == 'number' and type(y) == 'number' and type(z) == 'number' then
+        return api.Vector(3, x, y, z)
     end
     return value
 end
 
+-- What a script gets of a native's answer. Nearly every native gives nothing or one thing, so
+-- those need no table.
+local function results(given, ran, ...)
+    if not ran then api.Fail('%s', (...)) end
+    local n = select('#', ...)
+    if n == 0 then return end
+    if n == 1 then return result((...), given) end
+    local answer = { ... }
+    for i = 1, n do answer[i] = result(answer[i], given) end
+    return unpack(answer, 1, n)
+end
+
+local invoke = P.nativeInvoke
+
 local function call(hash, where, ...)
     local n = select('#', ...)
-    local args = { ... }
-    local given = {}
+    if n == 0 then return results(nil, invoke(hash)) end
+    local args, given = { ... }, nil
     for i = 1, n do
-        if structs[args[i]] then given[#given + 1] = args[i] end
-        args[i] = argument(args[i], where, i)
+        local value = args[i]
+        if type(value) == 'table' then
+            if structs[value] then
+                given = given or {}
+                given[#given + 1] = value
+            end
+            args[i] = argument(value, where, i)
+        end
     end
-    local answer = pack(P.nativeInvoke(hash, unpack(args, 1, n)))
-    if not answer[1] then api.Fail('%s', answer[2]) end
-    for i = 2, answer.n do answer[i] = result(answer[i], given) end
-    return unpack(answer, 2, answer.n)
+    return results(given, invoke(hash, unpack(args, 1, n)))
 end
 
 local domains = {}
