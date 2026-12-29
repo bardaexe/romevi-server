@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: The server's real error messages, what they mean and what to do.
 audience: owners
-order: 9
+order: 10
 section: Running a server
 ---
 
@@ -128,6 +128,20 @@ Only one process may open `db/profiles.redb` at a time. A second copy of the ser
 same folder, or `romevi-server auth-key` or `profiles` while the server runs, fails to open
 it (the database library's message says the database is already open). Stop the other
 process. Each server needs its own folder.
+
+### The database cannot be used
+
+`mysql at db.example.com:3306, database romevi, user romevi: ...` ends with what the database said.
+`romevi-server check` tries the settings again without starting the server. A wrong password is in
+`secrets.toml` under `[database]`; a certificate that is not trusted needs `ca_file`; an address that does
+not answer is often a firewall, or a database that listens on its own PC only. See
+[Databases and backups](databases-and-backups.md#use-mysql-mariadb-or-postgresql).
+
+### The log says a backup was not restored
+
+The server started with the data it had, and the line says why: often the database did not answer, or
+the backup is from another kind of database. Put that right, then run `backup restore <name>` and restart
+again. See [Restore one](databases-and-backups.md#restore-one).
 
 ## The server runs, but nobody can join
 

@@ -2,7 +2,7 @@
 title: Updating, builds and channels
 description: How server builds are numbered, which game builds can join which servers, and how to update.
 audience: owners
-order: 8
+order: 9
 section: Running a server
 ---
 

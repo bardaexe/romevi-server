@@ -59,6 +59,8 @@ pub(super) enum Request {
     Console(String),
     /// A console line from elsewhere than the server's window, and who waits for what it says.
     Operate(String, mpsc::SyncSender<Operated>),
+    /// The resources' database answered: a thread that waits for it goes on in the next turn.
+    Answered,
     /// Stop every resource, then answer.
     Shutdown(mpsc::SyncSender<()>),
 }

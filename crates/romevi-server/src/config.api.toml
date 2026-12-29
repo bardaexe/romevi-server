@@ -122,6 +122,22 @@ price = 750"""
 see = ["ref:function/Server.GetSetting", "ref:command/set"]
 
 [[command]]
+name = "backup"
+description = """
+Alone, it shows what goes on, how the last backup went and when the next is due. `now` makes one while
+the server runs, with a note; `list` names them; `check` reads one from beginning to end; `remove`
+deletes one. `restore` has the next start put one back, after a backup of what is there then, and
+`cancel` takes that back.
+"""
+example = "backup now before the event"
+see = ["ref:setting/backup_every_hours", "ref:setting/backup_keep"]
+
+[[command]]
+name = "database"
+description = "What waits for a connection and the slowest statement tell whether the database keeps up."
+see = ["ref:setting/database_type", "ref:class/Database"]
+
+[[command]]
 name = "exec"
 description = """
 Applies what counts at once: the live settings, the server's name and slots, variables,
@@ -1636,6 +1652,98 @@ summary = "The most files one resource may keep with `Files`."
 description = "1 to 10000: each write counts the resource's files."
 example = "1000"
 see = ["ref:class/Files", "ref:setting/files_max_resource_mb"]
+
+[[setting]]
+name = "database_type"
+summary = "Where the resources' tables (`Database`) are: `sqlite` in the server's own file, `mysql` or `mariadb`, or `postgres`."
+description = """
+SQLite needs no setup. The other three are a database server of yours or your host's, reached with the
+other settings of `[database]`. Everything else the server keeps stays in its `db` folder. Tables that
+exist already are moved with `romevi-server database move`. Read at start.
+"""
+example = "mysql"
+see = ["ref:class/Database", "ref:setting/database_host", "ref:setting/database_password"]
+
+[[setting]]
+name = "database_host"
+summary = "The address of the MySQL, MariaDB or PostgreSQL server, without the port. Read at start."
+example = "db.example.com"
+see = ["ref:setting/database_type", "ref:setting/database_port"]
+
+[[setting]]
+name = "database_port"
+summary = "The database server's port; when not set, 3306 for MySQL and MariaDB and 5432 for PostgreSQL. Read at start."
+example = "3306"
+see = ["ref:setting/database_host"]
+
+[[setting]]
+name = "database_name"
+summary = "The name of the database the resources' tables are in. Read at start."
+example = "romevi"
+see = ["ref:setting/database_type"]
+
+[[setting]]
+name = "database_user"
+summary = "The user the server signs in to the database as. It needs every right in that database. Read at start."
+example = "romevi"
+see = ["ref:setting/database_password"]
+
+[[setting]]
+name = "database_password"
+summary = "The database user's password, in `secrets.toml` only."
+description = "It is never shown in the log, on the console or to resources. Read at start."
+example = "a long password"
+see = ["ref:setting/database_user"]
+
+[[setting]]
+name = "database_connections"
+summary = "How many statements a MySQL, MariaDB or PostgreSQL database works on at once for this server: 1 to 32."
+description = "Further ones wait their turn. More help only when `database` on the console shows statements waiting. SQLite has one. Read at start."
+example = "4"
+see = ["ref:command/database"]
+
+[[setting]]
+name = "database_timeout_ms"
+summary = "How long one statement, or the statements of one transaction together, may take, in milliseconds."
+description = "One that takes longer is stopped and raises in the script. It counts for SQLite too. Read at start."
+example = "2000"
+see = ["ref:class/Database"]
+
+[[setting]]
+name = "database_tls"
+summary = "Whether the connection to the database is encrypted: `auto`, `on` or `off`."
+description = """
+`auto` encrypts it unless the database is on this PC or in a private network. The certificate is always
+checked. `off` sends everything readable by whoever is on the way. Read at start.
+"""
+example = "auto"
+see = ["ref:setting/database_ca_file"]
+
+[[setting]]
+name = "database_ca_file"
+summary = "The certificate file (PEM) of the authority that signed the database's certificate, when it is not a public one; seen from the server's folder."
+example = "database-ca.pem"
+see = ["ref:setting/database_tls"]
+
+[[setting]]
+name = "backup_every_hours"
+summary = "How often the server makes a backup of all it keeps, in hours, 0 to 720; 0 makes none by the clock."
+description = "The first is made a minute after the start when the last one is older than that. One that fails is tried again after an hour."
+example = "24"
+see = ["ref:command/backup", "ref:setting/backup_keep"]
+
+[[setting]]
+name = "backup_keep"
+summary = "How many backups made by the clock are kept, and how many made before a restore."
+description = "The oldest over that number are deleted. Those made with `backup now` stay until you remove them."
+example = "7"
+see = ["ref:setting/backup_every_hours"]
+
+[[setting]]
+name = "backup_folder"
+summary = "The folder the backups are in, seen from the server's folder. Read at start."
+example = "backups"
+see = ["ref:setting/backup_every_hours"]
 
 [[setting]]
 name = "recordings_max_resource_mb"

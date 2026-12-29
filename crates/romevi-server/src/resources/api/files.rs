@@ -14,7 +14,7 @@ use romevi_script::{
 use std::path::PathBuf;
 
 /// The folder in the server's data folder (`db/`) that holds every resource's files.
-pub(crate) const FOLDER: &str = "files";
+pub(crate) const FOLDER: &str = crate::store::backups::FILES_FOLDER;
 
 /// Gives every resource the runtime starts the `Files` primitives, on its folder of `base`.
 pub(in crate::resources) fn install(runtime: &mut Runtime, base: PathBuf) {

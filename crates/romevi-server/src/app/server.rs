@@ -56,6 +56,8 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         account_only: AtomicBool::new(account_only),
         world_store: Default::default(),
         world_file: Default::default(),
+        database: Default::default(),
+        backups: Default::default(),
         personal_vehicles: Default::default(),
         money: Default::default(),
         money_was_off: Default::default(),

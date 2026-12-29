@@ -74,6 +74,11 @@ src/
                       stays in app/money: it keeps world::money's types, and store may not
                       use world). Read and changed in memory; writer.rs puts it on the disk
                       behind, for profile_file.rs (redb) and world_file.rs (SQLite)
+    database/         the resources' tables: pool.rs (a thread for each connection, jobs and
+                      tickets), one link each for sqlite, mysql and postgres, tables.rs (one
+                      description for all), bulk.rs (whole tables), mover.rs (from SQLite)
+    backups/          copies of all of it: archive.rs (the zip), local.rs (files), remote/
+                      (tables of a database server), restore.rs (at a start)
   world/              the rules. Pure: no locks, threads, clocks, sockets
     mod.rs            World: the one owner of everything below
     decisions.rs      what a rule returns: orders to games, notices for hooks, removals

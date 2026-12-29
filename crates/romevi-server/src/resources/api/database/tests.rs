@@ -13,7 +13,7 @@ fn sqlite_parameters_kvp_isolation_and_sandbox_restrictions() {
     let database = fixture.0.join("framework.sqlite");
     {
         let db = storage::open(&database).unwrap();
-        let db = db.lock().unwrap();
+        let db = db.kept.lock().unwrap();
         assert!(
             db.execute("ATTACH DATABASE 'other.sqlite' AS other", [])
                 .is_err()

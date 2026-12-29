@@ -27,18 +27,26 @@ pub(super) type FileWriter = Arc<Writer<Step>>;
 /// The bytes of the database, and the writer that repeats each change in the file.
 #[derive(Debug)]
 pub(super) struct InFront {
-    bytes: RwLock<Vec<u8>>,
+    bytes: Bytes,
     writer: FileWriter,
 }
 
+/// The database's file as it is now: at any moment what a crash then would leave on the disk.
+pub(super) type Bytes = Arc<RwLock<Vec<u8>>>;
+
 impl InFront {
+    /// The bytes, shared, for a copy of them while the database goes on.
+    pub(super) fn bytes(&self) -> Bytes {
+        Arc::clone(&self.bytes)
+    }
+
     /// The database kept in `file`, which the console calls `name`.
     pub(super) fn of(file: impl StorageBackend, name: String) -> io::Result<(Self, FileWriter)> {
         let length = usize::try_from(file.len()?).map_err(io::Error::other)?;
         let bytes = file.read(0, length)?;
         let writer = Arc::new(Writer::start(name, Behind(file))?);
         let front = Self {
-            bytes: RwLock::new(bytes),
+            bytes: Arc::new(RwLock::new(bytes)),
             writer: Arc::clone(&writer),
         };
         Ok((front, writer))

@@ -27,7 +27,7 @@ from](porting-overview.md#what-changes-wherever-you-come-from) first.
 - **No client scripts**, so no `onNet`, `emitClient` or `emitServer`.
 - **Lua only on the server.** A JavaScript script is written again in Lua (Pluto).
 - **Resources can call each other**, not only send events: [`Resource.Export`](ref:function/Resource.Export) and [`Resource.Import`](ref:function/Resource.Import).
-- **There is a database** for resources, beside saved values: SQLite ([Storage and the database](storage.md)).
+- **There is a database** for resources, beside saved values: SQLite, or the one the owner chose ([Storage and the database](storage.md)).
 - **Natives are called by name**, `Native.Entity.GET_ENTITY_HEALTH(ped)`, without a hash or a signature.
 - **The server can change the world**: vehicles, peds, objects, doors, weapons, health, time and weather have
   methods, so a client script that did it with natives is often one line.

@@ -290,13 +290,15 @@ fn license(settings: &mut Settings) -> Result<portal::Portal> {
     portal::Portal::new(DEFAULT_PORTAL, &key)
 }
 
-/// The profile store (with sign-in at the portal) in the folder `db`, made if it is not there,
+/// The profile store (with sign-in at the portal) in the folder `db`, made if it is not there
+/// (after the restore of a backup, if one was asked for),
 /// and the server's identity kept in it (its key is logged).
 pub(crate) fn profiles_and_identity(
     settings: &Settings,
     db: &Path,
 ) -> Result<(Auth, romevi_quic::Identity)> {
     std::fs::create_dir_all(db).with_context(|| format!("making {}", db.display()))?;
+    crate::data::restore_noted(settings)?;
     let profiles = open_accounts(
         &settings.accounts,
         &settings.blocked_names,
@@ -358,7 +360,7 @@ fn lease_within_portal_slots(
     Ok((lease, report))
 }
 
-/// Gives the bound server what server.toml and the lease say: its name, world, slots,
+/// Gives the bound server what server.toml and the lease say: its name, world, database, backups, slots,
 /// permissions, owner (a warning when the portal names none), variables, the occlusion map (the
 /// published one through the license's portal), voice and, last, its resources. Gives back the
 /// look for newer mods that goes on meanwhile. A development server has no lease: its slots are server.toml's, and it has no owner but permissions.toml's
@@ -374,6 +376,13 @@ pub(crate) fn configure(
     let lease = licensed.map(|(lease, _)| lease);
     server.set_name(hostname)?;
     server.set_world(&settings.world_database, settings.world_weather)?;
+    let database = crate::data::database(settings)?;
+    server.set_database(database.clone())?;
+    let backups = romevi_server::store::backups::settings::folder(
+        &settings.convars,
+        &settings.config_directory,
+    );
+    server.set_backups(backups, crate::data::places(settings), database)?;
     let slots = settings.capacity.unwrap_or(romevi_session::MAX_PLAYERS);
     server.set_slot_limit(lease.map_or(slots, |lease| lease.max_players));
     // Before any resource can ask who may do what.

@@ -115,7 +115,7 @@ files = ["ui/index.html", "ui/app.js"]
 | `RegisterServerCallback(name, fn)`, `TriggerClientCallback(...)` | none | From a page: [`Nui.OnCallback(name, fn)`](ref:hook/Nui.OnCallback); asking a game: `player.Native.Await`, or [`Server.Report(data)`](ref:function/Server.Report@ingame) in an in-game function. |
 | `RegisterCommand(name, fn, restricted)` | [`Command.Register(name, fn, { restricted = true })`](ref:function/Command.Register) | |
 | `SetResourceKvp`, `GetResourceKvpString` | [`Storage.Set(key, value)`](ref:function/Storage.Set), [`Storage.Get(key)`](ref:function/Storage.Get) | |
-| `VimpDbQuery(sql, params)`, `oxmysql` | [`Database.Query(sql, params)`](ref:function/Database.Query), [`Database.Execute(sql, params)`](ref:function/Database.Execute), [`Database.Insert(sql, params)`](ref:function/Database.Insert) | Plain SQLite: MySQL's words are not translated. `?` only, no `@name`. |
+| `VimpDbQuery(sql, params)`, `oxmysql` | [`Database.Query(sql, params)`](ref:function/Database.Query), [`Database.Execute(sql, params)`](ref:function/Database.Execute), [`Database.Insert(sql, params)`](ref:function/Database.Insert) | SQLite, or the database the owner chose: MySQL's words are not translated. `?` only, no `@name`. |
 | `VimpDbTransaction` | [`Database.Transaction(statements)`](ref:function/Database.Transaction) | |
 | `PerformHttpRequestAwait(url, method, data, headers)` | [`Http.Request(options)`](ref:function/Http.Request) | `:Await()` gives one table: `status`, `body`, `headers`. |
 | `SetHttpHandler(fn)` | none | A resource answers no web requests. Let it ask your site instead. |
@@ -197,7 +197,6 @@ end)
   [`area:Contains(position)`](ref:method/Area:Contains).
 - **Hashes with `Citizen.InvokeNative`.** Look the native up in the reference and call its name.
 - **`SetPlayerDisplayName`** and resources that change what the built-in player list shows.
-- **MySQL or MariaDB** behind the database calls.
 
 ## Checklist
 
@@ -206,6 +205,6 @@ end)
 3. Remove callbacks and net events; what a page needs becomes `Nui.OnCallback`.
 4. Turn saved headings into degrees, and health of vehicles into the game's scale.
 5. Turn colshapes into areas or markers, and prompts into interactions.
-6. Rewrite MySQL's words for SQLite and `@name` parameters as `?`.
+6. Rewrite MySQL's words, unless your server uses MySQL or MariaDB, and `@name` parameters as `?`.
 7. Look up each native you call: its domain, its parameters, whether it is available.
 8. Start it, read the console, and try it with two players.

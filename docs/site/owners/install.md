@@ -339,8 +339,9 @@ characters and money are not.
 
 ## Back up
 
-Back up the `db` folder while the server is stopped. Its SQLite files can also be copied with
-an SQLite-aware backup tool while it runs. Your `resources` folder and your
+The server makes a backup of its `db` folder and your resources' tables every day, in `backups`:
+[Databases and backups](databases-and-backups.md) says how to change that, and how to restore one. Copy
+that folder to another PC now and then. Your `resources` folder and your
 `.toml` files are yours too: keep copies, that of `secrets.toml` somewhere private.
 
 ## Next

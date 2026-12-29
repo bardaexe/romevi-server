@@ -78,6 +78,8 @@ How a player left is what their own game or launcher says: useful to know, never
 | `list_aces`, `list_principals`, `test_ace <principal> <object>` | What the permissions are, and whether one is allowed |
 | `sv_hostname [name]`, `sv_maxclients [slots]` | Show or change the server's name and its player slots |
 | `set [name] [value]`, `unset <name>` | List, show or set a setting or a variable; put one back to its default |
+| [`backup`](ref:command/backup), `backup now\|list\|check\|remove\|restore\|cancel` | Make, list, check, remove or restore backups ([Databases and backups](databases-and-backups.md#on-the-console)) |
+| [`database`](ref:command/database) | Where the resources' tables are, the connections, what waits, the last error |
 | `verbosity [level] [topic]` | How much the log shows |
 | [`exec <file.toml>`](ref:command/exec) | Read a file of the server's folder and apply what counts at once |
 | [`visibility`](ref:command/visibility), `visibility why <viewer> <target>` | What hides what: the boxes, the pairs shown and hidden, the sight checks, the cover counts; or why one player is shown another ([Visibility and cover](visibility.md)) |
@@ -260,7 +262,9 @@ The program has a few commands of its own, run from a terminal in the server's f
 | Command | What it does |
 | --- | --- |
 | `romevi-server init [--directory <folder>]` | Writes `server.toml`, `permissions.toml` and `secrets.toml` if they are missing |
-| `romevi-server check [--config <file.toml>]` | Reads the files as a start does, [`mods.toml`](mods.md) too, and says what is wrong with them, or that they are good. Starts nothing; also works while the server runs |
+| `romevi-server check [--config <file.toml>]` | Reads the files as a start does, [`mods.toml`](mods.md) too, and says what is wrong with them, or that they are good. With MySQL, MariaDB or PostgreSQL it also connects to the database. Starts nothing; also works while the server runs |
+| `romevi-server backup now\|list\|check\|remove\|restore` | [Backups](databases-and-backups.md#on-the-console) while the server is stopped |
+| `romevi-server database move` | Copies the resources' tables from SQLite to the database `server.toml` names: [Move your tables](databases-and-backups.md#move-your-tables) |
 | `romevi-server server-key` | Prints the server key: what the portal lists and players' games check (see [Install](install.md#the-server-key)) |
 | `romevi-server auth-key` | Prints the server's sign-in public key |
 | `romevi-server profiles` | Lists the player profiles in the account database, while the server is stopped (on a running server, `players` shows each player's account id) |

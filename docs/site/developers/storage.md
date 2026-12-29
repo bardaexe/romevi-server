@@ -1,6 +1,6 @@
 ---
 title: Storage, files and the database
-description: Keep a resource's small values across restarts with Storage, its maps and documents with Files, and its rows in the server's SQLite database with Database.
+description: Keep a resource's small values across restarts with Storage, its maps and documents with Files, and its rows in the server's database with Database.
 audience: developers
 order: 10
 section: Scripting
@@ -15,7 +15,9 @@ A resource keeps what must outlast a restart on the server, in one of three ways
   documents too large for a key.
 - [`Database`](ref:class/Database): SQL, for rows, lists that grow, and anything to search.
 
-All three return at once, with their result: there is no callback and nothing to await.
+All three give their result back: there is no callback and nothing to await. `Storage` and `Files`
+do so at once. `Database` lets the thread that called wait until the database answered, and the
+other threads run meanwhile ([While a call waits](#while-a-call-waits)).
 
 ## Small values
 
@@ -149,6 +151,8 @@ end)
 | [`Database.Scalar(sql, params?)`](ref:function/Database.Scalar) | A query | The first column of its first row; nil when there is no row or the value is `NULL`. |
 | [`Database.Insert(sql, params?)`](ref:function/Database.Insert) | An `INSERT` | The new row's id. |
 | [`Database.Execute(sql, params?)`](ref:function/Database.Execute) | Any other statement: `UPDATE`, `DELETE`, `CREATE TABLE` | How many rows it changed. |
+| [`Database.Save(table, row, keys)`](ref:function/Database.Save) | An insert, or an update of the row with the same keys | Nothing. |
+| [`Database.CreateTable(name, columns)`](ref:function/Database.CreateTable) | A table for every database | Whether it made one. |
 | [`Database.Transaction(statements)`](ref:function/Database.Transaction) | Up to 64 statements, all of them or none | `true`. |
 
 ```lua
@@ -171,6 +175,86 @@ Command.Register('richest', function()
     end
 end)
 ```
+
+### While a call waits
+
+A call to `Database` holds up only its own thread, never the server. So other code of your resource
+may run between two calls, and what you read with the first may have changed before the second.
+
+Do not read a number, add to it in Lua and write it back:
+
+```lua
+Database.Execute('CREATE TABLE IF NOT EXISTS bank_accounts (account TEXT PRIMARY KEY, balance INTEGER NOT NULL)')
+
+local function spend(player, price)
+    -- One statement decides and changes: two purchases at the same time cannot both succeed
+    -- with money for one.
+    return Database.Execute(
+        'UPDATE bank_accounts SET balance = balance - ? WHERE account = ? AND balance >= ?',
+        { price, player.Account, price }) == 1
+end
+```
+
+Steps that belong together go in a [transaction](#transactions).
+
+Some code has to answer before anything else runs. There the call is answered on the spot, and the
+resources wait for the database:
+
+- your scripts while they load, so tables made there exist when the next resource starts;
+- a handler that may still refuse what happens (`return false`, `Event.Cancel()`), until its first
+  wait;
+- places where nothing may wait, such as an export another resource calls from such a handler.
+
+Keep statements in those places few and short.
+
+### Tables for every database
+
+A server's owner chooses the database: SQLite, MySQL, MariaDB or PostgreSQL
+([Databases and backups](../owners/databases-and-backups.md)).
+[`Database.CreateTable(name, columns)`](ref:function/Database.CreateTable) makes a table in whichever
+it is, and [`Database.Save(table, row, keys)`](ref:function/Database.Save) saves a row: a new one, or
+over the one with the same keys.
+
+```lua
+Database.CreateTable('garage_cars', {
+    { name = 'id', type = 'id' },
+    { name = 'plate', type = 'text', length = 16, notNull = true, unique = true },
+    { name = 'account', type = 'text', length = 64, index = true },
+    { name = 'fuel', type = 'number', default = 100 },
+    { name = 'stored', type = 'boolean', default = true },
+    { name = 'bought', type = 'time', default = 'now' },
+})
+
+local function saveFuel(plate, account, fuel)
+    Database.Save('garage_cars', { plate = plate, account = account, fuel = fuel }, 'plate')
+end
+```
+
+| Type | Holds |
+| --- | --- |
+| `id` | A whole number that counts up by itself, the table's key. One a table |
+| `integer`, `number` | A whole number, a number with a fraction |
+| `text` | Text. With `length`, at most that many characters; a text that is a key, unique or indexed needs one, up to 512 |
+| `boolean` | `true` or `false`, which come back as 1 and 0 |
+| `time` | A date and time in UTC, `2026-12-31 23:59:59`; the default `'now'` is the time of the row |
+
+`CreateTable` does nothing when there is a table of that name, and gives false. The other keys of a
+column are in [`DatabaseColumnOptions`](ref:shape/DatabaseColumnOptions).
+
+### SQL that runs on every database
+
+[`Database.GetType()`](ref:function/Database.GetType) gives `'sqlite'`, `'mysql'` (MariaDB too) or
+`'postgres'`, for the few statements that have to differ. Most need not:
+
+- Names in small letters with `_`, without quotes. PostgreSQL makes them small by itself.
+- `'text'` in single quotes. Double quotes are for names, in MySQL too.
+- `||` joins texts, in MySQL too.
+- `LIMIT 10 OFFSET 20`, not `LIMIT 20, 10`.
+- `CURRENT_TIMESTAMP` for the time. `datetime('now')`, `NOW()` and `strftime` are of one database each.
+- `Database.CreateTable` instead of `INTEGER PRIMARY KEY`, `AUTO_INCREMENT` and `SERIAL`, and
+  `Database.Save` instead of `ON CONFLICT`, `ON DUPLICATE KEY` and `INSERT OR REPLACE`.
+- `GROUP BY` names every column you select that is not a sum or a count.
+- PostgreSQL does not compare a text with a number: give a value of the column's type.
 
 ### Values
 
@@ -229,7 +313,7 @@ if not hasColumn('bank_accounts', 'opened') then
 end
 ```
 
-Names are matched as SQLite matches them, without regard to case. A view is not a table:
+Names are matched without regard to case. A view is not a table:
 `Database.HasTable` of a view is false. These two read the database's schema for you; a pragma
 (`PRAGMA table_info`) stays refused.
 
@@ -254,11 +338,16 @@ end, { params = { { name = 'target', type = 'player' } } })
 ### Limits and errors
 
 - SQL is up to 64 KiB.
-- A statement has 100 ms; one that runs longer is stopped, and raises. A transaction's statements
-  share one 100 ms.
+- A statement has 2 seconds, or what the owner set with `timeout_ms`; one that runs longer is stopped,
+  and raises. A transaction's statements share that time. When a statement of MySQL, MariaDB or
+  PostgreSQL is stopped or its connection breaks, nobody can say whether it was done.
+- Up to 64 threads of a resource wait for the database at once; a call after that is answered on
+  the spot.
 - A query gives at most 4096 rows; more raises.
-- Attaching another database, pragmas and loading extensions are refused.
-- An SQL error raises, with SQLite's message. Lua's `pcall` catches it:
+- `BEGIN`, `COMMIT`, `SET`, `PRAGMA`, `ATTACH` and whatever else changes the connection are refused:
+  resources share the connections. Use `Database.Transaction`. In MySQL and MariaDB, a statement in it
+  that makes or changes a table is kept even when a later one fails.
+- An SQL error raises, with the database's message. Lua's `pcall` catches it:
 
 ```lua
 Command.Register('count', function()
@@ -267,5 +356,5 @@ Command.Register('count', function()
 end)
 ```
 
-It is SQLite: write `INTEGER PRIMARY KEY` for an id that counts up, `ON CONFLICT ... DO UPDATE`
-to insert or update, and `CURRENT_TIMESTAMP` for the time.
+The examples on this page that write `CREATE TABLE` themselves are for SQLite. A resource you give to
+others uses `Database.CreateTable`.

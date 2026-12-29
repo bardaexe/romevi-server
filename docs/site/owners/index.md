@@ -67,8 +67,10 @@ Every server owns its own world and its own database, in the `db` folder beside
 | --- | --- |
 | `db/profiles.redb` | Player profiles, sign-in keys, bans |
 | `db/world.sqlite` | The shared world's clock and weather |
-| `db/framework.sqlite` | What your resources save (characters, money, key-value data) |
+| `db/framework.sqlite` | What your resources save (characters, money, key-value data); their tables can be in MySQL, MariaDB or PostgreSQL instead |
 | `db/files/` | Your resources' own files (maps, saved layouts), a folder each |
+
+The server makes a backup of all of it every day: [Databases and backups](databases-and-backups.md).
 
 ### When the disk is slow
 

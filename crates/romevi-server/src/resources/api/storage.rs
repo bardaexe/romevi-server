@@ -2,26 +2,59 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The server's half of `Storage` (`romevi-script/src/api/storage.lua`): a resource's keys and
-//! values in the resources' database; and the installer of every server resource's database,
+//! values in the server's SQLite file; and the installer of every server resource's database,
 //! entity and bucket primitives.
 
+use crate::store::{
+    database::{Database, Options},
+    scripts,
+};
 use romevi_script::{
     Runtime,
     mlua::{self},
 };
 use rusqlite::Connection;
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, Weak},
+};
 
-pub(in crate::resources) use crate::store::scripts::open;
+/// Where a server's resources keep their values and rows.
+#[derive(Clone)]
+pub(in crate::resources) struct Opened {
+    /// `Storage`'s, always in the server's own SQLite file.
+    pub kept: Arc<Mutex<Connection>>,
+    /// `Database`'s, wherever the owner wants it.
+    pub database: Arc<Database>,
+}
+
+/// The file at `path` for `Storage`, and `Database` in it too.
 #[cfg(test)]
-use crate::store::scripts::query;
-use std::sync::{Arc, Mutex};
+pub(in crate::resources) fn open(path: &Path) -> anyhow::Result<Opened> {
+    opened(path, None)
+}
+
+/// The file at `path` for `Storage`, and the resources' database the server opened, which is in
+/// that file when it opened none.
+pub(in crate::resources) fn opened(
+    path: &Path,
+    world: Option<&Weak<crate::app::Hub>>,
+) -> anyhow::Result<Opened> {
+    let kept = scripts::open(path)?;
+    let hub = world.and_then(Weak::upgrade);
+    let database = match hub.as_ref().and_then(|hub| hub.database.get()) {
+        Some(database) => Arc::clone(database),
+        None => Database::new(Options::sqlite(path))?,
+    };
+    Ok(Opened { kept, database })
+}
 
 /// Configures every resource the runtime starts: with a server, the entity classes' and the
 /// routing buckets' primitives; always the storage, wardrobe and database primitives.
 pub(in crate::resources) fn install(
     runtime: &mut Runtime,
-    db: Arc<Mutex<Connection>>,
-    world: Option<std::sync::Weak<crate::app::Hub>>,
+    opened: Opened,
+    world: Option<Weak<crate::app::Hub>>,
 ) {
     runtime.configure(move |name, lua| {
         if let Some(world) = &world {
@@ -30,24 +63,16 @@ pub(in crate::resources) fn install(
             super::worldevent::primitives(name, lua, world)?;
             super::personalvehicle::primitives(name, lua, world)?;
         }
-        primitives(name, lua, &db)?;
+        primitives(name, lua, &opened.kept)?;
         super::wardrobe::primitives(lua)?;
-        super::database::primitives(lua, &db)
+        super::database::primitives(lua, &opened.database)
     });
 }
 
-/// The database, locked for one piece of work. A deadline left by earlier work is cleared:
-/// only work that sets its own ([`deadline`]) is timed.
-pub(super) fn locked(
-    db: &Mutex<Connection>,
-) -> mlua::Result<std::sync::MutexGuard<'_, Connection>> {
-    let guard = db
-        .lock()
-        .map_err(|error| mlua::Error::runtime(error.to_string()))?;
-    guard
-        .progress_handler(0, None::<fn() -> bool>)
-        .map_err(mlua::Error::external)?;
-    Ok(guard)
+/// The file, locked for one piece of work.
+fn locked(db: &Mutex<Connection>) -> mlua::Result<std::sync::MutexGuard<'_, Connection>> {
+    db.lock()
+        .map_err(|error| mlua::Error::runtime(error.to_string()))
 }
 
 /// The primitives of the `Storage` group (`romevi-script/src/api/storage.lua`). The group checks

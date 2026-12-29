@@ -48,6 +48,10 @@ pub(crate) struct Hub {
     pub(crate) money: std::sync::OnceLock<crate::app::money::Store>,
     /// The server kept no money at the last look (`Hub::follow_money`).
     pub(crate) money_was_off: AtomicBool,
+    /// The resources' database (`Database` in scripts), once the server opened it.
+    pub(crate) database: std::sync::OnceLock<Arc<crate::store::database::Database>>,
+    /// The copies kept of the server's data, once it has a folder.
+    pub(crate) backups: std::sync::OnceLock<Arc<crate::store::backups::Backups>>,
     /// The players' persisted data (`player:SetData(.., { persist = true })`), once set.
     pub(crate) player_data: std::sync::OnceLock<crate::store::player_data::Store>,
     /// The character attribute ranks kept for accounts (`player:SetAttributeRank`), once set.
@@ -175,6 +179,9 @@ pub(crate) struct Hub {
     /// The relays the owner hosts (`sv_relay`): each one's link, and where players connect.
     pub(crate) owner_relays: crate::app::owner_relay::Relays,
 }
+
+/// How long the resources' last statements have when the server stops.
+const LAST_STATEMENTS_WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The wall clock in whole Unix seconds; 0 before 1970.
 pub(crate) fn wall_clock() -> u64 {
@@ -343,6 +350,15 @@ impl Hub {
         }
         if let Some(file) = self.world_file.get() {
             file.finish();
+        }
+        // Last: a database that hangs must not cost the others their save.
+        if let Some(database) = self.database.get()
+            && !database.finish(LAST_STATEMENTS_WITHIN)
+        {
+            warn!(
+                "server",
+                "the resources' database did not finish the last statements in time"
+            );
         }
     }
 

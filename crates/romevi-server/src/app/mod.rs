@@ -5,11 +5,13 @@
 //! the world's rules (given the time and the owner's settings) and the I/O they need.
 mod ammo;
 pub(crate) mod arrivals;
+pub(crate) mod backups;
 mod body_poses;
 mod buckets;
 mod budgets;
 pub(crate) mod catalog;
 pub(crate) mod comings;
+mod database;
 mod dispatch;
 mod entities;
 pub(crate) mod events;

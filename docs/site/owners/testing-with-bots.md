@@ -2,7 +2,7 @@
 title: Testing with bots and the flight recorder
 description: A development server on your own PC, headless players that join it and stand, walk, replay a recorded path or sit in a vehicle, and the flight recorder each game writes of how it showed the others.
 audience: owners
-order: 10
+order: 11
 section: Running a server
 ---
 

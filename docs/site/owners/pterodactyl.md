@@ -117,7 +117,9 @@ The server's folder holds `resources/` and `db/`. Upload a resource into `resour
 panel's file manager or SFTP, then add its name to `start` under `[resources]`
 in `server.toml`, or start it on the console. [Resources](resources.md) explains how they work. The `db` folder holds the server
 key, the players' profiles, the world and their money; the panel's backups include it, and
-keeping it keeps the server key the same.
+keeping it keeps the server key the same. The server makes [backups of its own](databases-and-backups.md) too,
+in `backups/`. A database your panel gives you works as well: put its address, name and user under
+`[database]` in `server.toml`, and its password in `secrets.toml`.
 
 ## Updating
 

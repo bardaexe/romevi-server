@@ -61,7 +61,8 @@ impl Host {
     ) -> anyhow::Result<Self> {
         warn_duplicates(&root);
         let mut runtime = runtime_of(world.as_ref());
-        storage::install(&mut runtime, storage::open(&database)?, world.clone());
+        let opened = storage::opened(&database, world.as_ref())?;
+        storage::install(&mut runtime, opened, world.clone());
         let data = database.parent().unwrap_or(std::path::Path::new("."));
         files::install(&mut runtime, data.join(files::FOLDER));
         let recordings = super::recordings::shared(&mut runtime, data, world.as_ref());

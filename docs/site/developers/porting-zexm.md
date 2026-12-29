@@ -34,7 +34,8 @@ and only the ones used most are repeated here.
   every server; where an owner can forbid something, the reference says so.
 - **An unknown call is an error.** It does not answer `0` or `false`: the script stops with
   `attempt to call a nil value`, and the console names the line.
-- **The database is SQLite and built in**, not MariaDB. There is nothing to install and no `MySQL` table.
+- **The database is built in**: SQLite, with nothing to install, unless the owner chose
+  [MariaDB, MySQL or PostgreSQL](../owners/databases-and-backups.md). There is no `MySQL` table.
 - **Players' accounts are ROME VI portal accounts** ([`player.Account`](ref:property/Player.Account)), not the `license:` of a ZexM account.
 - **The language is Pluto**, a superset of Lua 5.5, for every script.
 
@@ -213,8 +214,6 @@ end)
 - **JavaScript scripts.** JavaScript runs in pages only.
 - **`GlobalState` and state bags that reach the games.** Data stays on the server; send what a page shows.
 - **`provide`** and shared library files from another resource. Use exports.
-- **MariaDB.** SQL that only MySQL knows (`AUTO_INCREMENT`, `ON DUPLICATE KEY UPDATE`) has to be written for
-  SQLite.
 - **ZEX's inventory, jobs and character screens** as ready parts. Port your own, or build on
   [player data](player-data.md) and [the character switcher](character-switcher.md).
 
@@ -224,7 +223,7 @@ end)
 2. Sort what the client scripts do; move the decisions to the server first.
 3. Delete each net event with its handler, and call the method where the event was sent from.
 4. Replace `SixM.` calls from the tables, ids with objects, and check scales such as engine health.
-5. Turn `sixm_migrations` into `CREATE TABLE IF NOT EXISTS`, and test the SQL on SQLite.
+5. Turn `sixm_migrations` into `CREATE TABLE IF NOT EXISTS`, and test the SQL on the database your server uses.
 6. Replace `license:` keys with `player.Account`, and plan how players bring their old data.
 7. Move the page to `Nui.call` and `Nui.onMessage`.
 8. Take out what a `6m_` setting was for. Start it, read the console, and try it with two players.

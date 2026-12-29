@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! `check`: the configuration read as `serve` reads it, and said to be good or not. It opens no
-//! database and no port, asks nobody, and prints no value.
+//! file of the server and no port, and prints no value. A MySQL, MariaDB or PostgreSQL database is
+//! the one it asks: whether it can be reached with these settings.
 use anyhow::{Result, bail};
 use romevi_server::{
     RconSettings, ReachSettings, RelaySettings, ServerList, config::Settings, update::Options,
@@ -12,6 +13,7 @@ use romevi_server::panel::settings::{Control, Restarts};
 
 use crate::{
     cli::ServeOptions,
+    data::database,
     development::checked_listen,
     serve::{config_file, load_settings},
 };
@@ -20,6 +22,9 @@ use crate::{
 pub(crate) fn check(options: ServeOptions) -> Result<()> {
     let mut settings = load_settings(&config_file(options)?)?;
     let (relays, mods) = start_checks(&mut settings)?;
+    if let Some(answered) = romevi_server::store::database::asked(&database(&settings)?)? {
+        println!("The database answers: {answered}");
+    }
     if let Some(warning) = settings.open_secrets() {
         println!("Warning: {warning}");
     }

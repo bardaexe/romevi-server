@@ -25,6 +25,9 @@ population.json
 *.redb
 *.redb.*
 
+# The server's backups.
+/backups/
+
 # Server owners put their own resources here; server.toml lists the ones to start.
 /resources/*
 __pycache__/
