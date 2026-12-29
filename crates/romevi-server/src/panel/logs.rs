@@ -69,6 +69,10 @@ pub(crate) struct Search {
     pub(crate) topic: Option<String>,
     /// Only this day (`2026-12-29`).
     pub(crate) day: Option<String>,
+    /// Only today and this many days before it: a look at the newest lines reads no whole month.
+    pub(crate) days: Option<u32>,
+    /// The most lines, when fewer than [`MOST_LINES`] are wanted.
+    pub(crate) most: Option<usize>,
 }
 
 /// Keeps every line of this process in files of the server's folder `root` from now on.
@@ -176,11 +180,18 @@ fn is_day(text: &str) -> bool {
     chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").is_ok()
 }
 
+/// The day `days` before today.
+fn day_before(days: i64) -> String {
+    let today = chrono::Local::now().date_naive();
+    let day = chrono::TimeDelta::try_days(days).and_then(|days| today.checked_sub_signed(days));
+    day.unwrap_or(chrono::NaiveDate::MIN)
+        .format("%Y-%m-%d")
+        .to_string()
+}
+
 /// Removes what is too old or too much; never the newest file.
 fn clear_old(folder: &Path) {
-    let oldest = (chrono::Local::now() - chrono::Duration::days(KEPT_DAYS))
-        .format("%Y-%m-%d")
-        .to_string();
+    let oldest = day_before(KEPT_DAYS);
     let mut held = 0;
     for (age, file) in files(folder).into_iter().rev().enumerate() {
         held += file.bytes;
@@ -302,15 +313,20 @@ pub(crate) fn search(root: &Path, wanted: &Search) -> (Vec<Line>, bool) {
                 .is_none_or(|topic| *topic == line.topic)
             && (text.is_empty() || line.message.to_lowercase().contains(&text))
     };
+    let most = wanted.most.unwrap_or(MOST_LINES).min(MOST_LINES);
+    let oldest = wanted.days.map(|days| day_before(days.into()));
     let mut found = Vec::new();
     for file in files(&root.join(FOLDER)).into_iter().rev() {
+        if oldest.as_ref().is_some_and(|oldest| file.day < *oldest) {
+            break;
+        }
         if wanted.day.as_ref().is_some_and(|day| *day != file.day) {
             continue;
         }
         let bytes = fs::read(&file.path).unwrap_or_default();
         let lines = parse(&String::from_utf8_lossy(&bytes));
         for line in lines.into_iter().rev().filter(|line| fits(line)) {
-            if found.len() == MOST_LINES {
+            if found.len() == most {
                 return (found, true);
             }
             found.push(line);

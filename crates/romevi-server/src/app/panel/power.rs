@@ -165,6 +165,20 @@ impl Power {
         }))
     }
 
+    /// The next of `restarts.at` that will be carried out, in Unix seconds.
+    pub(super) fn next_restart(&self, clock: DateTime<Local>) -> Option<i64> {
+        if !self.kept {
+            return None;
+        }
+        let cancelled = *self.cancelled.lock().unwrap_or_else(|e| e.into_inner());
+        let time = next(&self.restarts.at, clock)?;
+        let time = match cancelled == Some(time) {
+            true => next(&self.restarts.at, time)?,
+            false => time,
+        };
+        Some(time.timestamp())
+    }
+
     pub(super) fn answer(&self, order: &Order) -> Outcome {
         match order.kind.as_str() {
             "power.restart" => self.order(order, After::Again),
@@ -304,6 +318,8 @@ mod tests {
         assert_eq!(power.held().as_ref().unwrap().told, Some(900));
         power.step(now + Duration::from_secs(15 * 60), clock(5, 0));
         assert_eq!(*closed.lock().unwrap(), [After::Again]);
+        let evening = clock(23, 0);
+        assert!(power.next_restart(evening) > Some(evening.timestamp()));
     }
 
     #[test]
@@ -315,13 +331,15 @@ mod tests {
         power.step(now, clock(4, 51));
         assert!(power.planned().is_none() && closed.lock().unwrap().is_empty());
         assert!(power.cancel("Ana").is_err());
+        let tomorrow = Local.with_ymd_and_hms(2026, 1, 16, 5, 0, 0).unwrap();
+        assert_eq!(power.next_restart(clock(4, 52)), Some(tomorrow.timestamp()));
     }
 
     #[test]
     fn a_server_nobody_keeps_plans_nothing() {
         let (power, _) = power(&[5 * 60], false);
         power.step(Instant::now(), clock(4, 50));
-        assert!(power.planned().is_none());
+        assert!(power.planned().is_none() && power.next_restart(clock(4, 50)).is_none());
     }
 
     #[test]

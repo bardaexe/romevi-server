@@ -65,6 +65,8 @@ impl Right {
         Some(match kind.split_once('.')?.0 {
             "server" => Self::View,
             "players" => Self::Players,
+            // A recording's file has the scripts' names and paths in it.
+            "profiler" if kind == "profiler.read" => Self::Settings,
             "resources" | "profiler" => Self::Resources,
             "console" => Self::Console,
             "files" | "secrets" => Self::Settings,

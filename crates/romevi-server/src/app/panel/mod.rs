@@ -80,6 +80,7 @@ impl Takes for Panel {
             "resources": resources,
             "kept": self.power.kept(),
             "restart": self.power.planned(),
+            "next_restart": self.power.next_restart(chrono::Local::now()),
             "has": self.parts.names(),
         }))
     }

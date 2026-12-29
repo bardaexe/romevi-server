@@ -314,6 +314,41 @@ fn the_log_is_read_on_from_where_it_was_and_searched() {
     let names: Vec<&str> = found.iter().map(|line| line.message.as_str()).collect();
     assert_eq!((names, more), (vec!["Ben joined", "Ana joined"], false));
     assert_eq!(logs::days(&scratch.0), ["2026-01-16", "2026-01-15"]);
+    let newest = logs::Search {
+        most: Some(1),
+        ..Default::default()
+    };
+    let (found, more) = logs::search(&scratch.0, &newest);
+    assert_eq!((found[0].message.as_str(), more), ("a new day", true));
+    // Those days are long over.
+    let lately = logs::Search {
+        days: Some(1),
+        ..Default::default()
+    };
+    assert!(logs::search(&scratch.0, &lately).0.is_empty());
+}
+
+#[test]
+fn a_recording_is_read_by_its_own_name_alone() {
+    let scratch = Scratch::new();
+    let desk = scratch.desk();
+    let folder = scratch.0.join("profiles");
+    fs::create_dir_all(&folder).unwrap();
+    let name = "20260115-100000.speedscope.json";
+    fs::write(folder.join(name), "{}").unwrap();
+    fs::write(scratch.0.join("1.speedscope.json"), "{}").unwrap();
+    let read = |name: &str| ask(&desk, "profiler.read", json!({ "name": name, "at": 0 }));
+    let piece = read(name).unwrap();
+    assert_eq!((&piece["bytes"], &piece["size"]), (&json!(2), &json!(2)));
+    for wrong in [
+        "../1.speedscope.json",
+        "2.speedscope.json",
+        "secrets.toml",
+        "",
+    ] {
+        assert_eq!(code(read(wrong)), "missing", "{wrong}");
+    }
+    assert_eq!(Right::needed("profiler.read"), Some(Right::Settings));
 }
 
 /// The examples the built-in templates need, as folders with a manifest.

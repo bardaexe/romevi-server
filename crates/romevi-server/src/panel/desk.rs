@@ -18,7 +18,7 @@ use serde_json::json;
 use super::folder::{Folder, fingerprint};
 use super::logs::{self, Search};
 use super::order::{Order, Outcome, Refusal};
-use super::{history, secrets, template};
+use super::{history, pieces, secrets, template};
 use crate::config::Registry;
 use crate::log::Level;
 
@@ -41,6 +41,7 @@ impl Desk {
         Some(match order.kind.as_str() {
             "console.lines" => self.lines(order),
             "console.search" => self.search(order),
+            "profiler.read" => self.recording(order),
             "files.list" => self.0.list().map(|files| json!({ "files": files })),
             "files.read" => self.read(order),
             "files.check" => self.check(order),
@@ -71,14 +72,25 @@ impl Desk {
             let text = order.args[name].as_str().filter(|text| !text.is_empty());
             text.map(str::to_owned)
         };
+        let number = |name: &str| {
+            order.args[name]
+                .as_u64()
+                .and_then(|n| u32::try_from(n).ok())
+        };
         let wanted = Search {
             text: word("text").unwrap_or_default(),
             level: word("level").and_then(|name| Level::parse(&name)),
             topic: word("topic"),
             day: word("day"),
+            days: number("days"),
+            most: number("most").map(|most| most as usize),
         };
         let (lines, more) = logs::search(self.0.root(), &wanted);
         Ok(json!({ "lines": lines, "more": more, "days": logs::days(self.0.root()) }))
+    }
+
+    fn recording(&self, order: &Order) -> Outcome {
+        pieces::recording(self.0.root(), order.text("name")?, order.number("at")?)
     }
 
     fn read(&self, order: &Order) -> Outcome {

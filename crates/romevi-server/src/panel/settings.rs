@@ -19,6 +19,11 @@ const STATISTICS: &str = "portal_control_statistics";
 const RESTART_AT: &str = "restart_at";
 const RESTART_WARNING: &str = "restart_warn_minutes";
 
+/// Whether the portal may control a server whose server.toml does not say. The only place that
+/// decides it; server.example.toml, the guide's tables and the pins only repeat it.
+pub(crate) const CONTROL_UNLESS_SET: bool = true;
+/// Whether the hourly figures are sent when server.toml does not say.
+const STATISTICS_UNLESS_SET: bool = true;
 /// The most accounts `accounts` lists.
 const MAX_ACCOUNTS: usize = 64;
 /// The most times of day `at` lists: one an hour.
@@ -34,7 +39,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
         ENABLED,
         place("portal_control", "enabled"),
         Takes::Switch,
-        Value::Switch(true),
+        Value::Switch(CONTROL_UNLESS_SET),
         module_path!(),
     ),
     Setting::start(
@@ -57,7 +62,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
         STATISTICS,
         place("portal_control", "statistics"),
         Takes::Switch,
-        Value::Switch(true),
+        Value::Switch(STATISTICS_UNLESS_SET),
         module_path!(),
     ),
     Setting::start(
@@ -115,12 +120,12 @@ impl Control {
                 .collect::<anyhow::Result<_>>()?,
         };
         Ok(Self {
-            enabled: switch(settings, ENABLED),
+            enabled: switch(settings, ENABLED, CONTROL_UNLESS_SET),
             rights,
             accounts: value(settings, ACCOUNTS)
                 .map(|words| words.split_whitespace().map(str::to_owned).collect())
                 .unwrap_or_default(),
-            statistics: switch(settings, STATISTICS),
+            statistics: switch(settings, STATISTICS, STATISTICS_UNLESS_SET),
         })
     }
 
@@ -182,7 +187,7 @@ fn value<'a>(settings: &'a [(String, String)], name: &str) -> Option<&'a str> {
     found.map(|(_, value)| value.as_str())
 }
 
-/// The switch `name`: on when nothing sets it.
-fn switch(settings: &[(String, String)], name: &str) -> bool {
-    value(settings, name).is_none_or(|text| config::switch(text) == Some(true))
+/// The switch `name`; `unless_set` when nothing sets it.
+fn switch(settings: &[(String, String)], name: &str, unless_set: bool) -> bool {
+    value(settings, name).map_or(unless_set, |text| config::switch(text) == Some(true))
 }

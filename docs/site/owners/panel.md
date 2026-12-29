@@ -20,9 +20,9 @@ router or firewall.
 
 | Page | What it is for |
 | --- | --- |
-| Overview | Is the server up, how many play, how fast it answers. Restart, stop, and start it again |
+| Overview | Is the server up, how many played in the last day, its response time, new warnings and errors, resources that failed or are slow, the next planned restart, the last backup and the last actions. Restart, stop, and start it again |
 | Players | Who is on and who was. Notes for your staff, warnings, kicks and bans, and what was done before |
-| Resources | Start, stop and restart them, and see how much time their scripts take |
+| Resources | Start, stop and restart them; the load, memory and traffic of each; recordings of what their functions cost |
 | Console | The log as it comes, a search of the last 30 days, and commands |
 | Settings | The `.toml` files and your resources' text files, checked before they are saved, with the versions before |
 | Statistics | Players over time, time played, how players left, speed, memory and crashes |
@@ -45,7 +45,7 @@ Under **People**, add someone by their username on the portal and tick what they
 | `players` | Warn, kick, ban, unban, notes |
 | `resources` | Start, stop and restart resources, and measure them |
 | `console` | Read the log, and run **every** console command |
-| `settings` | Change the server's files, scripts included, and its passwords |
+| `settings` | Change the server's files, scripts included, and its passwords. Download recordings |
 | `power` | Restart, stop and start the server |
 | `backups` | Make, download, put back and delete backups |
 | `setup` | Use templates |
@@ -53,7 +53,22 @@ Under **People**, add someone by their username on the portal and tick what they
 > **`console`, `settings`, `backups` and `setup` are for people you trust with the whole server.** A console
 > command or a changed script can do anything the server can, and a backup holds everything your resources saved.
 
+The overview shows each person only what their rights cover.
+
 Only you can add people or change their rights. They can leave by themselves.
+
+## See what a resource costs
+
+Under **Resources**, **Load** lists what each running resource takes, now or since it started: the
+time of its scripts, its memory of the most it may have, its events, traffic and database calls.
+The scripts of all resources share one processor core, so a resource that takes 50 ms or more of
+each second is marked.
+
+**Recordings** measures single functions. Pick a resource or all, and for how long; play as usual
+meanwhile. The page then lists the 20 functions that took the most time themselves. The whole
+recording is a file in your server's `profiles` folder. Download it and open it at
+[speedscope.app](https://www.speedscope.app), which draws it in your browser. It holds your
+scripts' names and paths, so the download needs the right `settings`.
 
 ## Your server decides too
 
