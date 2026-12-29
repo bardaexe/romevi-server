@@ -21,7 +21,7 @@ class TryServer(unittest.TestCase):
         changed = tomllib.loads(tried.for_testing(starter, 5000))
         self.assertIs(changed["server"]["development"], True)
         self.assertEqual(changed["network"]["listen"], "127.0.0.1:5000")
-        self.assertEqual(changed["resources"]["start"], [tried.RESOURCES, "spawn"])
+        self.assertEqual(changed["resources"]["start"], [tried.RESOURCES, "spawnmanager"])
         with self.assertRaises(tried.Failed):
             tried.for_testing("[server]\n", 5000)
 

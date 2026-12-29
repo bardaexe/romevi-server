@@ -37,7 +37,7 @@ outlive the container.
 | `/romevi/` | The server's folder, where it runs |
 | `/romevi/server.toml` | Yours, mounted from your machine (read-only is fine) |
 | `/romevi/permissions.toml`, `/romevi/secrets.toml` | Yours, mounted the same way |
-| `/romevi/resources/` | A volume: your resources. A new volume starts with the example resources and `spawn`, which puts players into the world |
+| `/romevi/resources/` | A volume: your resources. A new volume starts with the example resources and `spawnmanager`, which puts players into the world |
 | `/romevi/db/` | A volume: the profile store with the server key, the world, what resources save |
 
 The server listens on **UDP port 46060** in the container: one port for everything (players'
@@ -162,11 +162,11 @@ from `server.toml` or the console:
 docker cp ./my-resource romevi-server:/romevi/resources/my-resource
 ```
 
-To change where players spawn, copy `spawn` out, edit it and copy it back:
+To change where players spawn, copy `spawnmanager` out, edit it and copy it back:
 
 ```sh
-docker cp romevi-server:/romevi/resources/spawn ./spawn
-docker cp ./spawn/. romevi-server:/romevi/resources/spawn
+docker cp romevi-server:/romevi/resources/spawnmanager ./spawnmanager
+docker cp ./spawnmanager/. romevi-server:/romevi/resources/spawnmanager
 ```
 
 You can also use folders of your own instead of the volumes. They must be writable by user

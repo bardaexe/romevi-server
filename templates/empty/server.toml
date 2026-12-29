@@ -16,5 +16,5 @@ talking_faces = true
 
 [resources]
 start = [
-    "spawn",
+    "spawnmanager",
 ]

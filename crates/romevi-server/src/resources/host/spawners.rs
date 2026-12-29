@@ -20,7 +20,7 @@ const SCRIPT: &str = ".lua";
 /// How long a player may be in the server's world without a spawn before the console says so.
 const SPAWN_EXPECTED_WITHIN: Duration = Duration::from_secs(30);
 /// What the owner does about it.
-const HOW_TO_SPAWN: &str = "add \"spawn\" to `start` under [resources] in server.toml (`romevi-server init` writes \
+const HOW_TO_SPAWN: &str = "add \"spawnmanager\" to `start` under [resources] in server.toml (`romevi-server init` writes \
      that resource if it is not there), or start another one that calls `player:Spawn`";
 
 /// The players who joined and whom nothing spawned yet, each with the time their wait began.

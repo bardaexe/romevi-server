@@ -390,10 +390,15 @@ fn every_built_in_template_sets_a_server_up() {
         let settings = Settings::look(&config, &REGISTRY).unwrap();
         assert_eq!(settings.hostname.as_deref(), Some("Vice \"Nights\""));
         assert_eq!(settings.capacity, Some(12));
-        assert_eq!(settings.starts[0], "spawn");
+        assert_eq!(settings.starts[0], "spawnmanager");
         // Where it listens stays the server's own.
         assert_eq!(settings.listen().to_string(), "127.0.0.1:46060");
-        assert!(scratch.0.join("resources/spawn/server.lua").is_file());
+        assert!(
+            scratch
+                .0
+                .join("resources/spawnmanager/server.lua")
+                .is_file()
+        );
         // The resources to start are all there.
         let there = |name: &String| {
             ["resources", "resources/[examples]"]

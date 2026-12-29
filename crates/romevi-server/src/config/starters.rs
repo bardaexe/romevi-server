@@ -27,12 +27,12 @@ const STARTERS: [(&str, &str); 4] = [
 /// template start it.
 pub(crate) const SPAWN_RESOURCE: [(&str, &str); 2] = [
     (
-        "resources/spawn/manifest.toml",
-        include_str!("../../../../templates/resources/spawn/manifest.toml"),
+        "resources/spawnmanager/manifest.toml",
+        include_str!("../../../../templates/resources/spawnmanager/manifest.toml"),
     ),
     (
-        "resources/spawn/server.lua",
-        include_str!("../../../../templates/resources/spawn/server.lua"),
+        "resources/spawnmanager/server.lua",
+        include_str!("../../../../templates/resources/spawnmanager/server.lua"),
     ),
 ];
 /// Who may read secrets.toml where files have such permissions: its owner alone.

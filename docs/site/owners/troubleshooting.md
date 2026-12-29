@@ -237,7 +237,7 @@ a minute it comes down all the same. When only the spawn is missing, 20 seconds 
 was ready, it stops waiting for it: then most likely no resource spawns the player (`player:Spawn`).
 The server's log says so at start when no script of any started resource spawns players (`no started
 resource spawns players`), and once when a player has been on for 30 seconds and nothing spawned
-them (`joined 30 seconds ago and no resource has spawned them`). Start `spawn`
+them (`joined 30 seconds ago and no resource has spawned them`). Start `spawnmanager`
 ([The resource that spawns players](resources.md#the-resource-that-spawns-players)). When it takes the full minute, something cannot finish in their game.
 Their `framework.log` (in the build's folder, under `framework\home\`) then has a
 warning that starts with `join: the loading screen comes down` and names what was still awaited:
@@ -297,7 +297,7 @@ Two folders with one name anywhere in `resources` are refused, naming both. Rena
 ### The folder has no manifest
 
 ```text
-resource  error: spawn did not start: resources/spawn has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
+resource  error: shops did not start: resources/shops has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
 ```
 
 Every resource is a folder with a `manifest.toml`. A folder without one is not a resource for this server. If you made the resource, add a
@@ -307,7 +307,7 @@ this server: ask its author for a version that is.
 ### The file ends in .pluto
 
 ```text
-resource  error: spawn did not start: resources/spawn has a manifest.pluto, which is not read: write it as manifest.toml (scripts = ["server.lua"])
+resource  error: shops did not start: resources/shops has a manifest.pluto, which is not read: write it as manifest.toml (scripts = ["server.lua"])
 ```
 
 The manifest is `manifest.toml`, and scripts and maps are `.lua` files. Rename each script or map the console
@@ -327,7 +327,7 @@ names no keyword, the script has a mistake: tell its author.
 ### It still has a manifest.lua
 
 ```text
-resource  error: spawn did not start: resources/spawn has a manifest.lua, which is not read: write it as manifest.toml (scripts = ["server.lua"]); see https://docs.romevi.net/developers/migrating#the-manifest-is-toml
+resource  error: shops did not start: resources/shops has a manifest.lua, which is not read: write it as manifest.toml (scripts = ["server.lua"]); see https://docs.romevi.net/developers/migrating#the-manifest-is-toml
 ```
 
 The resource was written for an older version. Take a newer version of it from its author. If it is your own, write

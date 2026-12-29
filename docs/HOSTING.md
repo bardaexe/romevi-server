@@ -18,7 +18,7 @@ each time it starts and installs it, so one that keeps running stays on its buil
 (https://docs.romevi.net/owners/updating). The server also comes as a container image,
 `ghcr.io/bardaexe/romevi-server` (https://docs.romevi.net/owners/docker).
 Run `romevi-server init --directory .` (Windows: `./romevi-server.exe init`).
-It writes `server.toml`, `permissions.toml` and `secrets.toml`, and `resources/spawn`, the resource that
+It writes `server.toml`, `permissions.toml` and `secrets.toml`, and `resources/spawnmanager`, the resource that
 puts players into the world; what is already there stays as it is.
 Create a server on the portal (Servers > New server) and put its license key in
 `secrets.toml` (`license_key = "romevi_sk_..."` under `[server]`): a server does not start without
@@ -724,7 +724,7 @@ categories.
 ```text
 resources/
   [core]/
-    spawn/          "spawn"
+    spawnmanager/   "spawnmanager"
     chat/
   [gameplay]/
     [jobs]/

@@ -11,7 +11,7 @@
 **New**
 - The server panel on the portal: see how your server is doing, warn, kick and ban, start and stop resources, use the console, change settings with checks and go back to earlier versions, restart it, and see its statistics. Let others help, each with rights of their own. You open no port: https://docs.romevi.net/owners/panel
 - Begin a server from a template: Empty, Freeroam or Roleplay basis: https://docs.romevi.net/owners/templates
-- A new server puts players who join into the world, with a look, by a small resource that is yours to change. It leaves players to any other resource that spawns them: https://docs.romevi.net/owners/resources
+- A new server puts players who join into the world, with a look, by the small resource `spawnmanager`, which is yours to change. It leaves players to any other resource that spawns them: https://docs.romevi.net/owners/resources
 - Plan restarts at times of day under `[restarts]`. Players are warned before.
 - Backups of everything the server keeps. Make, list, check and restore them with `backup` on the console, or in the panel.
 - Your resources' tables can be in MySQL, MariaDB or PostgreSQL. `romevi-server database move` copies them there from SQLite: https://docs.romevi.net/owners/databases-and-backups

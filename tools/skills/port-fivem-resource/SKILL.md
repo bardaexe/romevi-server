@@ -139,7 +139,7 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | --- | --- |
 | `playerJoining` | `Player.OnJoining(function(player) end)`: not for players already here when the resource starts; loop `Player.All()` at the top level for those |
 | `playerDropped` | `Player.OnLeft(function(player, reason) end)` |
-| spawnmanager's `playerSpawned` | `Player.OnSpawned(function(player) end)` |
+| FiveM's spawnmanager: `playerSpawned` | `Player.OnSpawned(function(player) end)` |
 | `onResourceStart`, `onResourceStop` | `Resource.OnStarted(function(name) end)`, `Resource.OnStopping(function(name) end)` (cannot wait) |
 | `entityCreated`, `entityRemoved` | `Entity.OnCreated`, `Entity.OnRemoved` |
 | `explosionEvent` | `World.OnExplosion(function(explosion) end)`; to refuse a type, `World.SetExplosionAllowed` |
@@ -158,7 +158,8 @@ FiveM call on the left, ROME VI on the right. `player`, `vehicle`, `ped`, `entit
 | `DropPlayer(id, reason)` | `player:Kick(reason)` |
 | `IsPlayerAceAllowed(id, object)` | `player:IsAllowed(object)`; `player:IsAdmin()` |
 | `IsAceAllowed(object)`, `IsPrincipalAceAllowed(principal, object)` | `Resource.IsAllowed(object)`, `Permission.IsAllowed(principal, object)` |
-| spawnmanager's `spawnPlayer` | `player:Spawn(position, heading?)`: heading in degrees |
+| FiveM's spawnmanager: `spawnPlayer` | `player:Spawn(position, heading?)`: heading in degrees |
+| a dependency on FiveM's `spawnmanager` | none: remove it. ROME VI's own `spawnmanager` is another resource with the same name: it spawns who joins and has no exports |
 | `GetEntityCoords(GetPlayerPed(id))`, `SetEntityCoords(...)` | `player:GetPosition()`, `player:SetPosition(position)` |
 | health, armour, weapons on a player's ped | `player:GetHealth()`, `player:SetHealth(h)`, `player:GetArmour()`, `player:SetArmour(a)`, `player:GiveWeapon(weapon)`, `player:RemoveWeapon()`, `player:GetWeapon()`, `player:IsDead()` |
 | `GetVehiclePedIsIn`, `SetPedIntoVehicle`, `TaskLeaveVehicle` on a player's ped | `player:GetVehicle()`, `player:GetSeat()`, `player:PutInVehicle(vehicle, seat?)`, `player:LeaveVehicle()` |

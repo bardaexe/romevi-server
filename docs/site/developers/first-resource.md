@@ -62,7 +62,7 @@ end)
   facing 90 degrees. Positions are [`Vector3`](ref:class/Vector3) values, in metres.
 - [`print`](ref:global/print) writes a line to the server's console.
 
-A new server has a resource that spawns players already, `resources/spawn`. It sees that yours spawns
+A new server has a resource that spawns players already, `resources/spawnmanager`. It sees that yours spawns
 them and leaves them to it
 ([its rule](../owners/resources.md#the-resource-that-spawns-players)).
 

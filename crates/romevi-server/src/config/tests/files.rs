@@ -20,7 +20,7 @@ fn the_starter_files_load_as_written() {
     assert_eq!(settings.voice_radius, Some(30.0));
     assert_eq!(settings.world_weather, None);
     assert_eq!(settings.license_key, None);
-    assert_eq!(settings.starts, strings(&["spawn"]));
+    assert_eq!(settings.starts, strings(&["spawnmanager"]));
     assert_eq!(settings.files, strings(&names));
     assert_eq!(settings.config_directory, root);
     assert_eq!(settings.resources, root.join("resources"));
@@ -37,7 +37,7 @@ fn an_owner_s_files_are_never_replaced() {
     let own = "[server]\nname = \"Mine\"\n";
     let folder = Scratch::with(&[(CONFIG_FILE, own)]);
     // A resource of the owner's own by that name, without the starter's files.
-    fs::create_dir_all(folder.0.join("resources/spawn")).unwrap();
+    fs::create_dir_all(folder.0.join("resources/spawnmanager")).unwrap();
     assert_eq!(Settings::initialize(&folder.0).unwrap().len(), 3);
     assert!(Settings::initialize(&folder.0).unwrap().is_empty());
     assert_eq!(fs::read_to_string(folder.0.join(CONFIG_FILE)).unwrap(), own);

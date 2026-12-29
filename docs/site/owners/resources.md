@@ -51,7 +51,7 @@ dependencies = ["chat"]
 A folder without one is not started, and the console says so:
 
 ```text
-resources/spawn has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
+resources/shops has no manifest.toml; every resource needs one, listing its scripts (scripts = ["server.lua"])
 ```
 
 A resource with only a `manifest.lua` was written for an older version, and does not start
@@ -88,7 +88,7 @@ not a resource; it holds resources. Categories can hold categories.
 ```text
 resources/
   [core]/
-    spawn/          ensure spawn
+    spawn/          ensure spawnmanager
     chat/
   [gameplay]/
     [jobs]/
@@ -112,32 +112,32 @@ list them.
 ## The resource that spawns players
 
 The server itself puts nobody into the world. A new server therefore starts with one small resource,
-`resources/spawn`, which `romevi-server init` writes and every [set-up template](templates.md) uses. It
+`resources/spawnmanager`, which `romevi-server init` writes and every [set-up template](templates.md) uses. It
 gives a player who joins a look and a place, and the camera comes down from the sky onto them. After a
 death the server brings them back by itself
 ([Death and respawn](server-toml.md#death-and-respawn)).
 
-Both settings are lists at the top of `resources/spawn/server.lua`:
+Both settings are lists at the top of `resources/spawnmanager/server.lua`:
 
 | Setting | What it says |
 | --- | --- |
 | `SPAWN_POINTS` | Where players stand, one after the other: x, y, z and the way they face, in degrees. Give the height of the ground: a player put higher falls |
 | `LOOKS` | Who they are while they have no skin of their own: [ped models](/catalog/peds). Empty (`{}`), they are the game's own character |
 
-After a change, type `ensure spawn` on the console. A look is kept for the player's account like any
+After a change, type `ensure spawnmanager` on the console. A look is kept for the player's account like any
 skin, so new `LOOKS` are for players who have none yet; [`skin_clear`](ref:command/skin_clear) takes
 kept skins away.
 
 **With another resource that spawns players, nobody is spawned twice.** One second after a player
-joined, `spawn` looks whether another resource ordered a spawn for them, and then leaves them to it.
+joined, `spawnmanager` looks whether another resource ordered a spawn for them, and then leaves them to it.
 While another resource holds their spawn, as a character screen does, it waits. When that resource
-lets go without having spawned them, `spawn` does. So a resource that needs longer than a second
+lets go without having spawned them, `spawnmanager` does. So a resource that needs longer than a second
 before it spawns a player holds their spawn meanwhile
-([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold)). If yours does neither, take `"spawn"` out of
+([`player:SetSpawnHold`](ref:method/Player:SetSpawnHold)). If yours does neither, take `"spawnmanager"` out of
 `start`, and yours alone decides.
 
 **An older server without it:** run `romevi-server init` in the server's folder. It writes
-`resources/spawn` and leaves your files as they are. Then add `"spawn"` to `start` under `[resources]`.
+`resources/spawnmanager` and leaves your files as they are. Then add `"spawnmanager"` to `start` under `[resources]`.
 
 ## Starting resources at boot
 

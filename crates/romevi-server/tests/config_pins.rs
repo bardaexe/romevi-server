@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Pins of the starter configuration (refactor stage S0): `server.example.toml`,
-//! `permissions.example.toml`, `secrets.example.toml`, `mods.example.toml` and the resource `spawn`, as
+//! `permissions.example.toml`, `secrets.example.toml`, `mods.example.toml` and the resource `spawnmanager`, as
 //! `romevi-server init` writes them and the server reads them at start, in `docs/design/refactor/pins/config.txt`. What the server makes of the owner's
 //! files must not change while its code moves. When a change is meant, write the file again
 //! and commit it with the change:
@@ -33,12 +33,12 @@ const STARTERS: [(&str, &str); 6] = [
     ("secrets.toml", "secrets.example.toml"),
     ("mods.toml", "mods.example.toml"),
     (
-        "resources/spawn/manifest.toml",
-        "templates/resources/spawn/manifest.toml",
+        "resources/spawnmanager/manifest.toml",
+        "templates/resources/spawnmanager/manifest.toml",
     ),
     (
-        "resources/spawn/server.lua",
-        "templates/resources/spawn/server.lua",
+        "resources/spawnmanager/server.lua",
+        "templates/resources/spawnmanager/server.lua",
     ),
 ];
 

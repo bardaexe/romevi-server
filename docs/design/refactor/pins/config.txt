@@ -11,7 +11,7 @@ Settings {
     config_directory: "<config>/",
     resources: "<config>/resources",
     starts: [
-        "spawn",
+        "spawnmanager",
     ],
     accounts: "<config>/db/profiles.redb",
     script_database: "<config>/db/framework.sqlite",

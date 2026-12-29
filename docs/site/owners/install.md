@@ -51,7 +51,7 @@ chmod +x romevi-server
 ## 2. Write the starter files
 
 Run `init` once in the server's folder. It writes `server.toml`, `permissions.toml`,
-`secrets.toml` and `mods.toml` from the examples, and the resource `resources/spawn`, which puts
+`secrets.toml` and `mods.toml` from the examples, and the resource `resources/spawnmanager`, which puts
 players into the world. It never overwrites what is already there.
 
 ```powershell
@@ -83,8 +83,8 @@ listen = "127.0.0.1:46060"
 license_key = ""
 ```
 
-The new `server.toml` starts one resource, `spawn`: players who join stand in the world, and you change
-where and as whom at the top of `resources/spawn/server.lua`
+The new `server.toml` starts one resource, `spawnmanager`: players who join stand in the world, and you change
+where and as whom at the top of `resources/spawnmanager/server.lua`
 ([The resource that spawns players](resources.md#the-resource-that-spawns-players)).
 
 The rest (voice, population, shared streets, resource limits, logging) works as it

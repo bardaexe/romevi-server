@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The resource a new server starts with (`templates/resources/spawn`), as it is shipped: it spawns
+//! The resource a new server starts with (`templates/resources/spawnmanager`), as it is shipped: it spawns
 //! who joins, once, and leaves whoever another resource spawns or holds alone.
 use super::tests::{Fixture, player, run, taken, tick, turn};
 use crate::config::SPAWN_RESOURCE;
@@ -16,7 +16,7 @@ const HOLD_SEEN: u64 = 300;
 /// Where the other resource of these tests spawns players.
 const ELSEWHERE: f64 = 500.0;
 
-/// A host that starts `spawn` and then `mode`, whose script is `other`.
+/// A host that starts `spawnmanager` and then `mode`, whose script is `other`.
 fn host(other: &str) -> (Fixture, Host) {
     let fixture = Fixture::new(other);
     // The folder of the resources is `resources` in a server's.
@@ -28,7 +28,7 @@ fn host(other: &str) -> (Fixture, Host) {
     let host = Host::with_starts(
         fixture.0.clone(),
         fixture.0.join("framework.sqlite"),
-        vec!["spawn".into(), "mode".into()],
+        vec!["spawnmanager".into(), "mode".into()],
     )
     .unwrap();
     assert!(host.failed.is_empty(), "{:?}", host.failed);
@@ -220,7 +220,7 @@ fn a_restart_leaves_players_in_the_world_where_they_are() {
     let (_fixture, mut host) = host("");
     join(&mut host, &[1]);
     super::spawned(&host.book, 1);
-    host.console("restart spawn").unwrap();
+    host.console("restart spawnmanager").unwrap();
     turn(&mut host);
     tick(&mut host, OTHERS_HAD_THEIR_TIME * 10);
     assert_eq!(dressed(&mut host, 1, OTHERS_HAD_THEIR_TIME * 10), None);

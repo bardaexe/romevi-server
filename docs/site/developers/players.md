@@ -164,7 +164,7 @@ end)
 - [`player:GetSpawnState()`](ref:method/Player:GetSpawnState) says how far their spawn is, whichever
   resource takes care of it: `'none'` (nobody ordered one), `'held'` (a resource holds it), `'ordered'`
   (on its way) or `'spawned'`. A resource that spawns players only when no other one does asks it, as
-  the resource `spawn` of every new server
+  the resource `spawnmanager` of every new server
   ([its rule](../owners/resources.md#the-resource-that-spawns-players)).
 - [`player:Despawn()`](ref:method/Player:Despawn) takes them out of the world. They stay
   connected, hidden.

@@ -109,7 +109,7 @@ The panel only replaces a line that is there and begins with its key, so do not 
 comment out these four lines.
 
 The first install writes `server.toml`, `permissions.toml`, `secrets.toml` and `mods.toml` from the
-package's examples and the resource `resources/spawn`, which puts players into the world. It never
+package's examples and the resource `resources/spawnmanager`, which puts players into the world. It never
 overwrites what exists.
 
 ## Resources and data

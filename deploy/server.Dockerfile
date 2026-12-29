@@ -62,7 +62,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 RUN set -eux; \
     mkdir -p /out/romevi/db; \
     cp -a /out/package/resources /out/romevi/resources; \
-    cp -a templates/resources/spawn /out/romevi/resources/spawn
+    cp -a templates/resources/spawnmanager /out/romevi/resources/spawnmanager
 
 FROM ${RUNTIME_IMAGE}
 

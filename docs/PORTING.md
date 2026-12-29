@@ -204,7 +204,7 @@ has every argument and result.
 | `IsPlayerAceAllowed(id, object)` | `player:IsAllowed(object)` | `player:IsAdmin()` for `group.admin`. |
 | `IsAceAllowed(object)` | `Resource.IsAllowed(object)` | |
 | `IsPrincipalAceAllowed(principal, object)` | `Permission.IsAllowed(principal, object)` | |
-| spawnmanager's `spawnPlayer` | `player:Spawn(position, heading?)` | Heading in degrees. `Player.OnSpawned` follows when their game has done it. |
+| FiveM's spawnmanager: `spawnPlayer` | `player:Spawn(position, heading?)` | Heading in degrees. `Player.OnSpawned` follows when their game has done it. |
 | `GetEntityCoords(GetPlayerPed(id))` | `player:GetPosition()` | |
 | `GetEntityHeading(GetPlayerPed(id))`, `GetEntityVelocity(...)`, `GetEntitySpeed(...)` | `player:GetHeading()`, `player:GetVelocity()`, `player:GetSpeed()` | Degrees; metres per second, their vehicle's while they ride one. |
 | `SetEntityCoords(GetPlayerPed(id), x, y, z)` | `player:SetPosition(position)` | |
@@ -434,7 +434,7 @@ The server's events become hooks on their class. The handler gets the player, ne
 | `playerConnecting`, with deferrals | `Player.OnConnecting(fn(arrival))` | `arrival:Hold(message)`, `arrival:Allow()`, `arrival:Refuse(message)`. For whitelists and queues ([Letting players in](site/developers/joining.md)). |
 | `playerJoining` | `Player.OnJoining(fn(player))` | Not for players already here when the resource starts: loop `Player.All()` at the top of the script for those. |
 | `playerDropped` | `Player.OnLeft(fn(player, reason))` | `reason` is `'left'`, `'disconnected'`, `'reconnected'`, `'kicked'` or `'crashed'`. |
-| spawnmanager's `playerSpawned` | `Player.OnSpawned(fn(player))` | |
+| FiveM's spawnmanager: `playerSpawned` | `Player.OnSpawned(fn(player))` | |
 | `onResourceStart` | `Resource.OnStarted(fn(name))` | |
 | `onResourceStop` | `Resource.OnStopping(fn(name))` | The one handler that cannot wait. |
 | `entityCreated`, `entityRemoved` | `Entity.OnCreated`, `Entity.OnRemoved` | |
@@ -597,6 +597,7 @@ in-game function: the server keeps nothing of it, so there is no method.
 | `ExecuteCommand('add_principal ...')`, a framework's add-permission or add-ACE call | `Command.Run` with `add_ace`, `remove_ace`, `add_principal`, `remove_principal` | The owner allows the resource each command once in `permissions.toml` (`allow = ["command.add_principal"]` under `[permissions.resource.<name>]`). It runs after the tick, lasts until a restart, and writes nothing to `permissions.cfg`: what must last is kept by the resource and added again when it starts. |
 | `SaveResourceFile` to change the resource's own config | `Storage`, `Database`, `Files` | No API writes a resource's own folder, so an update of the resource loses nothing. Created zones, a config edited in game: kept as data and merged over the Lua config when the resource starts. |
 | The `chat` resource, `chat:addMessage`, chat themes | The example resource `chat`, its exports `Send(target, author, text)` and `Clear(target)` | ROME VI has no chat of its own. A command's answer reaches `Command.OnReply`. |
+| FiveM's `spawnmanager` resource | The resource `spawnmanager` every new server has | Another resource than FiveM's, only with the same name: it spawns who joins and has no exports. Never copy FiveM's over it; take `spawnmanager` out of a port's `dependencies` and call `player:Spawn` |
 | `loadscreen`, a queue's loading page | `player.LoadingScreen`, `arrival:Hold(message, progress?)` | The game's own loading screen, with your words; not a page of yours. A character screen: a page over the sky camera ([The loading screen and the sky camera](site/developers/join-camera.md)). |
 | `SetPedToRagdoll`, `SetPedCanRagdoll`, `IsPedRagdoll` | Natives: `PED.SET_PED_CAN_RAGDOLL`, `PED.IS_PED_RAGDOLL`, `TASK.TASK_KNOCKED_OUT` | A ragdoll on demand is not known yet. See [Players](site/developers/players.md#ragdoll-walk-and-other-body-states). |
 | `SetPedMovementClipset`, walk styles | Natives: `PED._SET_PED_WALK_STYLE`, `PED._CLEAR_PED_WALK_STYLE` | Which numbers the game takes is not known yet. GTA V's clip set names do not exist. Set it again in `Player.OnSpawned`. |

@@ -159,7 +159,7 @@ CharacterSwitcher.OnChosen(function(player, id)
 end)
 ```
 
-Where they spawn is up to the resource that spawns players. The `spawn` of a new server waits until the
+Where they spawn is up to the resource that spawns players. The `spawnmanager` of a new server waits until the
 hold is gone, then puts them into the world and leaves their skin alone. When your own resource spawns
 them, call [`player:Spawn`](ref:method/Player:Spawn) before you let go.
 
