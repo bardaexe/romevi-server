@@ -34,7 +34,8 @@ pub fn line(level: &str, message: &str) -> String {
         Some((resource, place, text)) => (format!("{resource}/{place} "), text),
         None => (String::new(), message.to_owned()),
     };
-    let mut said = format!("{from}{level}: {text}");
+    // No control character: a page writes one line, and none that looks like another's.
+    let mut said = format!("{from}{level}: {text}").replace(char::is_control, " ");
     if let Some((end, _)) = said.char_indices().nth(LONGEST) {
         said.truncate(end);
         said.push('…');
@@ -104,6 +105,12 @@ mod tests {
         ] {
             assert_eq!(line("error", other), format!("error: {other}"));
         }
+    }
+
+    #[test]
+    fn a_page_cannot_begin_a_line_of_its_own() {
+        let said = line("error", "one\r\nINFO the server\u{1b}[2J");
+        assert_eq!(said, "error: one  INFO the server [2J");
     }
 
     #[test]

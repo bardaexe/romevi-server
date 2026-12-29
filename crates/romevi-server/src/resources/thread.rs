@@ -221,7 +221,11 @@ fn handle(
 
 /// A recording started or ended, and what came of it told.
 fn profile(server: &Hub, host: &mut host::Host, wish: Wish, reply: &ProfileReply) {
-    let _ = reply.send(host.profile_wish(server, wish, Instant::now()));
+    let answer = reply.send(host.profile_wish(server, wish, Instant::now()));
+    // A resource asked, and did not wait for it.
+    if let Err(mpsc::SendError(Err(why))) = answer {
+        warn!("resource", "profiler: {why}");
+    }
 }
 
 /// Every resource stops, dependants first, and what their stop handlers asked for is carried out

@@ -105,6 +105,91 @@ fn a_recording_names_the_functions_with_their_calls() {
     assert!(runtime.errors.is_empty(), "{:#?}", runtime.errors);
 }
 
+/// Scripts that do at once what is hard to follow: errors through several calls, coroutines that
+/// wait and that are dropped, recursion until the stack ends, threads that wait.
+const HARD: &str = "
+    local function fail(depth)
+        if depth == 0 then error('on purpose') end
+        fail(depth - 1)
+        return depth
+    end
+    local function deep(n) return 1 + deep(n + 1) end
+    local function down(n) if n == 0 then return 0 end return 1 + down(n - 1) end
+    local function tail(n) if n == 0 then return 0 end return tail(n - 1) end
+    local left = {}
+    local function pieces()
+        local wrapped = coroutine.wrap(function()
+            for i = 1, 3 do coroutine.yield(down(i)) end
+            error('in a coroutine')
+        end)
+        for i = 1, 3 do wrapped() end
+        pcall(wrapped)
+        left[#left % 50 + 1] = coroutine.create(function() coroutine.yield(1) end)
+        coroutine.resume(left[#left])
+    end
+    Command.Register('hard', function()
+        pcall(fail, 20)
+        pieces()
+        pcall(deep, 1)
+        down(150)
+        tail(500)
+        table.sort({ 3, 1, 2 }, function(a, b) return a < b end)
+        error('nobody catches this')
+    end)
+    Thread.Create(function() while true do pieces() Thread.Wait(0) down(5) end end)";
+
+/// Turns of the load.
+const TURNS: u32 = 200;
+
+/// `HARD` in three resources, `TURNS` turns of it from `from` on.
+fn load(runtime: &mut Runtime, from: u32) {
+    for turn in from..from + TURNS {
+        // The error nobody catches is the resource's own.
+        let _ = runtime.command(0, "hard", true);
+        runtime.tick(Duration::from_millis(10) * turn, AMPLE);
+        runtime.end_turn();
+        runtime.drain();
+    }
+}
+
+#[test]
+fn a_recording_under_load_holds_and_its_file_is_whole() {
+    let mut runtime = started(&[("one", HARD), ("two", HARD), ("three", HARD)]);
+    load(&mut runtime, 1);
+    runtime.errors.clear();
+    // Recorded while its threads wait, and with a resource gone in the middle.
+    assert!(runtime.record_start(None));
+    load(&mut runtime, 1 + TURNS);
+    runtime.stop("two").unwrap();
+    load(&mut runtime, 1 + 2 * TURNS);
+    let recordings = runtime.record_stop();
+    let names: Vec<_> = recordings.iter().map(|one| one.resource.as_str()).collect();
+    assert_eq!(names, ["one", "three"], "what stopped took its part along");
+    assert!(
+        runtime
+            .errors
+            .iter()
+            .all(|error| error.contains("on purpose") || error.contains("nobody catches this")),
+        "{:#?}",
+        runtime.errors
+    );
+    let costs = recording::costliest(&recordings, usize::MAX);
+    let calls = |name: &str| -> u64 {
+        let of = costs.iter().filter(|cost| cost.function == name);
+        of.map(|cost| cost.calls).sum()
+    };
+    let commands = u64::from(2 * TURNS);
+    // 21 calls of `fail` for each command: 20 deep and the first, that `pcall` made.
+    assert_eq!(calls("fail"), 21 * commands, "{costs:#?}");
+    let mut file = Vec::new();
+    recording::write_speedscope(&recordings, "load", &mut file).unwrap();
+    if let Some(path) = std::env::var_os("ROMEVI_TEST_PROFILE") {
+        std::fs::write(path, &file).unwrap();
+    }
+    // Nothing is left behind: the scripts run on as before.
+    load(&mut runtime, 1 + 3 * TURNS);
+}
+
 /// The function calls of one command in the report.
 const CALLS: usize = 5_000;
 /// How often each case of the report runs; the best is told.

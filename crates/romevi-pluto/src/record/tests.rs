@@ -209,6 +209,17 @@ fn a_coroutine_left_from_a_recording_loses_its_hook() {
 }
 
 #[test]
+fn a_function_first_called_without_a_name_takes_the_first_it_is_given() {
+    let (lua, _) = counted();
+    let recorder = Recorder::default();
+    recorder.start(ROOMY);
+    let source = "local function pay() end\nlocal list = { pay }\nlist[1]() pay() pay()";
+    resume(&recorder, &lua, &thread(&lua, source)).unwrap();
+    let recorded = recorder.stop().unwrap();
+    assert_eq!(paths(&recorded), ["main 1", "main/pay 3"]);
+}
+
+#[test]
 fn two_states_within_one_another_are_kept_apart() {
     let (outer, _) = counted();
     let (inner, _) = counted();
@@ -222,12 +233,12 @@ fn two_states_within_one_another_are_kept_apart() {
             resume(&recorder, &inner, &called).map(drop)
         })
         .unwrap();
-    outer.globals().set("export", export).unwrap();
-    let main = thread(&outer, "local function own() end export() own()");
+    outer.globals().set("ask", export).unwrap();
+    let main = thread(&outer, "local function own() end ask() own()");
     resume(&first, &outer, &main).unwrap();
     assert_eq!(
         paths(&first.stop().unwrap()),
-        ["main 1", "main/export 1", "main/own 1"]
+        ["main 1", "main/ask 1", "main/own 1"]
     );
     assert_eq!(paths(&second.stop().unwrap()), ["main 1", "main/answer 1"]);
 }

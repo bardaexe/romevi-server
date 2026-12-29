@@ -20,7 +20,7 @@ const FUNCTIONS: usize = 4096;
 /// The most places in one resource's tree of calls, and in all resources' trees together. A place
 /// takes about 150 bytes of the file.
 const NODES_EACH: usize = 20_000;
-const NODES_TOGETHER: usize = 200_000;
+pub(crate) const NODES_TOGETHER: usize = 200_000;
 /// How deep calls are followed.
 const DEPTH: usize = 128;
 

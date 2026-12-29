@@ -22,9 +22,9 @@
     "shape": "A plain table with named fields: ref:shape/CommandOptions"
   },
   "counts": {
-    "aces": 41,
+    "aces": 42,
     "classes": 86,
-    "commands": 40,
+    "commands": 41,
     "convars": 194,
     "globals": 2,
     "manifest": 16,
@@ -47197,6 +47197,50 @@
       "defined_in": "crates/romevi-server/src/console/commands/players.rs"
     },
     {
+      "id": "ref:command/profiler",
+      "name": "profiler",
+      "aliases": [],
+      "contexts": [
+        "console",
+        "resource"
+      ],
+      "group": "Resources",
+      "summary": "What each resource costs now; start and stop record the functions they run, into a file for speedscope.app",
+      "description": "",
+      "usage": "profiler [start|stop] [resource] [seconds]",
+      "params": [
+        {
+          "name": "action",
+          "type": "string",
+          "optional": true,
+          "choices": [
+            "start",
+            "stop"
+          ],
+          "doc": "start or stop a recording; without one, the table"
+        },
+        {
+          "name": "resource",
+          "type": "string",
+          "optional": true,
+          "choices": [],
+          "doc": "Record this resource only; without one, all that run"
+        },
+        {
+          "name": "seconds",
+          "type": "integer",
+          "optional": true,
+          "choices": [],
+          "doc": "How long, 1 to 300; 30 when not given"
+        }
+      ],
+      "options": [],
+      "ace": "command.profiler",
+      "example": null,
+      "see": [],
+      "defined_in": "crates/romevi-server/src/console/commands/profiler.rs"
+    },
+    {
       "id": "ref:command/quit",
       "name": "quit",
       "aliases": [
@@ -54848,6 +54892,13 @@
       "summary": "Run the console command `players` from a resource's `Command.Run`.",
       "allowed_by_default": [],
       "command": "ref:command/players"
+    },
+    {
+      "id": "ref:ace/command.profiler",
+      "object": "command.profiler",
+      "summary": "Run the console command `profiler` from a resource's `Command.Run`.",
+      "allowed_by_default": [],
+      "command": "ref:command/profiler"
     },
     {
       "id": "ref:ace/command.quit",

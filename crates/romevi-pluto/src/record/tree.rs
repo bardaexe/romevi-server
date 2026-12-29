@@ -75,8 +75,9 @@ pub(super) struct Key {
 
 /// The state's own calls, for a stack the tree has not followed from its start.
 pub(super) trait Calls {
-    /// The calls of the thread from the bottom up to and with `frame`, each with its function.
-    fn up_to(&mut self, frame: usize) -> Vec<(usize, Key)>;
+    /// The calls of the thread from the bottom up to and with `frame`, each with its function: of a
+    /// deeper stack the `most` at the bottom.
+    fn up_to(&mut self, frame: usize, most: usize) -> Vec<(usize, Key)>;
     /// The function that runs in `frame`.
     fn describe(&mut self, frame: usize) -> Function;
 }
@@ -97,6 +98,8 @@ impl Stack {
 
 /// The place everything the server starts hangs from. It is no function and is left out at the end.
 const ROOT: u32 = 0;
+/// The most calls of a function without a name that are looked at for one.
+const NAME_LOOKS: u32 = 64;
 /// The most coroutines whose stacks are remembered within one run of a thread.
 const COROUTINES: usize = 256;
 
@@ -107,6 +110,8 @@ pub(super) struct Tree {
     keys: HashMap<Key, u32, Addresses>,
     /// The functions by what they are: a closure made anew each time is one function.
     known: HashMap<Function, u32>,
+    /// How often a function without a name was asked for one.
+    asked: HashMap<u32, u32, Addresses>,
     nodes: Vec<Node>,
     children: HashMap<(u32, u32), u32, Addresses>,
     /// The threads running now, the innermost last. The others wait for it.
@@ -125,6 +130,7 @@ impl Tree {
             functions: Vec::new(),
             keys: HashMap::default(),
             known: HashMap::new(),
+            asked: HashMap::default(),
             nodes: vec![Node {
                 parent: None,
                 function: 0,
@@ -270,7 +276,8 @@ impl Tree {
     /// Takes over the calls of the running thread up to `frame`, which began before the tree
     /// heard of the thread: none is counted as a call.
     fn follow(&mut self, frame: usize, calls: &mut impl Calls) {
-        for (frame, function) in calls.up_to(frame) {
+        // One more than is followed: the recording then knows that it is cut.
+        for (frame, function) in calls.up_to(frame, self.limits.depth + 1) {
             self.step(frame, function, false, calls);
         }
     }
@@ -299,8 +306,9 @@ impl Tree {
     }
 
     fn function(&mut self, frame: usize, key: Key, calls: &mut impl Calls) -> Option<u32> {
-        if let Some(function) = self.keys.get(&key) {
-            return Some(*function);
+        if let Some(function) = self.keys.get(&key).copied() {
+            self.name(function, frame, calls);
+            return Some(function);
         }
         let described = calls.describe(frame);
         let function = match self.known.get(&described) {
@@ -318,6 +326,21 @@ impl Tree {
             self.keys.insert(key, function);
         }
         Some(function)
+    }
+
+    /// A function first called without a name (by `pcall`, from a table) takes the first name that a
+    /// later call gives it.
+    fn name(&mut self, function: u32, frame: usize, calls: &mut impl Calls) {
+        let at = function as usize;
+        if !self.functions[at].name.is_empty() {
+            return;
+        }
+        let asked = self.asked.entry(function).or_default();
+        if *asked >= NAME_LOOKS {
+            return;
+        }
+        *asked += 1;
+        self.functions[at].name = calls.describe(frame).name;
     }
 
     fn node(&mut self, parent: u32, function: u32) -> Option<u32> {

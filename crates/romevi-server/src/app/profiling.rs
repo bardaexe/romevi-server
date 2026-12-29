@@ -40,10 +40,11 @@ impl Hub {
     }
 
     fn profile_wish(&self, wish: Wish) -> Result<ProfileStatus, String> {
+        let expected = wish.expected(self.profile_status());
         self.resources
             .get()
             .ok_or_else(|| "this server runs no resources".to_owned())?
-            .profile(wish)
+            .profile(wish, expected)
             .unwrap_or_else(|| Err(NOT_TAKEN.to_owned()))
     }
 }

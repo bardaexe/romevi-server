@@ -11,12 +11,16 @@ use super::{
 use mlua::{Lua, Thread, lua_State};
 use std::{
     cell::RefCell,
+    collections::VecDeque,
     ffi::{CStr, c_char, c_int, c_void},
     sync::Once,
 };
 
 /// Lua's number for a return in a hook (`LUA_HOOKRET`, lua.h); the others here are calls.
 const RETURN: c_int = 1;
+
+/// What Lua calls a function that was called from a list, or by a key that is no plain word.
+const NO_NAMES: [&str; 2] = ["integer index", "?"];
 
 /// The shim's `Moment`: a call or a return.
 #[repr(C)]
@@ -67,8 +71,9 @@ thread_local! {
 struct Frames(*mut lua_State);
 
 impl Calls for Frames {
-    fn up_to(&mut self, frame: usize) -> Vec<(usize, Key)> {
-        let mut found = Vec::new();
+    fn up_to(&mut self, frame: usize, most: usize) -> Vec<(usize, Key)> {
+        // From the innermost out: the last ones are the bottom.
+        let mut found = VecDeque::new();
         let mut next = frame as *const c_void;
         while !next.is_null() {
             let mut line = 0;
@@ -79,12 +84,14 @@ impl Calls for Frames {
                 address: function as usize,
                 line,
             };
-            found.push((next as usize, key));
+            if found.len() >= most {
+                found.pop_front();
+            }
+            found.push_back((next as usize, key));
             // SAFETY: as above.
             next = unsafe { romevi_pluto_caller(self.0, next) };
         }
-        found.reverse();
-        found
+        found.into_iter().rev().collect()
     }
 
     fn describe(&mut self, frame: usize) -> Function {
@@ -110,7 +117,10 @@ impl Calls for Frames {
             )
         };
         Function {
-            name: name.map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
+            name: name
+                .map(|name| name.to_string_lossy().into_owned())
+                .filter(|name| !NO_NAMES.contains(&name.as_str()))
+                .unwrap_or_default(),
             source: String::from_utf8_lossy(source.unwrap_or_default()).into_owned(),
             line,
         }

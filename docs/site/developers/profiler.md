@@ -64,6 +64,9 @@ A recording lasts 1 to 300 seconds, and one runs at a time. While it runs, the r
 slower, because every call is timed: record one resource when you can, and do not compare the times with
 those of `profiler` without a recording. When none runs, nothing is timed.
 
+A resource that may run `profiler` can start and end a recording too. It is told that this was asked for, not
+what came of it: what stands against it is in the server's log.
+
 Do what is slow while it records. Afterwards `profiler` shows the functions that ran longest themselves,
 not counting what they called:
 
@@ -105,5 +108,5 @@ ROMEVI_SCRIPT_PROFILE 0` turns it off), and join your server.
 
 Your game then writes a file a minute, and one when you leave, into the `profiles` folder of the framework's
 home folder, `framework\home\profiles` in the game build's folder. The files open the same way, and the 20
-newest are kept. Only the player can switch this on, on their own PC; the files stay there, and no server
-hears of them.
+newest are kept. At most 50 resources are recorded at once. Only the player can switch this
+on, on their own PC; the files stay there, and no server hears of them.

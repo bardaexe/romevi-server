@@ -16,6 +16,9 @@ use std::{
 
 /// How much of the game goes into one file.
 const EACH_FILE: Duration = Duration::from_secs(60);
+/// The most resources recorded at once; the server decides how many it sends, not how much of this PC
+/// they take. They share the places of a recording.
+const RESOURCES: usize = 50;
 
 /// What is being recorded. Dropping it writes the last file.
 pub(super) struct Recordings {
@@ -44,12 +47,23 @@ impl Recordings {
 
     /// `resource` has a state of its own now, recorded by `recorder`.
     pub(super) fn follow(&mut self, resource: &str, recorder: &Arc<Recorder>) {
-        recorder.start(recording::limits(1));
+        if self.recorders.len() >= RESOURCES && !self.recorders.contains_key(resource) {
+            return;
+        }
+        recorder.start(recording::limits(RESOURCES));
         let before = self
             .recorders
             .insert(resource.to_owned(), Arc::clone(recorder));
-        self.parts
-            .extend(before.and_then(|before| part(resource, &before)));
+        let kept: usize = self
+            .parts
+            .iter()
+            .map(|part| part.recorded.nodes.len())
+            .sum();
+        self.parts.extend(
+            before
+                .and_then(|before| part(resource, &before))
+                .filter(|part| kept + part.recorded.nodes.len() <= recording::NODES_TOGETHER),
+        );
     }
 
     /// A frame at `now`: the file under way is written once it is long enough. What to say of the one
@@ -64,9 +78,11 @@ impl Recordings {
         let recordings = self.take();
         if !recordings.is_empty() {
             let folder = self.folder.clone();
-            self.writing = Some(std::thread::spawn(move || {
-                recording::write(&folder, &time(), &recordings)
-            }));
+            // Without a thread there is no file, and the game goes on.
+            self.writing = std::thread::Builder::new()
+                .name("romevi-profile".into())
+                .spawn(move || recording::write(&folder, &time(), &recordings))
+                .ok();
         }
         said
     }
@@ -78,7 +94,7 @@ impl Recordings {
             recordings.extend(part(resource, recorder));
             let runs = Arc::strong_count(recorder) > 1;
             if runs {
-                recorder.start(recording::limits(1));
+                recorder.start(recording::limits(RESOURCES));
             }
             runs
         });

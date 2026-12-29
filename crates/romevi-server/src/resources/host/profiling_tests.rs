@@ -76,3 +76,25 @@ fn a_recording_ends_by_itself_and_only_one_runs_at_a_time() {
     assert!(!status.summary.is_empty());
     assert!(host.profile_wish(shared, Wish::Stop, now).is_err());
 }
+
+#[test]
+fn a_resource_that_asks_never_waits_for_its_own_thread() {
+    use crate::resources::service::{ON_THE_RESOURCES_THREAD, Request, Service};
+    let server = server();
+    // The resources' queue, which nobody reads: whoever waited would get no answer.
+    let (requests, waiting) = crate::resources::queue::queue();
+    let service = Service {
+        requests,
+        heard: Default::default(),
+    };
+    assert!(server.shared.resources.set(service).is_ok());
+    ON_THE_RESOURCES_THREAD.set(true);
+    let status = server.shared.profile_start(Some("race".into()), Some(9));
+    ON_THE_RESOURCES_THREAD.set(false);
+    let status = status.unwrap();
+    assert!(status.running && status.seconds == 9);
+    assert!(matches!(
+        waiting.next(Duration::ZERO),
+        Ok(Request::Profile(wish, _)) if wish == start(Some("race"), 9)
+    ));
+}

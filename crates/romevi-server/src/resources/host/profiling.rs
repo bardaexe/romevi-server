@@ -49,14 +49,10 @@ impl Host {
                     });
                 }
                 self.profiling_until = Some(now + Duration::from_secs(seconds.into()));
-                Ok(server.profiling.change(|status| {
-                    *status = ProfileStatus {
-                        running: true,
-                        resource,
-                        seconds,
-                        ..ProfileStatus::default()
-                    };
-                }))
+                let started = Wish::Start { resource, seconds };
+                Ok(server
+                    .profiling
+                    .change(|status| *status = started.expected(ProfileStatus::default())))
             }
             Wish::Stop if self.profiling_until.is_none() => {
                 Err("no recording is under way".to_owned())

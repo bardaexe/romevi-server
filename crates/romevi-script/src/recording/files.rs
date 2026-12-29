@@ -12,6 +12,8 @@ use std::{
 
 /// How a recording's file ends: speedscope's own ending.
 const ENDING: &str = ".speedscope.json";
+/// What a file's name ends with while it is written.
+const PART: &str = ".part";
 /// The most files kept in a folder; the oldest go when a new one is written.
 const KEPT: usize = 20;
 
@@ -19,14 +21,35 @@ const KEPT: usize = 20;
 /// new file's name. `time` is digits and dashes, a later time sorting after an earlier one.
 pub fn write(folder: &Path, time: &str, recordings: &[ResourceRecording]) -> io::Result<String> {
     fs::create_dir_all(folder)?;
-    let name = format!("{time}{ENDING}");
-    let mut out = io::BufWriter::new(fs::File::create(folder.join(&name))?);
-    write_speedscope(recordings, &name, &mut out)?;
-    out.flush()?;
+    let name = free(folder, time);
+    // Under another name until it is whole: half a file is no recording.
+    let part = folder.join(format!("{name}{PART}"));
+    let written =
+        whole(&part, &name, recordings).and_then(|()| fs::rename(&part, folder.join(&name)));
+    if let Err(error) = written {
+        let _ = fs::remove_file(&part);
+        return Err(error);
+    }
     for old in extra(names(folder)?) {
         fs::remove_file(folder.join(old))?;
     }
     Ok(name)
+}
+
+/// The name for a recording of `time`: numbered when that second has one.
+fn free(folder: &Path, time: &str) -> String {
+    let first = format!("{time}{ENDING}");
+    let others = (2..).map(|number| format!("{time}-{number}{ENDING}"));
+    std::iter::once(first.clone())
+        .chain(others)
+        .find(|name| !folder.join(name).exists())
+        .unwrap_or(first)
+}
+
+fn whole(path: &Path, name: &str, recordings: &[ResourceRecording]) -> io::Result<()> {
+    let mut out = io::BufWriter::new(fs::File::create(path)?);
+    write_speedscope(recordings, name, &mut out)?;
+    out.flush()
 }
 
 /// The names of the recordings in `folder`; anything else in it is left alone.
@@ -59,6 +82,15 @@ fn extra(mut names: Vec<String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_of_one_second_are_both_kept_and_no_part_stays() {
+        let folder = std::env::temp_dir().join(format!("romevi-files-{}", std::process::id()));
+        assert_eq!(write(&folder, "7", &[]).unwrap(), "7.speedscope.json");
+        assert_eq!(write(&folder, "7", &[]).unwrap(), "7-2.speedscope.json");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 2);
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn only_the_oldest_recordings_of_ours_go() {

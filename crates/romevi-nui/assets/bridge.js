@@ -8,9 +8,9 @@
 // What the page writes to its console is marked with its resource and the place of the call, for the
 // log (`src/console.rs`): the engine says neither.
 (function () {
-  var name = __RESOURCE__, all = __CONSOLE__, MARK = '\u0001', PERCENT = '\u0002';
-  var levels = all ? ['debug', 'log', 'info', 'warn', 'error'] : ['warn', 'error'];
-  levels.forEach(function (level) {
+  var name = __RESOURCE__, MARK = '\u0001', PERCENT = '\u0002';
+  // All of them, whatever the log shows: a page must not find out what the player switched on.
+  ['debug', 'log', 'info', 'warn', 'error'].forEach(function (level) {
     var real = console[level];
     if (typeof real !== 'function') return;
     console[level] = function () {

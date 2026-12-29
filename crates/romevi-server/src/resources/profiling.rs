@@ -46,6 +46,19 @@ impl Wish {
         }
         Ok(Self::Start { resource, seconds })
     }
+
+    /// The status, `now` before it, that this makes when nothing stands against it.
+    pub(crate) fn expected(&self, now: ProfileStatus) -> ProfileStatus {
+        match self {
+            Self::Start { resource, seconds } => ProfileStatus {
+                running: true,
+                resource: resource.clone(),
+                seconds: *seconds,
+                ..ProfileStatus::default()
+            },
+            Self::Stop => now,
+        }
+    }
 }
 
 /// The recording under way or, when none is, the last one.

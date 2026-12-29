@@ -60,6 +60,8 @@ pub(super) fn profiler(shared: &Hub, args: &[&str]) {
     match args {
         [] => table(shared),
         ["stop"] => match shared.profile_stop() {
+            // A resource asked: its own thread ends the recording next.
+            Ok(status) if status.running => done("the recording ends now"),
             Ok(status) => summary(&status),
             Err(why) => fail(&why),
         },

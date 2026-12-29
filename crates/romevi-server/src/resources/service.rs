@@ -9,6 +9,7 @@ pub(crate) use super::push_queue::{Behind, PushReceiver, PushSender, channel as 
 use crate::{world::streets::Asked, world::vehicles::Pending};
 use romevi_session::{Error, PlayerId};
 use std::{
+    cell::Cell,
     collections::BTreeSet,
     sync::{Arc, RwLock, mpsc},
     time::Duration,
@@ -27,6 +28,11 @@ use super::queue::{NotTaken, Queue};
 
 /// How long a caller waits for the service's answer.
 const ANSWER_WITHIN: Duration = Duration::from_secs(2);
+
+thread_local! {
+    /// Whether this is the resources' own thread, which cannot wait for an answer of its own.
+    pub(super) static ON_THE_RESOURCES_THREAD: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Where the answer to a wish about recordings goes.
 pub(super) type ProfileReply = mpsc::SyncSender<Result<ProfileStatus, String>>;
@@ -283,10 +289,19 @@ impl Service {
         self.requests.put(Request::Console(line)).is_ok()
     }
 
-    /// Start or end a recording: what came of it, or none when the resources did not answer.
-    pub(crate) fn profile(&self, wish: Wish) -> Option<Result<ProfileStatus, String>> {
+    /// Start or end a recording: what came of it, or none when the resources did not answer. For a
+    /// resource (its command runs on the thread that would have to answer) it is `expected`, and the
+    /// wish is carried out next.
+    pub(crate) fn profile(
+        &self,
+        wish: Wish,
+        expected: ProfileStatus,
+    ) -> Option<Result<ProfileStatus, String>> {
         let (reply, answer) = mpsc::sync_channel(1);
         self.requests.put(Request::Profile(wish, reply)).ok()?;
+        if ON_THE_RESOURCES_THREAD.get() {
+            return Some(Ok(expected));
+        }
         answer.recv_timeout(ANSWER_WITHIN).ok()
     }
 
