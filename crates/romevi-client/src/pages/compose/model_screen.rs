@@ -25,8 +25,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::c_void;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -34,7 +34,8 @@ use windows::core::Interface;
 
 use super::device::Texture;
 use super::screen_swap::{self, create_view, texture, view_on_ours};
-use super::upload::{Fill, Uploads, upload};
+use super::upload::{Uploads, take};
+use crate::pages::dui::Memory;
 use crate::platform::model_screen::{self, Target};
 use crate::platform::settings;
 
@@ -87,6 +88,10 @@ struct Surface {
     dui: u32,
     texture: Option<Texture>,
     uploads: Uploads,
+    /// The memory the texture's picture is from: a DUI made again under its number has other
+    /// memory, numbered from the start again. Held weakly, so its address is not another's while
+    /// this is kept.
+    source: Weak<Memory>,
     /// The presents since a DUI or a view needed it.
     resting: u32,
 }
@@ -412,12 +417,14 @@ fn surface_for<'a>(
         dui,
         texture: Some(made),
         uploads: Uploads::default(),
+        source: Weak::new(),
         resting: 0,
     });
     surfaces.last_mut()
 }
 
-/// The DUI's newest picture into the surface's texture, when it is new.
+/// The DUI's newest picture into the surface's texture, when it is new: only what changed since the
+/// one it holds, when that is of the same memory.
 ///
 /// # Safety
 /// As [`frame`].
@@ -425,10 +432,15 @@ unsafe fn copy(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
     surface: &mut Surface,
-    memory: &crate::pages::dui::Memory,
+    memory: &Arc<Memory>,
     size: (u32, u32),
     keep: &dyn Fn(*mut c_void),
 ) -> windows::core::Result<()> {
+    let same = std::ptr::eq(surface.source.as_ptr(), Arc::as_ptr(memory));
+    if !same {
+        // Another memory's picture: none of this one's until it is copied.
+        surface.texture.iter_mut().for_each(Texture::forget);
+    }
     let Some(peek) = memory.0.peek() else {
         return Ok(());
     };
@@ -440,17 +452,22 @@ unsafe fn copy(
         return Ok(());
     }
     // SAFETY: the caller's contract; our texture has the picture's size, so it stays ours.
-    unsafe {
-        upload(
+    let taken = unsafe {
+        take(
             device,
             list,
             &mut surface.texture,
             &mut surface.uploads,
-            &mut |rows, pitch| memory.0.read_rows(peek, rows, pitch).is_some(),
-            Fill::of(&peek),
+            &memory.0,
+            (peek, same),
             keep,
         )
+    }?;
+    // Not when the host wrote meanwhile: the next frame tries again.
+    if taken {
+        surface.source = Arc::downgrade(memory);
     }
+    Ok(())
 }
 
 /// The views of confirmed targets made again on our textures where they are not yet; the

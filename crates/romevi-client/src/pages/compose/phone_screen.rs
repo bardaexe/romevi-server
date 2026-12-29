@@ -17,8 +17,8 @@
 //! shows a page; the texture the views name is never let go (a view the game keeps may name it).
 
 use std::ffi::c_void;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 
 use romevi_session::nui::dui::PHONE_SCREEN;
 use windows::Win32::Graphics::Direct3D12::*;
@@ -29,7 +29,7 @@ use super::blit::{Views, picture_view, scissor, viewport};
 use super::device::{COMPOSE, Texture, transition};
 use super::draw::made_for as drawing;
 use super::screen_swap::{self, RETIRED, screen_texture, texture};
-use super::upload::{Fill, Uploads, upload};
+use super::upload::{Uploads, take};
 use super::{depth, phone_copy};
 use crate::pages::dui::Memory;
 use crate::pages::notice::Panel;
@@ -53,8 +53,9 @@ struct Screen {
     /// The page's picture.
     texture: Option<Texture>,
     uploads: Uploads,
-    /// The memory the texture's picture is from: another page's is another picture.
-    source: usize,
+    /// The memory the texture's picture is from: another page's is another picture, numbered from
+    /// the start again. Held weakly, so its address is not another's while this is kept.
+    source: Weak<Memory>,
     /// What the phone shows ([`OURS`]).
     shown: ID3D12Resource,
     /// The game's own screen as it was last drawn, for when a page goes.
@@ -144,7 +145,7 @@ fn size_of_ours() -> (u64, u32) {
 pub(super) unsafe fn frame(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
-    memory: Option<&Memory>,
+    memory: Option<&Arc<Memory>>,
     keep: &dyn Fn(*mut c_void),
 ) {
     // SAFETY: the caller's device.
@@ -238,15 +239,9 @@ unsafe fn filled(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
     screen: &mut Screen,
-    memory: &Memory,
+    memory: &Arc<Memory>,
     keep: &dyn Fn(*mut c_void),
 ) -> Option<ID3D12Resource> {
-    let source = std::ptr::from_ref(memory) as usize;
-    if std::mem::replace(&mut screen.source, source) != source
-        && let Some(texture) = &mut screen.texture
-    {
-        texture.forget();
-    }
     // SAFETY: the caller's contract.
     if let Err(error) = unsafe { copy(device, list, screen, memory, keep) } {
         tracing::warn!("phone screen: a picture was not copied: {error}");
@@ -255,7 +250,8 @@ unsafe fn filled(
     (texture.sequence != 0).then(|| texture.resource.clone())
 }
 
-/// The DUI's newest picture into our texture, when it is new and of the phone's size.
+/// The DUI's newest picture into our texture, when it is new and of the phone's size: only what
+/// changed since the one it holds, when that is of the same memory.
 ///
 /// # Safety
 /// As [`frame`].
@@ -263,9 +259,14 @@ unsafe fn copy(
     device: &ID3D12Device,
     list: &ID3D12GraphicsCommandList,
     screen: &mut Screen,
-    memory: &Memory,
+    memory: &Arc<Memory>,
     keep: &dyn Fn(*mut c_void),
 ) -> windows::core::Result<()> {
+    let same = std::ptr::eq(screen.source.as_ptr(), Arc::as_ptr(memory));
+    if !same && let Some(texture) = &mut screen.texture {
+        // Another page's picture: none of this one's until it is copied.
+        texture.forget();
+    }
     let Some(peek) = memory.0.peek() else {
         return Ok(());
     };
@@ -277,17 +278,22 @@ unsafe fn copy(
         return Ok(());
     }
     // SAFETY: the caller's contract; our texture has the picture's size, so it stays ours.
-    unsafe {
-        upload(
+    let taken = unsafe {
+        take(
             device,
             list,
             &mut screen.texture,
             &mut screen.uploads,
-            &mut |rows, pitch| memory.0.read_rows(peek, rows, pitch).is_some(),
-            Fill::of(&peek),
+            &memory.0,
+            (peek, same),
             keep,
         )
+    }?;
+    // Not when the host wrote meanwhile: the next frame tries again.
+    if taken {
+        screen.source = Arc::downgrade(memory);
     }
+    Ok(())
 }
 
 /// Our screen for `device`, made the first time (the textures of another device are retired).
@@ -317,7 +323,7 @@ fn made_for<'a>(slot: &'a mut Option<Screen>, device: &ID3D12Device) -> Option<&
                     device: raw,
                     texture: Some(page),
                     uploads: Uploads::default(),
-                    source: 0,
+                    source: Weak::new(),
                     shown,
                     games,
                 });

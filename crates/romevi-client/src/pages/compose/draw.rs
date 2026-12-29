@@ -164,7 +164,7 @@ pub unsafe fn present(present: *const Present) -> bool {
         crate::pages::dui::on_phone()
     };
     // SAFETY: as above.
-    unsafe { super::phone_screen::frame(device, list, phone.as_deref(), &keep) };
+    unsafe { super::phone_screen::frame(device, list, phone.as_ref(), &keep) };
     if !own && content.servers.is_none() {
         return false;
     }

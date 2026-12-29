@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::c_void;
+use std::sync::{Arc, Weak};
 
 use romevi_game::viewport::Eye;
 use windows::Win32::Foundation::RECT;
@@ -20,8 +21,8 @@ use super::Present;
 use super::blit::picture_view;
 use super::depth::WorldDepth;
 use super::device::{Pipelines, Texture, compile, root_signature, transition};
-use super::upload::{Fill, Uploads, upload};
-use crate::pages::dui::Drawn;
+use super::upload::{Uploads, take};
+use crate::pages::dui::{Drawn, Memory};
 
 /// A surface's quad: four corners in clip space, as a strip; each pixel as much as the world in
 /// front of it leaves to see.
@@ -129,6 +130,10 @@ const READ: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 struct Held {
     texture: Option<Texture>,
     uploads: Uploads,
+    /// The memory the texture's picture is from. A DUI made again under its number has other
+    /// memory, whose pictures are numbered from the start again; held weakly, so its address is
+    /// not another's while this is kept.
+    source: Weak<Memory>,
 }
 
 pub(crate) struct Quads {
@@ -290,6 +295,11 @@ impl Quads {
     ) -> windows::core::Result<Option<ID3D12Resource>> {
         let held = self.held.entry(dui.id).or_default();
         let memory = &dui.memory.0;
+        let same = std::ptr::eq(held.source.as_ptr(), Arc::as_ptr(&dui.memory));
+        if !same {
+            // Its picture is of other memory: nothing of it counts as this one's.
+            held.texture.iter_mut().for_each(Texture::forget);
+        }
         if let Some(peek) = memory.peek()
             && held
                 .texture
@@ -297,16 +307,20 @@ impl Quads {
                 .is_none_or(|texture| texture.sequence != peek.sequence)
         {
             // SAFETY: the caller's contract; one upload a frame through this DUI's buffers.
-            unsafe {
-                upload(
+            let taken = unsafe {
+                take(
                     device,
                     list,
                     &mut held.texture,
                     &mut held.uploads,
-                    &mut |rows, pitch| memory.read_rows(peek, rows, pitch).is_some(),
-                    Fill::of(&peek),
+                    memory,
+                    (peek, same),
                     keep,
-                )?;
+                )
+            }?;
+            // Not when the host wrote meanwhile: the next frame tries again.
+            if taken {
+                held.source = Arc::downgrade(&dui.memory);
             }
         }
         Ok(held
@@ -437,3 +451,7 @@ fn depth_constants(eye: &Eye, present: &Present) -> [u32; CONSTANTS as usize - D
         1,
     ]
 }
+
+#[cfg(test)]
+#[path = "quads_tests.rs"]
+mod tests;
