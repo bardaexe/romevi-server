@@ -32,6 +32,9 @@ const VARIANT: u32 = 1;
 const SETTLE: Duration = Duration::from_millis(1500);
 /// How long a photograph may take before it is asked for again.
 const ASK_AGAIN: Duration = Duration::from_secs(10);
+/// How often a person is photographed whose picture shows nobody: in some clothes the game's studio never
+/// shows one, however often it is asked.
+const MOST_EMPTY: u32 = 3;
 /// How often a portrait the game lost is made again before its look keeps the outline.
 const MOST_LOSSES: u32 = 2;
 /// How long a look's portrait may take, from the order to its texture.
@@ -65,6 +68,8 @@ struct Sitting {
     dressed: Option<Instant>,
     /// The name the photograph was asked for under, and when.
     asked: Option<(u32, Instant)>,
+    /// How many pictures came that show nobody.
+    empty: u32,
 }
 
 impl Sitting {
@@ -73,6 +78,7 @@ impl Sitting {
         match (self.dressed, self.asked) {
             _ if self.sitter.failed() => "the person could not be made",
             (None, _) => "the person was not dressed in time",
+            _ if self.empty >= MOST_EMPTY => "the game's pictures of it show nobody",
             (_, None) => "the game's portrait system took no order",
             (_, Some(_)) => "the game's portrait system gave no picture",
         }
@@ -151,6 +157,7 @@ impl Portraits {
             since: now,
             dressed: None,
             asked: None,
+            empty: 0,
         });
     }
 
@@ -164,7 +171,7 @@ impl Portraits {
     ) -> Option<Sitting> {
         sitting.sitter.step(game, at, now);
         let late = now.saturating_duration_since(sitting.since) > PATIENCE;
-        if late || sitting.sitter.failed() {
+        if late || sitting.empty >= MOST_EMPTY || sitting.sitter.failed() {
             tracing::warn!(
                 "switcher: no portrait of model {:016X}: {}",
                 sitting.sitter.look().model,
@@ -185,6 +192,7 @@ impl Portraits {
         if let Some(Err(why)) = &came {
             // Photographed again after another moment.
             tracing::info!("switcher: photographed again: {why}");
+            sitting.empty += 1;
             sitting.asked = None;
             sitting.dressed = Some(now);
             return Some(sitting);
