@@ -11736,6 +11736,30 @@ function Player_methods:Despawn() end
 ---@return boolean
 function Player_methods:IsSpawned() end
 
+---How far their spawn is: whether some resource already takes care of it.
+---
+---For a resource that spawns players only when no other one does.
+---
+---- `'none'`: nobody ordered a spawn for them, or they were taken out of the world.
+---- `'held'`: a resource holds their spawn (`player:SetSpawnHold`), whether one is ordered or not.
+---- `'ordered'`: a spawn is on its way; their game has not confirmed it yet.
+---- `'spawned'`: they are in the world, dead or alive.
+---
+---**Spawn a player only when no other resource does**
+---```lua
+---Player.OnJoining(function(player)
+---    Thread.Wait(1000)
+---    while player:GetSpawnState() == 'held' do Thread.Wait(250) end
+---    if player:GetSpawnState() == 'none' then
+---        player:Spawn(Vector3(-990.0, -2700.0, 20.0))
+---    end
+---end)
+---```
+---
+---See: ref:method/Player:Spawn, ref:method/Player:SetSpawnHold
+---@return 'none'|'held'|'ordered'|'spawned'|nil # Nil once they left.
+function Player_methods:GetSpawnState() end
+
 ---Where they are.
 ---
 ---**Print where the player who runs a command is**

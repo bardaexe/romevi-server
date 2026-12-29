@@ -28,7 +28,7 @@
     "convars": 199,
     "globals": 2,
     "manifest": 16,
-    "members": 1125,
+    "members": 1126,
     "natives": 6829,
     "page": 5,
     "principals": 7,
@@ -24445,6 +24445,36 @@
             {
               "title": "Spawn a player only if they are not in the world",
               "lua": "Command.Register('enter', function(player)\n    if not player then return end\n    if not player:IsSpawned() then\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0))\n    end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetSpawnState",
+          "name": "GetSpawnState",
+          "sides": [
+            "server"
+          ],
+          "summary": "How far their spawn is: whether some resource already takes care of it.",
+          "description": "For a resource that spawns players only when no other one does.\n\n- `'none'`: nobody ordered a spawn for them, or they were taken out of the world.\n- `'held'`: a resource holds their spawn (`player:SetSpawnHold`), whether one is ordered or not.\n- `'ordered'`: a spawn is on its way; their game has not confirmed it yet.\n- `'spawned'`: they are in the world, dead or alive.",
+          "params": [],
+          "returns": [
+            {
+              "type": "'none'|'held'|'ordered'|'spawned'|nil",
+              "doc": "Nil once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:Spawn",
+            "ref:method/Player:SetSpawnHold"
+          ],
+          "examples": [
+            {
+              "title": "Spawn a player only when no other resource does",
+              "lua": "Player.OnJoining(function(player)\n    Thread.Wait(1000)\n    while player:GetSpawnState() == 'held' do Thread.Wait(250) end\n    if player:GetSpawnState() == 'none' then\n        player:Spawn(Vector3(-990.0, -2700.0, 20.0))\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
