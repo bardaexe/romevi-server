@@ -29,12 +29,17 @@ use crate::game::{Game, entity, native};
 
 /// Frames between two readings of what a dressed ped wears while its pieces land.
 pub(crate) const CHECK_EVERY: u64 = 10;
-/// Pieces put on people made to be photographed in one frame, all of them together.
-const PORTRAIT_PIECES: usize = 8;
+/// Pieces put on people made out of sight in one frame, all of them together.
+const UNSEEN_PIECES: usize = 8;
 /// Frames without another piece showing after which a person to be photographed counts as dressed.
-/// Pieces that others of the look took the place of never show; of 125 people, 9 in 10 had every
-/// piece they ever got after a quarter of a second.
+/// Of 125 people, 9 in 10 had every piece they ever got after a quarter of a second. It counts once the
+/// [`FIRST_PIECES`] are on: the picture is kept, so it waits for a face or a shirt that loads slowly.
 const PORTRAIT_QUIET: u64 = 20;
+
+/// The pieces of a look that go on ahead of the rest. The game keeps at most 24 pieces on one ped and looks
+/// at that when a piece has been loaded, not when it is asked for: asked for together, small marks of the
+/// skin that load at once take the places of the trousers.
+const FIRST_PIECES: usize = 23;
 
 /// What dressing a ped came to: `done` when the ped was there to the end (a build that cannot
 /// dress counts as done, with every piece missing: the ped keeps its model's own look), the
@@ -95,6 +100,10 @@ struct Job {
     stripped: bool,
     /// The next piece to queue.
     next: usize,
+    /// How far `put` may go before what went on is seen on the ped ([`Job::may_go_on`]).
+    first: usize,
+    /// None of the first pieces came on, and they were asked for once more.
+    asked_again: bool,
     /// Pieces the game said it has not.
     refused: Vec<u32>,
     /// Pieces put on in their normal colour: the game has not the one asked for.
@@ -113,6 +122,8 @@ impl Job {
         Self {
             model,
             pieces,
+            first: FIRST_PIECES,
+            asked_again: false,
             put,
             may_go: None,
             gone: Vec::new(),
@@ -126,6 +137,34 @@ impl Job {
             lacked: 0,
             changed: frame,
         }
+    }
+
+    /// Whether the rest of the look may follow the first pieces at `frame`: they are on, or nothing more
+    /// of them shows (a piece whose place a later one took never does). When none of them came on, all are
+    /// asked for once more, in their order.
+    fn may_go_on(&mut self, wardrobe: &mut impl Wardrobe, ped: Guid, frame: u64) -> bool {
+        let since = self.last_put.unwrap_or(self.started);
+        let waited = frame.saturating_sub(since);
+        if waited == 0 || !waited.is_multiple_of(CHECK_EVERY) {
+            return false;
+        }
+        let first = &self.put[..self.next];
+        let late = first
+            .iter()
+            .filter(|&&piece| wardrobe.wearing(ped, piece) == Some(false))
+            .count();
+        if late != self.lacked {
+            (self.lacked, self.changed) = (late, frame);
+        }
+        if late > 0 && frame.saturating_sub(self.changed.max(since)) < LANDING_TICKS {
+            return false;
+        }
+        if late == first.len() && !self.asked_again {
+            (self.asked_again, self.next) = (true, 0);
+        } else {
+            self.first = self.put.len();
+        }
+        true
     }
 }
 
@@ -163,7 +202,7 @@ impl<W: Wardrobe> MetaPedOps for Ops<'_, W> {
     fn is_preview(&mut self, ped: Guid) -> bool {
         self.jobs
             .get(&ped)
-            .is_some_and(|job| matches!(job.source, Source::Preview | Source::Portrait))
+            .is_some_and(|job| job.source == Source::Preview || job.source.unseen())
     }
 
     fn is_ped_live(&mut self, ped: Guid) -> bool {
@@ -326,12 +365,21 @@ impl Dresser {
                     }
                 }
             }
-            while let Some(&piece) = job.put.get(job.next) {
+            let waits = job.next == job.first && job.next < job.put.len();
+            if waits
+                && (self.queue.pending_for_ped(ped) > 0
+                    || !job.may_go_on(wardrobe, ped, self.frame))
+            {
+                continue;
+            }
+            let upto = job.first.min(job.put.len());
+            while job.next < upto {
+                let piece = job.put[job.next];
                 let queued = match job.source {
                     Source::Other => self.queue.enqueue(ped, job.model, piece, None),
                     Source::Own => self.queue.enqueue_own(ped, job.model, piece, None),
                     Source::Preview => self.queue.enqueue_preview(ped, job.model, piece, None),
-                    Source::Portrait => self.queue.enqueue_portrait(ped, job.model, piece, None),
+                    unseen => (self.queue).enqueue_unseen(unseen, ped, job.model, piece, None),
                 };
                 match queued {
                     EnqueueResult::Queued | EnqueueResult::Duplicate => job.next += 1,
@@ -371,8 +419,8 @@ impl Dresser {
                 plain: Vec::new(),
             };
             let mut steps: Vec<ApplyStep> = self.queue.step(frame, &mut ops).into_iter().collect();
-            for _ in 0..PORTRAIT_PIECES {
-                let Some(step) = self.queue.step_portraits(frame, &mut ops) else {
+            for _ in 0..UNSEEN_PIECES {
+                let Some(step) = self.queue.step_unseen(frame, &mut ops) else {
                     break;
                 };
                 steps.push(step);
@@ -424,7 +472,7 @@ impl Dresser {
 
     /// The peds whose every piece went to the game: read back every [`CHECK_EVERY`] frames;
     /// done when all are on, or [`LANDING_TICKS`] after the last went on, with what is not. One to
-    /// be photographed is done as soon as nothing more shows ([`PORTRAIT_QUIET`]).
+    /// be photographed is done as soon as its first pieces are on and nothing more shows ([`PORTRAIT_QUIET`]).
     fn read_back(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
         let frame = self.frame;
         let mut ended = Vec::new();
@@ -482,8 +530,9 @@ impl Dresser {
             if missing.len() != job.lacked {
                 (job.lacked, job.changed) = (missing.len(), frame);
             }
+            let first = &job.put[..job.put.len().min(FIRST_PIECES)];
             let quiet = job.source == Source::Portrait
-                && missing.len() < job.pieces.len()
+                && !first.iter().any(|piece| missing.contains(piece))
                 && frame.saturating_sub(job.changed.max(since)) >= PORTRAIT_QUIET;
             if landed || settled || quiet {
                 let plain = job
@@ -641,8 +690,16 @@ impl Wardrobe for InGame<'_, '_> {
         let answer = self.game.call(
             native!("IS_META_PED_USING_COMPONENT"),
             &[entity(ped), json!(item)],
-        )?;
-        answer.first()?.as_bool()
+        );
+        let told = answer.and_then(|answer| answer.first()?.as_bool());
+        if told == Some(true) {
+            return told;
+        }
+        // The native can say no of a piece the person is drawn in.
+        let drawn = worn(self.game, ped);
+        drawn.map_or(told, |all| {
+            Some(all.iter().any(|&(piece, _)| piece == item))
+        })
     }
 }
 

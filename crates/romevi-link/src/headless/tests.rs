@@ -234,3 +234,27 @@ fn a_seat_is_asked_near_the_vehicle_and_taken_when_granted() {
     pilot.heard(&order, at(asked + 7 + rest));
     assert_eq!(pilot.seated(), Some((vehicle, DRIVER)));
 }
+
+#[test]
+fn a_look_is_answered_as_made_and_its_model_shown() {
+    use romevi_session::order::Become;
+    let mut pilot = Pilot::new(Plan::Stand, [0.0; 3]);
+    assert_eq!(pilot.tick(at(0), None).pose.model(), 0);
+    let look = Become {
+        model: 0x1234,
+        pieces: vec![1, 2],
+        variants: Vec::new(),
+        height: 0,
+        token: 7,
+    };
+    let answers = pilot.heard(&Order::Look(look), at(1));
+    assert!(matches!(
+        answers[..],
+        [ToServer::LookMade {
+            token: 7,
+            made: true,
+            ..
+        }]
+    ));
+    assert_eq!(pilot.tick(at(1), None).pose.model(), 0x1234);
+}

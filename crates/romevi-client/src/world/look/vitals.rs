@@ -19,6 +19,11 @@ pub(crate) const RECHECK_EVERY: Duration = Duration::from_millis(300);
 /// How many times the new body is read again after a change.
 pub(crate) const RECHECKS: u32 = 3;
 
+/// What the game takes off a health it was given, by rounding.
+const ROUNDED_OFF: i64 = 1;
+/// The frames after which that is looked at and given back: the first time as it was, then one more.
+const LOOKED_AT: [u32; 3] = [2, 8, 20];
+
 /// A body's health and its maximum, as the game reads them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Vitals {
@@ -131,6 +136,81 @@ pub(super) fn settle(game: &Game, settling: &mut Settling, now: Instant) -> bool
     settling.checks_left > 0
 }
 
+/// The maximum of `old` on `ped`, who is to come after them, ahead of the change: the game takes one off
+/// the health a frame after another maximum was set.
+pub(super) fn prepare(game: &Game, ped: &Value, old: &Value) {
+    let (Some(wanted), Some(has)) = (read(game, old), read(game, ped)) else {
+        return;
+    };
+    if worth_keeping(wanted) && wanted.max != has.max {
+        set_max(game, ped, wanted.max);
+    }
+}
+
+/// `vitals` on `ped`, who is not the player: the game leaves theirs alone.
+pub(super) fn give(game: &Game, ped: &Value, vitals: Vitals) {
+    if !worth_keeping(vitals) {
+        return;
+    }
+    if read(game, ped).is_none_or(|has| has.max != vitals.max) {
+        set_max(game, ped, vitals.max);
+    }
+    set_health(game, ped, vitals.health);
+}
+
+/// Somebody just given their health, whom the game takes [`ROUNDED_OFF`] from on the next frame: it keeps
+/// health as a part of the maximum and rounds that down. More than that is a hurt and stays.
+pub(super) struct Rounded {
+    ped: u128,
+    wanted: Vitals,
+    /// The frames since it was given.
+    frames: u32,
+}
+
+impl Rounded {
+    pub(super) fn new(ped: u128, wanted: Vitals) -> Self {
+        Self {
+            ped,
+            wanted,
+            frames: 0,
+        }
+    }
+
+    /// The health to tell the server of `ped` when the game reads `health`: what the game rounded off is on
+    /// its way back.
+    pub(super) fn told(&self, ped: u128, health: f32) -> Option<f32> {
+        let wanted = self.wanted.health as f32;
+        (self.ped == ped && health > 0.0 && wanted - health == ROUNDED_OFF as f32).then_some(wanted)
+    }
+
+    /// One frame; false once it is over.
+    pub(super) fn step(&mut self, game: &Game) -> bool {
+        self.frames += 1;
+        let ped = entity(self.ped);
+        let over = LOOKED_AT.last().is_none_or(|&last| self.frames > last);
+        if over || !worth_keeping(self.wanted) || !game.valid(self.ped) {
+            return false;
+        }
+        let Some(turn) = LOOKED_AT.iter().position(|&frame| frame == self.frames) else {
+            return true;
+        };
+        if let Some(health) =
+            read(game, &ped).and_then(|now| given_back(self.wanted, now.health, turn))
+        {
+            set_health(game, &ped, health);
+        }
+        true
+    }
+}
+
+/// What to set when `wanted` was given and `health` is read at the `turn`-th look: the same once more, then
+/// one above it, which is rounded down to it.
+fn given_back(wanted: Vitals, health: i64, turn: usize) -> Option<i64> {
+    let short = health > 0 && wanted.health - health == ROUNDED_OFF;
+    let above = i64::from(turn > 0) * ROUNDED_OFF;
+    short.then(|| (wanted.health + above).min(wanted.max))
+}
+
 fn set_max(game: &Game, ped: &Value, max: i64) {
     game.run(native!("SET_PED_MAX_HEALTH"), &[ped.clone(), json!(max)]);
 }
@@ -146,4 +226,35 @@ fn set_health(game: &Game, ped: &Value, health: i64) {
             json!(false),
         ],
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_game_rounds_off_is_given_back_and_a_hurt_is_not() {
+        let wanted = Vitals {
+            health: 77,
+            max: 200,
+        };
+        assert_eq!(given_back(wanted, 77, 0), None);
+        assert_eq!(given_back(wanted, 76, 0), Some(77));
+        assert_eq!(given_back(wanted, 76, 1), Some(78), "rounded down again");
+        assert_eq!(given_back(wanted, 70, 1), None, "hurt");
+        assert_eq!(given_back(wanted, 0, 1), None, "dead");
+        let rounded = Rounded::new(5, wanted);
+        assert_eq!(rounded.told(5, 76.0), Some(77.0));
+        assert_eq!(rounded.told(5, 70.0), None, "hurt");
+        assert_eq!(rounded.told(6, 76.0), None, "somebody else");
+        let whole = Vitals {
+            health: 200,
+            max: 200,
+        };
+        assert_eq!(
+            given_back(whole, 199, 2),
+            Some(200),
+            "never above the maximum"
+        );
+    }
 }

@@ -16,9 +16,8 @@ use serde_json::{Value, json};
 
 use romevi_game::script::events;
 
-use crate::game::arming::{Armed, arm};
+use crate::game::arming::arm;
 use crate::game::native;
-use crate::game::settling::Settling;
 use crate::game::{Game, entity as handle, limp, making, motion, take_up};
 use crate::platform::telemetry::decision;
 use crate::world::registry;
@@ -28,7 +27,7 @@ use super::copies::{Copy, PEDS, Peds, kill, publish, record, state};
 use super::detail::apply;
 use super::records::Now;
 use super::scripted;
-use super::tasks::{ended, start};
+use super::tasks::{about, about_another, ended, start};
 
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
 /// this game simulates read back. `me` is this player's server id; with `shown` false there
@@ -196,11 +195,15 @@ fn show(
         Now::Remake => return remake(game, peds, shared.id, guid),
     }
     hand_over(game, copy, &this);
-    if super::skins::dress_copy(shared.id.get(), guid, copy.model, &mut copy.worn) {
-        return remake(game, peds, shared.id, guid);
-    }
+    let this = anew::dressed(game, copy, this);
     decided(game, copy, &this);
-    arm(game, guid, detail.weapon, &mut copy.armed, &mut round.gives);
+    arm(
+        game,
+        this.guid,
+        detail.weapon,
+        &mut copy.armed,
+        &mut round.gives,
+    );
     seat(game, copy, entities, &this);
     if this.simulating {
         let outgoing = &mut peds.outgoing;
@@ -251,8 +254,8 @@ fn ride_along(
     }
 }
 
-/// A copy whose skin was taken away, or that was brought back to life, goes: it is made again,
-/// in its model's own look and with all the server has of it, next frame.
+/// A copy that was brought back to life goes: it is made again, with all the server has of it, next
+/// frame.
 fn remake(game: &Game, peds: &mut Peds, id: EntityId, guid: u128) {
     game.delete(guid);
     peds.copies.remove(&id);
@@ -263,29 +266,9 @@ pub(super) fn copy_of<'a>(
     copies: &'a mut BTreeMap<EntityId, Copy>,
     shared: &entity::Shared,
 ) -> &'a mut Copy {
-    let copy = copies.entry(shared.id).or_insert_with(|| Copy {
-        model: shared.model,
-        body: making::Body::loading(shared.model),
-        place: shared.body.position,
-        simulating: None,
-        generation: 0,
-        heal: Take::NONE,
-        settling: Settling::default(),
-        bare: None,
-        applied: None,
-        task: None,
-        dead: false,
-        rising: Default::default(),
-        seated: None,
-        tasked: None,
-        beside: false,
-        armed: Armed::Unarmed,
-        scripted: false,
-        riding: Default::default(),
-        worn: None,
-        reviving: None,
-        falls: Default::default(),
-        seen: Default::default(),
+    let copy = copies.entry(shared.id).or_insert_with(|| {
+        let body = making::Body::loading(shared.model);
+        Copy::new(shared.model, body, shared.body.position)
     });
     copy.place = shared.body.position;
     if matches!(copy.body, making::Body::Resting(0)) {
@@ -297,7 +280,7 @@ pub(super) fn copy_of<'a>(
 /// Who simulates the copy changed: this game's own to move, or one only the server moves. A
 /// copy handed away while the game has it limp keeps its ragdoll and its task until it is up
 /// ([`motion::limp`]): the hand-over is tried again each frame.
-fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
+pub(super) fn hand_over(game: &Game, copy: &mut Copy, this: &Shown) {
     let (ped, simulating) = (&this.ped, this.simulating);
     if copy.simulating != Some(simulating) {
         if !simulating && motion::limp(game, ped) {
@@ -434,6 +417,7 @@ pub(super) fn read_back(game: &Game, copy: &mut Copy, this: &Shown) -> Option<St
     if copy.heal.has(take::ENGINE_HEALTH) {
         state.engine = this.shared.body.engine;
     }
+    state.engine = crate::world::look::successor::health_told(this.guid, state.engine);
     state.flags |= super::falls::told(game, &mut copy.falls, &this.ped, copy.seated);
     Some(state)
 }
@@ -486,6 +470,12 @@ fn follow_task(
     if !this.dead && detail.flags & ped_flag::TASK_ENDED == 0 {
         let number = detail.task_number;
         match copy.task {
+            // Whom it is about is somebody else here now (made again, or in other clothes).
+            Some((started, _, false))
+                if started == number && about_another(game, copy.about, me, &detail.task) =>
+            {
+                copy.task = None;
+            }
             Some((started, since, told)) if started == number => {
                 let at = state.map_or(shared.body.position, |s| s.position);
                 if !told && ended(game, ped, &detail.task, since, at) {
@@ -501,6 +491,7 @@ fn follow_task(
                     || start(game, me, this.guid, &detail.task)
                 {
                     copy.task = Some((number, Instant::now(), false));
+                    copy.about = about(game, me, &detail.task);
                     record(
                         decision::PED_TASK,
                         shared.id,

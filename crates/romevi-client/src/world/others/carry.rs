@@ -110,6 +110,19 @@ pub(crate) fn carried(player: PlayerId) -> bool {
     })
 }
 
+/// Whether the server says `player` carries somebody or is carried.
+pub(super) fn has_part(player: PlayerId) -> bool {
+    STATE.lock().ok().is_some_and(|state| {
+        (state.as_ref()).is_some_and(|state| part_in(&state.told, player.get()))
+    })
+}
+
+/// Whether `player` is one of the two of a carry `told`.
+pub(super) fn part_in(told: &[(u64, u64)], player: u64) -> bool {
+    told.iter()
+        .any(|(carrier, carried)| [*carrier, *carried].contains(&player))
+}
+
 /// What a frame does: the carries to let go (by the player carried), and the carries to show
 /// now, `(carried, body, carrier)`, of `told` with `bodies` (each player's body in this game).
 pub(super) fn steps(

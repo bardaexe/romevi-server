@@ -30,9 +30,11 @@ world = ["platform", "game", "world", "combat", "gameui"]
 "world/look" = ["platform", "game", "world/registry"]
 # Exception: resources' animations play on the stand-ins just published, in their step
 # (`animations::tick`).
-"world/others" = ["platform", "game", "world/registry", "assets", "world/animations"]
+# A stand-in and a shared ped wear what `world/look` puts on them (`look::worn`), and somebody it makes
+# takes their place when their look changes (`look::successor`).
+"world/others" = ["platform", "game", "world/registry", "assets", "world/animations", "world/look"]
 "world/vehicles" = ["platform", "game", "world/registry"]
-"world/peds" = ["platform", "game", "world/registry"]
+"world/peds" = ["platform", "game", "world/registry", "world/look"]
 # Exception: the map's broken and looted objects are looked at the end of the objects' step
 # (`map_objects::tick`), so the frame's order (pinned) does not change, and share the objects'
 # orders, requests and clearing.

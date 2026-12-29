@@ -19,6 +19,7 @@ use crate::game::motion::Kept;
 use crate::game::native;
 use crate::game::settling::Settling;
 use crate::game::{Game, entity};
+use crate::world::look::worn::Worn;
 use crate::world::registry;
 
 /// Frames a stand-in whose ped (or car) left the game rests before it is made again: a ped the
@@ -93,8 +94,8 @@ pub(super) struct StandIn {
     pub(super) phone_at: Option<Instant>,
     /// The phone model it was given last (`super::phone`).
     pub(super) phone_model: u64,
-    /// The look it was dressed in (`super::look`).
-    pub(super) worn: super::look::Worn,
+    /// The look it was dressed in (`super::change`).
+    pub(super) worn: Worn,
     /// Its ped's wait before it may be shown dead (`crate::game::settling`).
     pub(super) settling: Settling,
     /// The sit it plays of its player's (`super::sit`).

@@ -153,6 +153,10 @@ piece a name or its hash; what comes back are numbers.
 - The model's own pieces always go on. A style of other people goes on when the game has it or
   can bring it in (see [Every style on every body](#every-style-on-every-body)); else it comes
   back in `missing`. The list refuses nothing: `SetSkin` and `PreviewSkin` take any piece.
+- **The game keeps about 24 pieces on one person** and leaves out the rest; those come back in `missing`.
+  Many of the game's own outfits have more. The server therefore puts every skin in order: the body, the
+  face and hair, the clothes, then jewellery and gear, then make-up and tattoos, then everything else.
+  `GetSkin` gives the pieces in that order. Pieces of one category keep the order you gave them in.
 - A shop garment in another colour is another piece of the same category. Other pieces may have
   colour keys: see [Colours](#colours).
 - The catalog's [peds](/catalog/peds) show the same wardrobes, with names and pictures.
@@ -248,7 +252,7 @@ end, { help = 'How tall you stand, in centimetres' })
   does not depend on height.
 - **A change of height only** is quick on other players' screens: nobody is dressed again. The
   player's own game makes their person again, as for every new skin (8 seconds apart). Taking a
-  height away makes the person again everywhere.
+  height away makes the person again everywhere, out of sight, and changes them in one frame.
 - **It ends with the skin.** `ClearSkin`, leaving and switching servers bring back the game's own
   character at its own height, and nothing goes into the player's own save.
 - A game that cannot give the height makes the person without it, and the result's `reason` is

@@ -32,7 +32,7 @@
 //! when one is removed, when it is gone and made again (each making has its number), and has a
 //! check line for each 10 s after it is made and then once a minute ([`check::check_line`]).
 //!
-//! Each stand-in wears its player's look (the server's `looks`, [`look`]).
+//! Each stand-in wears its player's look (the server's `looks`, [`look`], [`change`]).
 //!
 //! A stand-in whose player sits on a seat (the server's `sits`) plays the game's own scenario
 //! there instead of following its player's place ([`sit`]).
@@ -49,6 +49,7 @@
 
 mod acts;
 pub(crate) mod carry;
+mod change;
 mod check;
 mod crossings;
 pub(crate) mod fastened;

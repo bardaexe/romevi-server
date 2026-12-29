@@ -154,3 +154,19 @@ fn another_server_lets_go_at_once_and_keeps_nothing() {
     kept.frame(&mut fake, now + CHECK_EVERY);
     assert_eq!((fake.attaches.len(), fake.detaches.len()), (1, 1));
 }
+
+#[test]
+fn somebody_else_in_the_place_of_either_is_fastened_in_the_same_frame() {
+    let now = Instant::now();
+    let (mut kept, mut fake) = (Kept::default(), Fake::default());
+    fake.here.extend([(SUBJECT, 0xA), (CAR, 0xC)]);
+    kept.told(&to(CAR));
+    kept.frame(&mut fake, now);
+    assert_eq!(kept.frame(&mut fake, now), None);
+    fake.here.insert(SUBJECT, 0xB);
+    assert_eq!(kept.frame(&mut fake, now), Some(vec![SUBJECT]));
+    fake.here.insert(CAR, 0xD);
+    kept.frame(&mut fake, now);
+    assert_eq!(fake.attaches, [(0xA, 0xC), (0xB, 0xC), (0xB, 0xD)]);
+    assert_eq!(kept.frame(&mut fake, now), None);
+}

@@ -2,17 +2,26 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! When a shared ped's copy is of use: drawn, able to be written to, or made anew (its model did not
-//! load, the game never seated it, or it was brought back to life).
+//! load, the game never seated it, or it was brought back to life), and its clothes: put on it, or worn by
+//! somebody who takes its place.
 
 use std::time::Instant;
 
+use romevi_session::Look;
 use romevi_session::entity::{self, Take, take};
+use serde_json::json;
 
 use super::copies::Copy;
 use super::records::{self, Now};
-use super::tick::Shown;
+use super::riding::in_a_vehicle;
+use super::tasks;
+use super::tick::{Shown, hand_over};
 use crate::game::arming::Armed;
-use crate::game::{Game, limp, making};
+use crate::game::settling::Settling;
+use crate::game::{Game, entity as handle, limp, making, native};
+use crate::world::look::successor::{self, Comes, Successor, Whose, Wish};
+use crate::world::look::worn;
+use crate::world::registry;
 
 /// One of the streets whose model does not load waits for it: they are not made as the story's
 /// player, or a street would be full of that one person.
@@ -93,4 +102,75 @@ pub(super) fn may_revive(copy: &mut Copy, shared: &entity::Shared, take: Take) -
     };
     copy.reviving = Some((shared.generation, since));
     now.saturating_duration_since(since) < limp::RISES_AFTER
+}
+
+/// The copy in its ped's skin. One that wears another skin keeps it until somebody in the new one can take
+/// its place; `this` is that person then.
+pub(super) fn dressed<'a>(game: &Game, copy: &mut Copy, this: Shown<'a>) -> Shown<'a> {
+    let id = this.shared.id.get();
+    let name = || format!("shared ped {id}");
+    let skin = super::skins::of(id);
+    let who = (this.guid, copy.model);
+    let Some(look) = worn::wear(&name, who, &mut copy.worn, skin.as_ref()) else {
+        return this;
+    };
+    // The dead keep on what they died in.
+    if this.dead || copy.dead {
+        return this;
+    }
+    let wish = Wish {
+        whose: Whose::Ped(id),
+        ped: this.guid,
+        look: &look,
+        weapon: this.detail.weapon,
+        at: this.shared.body.position,
+        fastened: registry::entity_fastened(this.shared.id),
+        held: false,
+    };
+    match successor::step(game, &wish, Instant::now()) {
+        Comes::NotYet => this,
+        Comes::Never => {
+            worn::put_on(&name, this.guid, look, &mut copy.worn);
+            this
+        }
+        Comes::Now(successor) => taken_over(game, copy, this, (successor, look)),
+    }
+}
+
+/// `successor`, dressed in `look`, is the copy from this frame on: all the server decided of it and the
+/// task it has are given to them, and they go on with its animation where it is.
+fn taken_over<'a>(
+    game: &Game,
+    copy: &mut Copy,
+    this: Shown<'a>,
+    (successor, look): (Successor, Look),
+) -> Shown<'a> {
+    let now = Instant::now();
+    let running = copy.task.take();
+    let phase = tasks::phase(game, &this.ped, &this.detail.task);
+    let (guid, armed) = successor.take_place(game, this.guid, now);
+    let this = Shown {
+        guid,
+        ped: handle(guid),
+        ..this
+    };
+    copy.body = making::Body::Live(guid);
+    copy.worn = worn::made_in(guid, look);
+    copy.armed = armed;
+    copy.settling = Settling::settled(guid, now);
+    copy.bare = None;
+    copy.riding.taken_over(in_a_vehicle(game, &this.ped));
+    copy.simulating = None;
+    hand_over(game, copy, &this);
+    // The game says nothing of anybody's armour: the server's.
+    let armour = this.shared.body.body.round() as i64;
+    game.run(
+        native!("SET_PED_ARMOUR"),
+        &[this.ped.clone(), json!(armour)],
+    );
+    // A task begins again, but for an animation; one the server heard the end of is over.
+    copy.task = running.filter(|(_, _, ended)| {
+        *ended || phase.is_some_and(|at| tasks::go_on(game, guid, &this.detail.task, at))
+    });
+    this
 }

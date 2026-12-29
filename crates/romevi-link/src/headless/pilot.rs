@@ -71,6 +71,8 @@ pub struct Pilot {
     /// Its player id, once it has a seat on the server.
     me: Option<PlayerId>,
     body: Body,
+    /// The model it is drawn with, once the server gave it a look; 0 before.
+    model: u64,
     trigger: Option<Trigger>,
     /// What happened, for the bot's log; taken with [`Pilot::notes`].
     notes: Vec<String>,
@@ -91,6 +93,7 @@ impl Pilot {
             ride: None,
             me: None,
             body: Body::default(),
+            model: 0,
             trigger: None,
             notes: Vec::new(),
         }
@@ -159,6 +162,16 @@ impl Pilot {
             }
             Order::Seat(answer) => self.answered(answer, now),
             Order::SeatOrder(order) => self.ordered(order, now),
+            Order::Look(look) => {
+                self.model = look.model;
+                self.notes.push(format!(
+                    "wears {} pieces on model {:#018x}",
+                    look.pieces.len(),
+                    look.model
+                ));
+                return vec![made(look.token)];
+            }
+            Order::LookPreview(preview) => return vec![made(preview.token)],
             Order::Refused(refused) => {
                 if let Some(trigger) = &mut self.trigger {
                     trigger.refused(refused.code, &mut self.notes);
@@ -335,6 +348,7 @@ impl Pilot {
         pose.with_action(motion)
             .and_then(|pose| pose.with_combat(Some(self.body.combat(aim))))
             .unwrap_or(pose)
+            .with_model(self.model)
     }
 
     /// Whether a seat may be asked for at `now`.
@@ -393,6 +407,16 @@ fn vehicle(view: Option<&Update>, entity: EntityId) -> Option<&entity::Shared> {
         .entities
         .iter()
         .find(|shared| shared.id == entity && shared.kind == entity::Kind::Vehicle)
+}
+
+/// The answer to the look order `token`: made, every piece of it.
+fn made(token: u32) -> ToServer {
+    ToServer::LookMade {
+        token,
+        made: true,
+        missing: Vec::new(),
+        heightless: false,
+    }
 }
 
 /// A place for a log line.

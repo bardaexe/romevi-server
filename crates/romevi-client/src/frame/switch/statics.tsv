@@ -637,3 +637,5 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static WANTED:
 server	look	romevi-client: static DROPPED: Mutex<Vec<Body>> = Mutex::new(Vec::new())
 run	portraits of looks, which belong to no server	romevi-game: static READY: Mutex<Vec<(u32, Result<Portrait, NoPortrait>)>> = Mutex::new(Vec::new())
 run	the server the game is for: each join replaces it	romevi-client: static JOINED: Mutex<Option<String>> = Mutex::new(None)
+server	resources	romevi-client: static MOVED: Mutex<VecDeque<(u128, u128)>> = Mutex::new(VecDeque::new())
+server	look	romevi-client: static SUCCESSORS: Mutex<Successors> = Mutex::new(Successors { list: BTreeMap::new(), frame: 0, })

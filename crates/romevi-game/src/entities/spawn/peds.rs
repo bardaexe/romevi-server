@@ -267,6 +267,13 @@ impl ScriptedAnim {
         self
     }
 
+    /// Go on `phase` (0 to 1) through the clip at once, for somebody else who was that far.
+    pub fn going_on(mut self, phase: f32) -> Self {
+        self.put(anim_field::PHASE, &phase.clamp(0.0, 1.0).to_le_bytes());
+        self.put(anim_field::BLEND_IN, &0f32.to_le_bytes());
+        self
+    }
+
     /// Blend the clip in over `blend_in` and out over `blend_out` (seconds,
     /// [`anim_field::BLEND_IN`]), as the game's scripts do: their third blend is
     /// [`ScriptedAnim::THIRD_BLEND_UNSET`].

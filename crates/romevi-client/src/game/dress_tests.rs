@@ -373,13 +373,14 @@ fn a_piece_goes_on_in_its_colour_or_is_told_in_its_normal_one() {
 #[test]
 fn a_person_to_be_photographed_is_dressed_at_once_and_not_kept_waiting_for_a_lost_piece() {
     let (mut dresser, mut game) = (Dresser::default(), Fake::new());
-    game.lost.insert(3);
-    let pieces: Vec<u32> = (1..=6).collect();
+    let pieces = long_look();
+    let last = pieces.len() as u32;
+    game.lost.insert(last);
     dresser.dress(PED, MODEL, &pieces, Source::Portrait);
-    dresser.dress(ME, MODEL, &[7, 8], Source::Own);
+    dresser.dress(ME, MODEL, &[107, 108], Source::Own);
     dresser.step(&mut game);
     let of = |ped: Guid, game: &Fake| game.put.iter().filter(|(of, _)| *of == ped).count();
-    assert_eq!(of(PED, &game), pieces.len(), "every piece in one frame");
+    assert_eq!(of(PED, &game), UNSEEN_PIECES, "many pieces in one frame");
     assert_eq!(of(ME, &game), 1, "this player's own pace is as ever");
     let (mut frames, mut ended) = (0, Vec::new());
     while ended.iter().all(|(ped, _)| *ped != PED) && frames < LANDING_TICKS {
@@ -387,22 +388,69 @@ fn a_person_to_be_photographed_is_dressed_at_once_and_not_kept_waiting_for_a_los
         frames += 1;
     }
     assert!(
-        (PORTRAIT_QUIET..LANDING_TICKS / 2).contains(&frames),
+        (PORTRAIT_QUIET..LANDING_TICKS).contains(&frames),
         "{frames}"
     );
     let (_, dressed) = ended.iter().find(|(ped, _)| *ped == PED).unwrap();
     assert!(dressed.done);
-    assert_eq!(dressed.missing, [3]);
+    assert_eq!(dressed.missing, [last]);
 }
 
 #[test]
-fn a_person_to_be_photographed_who_wears_nothing_yet_gets_the_whole_time() {
+fn a_person_to_be_photographed_without_one_of_the_first_pieces_gets_the_whole_time() {
     let (mut dresser, mut game) = (Dresser::default(), Fake::new());
-    game.lost.extend([1, 2]);
-    dresser.dress(PED, MODEL, &[1, 2], Source::Portrait);
+    game.lost.insert(2);
+    dresser.dress(PED, MODEL, &[1, 2, 3], Source::Portrait);
     assert!(run(&mut dresser, &mut game, LANDING_TICKS - 1).is_empty());
+    assert_eq!(run(&mut dresser, &mut game, CHECK_EVERY)[0].1.missing, [2]);
+}
+
+/// The pieces of a look too long to go on in one go.
+fn long_look() -> Vec<u32> {
+    (1..=FIRST_PIECES as u32 + 5).collect()
+}
+
+/// The pieces asked for once `frames` more have passed.
+fn asked_after(dresser: &mut Dresser, game: &mut Fake, frames: u64) -> usize {
+    for _ in 0..frames {
+        dresser.step(game);
+    }
+    game.put.len()
+}
+
+#[test]
+fn the_rest_of_a_long_look_waits_until_its_first_pieces_are_on() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    let look = long_look();
+    game.lost.insert(4);
+    dresser.dress(PED, MODEL, &look, Source::Successor);
     assert_eq!(
-        run(&mut dresser, &mut game, CHECK_EVERY)[0].1.missing,
-        [1, 2]
+        asked_after(&mut dresser, &mut game, LANDING_TICKS / 2),
+        FIRST_PIECES,
+        "the fourth is still on its way"
     );
+    game.worn.insert((PED, 4));
+    let (_, ended) = frames_to_finish(&mut dresser, &mut game);
+    assert!(ended[0].1.missing.is_empty());
+    let put: Vec<u32> = game.put.iter().map(|&(_, piece)| piece).collect();
+    assert_eq!(put, look, "each asked for once, in order");
+}
+
+#[test]
+fn a_first_piece_that_never_shows_holds_the_rest_up_for_a_while_only() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.lost.insert(4);
+    dresser.dress(PED, MODEL, &long_look(), Source::Successor);
+    let ended = run(&mut dresser, &mut game, LANDING_TICKS * 8);
+    assert_eq!(ended[0].1.missing, [4]);
+    assert_eq!(game.put.len(), long_look().len());
+}
+
+#[test]
+fn first_pieces_of_which_none_came_on_are_asked_for_once_more() {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.lost.extend(long_look());
+    dresser.dress(PED, MODEL, &long_look(), Source::Successor);
+    run(&mut dresser, &mut game, LANDING_TICKS * 8);
+    assert_eq!(game.put.len(), FIRST_PIECES + long_look().len());
 }

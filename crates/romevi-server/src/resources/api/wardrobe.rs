@@ -6,7 +6,10 @@
 //! server's wardrobe table
 //! ([`table`]). Every answer comes at once, the same for every player, with nobody online.
 
+mod order;
 mod table;
+
+pub(crate) use order::in_order;
 
 use romevi_script::mlua::{self, Lua, Table as LuaTable};
 

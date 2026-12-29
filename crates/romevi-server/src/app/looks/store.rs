@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use romevi_session::Look;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::resources::in_order;
 use crate::store::world_file::{Kept, WorldFile};
 
 /// The bytes of one piece in the `pieces` column.
@@ -172,6 +173,8 @@ fn read(model: i64, pieces: &[u8], variants: &[u8], height: i64) -> Option<Look>
         .iter()
         .map(|bytes| u32::from_le_bytes(*bytes))
         .collect();
+    // One kept before the pieces were put in the order they go on in.
+    let pieces = in_order(pieces);
     let variants = colours
         .iter()
         .map(|bytes| {

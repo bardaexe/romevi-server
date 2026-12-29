@@ -181,8 +181,8 @@ fn weapon_of(game: &Game, ped: &Value) -> u32 {
     .map_or(0, |weapon| weapon as u32)
 }
 
-/// The vehicle the ped is in and its seat.
-fn ride(game: &Game, ped: &Value) -> Option<(Ride, Value)> {
+/// The vehicle the ped is in, as natives take it, and its seat there.
+pub(crate) fn seat(game: &Game, ped: &Value) -> Option<(Value, i8)> {
     let vehicle = game.entity(
         native!("GET_VEHICLE_PED_IS_USING"),
         &[ped.clone(), json!(false)],
@@ -202,6 +202,12 @@ fn ride(game: &Game, ped: &Value) -> Option<(Ride, Value)> {
         .as_ref()
             == Some(ped)
     })? as i8;
+    Some((vehicle, seat))
+}
+
+/// The vehicle the ped is in and its seat.
+fn ride(game: &Game, ped: &Value) -> Option<(Ride, Value)> {
+    let (vehicle, seat) = seat(game, ped)?;
     let ride = Ride {
         model: game.int(native!("GET_ENTITY_MODEL"), std::slice::from_ref(&vehicle))? as u64,
         seat,

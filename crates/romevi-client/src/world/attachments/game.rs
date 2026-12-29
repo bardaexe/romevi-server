@@ -62,6 +62,10 @@ impl Armoury for GameArmoury<'_, '_> {
         Some((weapon, guid(&object)?))
     }
 
+    fn body(&self, player: PlayerId) -> Option<u128> {
+        registry::stand_in(player)
+    }
+
     fn is_on(&mut self, object: u128, key: u32) -> bool {
         self.game.valid(object)
             && self.game.bool(

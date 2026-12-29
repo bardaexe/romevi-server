@@ -130,6 +130,11 @@ unsafe fn execute_for(
         Caller::Framework => FRAMEWORK,
         Caller::Resource(name) => name,
     };
+    let followed = match caller {
+        Caller::Framework => None,
+        Caller::Resource(_) => super::given::followed(args),
+    };
+    let args = followed.as_deref().unwrap_or(args);
     if caller != Caller::Framework && native.own_ped_only() {
         // SAFETY: the caller's promise.
         let own = unsafe { run(image, native!("PLAYER_PED_ID"), &[]) }.ok();
