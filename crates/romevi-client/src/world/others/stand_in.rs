@@ -211,12 +211,23 @@ pub(super) fn die(game: &Game, stand_in: &mut StandIn, killer: &Value) {
 }
 
 pub(super) fn remove(game: &Game, stand_in: StandIn) {
-    if let Some(guid) = stand_in.ped.live() {
-        game.delete(guid);
+    for body in [Some(stand_in.ped), stand_in.car.map(|(_, car)| car)]
+        .into_iter()
+        .flatten()
+    {
+        give_up(game, body);
     }
-    if let Some(guid) = stand_in.car.and_then(|(_, car)| car.live()) {
-        game.delete(guid);
+}
+
+/// A stand-in's ped or car goes, also when the game is still creating it. Its value, when it was
+/// there.
+pub(super) fn give_up(game: &Game, body: Body) -> Option<u128> {
+    let live = body.live();
+    match live {
+        Some(guid) => game.delete(guid),
+        None => crate::world::look::dropped(body),
     }
+    live
 }
 
 /// Make a stand-in the framework's own, out of the game's hands.
@@ -272,8 +283,8 @@ pub(super) fn next_making(made: &mut BTreeMap<PlayerId, u32>, player: PlayerId) 
 }
 
 /// A stand-in made again, as making `making`, from `ped` (loading, or resting first): all it
-/// knew of its last ped is forgotten. The car it drove, to delete.
-pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<u128> {
+/// knew of its last ped is forgotten. The car it drove, to give up.
+pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<Body> {
     stand_in.ped = ped;
     stand_in.making = making;
     stand_in.owned = false;
@@ -293,18 +304,16 @@ pub(super) fn restart(stand_in: &mut StandIn, ped: Body, making: u32) -> Option<
     stand_in.phone = None;
     stand_in.phone_at = None;
     stand_in.sitting = super::sit::Sitting::default();
-    stand_in.car.take().and_then(|(_, car)| car.live())
+    stand_in.car.take().map(|(_, car)| car)
 }
 
 /// A stand-in that no longer drives gives its copy up.
 pub(super) fn leave_car(game: &Game, stand_in: &mut StandIn) {
     if let Some((_, car)) = stand_in.car.take()
-        && let Some(guid) = car.live()
+        && let Some(guid) = give_up(game, car)
+        && stand_in.seated.is_some_and(|(seated, _)| seated == guid)
     {
-        game.delete(guid);
-        if stand_in.seated.is_some_and(|(seated, _)| seated == guid) {
-            stand_in.seated = None;
-        }
+        stand_in.seated = None;
     }
     stand_in.car_valid = false;
 }

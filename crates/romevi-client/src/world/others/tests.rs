@@ -83,7 +83,7 @@ fn a_stand_in_gone_from_the_game_rests_and_is_made_again() {
         Body::Resting(REMAKE_FRAMES),
         next_making(&mut made, id),
     );
-    assert_eq!(car, Some(9));
+    assert_eq!(car.and_then(|car| car.live()), Some(9));
     assert!(matches!(stand_in.ped, Body::Resting(REMAKE_FRAMES)));
     assert_eq!(stand_in.making, 2);
     assert_eq!(stand_in.model, 0x99, "made again with the same model");

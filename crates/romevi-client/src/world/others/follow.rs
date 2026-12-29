@@ -6,7 +6,7 @@
 use romevi_session::{DRIVER, Ride, Transform};
 use serde_json::{Value, json};
 
-use super::stand_in::{REMAKE_FRAMES, StandIn, leave_car};
+use super::stand_in::{REMAKE_FRAMES, StandIn, give_up, leave_car};
 use crate::game::making::{Body, step};
 use crate::game::motion::{distance, put, vector, walk};
 use crate::game::native;
@@ -46,11 +46,8 @@ fn drive(game: &Game, stand_in: &mut StandIn, ped: &Value, ride: Ride, starts: &
         .car
         .get_or_insert((ride.model, Body::loading(ride.model)));
     if *model != ride.model {
-        if let Some(guid) = car.live() {
-            game.delete(guid);
-        }
         *model = ride.model;
-        *car = Body::loading(ride.model);
+        give_up(game, std::mem::replace(car, Body::loading(ride.model)));
         stand_in.seated = None;
         stand_in.car_valid = false;
     }

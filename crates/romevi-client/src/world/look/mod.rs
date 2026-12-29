@@ -63,6 +63,11 @@ pub(crate) fn holds() -> bool {
     own::holds() || preview::holds() || !romevi_game::every_style::store::people().is_empty()
 }
 
+/// A copy dropped while the game may still be creating it (`leftovers::dropped`).
+pub(crate) fn dropped(body: crate::game::making::Body) {
+    leftovers::dropped(body);
+}
+
 /// Once a frame while the world is put back: the people given up on are followed until gone.
 pub(crate) fn give_back(game: &Game) {
     leftovers::tick(game, Instant::now());

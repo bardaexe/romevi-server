@@ -89,8 +89,10 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
 /// event's script moves is the script's to remove.
 pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
     for (_, copy) in std::mem::take(&mut peds.copies) {
-        if let Some(guid) = copy.body.live().filter(|_| !copy.scripted) {
-            game.delete(guid);
+        match copy.body.live() {
+            Some(guid) if !copy.scripted => game.delete(guid),
+            Some(_) => {}
+            None => crate::world::look::dropped(copy.body),
         }
     }
     peds.reports.clear();
@@ -133,11 +135,13 @@ fn drop_gone(game: &Game, peds: &mut Peds, entities: &[entity::Shared]) {
         .copied()
         .collect();
     for id in gone {
-        if let Some(copy) = peds.copies.remove(&id)
-            && let Some(guid) = copy.body.live()
-            && !(copy.scripted && events::hosted().is_some())
-        {
-            game.delete(guid);
+        let Some(copy) = peds.copies.remove(&id) else {
+            continue;
+        };
+        match copy.body.live() {
+            Some(guid) if !(copy.scripted && events::hosted().is_some()) => game.delete(guid),
+            Some(_) => {}
+            None => crate::world::look::dropped(copy.body),
         }
     }
 }

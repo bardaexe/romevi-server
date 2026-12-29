@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! People the framework gave up on, followed until the game says they are gone. A body still
+//! People and vehicles the framework gave up on, followed until the game says they are gone. A body still
 //! being created when its order was replaced or removed is not lost: the game may finish it a
 //! moment later, and it would stand where it was made with nobody to take it away; it is
 //! deleted once it comes. A person deleted whom the game still has is asked to go again,
@@ -18,7 +18,7 @@ pub(crate) const DELETE_RETRY: Duration = Duration::from_millis(500);
 /// How many times a person is deleted before it is let go (logged).
 pub(crate) const DELETE_TRIES: u32 = 5;
 /// The most people followed at once; past it the oldest is let go (logged).
-const MAX_FOLLOWED: usize = 16;
+const MAX_FOLLOWED: usize = 64;
 
 /// One person given up on.
 enum Leftover {
@@ -66,9 +66,22 @@ pub(crate) fn going(there: bool, tries: u32, due: bool) -> Going {
 pub(super) fn abandon(game: &Game, body: Body, now: Instant) {
     if let Some(ped) = body.live() {
         retire(game, ped, now);
-    } else if matches!(body, Body::Creating(..)) {
+    } else {
+        dropped(body);
+    }
+}
+
+/// A copy of a shared entity or of another player's car dropped, whatever its making had come to:
+/// one still being created is followed and deleted once it comes. A live one is the caller's.
+pub(crate) fn dropped(body: Body) {
+    if comes_late(&body) {
         follow(Leftover::Coming(body));
     }
+}
+
+/// Whether the game may still finish `body` after it is dropped.
+fn comes_late(body: &Body) -> bool {
+    matches!(body, Body::Creating(..))
 }
 
 /// Delete `ped` and follow it until the game says it is gone.
@@ -116,7 +129,7 @@ pub(super) fn tick(game: &Game, now: Instant) {
                     "a person given up on".to_owned()
                 });
                 if let Some(ped) = body.live() {
-                    tracing::info!("look: a person given up on came late; it is deleted");
+                    tracing::info!("a copy given up on came late; it is deleted");
                     late.push(ped);
                 } else if body.making() {
                     leftovers.push(Leftover::Coming(body));

@@ -16,8 +16,8 @@ use super::follow::follow;
 use super::model::{first_model, follow_model};
 use super::perform::{Round, act};
 use super::stand_in::{
-    REMAKE_FRAMES, STAND_INS, StandIn, StandIns, die, leave_car, next_making, own, publish, remove,
-    restart,
+    REMAKE_FRAMES, STAND_INS, StandIn, StandIns, die, give_up, leave_car, next_making, own,
+    publish, remove, restart,
 };
 use crate::game::census::Population;
 use crate::game::making::{Body, Told, first, step};
@@ -316,7 +316,7 @@ fn redressed(
     let making = next_making(made, id);
     let model = stand_in.model;
     if let Some(car) = restart(stand_in, Body::loading(model), making) {
-        game.delete(car);
+        give_up(game, car);
     }
     true
 }
@@ -409,7 +409,7 @@ fn kept(
             }
             let making = next_making(made, id);
             if let Some(car) = restart(stand_in, Body::Resting(REMAKE_FRAMES), making) {
-                game.delete(car);
+                give_up(game, car);
             }
             return false;
         }
@@ -456,7 +456,7 @@ fn renewed(
         let making = next_making(made, id);
         let model = stand_in.model;
         if let Some(car) = restart(stand_in, Body::loading(model), making) {
-            game.delete(car);
+            give_up(game, car);
         }
         return true;
     }
@@ -465,7 +465,7 @@ fn renewed(
         let making = next_making(made, id);
         let model = stand_in.model;
         if let Some(car) = restart(stand_in, Body::loading(model), making) {
-            game.delete(car);
+            give_up(game, car);
         }
         return true;
     }

@@ -125,6 +125,8 @@ pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
             } else if !copy.scripted {
                 game.delete(guid);
             }
+        } else {
+            crate::world::look::dropped(copy.body);
         }
     }
     vehicles.riders.clear();
@@ -161,9 +163,10 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
         .copied()
         .collect();
     for id in gone {
-        if let Some(mut copy) = vehicles.copies.remove(&id)
-            && let Some(guid) = copy.body.live()
-        {
+        let Some(mut copy) = vehicles.copies.remove(&id) else {
+            continue;
+        };
+        if let Some(guid) = copy.body.live() {
             if copy.adopted {
                 vehicles.kept.insert(guid);
                 give_back(game, &mut copy, guid);
@@ -174,6 +177,8 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
             } else if !(copy.scripted && events::hosted().is_some()) {
                 game.delete(guid);
             }
+        } else {
+            crate::world::look::dropped(copy.body);
         }
     }
 }
