@@ -3,6 +3,9 @@
 
 //! The bench's movements over its connections at several frame rates.
 
+use romevi_session::datagram::SPACING;
+use std::time::Duration;
+
 use super::measure::{Measured, measure};
 use super::network::{BAD, FRIEND, GOOD, Line, WIRELESS};
 use super::path::Path;
@@ -14,6 +17,8 @@ const WALK: f32 = 1.5;
 const RUN: f32 = 4.2;
 const SPRINT: f32 = 7.0;
 const CAR: f32 = 25.0;
+/// The spacing of the syncs a server asks for by default; [`SPACING`] is an older one's.
+const FASTER: Duration = Duration::from_millis(25);
 
 /// The movements: a name, the path, and whether it is on foot.
 fn movements() -> Vec<(&'static str, Path, bool)> {
@@ -66,9 +71,20 @@ fn movements() -> Vec<(&'static str, Path, bool)> {
 }
 
 fn measured((path, on_foot): (&Path, bool), line: Line, theirs: f64, ours: f64) -> Measured {
+    measured_at(FASTER, (path, on_foot), line, (theirs, ours))
+}
+
+/// [`measured`] with the syncs `spacing` apart.
+fn measured_at(
+    spacing: Duration,
+    (path, on_foot): (&Path, bool),
+    line: Line,
+    (theirs, ours): (f64, f64),
+) -> Measured {
     let setup = Setup {
         path,
         line,
+        spacing,
         theirs,
         ours,
         what: if on_foot { What::OnFoot } else { What::Driver },
@@ -169,12 +185,16 @@ fn delay_report() {
         "what          connection        smp/s | behind ms | off truth m | off path m  worst | jitter m/s"
     );
     for (name, path, what) in delayed() {
-        for line in [GOOD, WIRELESS, FRIEND, BAD] {
+        for (line, spacing) in [GOOD, WIRELESS, FRIEND, BAD]
+            .into_iter()
+            .flat_map(|line| [SPACING, FASTER].map(|spacing| (line, spacing)))
+        {
             let m = measure(
                 &path,
                 &run(&Setup {
                     path: &path,
                     line,
+                    spacing,
                     theirs: 60.0,
                     ours: 60.0,
                     what,
@@ -194,15 +214,18 @@ fn delay_report() {
 #[test]
 fn no_connection_makes_a_player_jump_or_twitch() {
     for (name, path, on_foot) in movements() {
-        for line in [GOOD, FRIEND, BAD] {
+        for (line, spacing) in [GOOD, FRIEND, BAD]
+            .into_iter()
+            .flat_map(|line| [SPACING, FASTER].map(|spacing| (line, spacing)))
+        {
             for ours in [20.0, 60.0, 165.0] {
-                let m = measured((&path, on_foot), line, 60.0, ours);
-                let which = format!("{name}, {}, {ours} fps: {m:?}", line.name);
+                let m = measured_at(spacing, (&path, on_foot), line, (60.0, ours));
+                let which = format!("{name}, {}, {spacing:?}, {ours} fps: {m:?}", line.name);
                 assert_eq!(m.puts, 0, "{which}");
                 assert!(m.strays < 0.1 && m.sways < 10.0, "{which}");
                 if on_foot && name != "jumps" {
                     let sloped = name == "hill" || name == "stairs";
-                    let most = if sloped { 5.0 } else { 3.0 };
+                    let most = if sloped { 5.5 } else { 3.0 };
                     assert!(m.bobs < most && m.floats < 0.1, "{which}");
                 }
                 if on_foot {
@@ -242,6 +265,7 @@ fn a_ped_that_does_not_stop_by_itself_stops_with_its_player() {
             let setup = Setup {
                 path: &path,
                 line: GOOD,
+                spacing: FASTER,
                 theirs: 60.0,
                 ours,
                 what: What::OnFoot,

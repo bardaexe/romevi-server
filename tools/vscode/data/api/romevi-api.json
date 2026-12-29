@@ -25,7 +25,7 @@
     "aces": 41,
     "classes": 86,
     "commands": 40,
-    "convars": 194,
+    "convars": 195,
     "globals": 2,
     "manifest": 16,
     "members": 1110,
@@ -33,7 +33,7 @@
     "page": 5,
     "principals": 7,
     "reasons": 38,
-    "settings": 223,
+    "settings": 224,
     "shapes": 124
   },
   "classes": [
@@ -51700,6 +51700,30 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/sync_rate",
+      "name": "sync_rate",
+      "table": "network",
+      "key": "sync_rate",
+      "summary": "How many times a second each game sends its player's state and is sent what is near them: 20 to 60, 40 when not set.",
+      "description": "A higher rate shows the others sooner and takes more of everyone's connection. Where nothing moves\nnear a player, or a crowd is around them, they are sent 20 views a second whatever the rate is.\nFrom 128 players on, every game is asked for 20 until fewer than 112 are on.",
+      "type": "whole",
+      "file_type": "integer",
+      "takes": "a whole number from 20 to 60 a second",
+      "range": {
+        "min": 20.0,
+        "max": 60.0,
+        "unit": "a second"
+      },
+      "default": "40",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[network]\nsync_rate = 20",
+      "console_example": "set sync_rate 20",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/talk_prompt",
       "name": "talk_prompt",
       "table": "prompts",
@@ -54118,6 +54142,14 @@
       "type": "whole",
       "default": "128",
       "setting": "ref:setting/sv_connecting_max"
+    },
+    {
+      "id": "ref:convar/sync_rate",
+      "name": "sync_rate",
+      "summary": "How many times a second each game sends its player's state and is sent what is near them: 20 to 60, 40 when not set.",
+      "type": "whole",
+      "default": "40",
+      "setting": "ref:setting/sync_rate"
     },
     {
       "id": "ref:convar/talk_prompt",

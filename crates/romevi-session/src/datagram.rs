@@ -43,8 +43,11 @@ pub const VOICE: u8 = 2;
 const RESPONSE: u8 = 1;
 
 /// The spacing between two syncs, however long an answer takes: what the others see of a
-/// player is as fine as the samples their game sends. The server takes no more either.
+/// player is as fine as the samples their game sends. A server that takes more says so
+/// ([`crate::features::Features::sync_every`]); a game that was told nothing keeps to this.
 pub const SPACING: Duration = Duration::from_millis(50);
+/// The closest spacing a server may ask for.
+pub const CLOSEST_SPACING: Duration = Duration::from_millis(16);
 /// The spacing while the server is not heard.
 const MAX_SPACING: Duration = Duration::from_millis(500);
 /// How much before it is due a sync may go: a game's timers are not finer.
@@ -242,6 +245,8 @@ pub struct Lane {
     /// The number of the last sync sent; 0 before the first.
     sequence: u32,
     pace: Pace,
+    /// The spacing while the server is heard.
+    spacing: Duration,
     /// When an answer last came whole.
     heard: Instant,
     /// The syncs that went out and wait for their answer, with when they went.
@@ -255,11 +260,18 @@ impl Lane {
         Self {
             sequence: 0,
             pace: Pace::new(now),
+            spacing: SPACING,
             heard: now,
             waiting: BTreeMap::new(),
             answers: Answers::default(),
             ready: VecDeque::new(),
         }
+    }
+
+    /// Syncs go every `spacing` from now on, as the server said it takes them: between
+    /// [`CLOSEST_SPACING`] and [`SPACING`].
+    pub fn every(&mut self, spacing: Duration) {
+        self.spacing = spacing.clamp(CLOSEST_SPACING, SPACING);
     }
 
     /// The whole answers that came, oldest first.
@@ -292,7 +304,7 @@ impl Lane {
         // A server that went quiet is not flooded.
         let quiet = now.saturating_duration_since(self.heard) > SILENCE;
         self.pace
-            .went(now, if quiet { MAX_SPACING } else { SPACING });
+            .went(now, if quiet { MAX_SPACING } else { self.spacing });
         self.sequence = sequence;
         Ok(Some((sequence, bytes)))
     }

@@ -27,6 +27,7 @@
 //! reach, packed, and the players' poses); the view is chosen and encoded after it is let go,
 //! under the viewer's own lock, so the games' views are made side by side.
 
+pub(crate) mod brisk;
 mod budget;
 mod candidates;
 mod grid;

@@ -4,6 +4,7 @@
 use super::*;
 use crate::{Server, ServerOptions};
 use romevi_link::Connection;
+use romevi_session::datagram::SPACING;
 use romevi_session::{
     Transform,
     datagram::{MOTION, Packet},
@@ -132,7 +133,7 @@ fn only_one_newer_sync_at_a_time_and_only_syncs_are_taken() {
     let taken = (0..20)
         .filter(|n| answer(&packet(1001 + n, &sync(1001 + n)), Duration::from_millis(1)).is_ok())
         .count();
-    assert_eq!(taken, 3);
+    assert_eq!(taken, 6);
     // Not a sync at all.
     assert!(answer(&packet(1102, b"EVENT money anything"), later * 2).is_err());
     // A sync's header changed: an answer, a part of something, another lane.
@@ -222,11 +223,49 @@ fn a_view_comes_in_numbered_parts() {
     }
 }
 
+#[test]
+fn a_fast_game_is_answered_as_often_as_it_syncs_only_while_something_moves_near() {
+    let server = server();
+    let (first, second) = pair(&server);
+    let (one, two) = (member(&server, &first), member(&server, &second));
+    let shared = &server.shared;
+    let start = Instant::now() + Duration::from_secs(1);
+    let every = Duration::from_millis(u64::from(shared.sync_spacing()));
+    assert_eq!(every, SPACING / 2);
+    let answered = |from: u32, moving: bool| {
+        (0..40u32)
+            .filter(|n| {
+                let (number, at) = (from + n, start + every * (from + n - 1000));
+                let mut there = pose(2.0);
+                if moving {
+                    let velocity = [2.0, 0.0, 0.0];
+                    let action = romevi_session::Action {
+                        velocity,
+                        ..there.action()
+                    };
+                    there = there.with_action(action).unwrap();
+                }
+                let theirs = Sync {
+                    sample: Some(romevi_session::state::Packed::pack(there)),
+                    ..Sync::decode(&sync(number), |_| None).unwrap()
+                };
+                let theirs = packet(number, &theirs.encode(None));
+                shared.datagram_answer(&two, &theirs, at).unwrap();
+                let mine = packet(number, &sync_at(number, 0.0));
+                !shared.datagram_answer(&one, &mine, at).unwrap().is_empty()
+            })
+            .count()
+    };
+    let still = answered(1000, false);
+    assert!((20..=24).contains(&still), "{still}");
+    assert_eq!(answered(1040, true), 40);
+}
+
 /// The view in `outcome`; none when a newer sync had it.
 fn view(outcome: Result<Outcome, Error>) -> Option<Vec<u8>> {
     match outcome.expect("taken") {
         Outcome::Answered(answered) => Some(answered.view),
-        Outcome::Superseded => None,
+        Outcome::Superseded | Outcome::Waits(_) => None,
     }
 }
 

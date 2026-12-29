@@ -43,6 +43,10 @@ listen = "127.0.0.1:46060"
 # Ask your router to forward the port above by itself (UPnP).
 # upnp = false
 
+# How many times a second each game sends its player's state (20 to 60). More shows the others
+# sooner and takes more of everyone's connection. With 128 players on it is 20.
+# sync_rate = 40
+
 # The STUN servers that tell the server its address outside your router, so players get in
 # even when no port is forwarded (most home routers).
 # stun = ["stun.cloudflare.com:3478", "stun.l.google.com:19302"]

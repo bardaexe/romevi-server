@@ -219,7 +219,7 @@ limit.players	floor 1 ceiling 2048 default 8
 limit.data	262144
 limit.packet	262144
 limit.datagram	header 8 chunk 1000 parts 9
-limit.view	players 64 entities 1024 reports 16 baselines 32
+limit.view	players 64 entities 1024 reports 16 baselines 64
 control.state	STATE free-roam 3 1 4 1:guest:alpha 7:guest:Beta_2
 control.state.read	Snapshot { revision: 3, world_epoch: 1, capacity: 4, players: [Player { id: PlayerId(1), name: "alpha", motion: None }, Player { id: PlayerId(7), name: "Beta_2", motion: None }] }
 control.error.frame	ERROR frame

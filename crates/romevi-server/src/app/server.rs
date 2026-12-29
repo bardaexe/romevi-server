@@ -79,6 +79,7 @@ fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerpr
         endpoint,
         server_key,
         links: Default::default(),
+        many: Default::default(),
         turnstile: Default::default(),
         threads: Default::default(),
         vouched: Default::default(),

@@ -94,6 +94,14 @@ pub(crate) struct ViewParts {
 }
 
 impl ViewParts {
+    /// Whether `viewer`'s sync, which came at `came`, is answered with a view
+    /// ([`crate::world::views::brisk`]).
+    pub(crate) fn due(&self, viewer: &mut Viewer, came: Instant) -> bool {
+        let listed = viewer.listing();
+        let brisk = views::brisk::brisk(self.at, &self.others, &self.candidates, listed);
+        viewer.answers.due(brisk, came)
+    }
+
     /// The view these parts make for `viewer`, a delta against what its game confirmed
     /// (`ack`): first what the viewer cannot see is left out (`settings`, the owner's), then
     /// the view is made of the rest, and what it dropped is noted.

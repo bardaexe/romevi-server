@@ -244,6 +244,17 @@ Your server learns a player's address only when that player joins it.
 `reach` on the console shows how the server is reached now, for example
 `home network on UDP 46070 · UPnP off · outside 203.0.113.7:46060 (punchable)`.
 
+## How often players are sent
+
+| Key | What it does | Default | Console |
+| --- | --- | --- | --- |
+| [`network.sync_rate = 40`](ref:setting/sync_rate) | How many times a second each game sends its player's state and is sent what is near them, 20 to 60 | `40` | `set sync_rate` |
+
+A higher rate shows the others sooner and takes more of everyone's connection, yours most of all.
+Where nothing moves near a player, or a crowd is around them, they are sent 20 views a second
+whatever the rate is. From 128 players on, every game is asked for 20 until fewer than 112 are on.
+A game older than this setting always sends 20. If your upload is small, set `20`.
+
 ## The server list
 
 | Key | What it does | Default | Console |

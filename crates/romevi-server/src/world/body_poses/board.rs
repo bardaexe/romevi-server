@@ -5,7 +5,7 @@
 //!
 //! A game sends its player's pose as often as it likes; the server keeps one a player at most
 //! every [`MIN_GAP`] and only a newer one (by the number its game gave it), checked before it is
-//! kept. Each of a game's syncs is a round: the players whose tier is due ([`super::tiers`]) and
+//! kept. Each of a game's views is a look, and every [`ROUND`] of them begins a round: the players whose tier is due ([`super::tiers`]) and
 //! whose newest pose that game was not passed yet are passed on, nearest first, up to
 //! [`ROUND_BUDGET`] bytes. A pose older than [`STALE`] is not passed on: that player's game
 //! stopped sending (it left, or the owner turned the poses off), and their stand-ins animate
@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 
 use romevi_session::PlayerId;
 use romevi_session::body_pose::{BodyPose, MAX_BODY_POSE};
+use romevi_session::datagram::{Pace, SPACING, TAKEN_EARLY};
 
 use super::tiers;
 
@@ -30,6 +31,8 @@ pub(crate) const FORGET_AFTER: Duration = Duration::from_secs(10);
 pub(crate) const RESTART_AFTER: Duration = Duration::from_secs(1);
 /// How often the players heard from no more are looked for.
 pub(crate) const PRUNE_EVERY: Duration = Duration::from_secs(1);
+/// The time of a round: looks closer together are of one, whatever the pace of the syncs.
+pub(crate) const ROUND: Duration = SPACING;
 /// The most bytes of poses one round passes on: a dozen of the largest.
 pub(crate) const ROUND_BUDGET: usize = 12 * MAX_BODY_POSE;
 
@@ -45,6 +48,8 @@ struct Latest {
 #[derive(Debug, Default)]
 struct Watcher {
     round: u64,
+    /// When the next round begins.
+    rounds: Option<Pace>,
     seen: Option<Instant>,
     /// Each player's pose number last passed to this game.
     passed: BTreeMap<PlayerId, u32>,
@@ -124,7 +129,11 @@ impl Board {
             self.prune(now);
         }
         let watcher = self.watchers.entry(viewer).or_default();
-        watcher.round = watcher.round.wrapping_add(1);
+        let rounds = watcher.rounds.get_or_insert_with(|| Pace::new(now));
+        if rounds.allows(now, TAKEN_EARLY) {
+            rounds.went(now, ROUND);
+            watcher.round = watcher.round.wrapping_add(1);
+        }
         watcher.seen = Some(now);
         let mut budget = ROUND_BUDGET;
         let mut passed = Vec::new();

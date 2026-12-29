@@ -1016,6 +1016,18 @@
             }
           }
         },
+        "sync_rate": {
+          "default": 40,
+          "description": "How many times a second each game sends its player's state and is sent what is near them: 20 to 60, 40 when not set.\n\nConsole: `set sync_rate`.",
+          "maximum": 60,
+          "minimum": 20,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/sync_rate"
+            }
+          }
+        },
         "upnp": {
           "default": false,
           "description": "Ask the home router to forward the server's UDP port (UPnP), renewed while the server runs and taken back when it stops.\n\nRead when the server starts.",

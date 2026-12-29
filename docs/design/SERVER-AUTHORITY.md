@@ -46,7 +46,7 @@ server hands them to the hooks, and they stay.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Request/answer connection | `romevi-link/src/connection/sync.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/net/control/requests.rs` | Every 50 ms the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
+| Request/answer connection | `romevi-link/src/connection/sync.rs` (`Connection::synchronize`), server `request_for` in `romevi-server/src/net/control/requests.rs` | Every 25 ms (50 ms to a server that does not ask for more) the game sends `SYNC <epoch> <motion>`; the answer is `STATE`: the players, with the motion of those near the viewer |
 | UDP movement lane | `romevi-session/src/datagram.rs`, `romevi-server/src/net/datagrams.rs` | The same `SYNC`/`STATE` as authenticated, sequenced datagrams. One lane exists: `MOTION`. Optional for a host (`endpoint_add_udp`) |
 | Push stream | `romevi-link/src/push.rs` (`Listener`; the frames in `romevi-session/src/push.rs`), server `serve_listen` in `romevi-server/src/net/push.rs` | A stream of its own: the server sends packets (`DATA`), the typed orders among them, the moment it has them |
 | Orders | `romevi-session/src/order/`; in the game `romevi-client/src/world/spawn/`, `natives/` | The orders `spawn` (answered with a one-time token in `ToServer::Spawned`), `teleport`, and natives the server runs in a game, with answers |
@@ -123,7 +123,7 @@ gait, aim, weapon and seat. The server relays; the motion checks in `world/motio
 are.
 
 **Playback** (`romevi-session/src/remote/`): each other player is drawn at their own delay
-behind the server's newest view, 60 ms on a good line and up to 250 ms for a player whose
+behind the server's newest view, about 35 ms on a good line and up to 250 ms for a player whose
 samples come late or seldom, measured from the changed samples as they arrive (the send
 interval, the 90th percentile of lateness counted over time, and 10 ms); it grows at most
 0.15 ms a millisecond and shrinks at most 0.05. A sample is put at the time it was taken, not at
@@ -133,7 +133,10 @@ samples the place follows a cubic Hermite curve whose end velocities are believe
 agree with the chord. Past the newest sample a player is carried on, slowing to a stand over
 250 ms, and the sample that comes then is gone over to in about 0.1 s (`remote/catch_up.rs`); one
 who was put elsewhere (over 5 m, faster than 90 m/s) is drawn there at once. A shot names the
-moment its target was drawn at. Body poses are shown by their own game's clock, at the same delay.
+moment its target was drawn at. Shared entities are drawn the same way, each at its own delay. A
+vehicle, and a player who rides one, is drawn 50 ms less behind than its samples ask for and is
+carried on for that little along its speed, the change of its speed and its turn
+(`remote/curve.rs`): it has weight, and at its speed every millisecond is centimetres. Body poses are shown by their own game's clock, at the same delay.
 
 In the game (`game/motion/steer.rs`) a stand-in is held to that place every frame: its walking
 task only moves its legs, because a ped left to the task starts from standing and never catches
@@ -142,10 +145,17 @@ up. A gap one frame cannot close is caught up at 4 m/s more than its player's sp
 The bench in `romevi-client/src/world/others/bench/` measures all of it without the game, over
 connections with delay, jitter, loss and stalls.
 
-**The pace of syncs** (`romevi-session/src/datagram/pace.rs`): one every 50 ms whatever the round
-trip is, 500 ms apart only while the server is not heard. The server takes one every 50 ms on
-average and up to 150 ms before it is due, because a line bunches together what was sent evenly;
-"not sooner than 50 ms after the last" would refuse every other one. **Still players** are put into
+**The pace of syncs** (`romevi-session/src/datagram/pace.rs`): one every 25 ms whatever the round
+trip is, 500 ms apart only while the server is not heard. The server says how far apart it takes
+them (`Features::sync_every`, the owner's `network.sync_rate`; 50 ms with 128 players on); a game
+that hears no word of it, or does not know the word, keeps to 50 ms. The server takes one every so
+often on average and up to 150 ms before it is due, because a line bunches together what was sent
+evenly; "not sooner than 50 ms after the last" would refuse every other one. Each sync is answered
+with a view while something moves within about 80 m of the player and no crowd is in view; otherwise
+views go every 50 ms (`world/views/brisk.rs`). A game that simulates more than eight entities says those slower than 5 m/s in every other sync.
+**What the game tells the server** (shots, requests, answers) goes at once and does not wait for the
+server's word (`romevi-link` `Exchange::tell_with_bytes`): the loop that sends the state and takes
+in the views would stand still for a round trip each time. **Still players** are put into
 views at most every 250 ms while their pose only wobbles (`world/motion/idle.rs`); the first
 real change goes at once.
 

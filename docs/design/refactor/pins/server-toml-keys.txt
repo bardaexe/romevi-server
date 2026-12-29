@@ -76,6 +76,7 @@ network.relay_secret = sv_relay_secret: Text, Start, a secret
 network.relays = sv_relay: List { most: 4 }, Start
 network.server_list = sv_server_list: Text, Start
 network.stun = sv_stun: List { most: 4 }, Start
+network.sync_rate = sync_rate: Whole(20, 60, " a second"), Live
 network.upnp = sv_upnp: Switch, Start
 permissions = add_ace: Permissions, Live
 phone.apps.camera = phone_app_camera: Switch, Live

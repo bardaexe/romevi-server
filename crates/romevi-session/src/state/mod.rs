@@ -89,8 +89,8 @@ pub const MAX_REPORTS: usize = 16;
 /// The bytes of one report: an id and a generation of at most 5 bytes each, and a full body.
 pub const MAX_REPORT_BYTES: usize = 5 + 5 + 35;
 
-/// How many views or samples an end keeps as baselines: 1.6 s at 20 a second.
-pub const BASELINES: usize = 32;
+/// How many views or samples an end keeps as baselines: 1.6 s at 40 a second.
+pub const BASELINES: usize = 64;
 
 /// The largest entry: a full sample with a ride and an aim point.
 pub const MAX_ENTRY: usize = 10 + 1 + 12 + 2 + 6 + 3 + 8 + 34 + 21;

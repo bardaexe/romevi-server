@@ -693,13 +693,13 @@ fn malformed_bytes_are_refused() {
 #[test]
 fn baselines_keep_the_last_ones() {
     let mut kept = Baselines::default();
-    for n in 1..=40u32 {
+    for n in 1..=80u32 {
         kept.keep(n, n * 2);
     }
-    assert_eq!(kept.get(40), Some(80));
-    assert_eq!(kept.get(9), Some(18));
-    assert_eq!(kept.get(8), None);
-    assert_eq!(kept.latest(), Some(&(40, 80)));
+    assert_eq!(kept.get(80), Some(160));
+    assert_eq!(kept.get(17), Some(34));
+    assert_eq!(kept.get(16), None);
+    assert_eq!(kept.latest(), Some(&(80, 160)));
 }
 
 /// SplitMix64's step and mixing constants (Steele, Lea and Flood, "Fast splittable

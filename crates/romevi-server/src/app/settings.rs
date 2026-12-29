@@ -165,6 +165,14 @@ impl Hub {
         }
     }
 
+    /// Milliseconds between two syncs of a game, as the owner set it (`sync_rate`).
+    pub(crate) fn sync_spacing(&self) -> u16 {
+        self.convars.read().map_or_else(
+            |_| crate::world::pace::owners(&BTreeMap::new()),
+            |convars| crate::world::pace::owners(&convars),
+        )
+    }
+
     /// The owner's rules of what a game's sync may say: `entity_report_check`,
     /// `vehicle_repair_from_game` and `silent_travel_check`, each its default when not set.
     pub(crate) fn sync_rules(&self) -> SyncRules {

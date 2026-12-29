@@ -892,6 +892,7 @@ every setting's page on https://docs.romevi.net shows both names.
 | `server.verbosity = "level"` | How much the log shows | `verbosity` |
 | `world.population_crowd = n`, `world.population_traffic = n` | The streets' pedestrians and traffic, 0 to 1.5 (1) | `set` |
 | `world.vehicle_fuel_use = n` | How much fuel vehicles use, 0 (none) to 10 (1, the game's own) | `set` |
+| `network.sync_rate = n` | How many times a second each game sends its player's state, 20 to 60 (40; 20 with 128 players on) | `set` |
 | `combat.hit_rewind_ms = n` | How far back a shot is judged, 0 to 1000 ms (200) | `set` |
 | `combat.shot_check = "off"\|"log"\|"refuse"`, `combat.blast_claim_check = "off"\|"log"\|"refuse"`, `combat.player_health_check = "off"\|"log"\|"refuse"` | What the server does with a hit, a blast or a health that does not pass its checks: nothing, a line in the log, or a refusal (log) | `set` |
 | `combat.weapons_from_game = "on"\|"log"\|"off"` | Whether hits count with weapons `player:GiveWeapon` did not give (on) | `set` |

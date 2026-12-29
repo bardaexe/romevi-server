@@ -18,8 +18,8 @@ use crate::world::sync::{Applied, ViewParts};
 use crate::world::{Moment, views::Viewer};
 use romevi_session::{Error, PlayerId, state::Sync};
 use std::{
-    sync::{Arc, Mutex},
-    time::Instant,
+    sync::{Arc, Mutex, atomic::Ordering},
+    time::{Duration, Instant},
 };
 
 /// A sync that came as a datagram: its number and when it came, taken by the seat's
@@ -50,6 +50,9 @@ pub(crate) struct Answered {
 pub(crate) enum Outcome {
     Answered(Answered),
     Superseded,
+    /// The next one is answered: nothing near its player moves enough to be shown twice as often.
+    /// The players it shows still, as [`Answered::nearby`].
+    Waits(Vec<(PlayerId, f32)>),
 }
 
 /// What a sync leaves when the world's lock is let go.
@@ -63,6 +66,8 @@ struct Taken {
     seeing: bool,
     /// What its view is made of; none when a newer sync of the same player has the view.
     view: Option<ViewParts>,
+    /// When it came.
+    came: Instant,
     /// The sample as the anti-cheat is told it, when one listens.
     sample: Option<crate::guard::samples::Sample>,
 }
@@ -89,7 +94,9 @@ impl Hub {
         };
         match self.answer_syncs(&[waiting]).remove(0)? {
             Outcome::Answered(answered) => Ok(answered.view),
-            Outcome::Superseded => unreachable!("one alone is the newest"),
+            Outcome::Superseded | Outcome::Waits(_) => {
+                unreachable!("one alone, not sooner than the pace")
+            }
         }
     }
 
@@ -138,6 +145,11 @@ impl Hub {
     ) -> (Vec<Result<Taken, Error>>, Vec<Decisions>) {
         // Read under the lock: nothing the views show is newer than their time.
         let moment = self.moment();
+        let many = self.many.load(Ordering::Relaxed);
+        self.many.store(
+            crate::world::pace::many(lobby.seats.len(), many),
+            Ordering::Relaxed,
+        );
         let (mut decided, mut deaths) = (Vec::new(), Vec::new());
         let mut taken = Vec::with_capacity(waiting.len());
         for one in waiting {
@@ -191,7 +203,10 @@ impl Hub {
                 if self.requires_launcher() && !self.lease_live(seat) {
                     return Err(Error::Launcher);
                 }
-                seat.link.datagram.take(arrival.sequence, arrival.at)?;
+                let spacing = Duration::from_millis(u64::from(self.sync_spacing()));
+                seat.link
+                    .datagram
+                    .take((arrival.sequence, arrival.at), spacing)?;
             }
             None if self.requires_launcher()
                 && !lobby
@@ -229,6 +244,7 @@ impl Hub {
             viewer,
             seeing: applied.seeing,
             view: None,
+            came,
         };
         Ok((taken, applied))
     }
@@ -242,6 +258,13 @@ impl Hub {
         let sight = self.sight_settings();
         let (view, nearby, listed) = {
             let mut viewer = taken.viewer.lock().unwrap_or_else(|e| e.into_inner());
+            if !parts.due(&mut viewer, taken.came) {
+                return Outcome::Waits(crate::world::body_poses::distances(
+                    parts.at,
+                    &parts.others,
+                    viewer.shown(),
+                ));
+            }
             let view = parts.view(&mut viewer, &sight, taken.sync.ack);
             self.count_view(&viewer, &view, &parts.held);
             // Body poses go only with the players this view shows: one it leaves out is not
@@ -267,6 +290,7 @@ impl Hub {
                 .flatten()
                 .find_map(|(taken, outcome)| match outcome {
                     Outcome::Answered(answer) if taken.id == player => Some(&answer.nearby[..]),
+                    Outcome::Waits(nearby) if taken.id == player => Some(&nearby[..]),
                     _ => None,
                 })
         };
@@ -292,6 +316,7 @@ impl Hub {
                     sent += answer.view.len();
                 }
                 Outcome::Superseded => superseded += 1,
+                Outcome::Waits(_) => {}
             }
         }
         self.load.count(started, (received, sent), waiting.len());
