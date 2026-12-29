@@ -29,11 +29,6 @@ const LOADING: Facts = Facts {
     black: true,
     picture: false,
 };
-const BELOW_LOADED: Facts = Facts {
-    waits: false,
-    ready: true,
-    ..LOADING
-};
 
 /// A way whose loading screen is up, and the time then.
 fn covered() -> (Rule, Instant) {
@@ -59,12 +54,14 @@ fn out_over_the_loading_screen_and_down_at_the_new_place() {
     assert_eq!(rule.step(&LOADING, up), []);
     rule.aim();
     rule.land(up);
-    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
+    assert_eq!(rule.step(&LOADING, up), [Act::Lower]);
+    // It hears it when it is to be seen.
     assert_eq!(rule.step(&LOADING, up), []);
+    assert_eq!(rule.step(&IN_THE_SKY, up), []);
+    assert_eq!(rule.step(&IN_THE_SKY, up), [Act::Aim]);
     // Too late for another one.
     rule.aim();
-    assert_eq!(rule.step(&LOADING, up), []);
-    assert_eq!(rule.step(&BELOW_LOADED, up), [Act::Lower]);
+    assert_eq!(rule.step(&RISING, up), []);
     let clear = Facts {
         ready: true,
         ..RISING
@@ -118,9 +115,9 @@ fn a_loading_screen_ended_early_leaves_the_camera_up_until_the_place_is_there() 
     assert_eq!(rule.uncover(up), [], "the join is not done");
     rule.aim();
     rule.land(up);
-    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
     assert_eq!(rule.uncover(up), [Act::Lower, Act::Show]);
     assert!(rule.is_open() && !rule.wants_the_screen());
+    assert_eq!(rule.step(&IN_THE_SKY, up), [Act::Aim]);
     let ready = Facts {
         ready: true,
         ..RISING
@@ -150,6 +147,7 @@ fn without_the_camera_the_loading_screen_comes_and_goes_all_the_same() {
     };
     rule.land(soon);
     assert_eq!(rule.step(&up, soon), [Act::Lower]);
+    assert_eq!(rule.step(&PICTURE, soon), []);
     assert_eq!(rule.step(&PICTURE, soon), [Act::Show]);
 }
 
@@ -177,19 +175,17 @@ fn a_place_that_never_loads_does_not_keep_the_player_in_the_sky() {
     let (mut rule, up) = covered();
     rule.aim();
     rule.land(up);
-    assert_eq!(rule.step(&LOADING, up), [Act::Aim]);
-    let late = up + LOAD_LIMIT;
-    assert_eq!(rule.step(&LOADING, late), [Act::Lower]);
+    assert_eq!(rule.step(&LOADING, up), [Act::Lower]);
     let not_seen_yet = Facts {
         picture: false,
-        ..RISING
+        ..IN_THE_SKY
     };
-    assert_eq!(rule.step(&not_seen_yet, late), []);
-    let picture_late = late + Duration::from_secs(3);
-    assert_eq!(
-        rule.step(&not_seen_yet, picture_late),
-        [Act::Cut, Act::Show]
-    );
+    assert_eq!(rule.step(&not_seen_yet, up), []);
+    let picture_late = up + Duration::from_secs(3);
+    assert_eq!(rule.step(&not_seen_yet, picture_late), []);
+    assert_eq!(rule.step(&not_seen_yet, picture_late), [Act::Aim]);
+    let late = up + LOAD_LIMIT;
+    assert_eq!(rule.step(&RISING, late), [Act::Cut, Act::Show]);
     assert!(!rule.runs());
 }
 
@@ -208,4 +204,91 @@ fn a_leave_is_covered_soon_and_a_way_under_way_is_covered_again() {
     assert!(!rule.rise(false, up));
     let soon = up + Duration::from_secs(2);
     assert_eq!(rule.step(&IN_THE_SKY, soon), [Act::Raise]);
+}
+
+/// A game that starts on a server: its first loading screen went over to the way's own, and the camera is
+/// on its way up. The time is that of the change.
+fn arriving() -> (Rule, Instant) {
+    let start = Instant::now();
+    let mut rule = Rule::new();
+    assert_eq!(rule.arrive(start), [Act::RaiseAgain]);
+    assert_eq!(rule.arrive(start), [], "once");
+    assert!(!rule.takes_over(&RISING, start), "the first one stays");
+    assert!(rule.takes_over(&LOADING, start));
+    assert!(!rule.takes_over(&LOADING, start), "once");
+    let under = Facts {
+        waits: false,
+        ..LOADING
+    };
+    assert_eq!(rule.step(&under, start), []);
+    assert!(!rule.has_arrived());
+    (rule, start)
+}
+
+#[test]
+fn a_game_that_starts_on_a_server_shows_the_camera_coming_down() {
+    let (mut rule, start) = arriving();
+    rule.aim();
+    rule.land(start);
+    let up = start + Duration::from_secs(3);
+    assert_eq!(rule.step(&LOADING, up), []);
+    assert!(rule.has_arrived());
+    assert_eq!(rule.show(up), [Act::Lower]);
+    assert_eq!(rule.step(&IN_THE_SKY, up), []);
+    assert_eq!(rule.step(&IN_THE_SKY, up), [Act::Aim]);
+    let seen = Facts {
+        ready: true,
+        ..RISING
+    };
+    assert_eq!(rule.step(&seen, up), [Act::Descend]);
+    assert_eq!(rule.step(&PICTURE, up), [Act::Show]);
+    assert!(!rule.runs());
+}
+
+#[test]
+fn the_first_loading_screen_may_take_the_ways_own_along_which_comes_again() {
+    let (mut rule, start) = arriving();
+    assert_eq!(rule.step(&RISING, start), [Act::RaiseAgain]);
+    assert_eq!(rule.step(&RISING, start), [], "asked for once");
+}
+
+#[test]
+fn the_exposure_has_its_time_however_fast_the_camera_is() {
+    let (mut rule, start) = arriving();
+    rule.step(&LOADING, start + Duration::from_secs(1));
+    assert!(!rule.has_arrived());
+    rule.step(&LOADING, start + Duration::from_secs(3));
+    assert!(rule.has_arrived());
+}
+
+#[test]
+fn over_a_held_spawn_it_waits_in_the_sky() {
+    let (mut rule, start) = arriving();
+    let up = start + Duration::from_secs(3);
+    assert_eq!(rule.step(&LOADING, up), []);
+    assert!(rule.has_arrived());
+    assert_eq!(rule.show(up), [Act::Lower, Act::Show], "the page is there");
+    assert!(rule.is_open());
+    assert_eq!(rule.step(&IN_THE_SKY, up + Duration::from_secs(600)), []);
+    rule.aim();
+    rule.land(up);
+    assert_eq!(rule.step(&IN_THE_SKY, up), [Act::Aim]);
+}
+
+#[test]
+fn without_a_camera_or_a_loading_screen_the_first_one_goes_all_the_same() {
+    let start = Instant::now();
+    let mut rule = Rule::new();
+    rule.arrive(start);
+    rule.aim();
+    rule.land(start);
+    rule.step(&PICTURE, start + Duration::from_secs(1));
+    assert!(!rule.has_arrived(), "they may still come");
+    let later = start + Duration::from_secs(5);
+    rule.step(&PICTURE, later);
+    assert!(rule.has_arrived());
+    assert_eq!(rule.show(later), [Act::Lower]);
+    assert_eq!(rule.step(&PICTURE, later), []);
+    assert_eq!(rule.step(&PICTURE, later), [Act::Show]);
+    assert!(!rule.runs());
 }

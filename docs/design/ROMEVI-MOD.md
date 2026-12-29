@@ -449,6 +449,14 @@ and the camera comes down where the player stands then. Both are the game's:
 - Should the loading screen not come within 4 seconds, a plain dark cover stands in for it, with a warning
   in `framework.log`. Every step is told there (`sky: ...`).
 
+A game that starts on a server (the launcher's own start of it) shows the second half alone. The loading
+screen it started with stays up until the story is over, the look is made and the player stands at their
+spawn, or a resource holds that (`frame/join_hold/`). Then the way's own loading screen goes up over
+it at once, the first one ends (`SHUTDOWN_LOADING_SCREEN`), and the same camera goes up under it
+(`sky::arrive`): the game sets its exposure only once the first one is gone, and the picture would be white
+for two seconds. Once the camera is above, the place below is loaded and the exposure had its time, the
+loading screen goes and the camera comes down. The framework's pages and the player's keys are back when it is there.
+
 With a held spawn the loading screen goes once a page has the focus or a resource's camera shows, 15 seconds
 later at the latest (`frame/join_hold/rule.rs`, `Shows`; the log says which ended it). Pages without the
 focus, as a chat, do not count. The page lies over the camera's view from the sky. A camera of the

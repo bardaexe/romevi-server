@@ -22,7 +22,9 @@ pub(crate) const JOIN_HOLD_LIMIT: Duration = Duration::from_secs(60);
 /// The longest it is held for what a resource that holds the spawn shows, once nothing else is awaited:
 /// a resource may hold it and show nothing that counts.
 pub(crate) const SHOWS_LIMIT: Duration = Duration::from_secs(15);
-/// How [`missing`] names that.
+/// How [`missing`] names the camera over the sky.
+const THE_CAMERA: &str = "the camera";
+/// How [`missing`] names that screen.
 const ITS_SCREEN: &str = "a page with the focus or a camera of the resource that holds the spawn";
 
 /// What a resource that holds the spawn has for the player to see. A page without the focus (a chat, a
@@ -61,6 +63,9 @@ pub(crate) struct Facts {
     pub shows: Option<Shows>,
     /// A resource ended the loading screen (`player.LoadingScreen:Hide`): the spawn is not awaited.
     pub ended: bool,
+    /// The camera is in the sky, to be seen when the screen goes (`crate::world::sky::arrive`), or
+    /// none comes. It is the last thing awaited: it goes up once nothing else is.
+    pub camera: bool,
 }
 
 /// Where the join's loading screen is.
@@ -101,10 +106,19 @@ pub(crate) struct Rule {
     screen_from: Option<Instant>,
 }
 
-/// What is still awaited, in the words of the log: the server (not joined yet), the story, the look, the
+/// What is still awaited, in the words of the log: [`unready`], and once that is nothing, the camera.
+pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
+    let mut missing = unready(facts);
+    if missing.is_empty() && !facts.camera {
+        missing.push(THE_CAMERA);
+    }
+    missing
+}
+
+/// What is awaited before the camera goes up: the server (not joined yet), the story, the look, the
 /// spawn (not placed) or the ground (placed, not landed). A held spawn awaits no spawn, but the
 /// screen of the resource that holds it; nothing of either once a resource ended the screen.
-pub(crate) fn missing(facts: &Facts) -> Vec<&'static str> {
+pub(crate) fn unready(facts: &Facts) -> Vec<&'static str> {
     let mut missing = Vec::new();
     if !facts.joined {
         missing.push("the server");
@@ -248,6 +262,7 @@ mod tests {
             joined: true,
             gate: true,
             screen_up: true,
+            camera: true,
             ..Facts::default()
         }
     }
@@ -304,6 +319,25 @@ mod tests {
             }
         );
         assert_eq!(rule.stage(), Stage::Shown);
+    }
+
+    #[test]
+    fn the_camera_is_awaited_last_and_the_screen_stays_for_it() {
+        let start = Instant::now();
+        let mut rule = Rule::new();
+        let without = Facts {
+            camera: false,
+            ..ready()
+        };
+        assert_eq!(missing(&without), [THE_CAMERA]);
+        let busy = Facts {
+            look_busy: true,
+            ..without
+        };
+        assert_eq!(missing(&busy), ["the look"], "it does not go up yet");
+        assert_eq!(rule.step(without, start), Step::Wait);
+        let waited = Duration::from_secs(4);
+        assert_eq!(rule.step(ready(), start + waited), Step::Release { waited });
     }
 
     fn held_spawn() -> Facts {

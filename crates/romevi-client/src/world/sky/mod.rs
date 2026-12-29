@@ -4,7 +4,9 @@
 //! The way from one world to the next, over the sky: the game's own switch camera pulls out from the
 //! player, the game's own loading screen is up for as long as the work takes, and the camera comes down
 //! where the player stands then. For a join from single player, a switch between servers, and (the first
-//! half of it) a leave, after which the game starts anew. [`rule`] says when; here it is done, once a
+//! half of it) a leave, after which the game starts anew; and its second half for a game that starts on a
+//! server ([`arrive`]): there the loading screen the game started with goes over to the way's own, and the
+//! camera goes up under it. [`rule`] says when; here it is done, once a
 //! frame ([`tick`]).
 //!
 //! Both are the game's (`docs/design/NATIVES-TRACED.md`, "The character switch's camera" and "Blips,
@@ -85,6 +87,62 @@ pub(crate) fn rise(game: &Game, short: bool) {
     }
 }
 
+/// How far the start of a game on a server is ([`arrive`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Arrival {
+    Waits,
+    /// The way's own loading screen is up: the one the game started with is to go, in this frame.
+    TakesOver,
+    /// The world may be seen: the camera is above, or a resource has one of its own, or none came.
+    Above,
+}
+
+/// The game started on a server, its own loading screen is still up and all else is ready: the camera
+/// goes up under it, over the player (`stands`: at their spawn, else a resource holds that). Called every
+/// frame until it is above.
+pub(crate) fn arrive(game: &Game, stands: bool) -> Arrival {
+    let now = Instant::now();
+    let mut sky = sky();
+    if sky.rule.is_arriving() {
+        return if sky.rule.takes_over(&facts(game), now) {
+            Arrival::TakesOver
+        } else if sky.rule.has_arrived() {
+            Arrival::Above
+        } else {
+            Arrival::Waits
+        };
+    }
+    if sky.rule.runs() || sky.taken.has_the_camera() || script_camera::shown() {
+        return Arrival::Above;
+    }
+    let acts = sky.rule.arrive(now);
+    sky.carry_out(game, acts);
+    let place = live::stands(game);
+    sky.to = place.filter(|_| stands);
+    if sky.to.is_some() {
+        sky.rule.aim();
+        sky.rule.land(now);
+    }
+    drop(sky);
+    script_camera::forget();
+    if let Some((from, _)) = place {
+        tracing::info!("sky: the camera goes up under the game's loading screen");
+        live::pull_out(game, from);
+    }
+    Arrival::Waits
+}
+
+/// The loading screen goes: the camera comes down, with the framework's pages back once it is there, or
+/// it waits for a spawn that is held.
+pub(crate) fn show(game: &Game) {
+    let mut sky = sky();
+    if sky.rule.is_arriving() {
+        crate::platform::join::set_covered(true);
+        let acts = sky.rule.show(Instant::now());
+        sky.carry_out(game, acts);
+    }
+}
+
 /// The player is put at `to`, with this heading in radians: there the camera comes down.
 pub(crate) fn aim(to: [f32; 3], heading: f32) {
     let mut sky = sky();
@@ -105,7 +163,7 @@ fn land() {
 pub(crate) fn landed() {
     let mut sky = sky();
     (sky.placed, sky.travels) = (true, false);
-    if sky.rule.is_open() {
+    if sky.rule.is_open() || sky.rule.is_arriving() {
         sky.rule.land(Instant::now());
     }
 }

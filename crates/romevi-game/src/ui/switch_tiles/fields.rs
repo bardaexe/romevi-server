@@ -55,10 +55,10 @@ const BOTH: i32 = 3;
 /// `_visible`: whether the page shows the switch, with its own fade.
 const VISIBLE: u64 = 140;
 
-/// A tile's fields.
+/// A tile's fields. Left alone: the temperament of the story's character, whose face is hidden
+/// ([`super::moods`]).
 struct Side {
     mission_count: u64,
-    temperament: u64,
     highlighted: u64,
     state: u64,
     cooldown_visible: u64,
@@ -70,7 +70,6 @@ struct Side {
 /// other's.
 const LEFT: Side = Side {
     mission_count: 76,
-    temperament: 80,
     highlighted: 84,
     state: 88,
     cooldown_visible: 120,
@@ -79,7 +78,6 @@ const LEFT: Side = Side {
 };
 const RIGHT: Side = Side {
     mission_count: 12,
-    temperament: 16,
     highlighted: 20,
     state: 24,
     cooldown_visible: 56,
@@ -90,10 +88,6 @@ const RIGHT: Side = Side {
 /// A tile's states: darkened, or as it is. (2 pulses in the colour of damage.)
 const DARK: i32 = 0;
 const PLAIN: i32 = 1;
-/// The mood under a tile. The page always shows a face there and has no value for none: with 1 it does
-/// nothing, and the face stays the grim one it starts with. This is the one both of the story's
-/// characters have while nothing weighs on them.
-const CALM_MOOD: i32 = 3;
 
 /// The switch down.
 pub(super) const HIDDEN: [Field; 1] = [field(VISIBLE, Value::Flag(false))];
@@ -112,11 +106,10 @@ pub(super) fn shown(tiles: &[Tile]) -> Vec<Field> {
 }
 
 impl Side {
-    fn with(&self, tile: &Tile) -> [Field; 7] {
+    fn with(&self, tile: &Tile) -> [Field; 6] {
         let state = if tile.locked { DARK } else { PLAIN };
         [
             field(self.mission_count, Value::Number(0)),
-            field(self.temperament, Value::Number(CALM_MOOD)),
             field(self.cooldown_visible, Value::Flag(false)),
             field(self.dictionary, Value::Key(tile.picture.0)),
             field(self.texture, Value::Name(tile.picture.1)),

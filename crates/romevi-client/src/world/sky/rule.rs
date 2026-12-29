@@ -21,6 +21,8 @@ pub(super) const SCREEN_LIMIT: Duration = Duration::from_secs(4);
 /// there, before the way down is cut short; and how long the way down itself may take.
 pub(super) const LOAD_LIMIT: Duration = Duration::from_secs(30);
 const DOWN_LIMIT: Duration = Duration::from_secs(15);
+/// How long the game's exposure takes to settle on the world after its first loading screen.
+const EXPOSURE_SETTLES: Duration = Duration::from_millis(2_500);
 /// How long the picture may take to come back once the loading screen was let go.
 pub(super) const PICTURE_LIMIT: Duration = Duration::from_secs(3);
 
@@ -67,11 +69,16 @@ enum Stage {
     Down,
     /// The camera pulls out.
     Rising,
+    /// The same for a game that starts on a server. The loading screen it started with, which the join
+    /// holds (`crate::frame::join_hold`), goes over to the way's own first, and that stays until the
+    /// camera waits above.
+    Arriving,
     /// The loading screen is up, or on its way.
     Covered,
-    /// The camera waits in the sky with the world to be seen under it: a resource holds the spawn.
+    /// The camera waits in the sky with the world to be seen under it: a resource holds the spawn, or the
+    /// place below still loads.
     Open,
-    /// The loading screen is on its way down, the camera still up.
+    /// The loading screen is on its way out, the camera still up.
     Clearing,
     /// The camera comes down.
     Falling,
@@ -94,6 +101,10 @@ pub(crate) struct Rule {
     landing: Option<Instant>,
     /// The pages were shown already while the camera waited.
     shown: bool,
+    /// Since when the game's first loading screen is gone, and whether the way's own may go too: the
+    /// camera is above, or none came.
+    taken_over: Option<Instant>,
+    arrived: bool,
 }
 
 impl Rule {
@@ -108,6 +119,8 @@ impl Rule {
             aimed: None,
             landing: None,
             shown: false,
+            taken_over: None,
+            arrived: false,
         }
     }
 
@@ -130,6 +143,46 @@ impl Rule {
         self.landing = None;
         self.shown = false;
         fresh
+    }
+
+    /// The game itself starts on a server, its own loading screen still up: the way's own goes up over it
+    /// at once, and the camera under both. Nothing when a way is under way.
+    pub(crate) fn arrive(&mut self, now: Instant) -> Vec<Act> {
+        if self.stage != Stage::Down {
+            return Vec::new();
+        }
+        *self = Self::new();
+        self.enter(Stage::Arriving, now);
+        vec![Act::RaiseAgain]
+    }
+
+    /// The way's own loading screen has the picture (`facts`), so the game's first one is to go now. True
+    /// once.
+    pub(crate) fn takes_over(&mut self, facts: &Facts, now: Instant) -> bool {
+        let takes = self.stage == Stage::Arriving && self.taken_over.is_none() && facts.black;
+        if takes {
+            self.taken_over = Some(now);
+        }
+        takes
+    }
+
+    /// Whether the way's own loading screen may go.
+    pub(crate) fn has_arrived(&self) -> bool {
+        self.stage != Stage::Arriving || self.arrived
+    }
+
+    /// It goes now: the camera comes down, or waits in the sky while the spawn is held.
+    pub(crate) fn show(&mut self, now: Instant) -> Vec<Act> {
+        if self.stage != Stage::Arriving {
+            return Vec::new();
+        }
+        if self.landing.is_some() {
+            self.enter(Stage::Clearing, now);
+            return vec![Act::Lower];
+        }
+        self.enter(Stage::Open, now);
+        self.shown = true;
+        vec![Act::Lower, Act::Show]
     }
 
     /// The place the player comes to is known, or another one than before; the camera hears the last one
@@ -169,14 +222,16 @@ impl Rule {
 
     /// Whether the loading screen is up for the way itself, or on its way up.
     pub(crate) fn wants_the_screen(&self) -> bool {
-        self.stage == Stage::Covered
+        matches!(self.stage, Stage::Covered | Stage::Arriving)
     }
 
     /// Where its camera is, as the server is told.
     pub(crate) fn told(&self, facts: &Facts) -> sky::Stage {
         match self.stage {
             Stage::Rising if self.seen => sky::Stage::Rising,
-            Stage::Covered | Stage::Open | Stage::Clearing if facts.camera => sky::Stage::Up,
+            Stage::Arriving | Stage::Covered | Stage::Open | Stage::Clearing if facts.camera => {
+                sky::Stage::Up
+            }
             Stage::Falling => sky::Stage::Landing,
             _ => sky::Stage::Down,
         }
@@ -190,6 +245,11 @@ impl Rule {
     /// Whether the camera waits over the world for a spawn that is held.
     pub(crate) fn is_open(&self) -> bool {
         self.stage == Stage::Open
+    }
+
+    /// Whether it is that of a game that starts on a server, still covered.
+    pub(crate) fn is_arriving(&self) -> bool {
+        self.stage == Stage::Arriving
     }
 
     /// Whether the loading screen (or what stands in for it) hides the world.
@@ -207,14 +267,26 @@ impl Rule {
         let mut acts = Vec::new();
         // The game takes one place for each way, so it hears it only once the player stands there: a
         // teleport right after the spawn would leave the camera coming down at the spawn.
-        let stands = self.landing.is_some() && self.stage != Stage::Rising;
-        if facts.camera && self.aimed == Some(false) && stands {
+        // And it hears it once it is to be seen, so that the player sees all of the way down.
+        let seen = self.landing.is_some() && self.stage == Stage::Open;
+        if facts.camera && self.aimed == Some(false) && seen {
             self.aimed = Some(true);
             acts.push(Act::Aim);
         }
         match self.stage {
             Stage::Down => {}
             Stage::Rising => self.rising(facts, waited, now, &mut acts),
+            Stage::Arriving => {
+                // The first one's end may take this one along.
+                if self.taken_over.is_some() {
+                    self.loaded |= facts.loading;
+                    if self.loaded && !facts.loading {
+                        self.loaded = false;
+                        acts.push(Act::RaiseAgain);
+                    }
+                }
+                self.arrived = self.is_settled(waited, now) && self.is_above(facts, waited);
+            }
             Stage::Covered => {
                 self.loaded |= facts.loading;
                 if self.loaded && !facts.loading && !self.plain {
@@ -225,7 +297,7 @@ impl Rule {
                     self.plain = true;
                     acts.push(Act::Plain);
                 }
-                if self.may_go_down(facts, now) {
+                if self.may_be_seen(facts, now) {
                     acts.push(Act::Lower);
                     self.enter(Stage::Clearing, now);
                 }
@@ -233,7 +305,7 @@ impl Rule {
             Stage::Open if self.may_go_down(facts, now) => self.fall(facts, now, &mut acts),
             Stage::Open => {}
             Stage::Clearing if facts.picture || waited >= PICTURE_LIMIT => {
-                self.fall(facts, now, &mut acts);
+                self.enter(Stage::Open, now);
             }
             Stage::Clearing => {}
             Stage::Falling if !facts.camera => self.end(&mut acts),
@@ -255,6 +327,33 @@ impl Rule {
             self.loaded = false;
             self.enter(Stage::Covered, now);
         }
+    }
+
+    /// Whether the game drew the world for long enough under the way's own loading screen: it does not
+    /// while its first one is up, and what comes after that is white until its exposure has settled.
+    fn is_settled(&self, waited: Duration, now: Instant) -> bool {
+        let settled = |since: Instant| now.saturating_duration_since(since) >= EXPOSURE_SETTLES;
+        // Without the way's own loading screen there is nothing to wait under.
+        self.taken_over.map_or(waited >= SCREEN_LIMIT, settled)
+    }
+
+    /// Whether the camera that went up under the loading screen is where it is to be seen:
+    /// in the sky. So it is, too, when there is none.
+    fn is_above(&self, facts: &Facts, waited: Duration) -> bool {
+        if facts.camera {
+            facts.waits || waited >= RISE_LIMIT
+        } else {
+            self.seen || waited >= STARTS_WITHIN
+        }
+    }
+
+    /// Whether the loading screen may go: the player stands at the new place, and the camera waits in the
+    /// sky, or there is none, or it took too long.
+    fn may_be_seen(&self, facts: &Facts, now: Instant) -> bool {
+        self.landing.is_some_and(|wished| {
+            let late = now.saturating_duration_since(wished) >= LOAD_LIMIT;
+            !facts.camera || facts.waits || late
+        })
     }
 
     /// Whether the way down may begin: wished for, and the place loaded, or there is no camera, or it

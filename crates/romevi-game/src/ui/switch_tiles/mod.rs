@@ -12,12 +12,16 @@
 //! two characters. There is no list and no count, so more characters than two take turns in them (the
 //! caller's work).
 //!
+//! Under each tile the page shows a face for the temperament of the story's character, whatever value the
+//! field has: [`moods`] hides it.
+//!
 //! The object is found by its name in the UI's table of sources ([`source`]), and each field written is
 //! told to the UI as the scripts do. The story's own script would write over them every frame, so it is
 //! held back first ([`story::hold`]). Nothing is called or written unless the functions, the classes
 //! of both objects and the script's bytes are what this build has.
 
 pub mod fields;
+pub mod moods;
 mod source;
 pub mod story;
 

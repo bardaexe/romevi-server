@@ -59,6 +59,11 @@ impl Taken {
         !wished && !self.held.runs() && self.kept.is_idle()
     }
 
+    /// A resource wished the camera somewhere, or has it.
+    pub(super) fn has_the_camera(&self) -> bool {
+        self.wish.camera != Camera::Auto || self.pending.is_some() || self.held.runs()
+    }
+
     /// The server's new wish. The parts it leaves as they were go on.
     pub(super) fn hear(&mut self, wish: Wish, now: Instant) {
         if wish.camera != self.wish.camera {

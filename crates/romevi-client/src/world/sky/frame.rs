@@ -63,7 +63,7 @@ impl Sky {
         }
     }
 
-    fn carry_out(&self, game: &Game, acts: Vec<Act>) {
+    pub(super) fn carry_out(&self, game: &Game, acts: Vec<Act>) {
         for what in acts {
             tracing::info!("sky: {what:?}");
             self.act(game, what);

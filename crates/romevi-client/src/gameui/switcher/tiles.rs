@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_game::ui::switch_tiles::{self, fields::Tile, story};
+use romevi_game::ui::switch_tiles::{self, fields::Tile, moods, story};
 use serde_json::json;
 
 use crate::game::{Game, native};
@@ -42,6 +42,8 @@ pub(super) struct Tiles {
     unusable: bool,
     /// The effect and the sound of an open switch are on.
     around: bool,
+    /// The log heard that the story's faces under the tiles could not be hidden.
+    faces: bool,
 }
 
 impl Tiles {
@@ -78,6 +80,12 @@ impl Tiles {
         if self.unusable || !hud || !self.held.is_some_and(story::Held::is_held) {
             self.take_down(game);
             return false;
+        }
+        // SAFETY: inside the framework's script scope, on the game's main thread.
+        if let Err(why) = unsafe { moods::hide(game.image()) }
+            && !std::mem::replace(&mut self.faces, true)
+        {
+            tracing::warn!("switcher: the story's mood stays under each tile: {why}");
         }
         // SAFETY: inside the framework's script scope, with the story's script held back.
         match unsafe { switch_tiles::show(game.image(), tiles) } {

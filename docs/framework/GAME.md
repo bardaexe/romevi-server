@@ -593,15 +593,19 @@ turns on them:
   characters' relationship between them.
 - The story's script fills the tiles or takes them down every frame. Two of its functions are made to
   return at once, on a server only (`switch_tiles/story.rs`), checked as the held respawn is.
-- The page has no names. The highlighted character's name and line are drawn by us left of the tiles.
+- Under each tile the page shows a face: the temperament of the story's character (0 burnt out, 2
+  furious, 3 grim, 4 calm, 5 to 7 lost for good; with 1 its movie does nothing and the face before
+  stays). It means nothing for a server's characters and no value takes it away, so its two elements
+  (`OBJ_Temperament`) are made invisible with the UI's own function (`switch_tiles/moods.rs`). An
+  element is found from the UI's root through each one's list of children, by name.
+- The page has no names, no line and no count. The highlighted character's name and line, and the count (`1/3`), are drawn by us left of the tiles.
 - The screen effect and the lowered sound of an open switch are the story's. Its slowed time is not
   there, because the world is everybody's.
 - With `game_hud` off, or where a check fails, the same two tiles are drawn by us, without the blur
   (`switcher: drawn by us`).
 
-Read from the game's files and scripts on 2026-12-28, and the object was read in the running game.
-**Not yet seen**: our characters on the tiles, and which mood the mark under a tile shows then (we ask
-for the neutral one).
+Read from the game's files and scripts on 2026-12-28, and the object was read in the running game. Our
+characters were seen on the tiles on 2026-12-29.
 
 Its portraits are the game's own. `_STREAMING_PRESET_REQUEST(0xE5D3FEB6)`, then, once
 `_STREAMING_PRESET_ARE_ASSETS_READY()`, `_STREAMING_PRESET_RENDER_CHARACTER(name, ped, variant)`

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! The join hold: the game's own loading screen stays up until the player stands at the
-//! server's spawn in their look, with the story ended, and the framework's UI is hidden until
+//! server's spawn in their look, with the story ended and the camera above them in the sky, from where it
+//! comes down (`crate::world::sky::arrive`), and the framework's UI is hidden until
 //! then (`crate::platform::join`). Once per game run, right after the world's step.
 //!
 //! The screen is held by `romevi_game::hooks::loading` (placed at attach unless
@@ -25,6 +26,7 @@ use romevi_game::hooks::loading;
 
 use crate::game::{Game, native};
 use crate::platform::join;
+use crate::world::sky::{self, Arrival};
 
 use rule::{Facts, Rule, Stage, Step};
 
@@ -41,6 +43,8 @@ struct Hold {
     landed: Option<Instant>,
     /// Armed for a switch to another server: the cover is the screen.
     switching: bool,
+    /// The loading screen the game started with went over to that of the way over the sky.
+    handed: bool,
 }
 
 static HOLD: Mutex<Hold> = Mutex::new(Hold {
@@ -50,6 +54,7 @@ static HOLD: Mutex<Hold> = Mutex::new(Hold {
     placed: None,
     landed: None,
     switching: false,
+    handed: false,
 });
 
 fn hold() -> std::sync::MutexGuard<'static, Hold> {
@@ -87,6 +92,7 @@ fn facts(game: &Game, isolated: bool, joined: bool, switching: bool) -> Facts {
         spawn_held: crate::world::spawn::held(),
         shows: shows::now(),
         ended: crate::platform::sky::ends_the_screen(),
+        camera: switching,
     }
 }
 
@@ -97,7 +103,19 @@ pub(super) fn tick(game: &Game, isolated: bool, joined: bool) {
     if hold.rule.stage() == Stage::Shown {
         return;
     }
-    let facts = facts(game, isolated, joined, hold.switching);
+    let mut facts = facts(game, isolated, joined, hold.switching);
+    // A switch has its camera up from the start; here it goes up once all else is ready.
+    if !hold.switching {
+        facts.gate |= hold.handed;
+        if facts.asked && facts.gate && rule::unready(&facts).is_empty() {
+            let arrival = sky::arrive(game, facts.spawn_landed);
+            facts.camera = arrival == Arrival::Above;
+            if arrival == Arrival::TakesOver {
+                hold.handed = true;
+                end_the_first(game);
+            }
+        }
+    }
     let now = Instant::now();
     let step = hold.rule.step(facts, now);
     note(&mut hold, &facts, now);
@@ -144,6 +162,12 @@ fn after(asked: Option<Instant>, at: Option<Instant>) -> String {
     }
 }
 
+/// The loading screen the game started with goes.
+fn end_the_first(game: &Game) {
+    loading::release();
+    game.run(native!("SHUTDOWN_LOADING_SCREEN"), &[]);
+}
+
 /// Take the loading screen down (when it is held) and show the UI; one line in the log, a
 /// warning when `missing` was still awaited.
 fn release(
@@ -163,8 +187,10 @@ fn release(
         }
         return;
     }
-    loading::release();
-    game.run(native!("SHUTDOWN_LOADING_SCREEN"), &[]);
+    if !hold.handed {
+        end_the_first(game);
+    }
+    sky::show(game);
     let cutscene = game.bool(native!("_IS_CUTSCENE_PLAYING"), &[]);
     let asked = hold.rule.asked_at();
     let spawn = if facts.spawn_held {

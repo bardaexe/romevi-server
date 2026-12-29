@@ -20,6 +20,7 @@ pub(crate) fn arm_for_switch(now: Instant) {
         placed: None,
         landed: None,
         switching: true,
+        handed: false,
     };
 }
 
