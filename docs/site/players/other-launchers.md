@@ -92,7 +92,32 @@ Your story's saves are not touched: nothing is written to them while you are on 
 **Other mods.** On a server ROME VI is the only mod, so that everyone plays the same game. In VODKA
 0.9.2 it can restart the game without your other mods and bring them back afterwards. In the other
 runtimes, and in VODKA 0.7.3, it tells you which files to move away before you join. It never
-changes, moves or deletes another mod's files.
+changes, moves or deletes another mod's files. VIper is the exception: it is switched off for you in every
+runtime, see [With VIper](#with-viper).
+
+## With VIper
+
+VIper (viper-mods.com) is a mod loader that sits in your game runtime. ROME VI is not a VIper mod and does
+not come through VIper's store: put `romevi.dll` into the runtime's own `mods` folder, as
+[above](#install).
+
+- **VODKA:** `mods` beside `vodka.exe`.
+- **LarpCity:** `mods` in its main folder (usually `%LOCALAPPDATA%\larp\mods`), or beside `larp.exe`.
+- **Darner, ReVIctory, FoxHound, VIctory and Clancy** cannot run ROME VI. Pick VODKA or LarpCity in
+  VIper instead.
+
+Do not put `romevi.dll` into VIper's own folder, `%LOCALAPPDATA%\VIper\mods`: VIper skips it there.
+
+In single player, VIper and its mods run beside ROME VI. On a server ROME VI is the only mod. When you
+press **Join**, ROME VI asks whether it may restart the game with VIper switched off. VIper then stays off
+while you are on the server, and it is back with its mods when you leave. Nothing of VIper is changed or
+removed.
+
+If ROME VI still names VIper when you join, close the game and switch VIper off for your runtime in VIper
+Mod Manager, under **Your runtimes**. Then start the game again.
+
+ROME VI and VIper together have **not been tried in the game yet**:
+[tell us what you find](troubleshooting.md#send-a-problem-report).
 
 ## Updates
 

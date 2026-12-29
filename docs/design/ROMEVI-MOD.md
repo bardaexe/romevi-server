@@ -292,7 +292,10 @@ runtime loads mods from, proxy DLLs, `.asi` files and ViceHook beside the progra
 VISE's files, and the loaded modules. Files turned off (`.off`, `.disabled`) do not count, nor do
 DXVK's and vkd3d-proton's DLLs under Wine. A finding keeps the game from joining; the player reads the
 names, and the launcher hears them (`self-check`). A loaded module nobody knows is written in the log
-and nothing more. After a join the server hears the runtime and its build (`game.check`), which it
+and nothing more. VIper is told apart by its content: its loader file (`viper_asi.dll` in a mods folder,
+or `xinput1_4.dll` or `version.dll` beside the program) is small and names `viper_core_start`. It is no
+finding when the game has VIper's own switch (`VIPER_OFF`) and no `viper_core*.dll` is loaded; a core that
+is loaded is a finding whatever the switch says. After a join the server hears the runtime and its build (`game.check`), which it
 writes in its log. All of it is the player's word and proves nothing.
 
 **The launcher's link** is the same pipe. Under Proton or Wine it may be a loopback address
@@ -343,6 +346,10 @@ starts one only when the player presses the key.
   user with the same rights. A job without that setting is stayed in: its launcher may follow the game by
   it. When the way out fails the program starts inside, sees that itself, and refuses a join with the
   reason, before anything is closed.
+- **VIper.** `self-check` names in `viper` those of the `loaders` that are VIper's. A start into a server
+  always sets `VIPER_OFF=1`, with which VIper's file loads nothing; the start back to single player does not,
+  so VIper is there again. VIper cannot load ROME VI: it takes no DLL with an entry point, and its mods first
+  run when the title has long started.
 - **Discord.** The game says nothing to Discord; the launcher that answers it does, on a server alone. A
   runtime that shows a presence of its own (VIctory Bogdy) has its switch for that in the line
   (`presence_off`), which the launcher sets for a start into a server. When the player presses a friend's Join

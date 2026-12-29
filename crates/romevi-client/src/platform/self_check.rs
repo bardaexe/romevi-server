@@ -11,6 +11,10 @@
 //! and manages VISE): its proxy `xinput1_4.dll` (`.off` or `.disabled` when turned off),
 //! `vise_core.dll`, `vise.ini`, its manifests, and its plugin `vise-luau.asi`. VISE is active
 //! whatever the runtime's mods switches say.
+//!
+//! VIper is a small file that loads its core as the game starts, unless its own switch
+//! [`VIPER_SWITCH`] is set. A start into a server sets it. The file may then stay where it is; the
+//! switch counts for nothing while the core is in the game.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -24,6 +28,11 @@ pub struct Inputs {
     pub inside: Vec<String>,
     /// The files in the folders the runtime loads mods from, by name.
     pub mods: Vec<String>,
+    /// VIper's own files among those beside the program and in the mods folders
+    /// ([`is_vipers`]). They are not in the lists above.
+    pub viper: Vec<String>,
+    /// This game has VIper's switch ([`VIPER_SWITCH`]).
+    pub viper_off: bool,
     /// Every loaded module's full path.
     pub modules: Vec<String>,
     pub runtime_dir: String,
@@ -42,6 +51,8 @@ pub struct Inputs {
 pub struct Report {
     /// Another mod or a loader: a proxy DLL, a file in a mods folder, ViceHook or an ASI plugin.
     pub loaders: Vec<String>,
+    /// Those of `loaders` that are VIper's: a start with its switch has none of them.
+    pub viper: Vec<String>,
     /// VISE's files.
     pub vise: Vec<String>,
     /// Loaded modules that are not Windows', the runtime's or ROME VI's (file names).
@@ -90,6 +101,17 @@ const VISE_FILES: [&str; 7] = [
 /// Where Vice Mods puts a mod's files, in the game's folder. Its loader loads them itself, from no mods
 /// folder of the runtime.
 const VICE_MODS: &str = r"\vicemods\plugins\";
+/// VIper's own switch. Its loader files read it before anything else, and with any text in it they
+/// load nothing (`loader/asi/src/start.rs` of github.com/viper-community/viper).
+pub const VIPER_SWITCH: &str = "VIPER_OFF";
+/// The names VIper's loader file has: in a mods folder, and as a proxy beside the program.
+const VIPER_FILES: [&str; 3] = ["viper_asi.dll", "xinput1_4.dll", "version.dll"];
+/// What each of them asks VIper's core for by name, so the text is in the file.
+const VIPER_START: &[u8] = b"viper_core_start\0";
+/// The largest file looked into for it, in bytes: VIper's have 6 to 9 KB.
+pub const VIPER_FILE_MAX: u64 = 64 * 1024;
+/// How the name of VIper's core begins: it runs from a copy named after the game's process.
+const VIPER_CORE: &str = "viper_core";
 /// Steam's and OBS's overlays: by name, and by how the name begins.
 const OVERLAY: &str = "gameoverlayrenderer64.dll";
 const OVERLAY_START: &str = "graphics-hook";
@@ -101,6 +123,31 @@ fn is_library(name: &str) -> bool {
 /// Turned off, as the runtimes' launchers do it.
 fn turned_off(name: &str) -> bool {
     name.ends_with(".off") || name.ends_with(".disabled")
+}
+
+/// Whether a file of this name can be VIper's: only then its content is looked at.
+pub fn may_be_vipers(name: &str) -> bool {
+    VIPER_FILES
+        .iter()
+        .any(|file| file.eq_ignore_ascii_case(name))
+}
+
+/// Whether the file `name` with this content is the one VIper is loaded by, and not another mod or
+/// VISE under the same name.
+pub fn is_vipers(name: &str, content: &[u8]) -> bool {
+    may_be_vipers(name)
+        && content.len() as u64 <= VIPER_FILE_MAX
+        && content
+            .windows(VIPER_START.len())
+            .any(|part| part == VIPER_START)
+}
+
+/// A path's file name, in small letters.
+fn file_name(path: &str) -> String {
+    path.rsplit(['\\', '/'])
+        .next()
+        .unwrap_or(path)
+        .to_lowercase()
 }
 
 fn under(path: &str, folder: &str) -> bool {
@@ -156,14 +203,32 @@ fn inside(inputs: &Inputs, report: &mut Report) {
     }
 }
 
+/// VIper: nothing when it is switched off and its core is not there. A core that runs counts, switch
+/// or not.
+fn viper(inputs: &Inputs, report: &mut Report) {
+    let ours = |path: &String| inputs.ours.iter().any(|own| own.eq_ignore_ascii_case(path));
+    let cores: Vec<String> = (inputs.modules.iter())
+        .filter(|path| !ours(path))
+        .map(|path| file_name(path))
+        .filter(|name| name.starts_with(VIPER_CORE) && is_library(name))
+        .collect();
+    if inputs.viper_off && cores.is_empty() {
+        return;
+    }
+    for name in inputs.viper.iter().chain(&cores) {
+        // One the runtime loads from its mods folder is told already, and no switch leaves it out.
+        let told = |found: &String| found.eq_ignore_ascii_case(name);
+        if !report.loaders.iter().any(told) {
+            report.loaders.push(name.clone());
+            report.viper.push(name.clone());
+        }
+    }
+}
+
 fn loaded(inputs: &Inputs, report: &mut Report) {
     let mut seen = BTreeSet::new();
     for path in &inputs.modules {
-        let name = path
-            .rsplit(['\\', '/'])
-            .next()
-            .unwrap_or(path)
-            .to_lowercase();
+        let name = file_name(path);
         if name == OWN_MOD
             || inputs.ours.iter().any(|own| own.eq_ignore_ascii_case(path))
             || name.ends_with(".exe")
@@ -203,6 +268,7 @@ pub fn check(mut inputs: Inputs) -> Report {
     let mut report = Report::default();
     beside(&inputs, &mut report);
     inside(&inputs, &mut report);
+    viper(&inputs, &mut report);
     loaded(&inputs, &mut report);
     report
 }
@@ -239,9 +305,15 @@ impl Report {
         if more > 0 {
             names.push_str(&format!(" and {more} more"));
         }
+        let viper = if self.viper.is_empty() {
+            ""
+        } else {
+            " VIper is one of them: switch it off for this game runtime in VIper Mod Manager, under \
+             Your runtimes."
+        };
         Some(format!(
             "Online, ROME VI has to be the only mod in the game. Turn these off, then start the \
-             game again: {names}."
+             game again: {names}.{viper}"
         ))
     }
 }
@@ -291,6 +363,8 @@ mod tests {
             beside: names(&["runtime.exe", "SDL3.dll", "README.md", "launcher.exe"]),
             inside: names(&[r"scripts\get-runtimes.ps1"]),
             mods: names(&["romevi.dll", "readme.txt"]),
+            viper: Vec::new(),
+            viper_off: false,
             modules,
             runtime_dir: r"C:\Runtime".into(),
             framework_dir: r"C:\Users\p\AppData\Local\ROME VI\mod\versions\1.0\framework\".into(),
@@ -359,6 +433,75 @@ mod tests {
             "{words}"
         );
         assert_eq!(report.findings()[0], "loader:version.dll");
+    }
+
+    /// VIper installed: its file in the mods folder, loaded by the runtime. `core`: it runs.
+    fn with_viper(off: bool, core: bool) -> Inputs {
+        let mut inputs = stock();
+        inputs.viper = names(&["viper_asi.dll"]);
+        inputs.viper_off = off;
+        inputs.modules.push(r"C:\Runtime\mods\viper_asi.dll".into());
+        if core {
+            let core = r"C:\Users\p\AppData\Local\VIper\core\run\viper_core-4711.dll";
+            inputs.modules.push(core.into());
+        }
+        inputs
+    }
+
+    #[test]
+    fn viper_may_stay_only_when_it_is_switched_off_and_its_core_is_not_there() {
+        let off = check(with_viper(true, false));
+        assert!(off.clean() && off.refusal().is_none());
+        assert_eq!(off.modules, ["viper_asi.dll"]);
+        // Its switch alone, set by hand while its core runs, is not enough.
+        let set_by_hand = check(with_viper(true, true));
+        let on = check(with_viper(false, true));
+        for report in [&set_by_hand, &on] {
+            assert_eq!(report.loaders, ["viper_asi.dll", "viper_core-4711.dll"]);
+            assert_eq!(report.viper, report.loaders);
+        }
+        let words = on.refusal().unwrap();
+        assert!(words.contains("VIper Mod Manager") && words.contains("viper_asi.dll"));
+        // Not switched off, its core not there yet, or its file hidden away.
+        assert_eq!(check(with_viper(false, false)).viper, ["viper_asi.dll"]);
+        let mut hidden = with_viper(true, true);
+        hidden.viper.clear();
+        assert_eq!(check(hidden).viper, ["viper_core-4711.dll"]);
+    }
+
+    #[test]
+    fn vipers_switch_lets_no_other_mod_pass() {
+        let mut inputs = with_viper(true, false);
+        inputs.beside.push("version.dll".into());
+        // The runtime itself loads a core that lies in its mods folder.
+        inputs.mods.push("viper_core.dll".into());
+        inputs
+            .modules
+            .push(r"C:\Runtime\mods\viper_core.dll".into());
+        let report = check(inputs);
+        assert_eq!(
+            report.loaders,
+            ["version.dll", "viper_core.dll", "viper_asi.dll"]
+        );
+        assert_eq!(report.viper, ["viper_asi.dll"]);
+        let mut others = stock();
+        others.viper_off = true;
+        others.mods.push("Fps.dll".into());
+        let words = check(others).refusal().unwrap();
+        assert!(!words.contains("VIper"), "{words}");
+    }
+
+    #[test]
+    fn a_file_is_vipers_by_its_content_and_not_by_its_name() {
+        let theirs = b"MZ..viper_core_start\0..";
+        for name in ["viper_asi.dll", "XInput1_4.dll", "version.dll"] {
+            assert!(is_vipers(name, theirs), "{name}");
+            assert!(!is_vipers(name, b"MZ another loader"), "{name}");
+        }
+        assert!(!is_vipers("menu.dll", theirs));
+        let mut large = theirs.to_vec();
+        large.resize(VIPER_FILE_MAX as usize + 1, 0);
+        assert!(!is_vipers("viper_asi.dll", &large));
     }
 
     #[test]

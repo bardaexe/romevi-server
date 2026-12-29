@@ -389,8 +389,10 @@ pub enum Request {
     /// (`crate::platform::self_check`): other mods and loaders, and VISE's files. Said before a
     /// join, so the launcher can tell the player what to turn off. An older launcher does not know
     /// it and refuses; the game keeps to its own rule all the same.
+    /// `viper`: those of the loaders that VIper's own switch leaves out of a start.
     SelfCheck {
         loaders: Vec<String>,
+        viper: Vec<String>,
         vise: Vec<String>,
     },
     /// How far switch `id` got: `covered`, `left`, `cleared`, `joining`, `done` or `failed`
@@ -791,11 +793,13 @@ mod tests {
         );
         assert_eq!(
             serde_json::to_value(Request::SelfCheck {
-                loaders: vec!["fps.dll".into()],
+                loaders: vec!["fps.dll".into(), "viper_asi.dll".into()],
+                viper: vec!["viper_asi.dll".into()],
                 vise: Vec::new(),
             })
             .unwrap(),
-            serde_json::json!({"op": "self-check", "loaders": ["fps.dll"], "vise": []})
+            serde_json::json!({"op": "self-check", "loaders": ["fps.dll", "viper_asi.dll"],
+                "viper": ["viper_asi.dll"], "vise": []})
         );
         assert_eq!(
             serde_json::to_value(Request::Punch {

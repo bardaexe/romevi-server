@@ -161,6 +161,7 @@ fn tell_what_else(link: &Link, family: &dyn Family, runtime: &Runtime) {
         {
             let request = Request::SelfCheck {
                 loaders: report.loaders,
+                viper: report.viper,
                 vise: report.vise,
             };
             match link.request(launcher::next_number(), &request) {

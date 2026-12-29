@@ -14,6 +14,7 @@
 - What a server runs in your game costs less.
 - Portraits of characters in the character switcher, on the phone and in Settings are ready about three times as fast.
 - The panels over the game have the look of Home.
+- If you use VIper, you can join servers without moving its files away. ROME VI restarts the game with VIper off, and it is back when you leave.
 
 **Fixed**
 - A player who fires an automatic weapon on a slow connection no longer moves in jerks on everyone else's screen.

@@ -24,6 +24,7 @@ pub(super) fn only_mod(link: &Link, counter: &AtomicU64) -> Result<(), String> {
     };
     let request = Request::SelfCheck {
         loaders: report.loaders,
+        viper: report.viper,
         vise: report.vise,
     };
     let number = counter.fetch_add(1, Ordering::AcqRel) + 1;
