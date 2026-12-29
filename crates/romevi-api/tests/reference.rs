@@ -93,7 +93,7 @@ fn the_starters_show_every_key() {
         romevi_server::reference::check_config(name, text).unwrap();
         let mut table = String::new();
         for line in text.lines() {
-            let line = line.trim_start_matches("# ");
+            let line = line.trim_start().trim_start_matches("# ");
             if let Some(name) = line
                 .strip_prefix('[')
                 .and_then(|line| line.strip_suffix(']'))
