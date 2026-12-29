@@ -949,7 +949,8 @@ and `trace`) hooks, commands and every event resources handle.
   rest of a command's name.
 - **↑** and **Ctrl+R** go back through earlier commands (kept in
   `db/console_history.txt`). A known command shows green, an unknown one red.
-- **Ctrl+C** twice, **Ctrl+D** or `quit` stops the server cleanly.
+- **Ctrl+C** twice, **Ctrl+Break**, **Ctrl+D**, `quit` or closing the window stops the server
+  cleanly. A closed window has about 5 seconds, `quit` as long as the saves need.
 
 | Command | What it does |
 | --- | --- |

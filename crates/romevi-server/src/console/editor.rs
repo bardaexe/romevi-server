@@ -17,6 +17,7 @@ use reedline::{
 };
 use std::{
     borrow::Cow,
+    io::Write,
     path::PathBuf,
     sync::{Weak, atomic::Ordering, mpsc::TrySendError},
     time::{Duration, Instant},
@@ -95,8 +96,9 @@ fn capture_log(printer: &ExternalPrinter<String>) {
         if let Err(TrySendError::Full(line) | TrySendError::Disconnected(line)) =
             lines.try_send(line)
         {
-            // The printer is behind: write it straight out rather than lose it.
-            eprintln!("{line}");
+            // The printer is behind: write it straight out rather than lose it. A terminal that is
+            // gone takes nothing.
+            let _ = writeln!(std::io::stderr().lock(), "{line}");
         }
     });
 }

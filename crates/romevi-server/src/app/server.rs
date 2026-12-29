@@ -374,10 +374,13 @@ pub(crate) fn invalid(message: &str) -> io::Error {
 pub struct Closer(Endpoint);
 
 impl Closer {
-    /// Closes every connection and refuses new ones; waits at most a second for the last
-    /// packets to go.
+    /// Closes every connection and refuses new ones; the last packets go meanwhile.
     pub fn close(&self) {
         self.0.close(Close::Stopping.code(), word(Close::Stopping));
+    }
+
+    /// Waits at most a second for the last packets to go.
+    pub fn wait(&self) {
         self.0
             .wait_idle(Some(Instant::now() + Duration::from_secs(1)));
     }

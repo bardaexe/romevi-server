@@ -1853,11 +1853,16 @@ romevi-script-plugin: SAFETY: the runtime passes live, disjoint buffers of these
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-script-plugin: SAFETY: the text lives for the call.
 romevi-script-plugin: SAFETY: the text lives for the call.
-romevi-server: blocks 8, unsafe fn 1, unsafe impl 0
+romevi-server: blocks 13, unsafe fn 3, unsafe impl 0
+romevi-server: SAFETY: `heard` is a handler routine as Windows documents it, and lives for good.
+romevi-server: SAFETY: `message` is this thread's own; the window is this thread's.
 romevi-server: SAFETY: `wide` ends in a zero and lives through the call, `available` is a live local of the width Windows writes, and the other two may be null.
 romevi-server: SAFETY: loading runs the file's own start code. It is the file beside the server, put there by whoever installed it, as this program was.
+romevi-server: SAFETY: plain calls with a class name and a window procedure that live for good.
+romevi-server: SAFETY: plain calls; `owner` is this function's own.
 romevi-server: SAFETY: the caller gives one slice's pointer and length.
 romevi-server: SAFETY: the functions are the library's own, loaded for good, and used only here.
+romevi-server: SAFETY: the message as it came.
 romevi-server: SAFETY: the names are those of `Functions`' fields, whose types a library that has them gives them; the library checks its version before anything else is called.
 romevi-server: SAFETY: the process's own pseudo handle is always valid and needs no closing, and both pointers are to live locals of the width Windows writes (a DWORD_PTR each).
 romevi-server: SAFETY: the process's own pseudo handle is always valid and needs no closing; the pointer is to a live local laid out as Windows writes it, whose size is given with it.

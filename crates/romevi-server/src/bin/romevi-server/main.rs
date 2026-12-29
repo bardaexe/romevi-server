@@ -4,6 +4,7 @@
 mod bot;
 mod check;
 mod cli;
+mod closing;
 mod data;
 mod development;
 mod inspect;

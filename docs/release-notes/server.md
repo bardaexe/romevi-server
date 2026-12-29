@@ -41,6 +41,7 @@
 - `test_ace` says when a permission is not enough for a player in the game.
 
 **Fixed**
+- Closing the server's window, pressing Alt+F4, signing out of Windows or shutting the PC down now stops the server as `quit` does: resources stop, everything is saved, players are told, and the license key is free at once. Before, Windows ended it in the middle, and the next start could wait up to 90 seconds for the key: https://docs.romevi.net/owners/install#7-stop-the-server
 - A player who lost the connection while flying no longer comes back in mid-air.
 - On a server where no resource spawns players, the loading screen goes after about 20 seconds instead of a minute, and the server says so at its start.
 - On connections that lose some packets, other players are no longer shown up to a second late.

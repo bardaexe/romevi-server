@@ -60,7 +60,8 @@ How a player left is what their own game or launcher says: useful to know, never
 - **↑** and **Ctrl+R** go back through earlier commands. They are kept in
   `db/console_history.txt`.
 - A known command shows green as you type it, an unknown one red.
-- **Ctrl+C** twice, **Ctrl+D** or `quit` stops the server cleanly.
+- **Ctrl+C** twice, **Ctrl+Break**, **Ctrl+D**, `quit` or closing the window stops the server
+  cleanly. A closed window has about 5 seconds, `quit` as long as the saves need.
 
 ## Commands
 
