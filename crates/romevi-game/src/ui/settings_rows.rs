@@ -5,15 +5,17 @@
 // Derived from FasterMP, https://github.com/traidy2222/FasterMP, pull request 1535, commit
 // cccd15af: `mods/sixm/src/online/native_settings.rs` (which function makes a row from a setting,
 // and the reference it takes). Changed by the ROME VI contributors, 2026: no row is made here; the
-// call that asks for one is answered with none for the settings a server decides.
+// call that asks for one is answered with none for the settings a server decides, those of the
+// game's aim help among them while a server says how much of it there is.
 
 //! Rows of the game's Settings screen left out while the player is on a server, because the
 //! server decides what they set.
 //!
 //! The screen's builder (`+0x239DEB0`) goes through every setting of a tab and asks one function
 //! for the setting's row (`+0x23A1050`, its only call). A setting with no row is an answer the
-//! builder knows: it goes on with the next. So for the settings in [`LEFT_OUT`] it is answered
-//! that there is none, and no row is taken from the game's pool. The settings keep their values,
+//! builder knows: it goes on with the next. So for the settings in [`LEFT_OUT`], and
+//! for those in [`TARGETING`] while the server decides the aim help, it is answered that there is
+//! none, and no row is taken from the game's pool. The settings keep their values,
 //! and the rows are back the next time the tab is built off a server. Read in the image's code;
 //! not seen in the game.
 
@@ -29,6 +31,18 @@ pub const MAKE_ROW_SITE: u64 = 0x239_DFFF;
 /// `reducedPlayerVehicleDamage`, `killShotsLevel` and `vehicleCrashShotsLevel`.
 pub const LEFT_OUT: [u32; 3] = [0x336B_85D4, 0xB537_4DF3, 0xACB7_D548];
 
+/// The settings of the game's aim help, its group `targeting`: `lockOnModeOnFoot`,
+/// `aimAssistModeOnFoot`, and four whose names are not known (a number that lengthens the lock,
+/// switching targets, and two asked by the search for a target).
+pub const TARGETING: [u32; 6] = [
+    0x18A3_FB95,
+    0xF1E7_BCB2,
+    0x075C_D1C2,
+    0x1AE5_38A0,
+    0x703F_8C47,
+    0x449B_FB43,
+];
+
 /// In a reference: the field. In the field: its description, whose name hash is at 0x18.
 const FIELD_DESCRIPTION: u64 = 0x08;
 const DESCRIPTION_NAME: u64 = 0x18;
@@ -36,6 +50,7 @@ const DESCRIPTION_NAME: u64 = 0x18;
 type MakeRow = unsafe extern "C" fn(u64) -> u64;
 
 static LEAVE_OUT: AtomicBool = AtomicBool::new(false);
+static LEAVE_OUT_TARGETING: AtomicBool = AtomicBool::new(false);
 static MAKE_ROW_AT: AtomicU64 = AtomicU64::new(0);
 
 /// The name hash of the setting `reference` leads to, read through `word` (8 bytes) and `half`
@@ -52,14 +67,22 @@ fn name(
 
 /// Whether the builder is told there is no row for the setting at `reference`.
 fn left_out(reference: u64) -> bool {
-    if !LEAVE_OUT.load(Ordering::Relaxed) {
+    let server = LEAVE_OUT.load(Ordering::Relaxed);
+    let targeting = LEAVE_OUT_TARGETING.load(Ordering::Relaxed);
+    if !server && !targeting {
         return false;
     }
     let Some(image) = Image::get() else {
         return false;
     };
     name(reference, |at| image.read_u64(at), |at| image.read_u32(at))
-        .is_some_and(|name| LEFT_OUT.contains(&name))
+        .is_some_and(|name| decided(name, server, targeting))
+}
+
+/// Whether the setting `name` is one the server decides: always (`server`), or with the aim help
+/// (`targeting`).
+fn decided(name: u32, server: bool, targeting: bool) -> bool {
+    (server && LEFT_OUT.contains(&name)) || (targeting && TARGETING.contains(&name))
 }
 
 /// What the builder's call reaches instead of the game's function.
@@ -89,9 +112,11 @@ pub fn install(image: &Image) -> i32 {
     }
 }
 
-/// Whether the rows are left out of the tabs built from now on.
-pub fn leave_out(on: bool) {
-    LEAVE_OUT.store(on, Ordering::Relaxed);
+/// Whether the rows are left out of the tabs built from now on: those a server always decides, and
+/// those of the aim help.
+pub fn leave_out(server: bool, targeting: bool) {
+    LEAVE_OUT.store(server, Ordering::Relaxed);
+    LEAVE_OUT_TARGETING.store(targeting, Ordering::Relaxed);
 }
 
 #[cfg(test)]
@@ -126,6 +151,37 @@ mod tests {
     #[test]
     fn off_a_server_every_row_is_the_game_s() {
         assert!(!left_out(REFERENCE));
+    }
+
+    #[test]
+    fn the_aim_help_s_rows_have_a_switch_of_their_own() {
+        for name in TARGETING {
+            assert!(decided(name, true, true));
+            assert!(!decided(name, true, false), "the player's own help");
+        }
+        for name in LEFT_OUT {
+            assert!(decided(name, true, false));
+            assert!(!decided(name, false, false));
+        }
+        assert!(!decided(0, true, true), "every other setting");
+    }
+
+    #[test]
+    fn the_known_names_have_their_hashes() {
+        /// A field's name is hashed as it is written, not in small letters as a model's is.
+        fn hash(name: &str) -> u32 {
+            let mixed = name.bytes().fold(0u32, |hash, byte| {
+                let sum = hash.wrapping_add(byte.into());
+                let sum = sum.wrapping_add(sum << 10);
+                sum ^ (sum >> 6)
+            });
+            let sum = mixed.wrapping_add(mixed << 3);
+            let sum = sum ^ (sum >> 11);
+            sum.wrapping_add(sum << 15)
+        }
+        assert_eq!(LEFT_OUT[0], hash("reducedPlayerVehicleDamage"));
+        assert_eq!(TARGETING[0], hash("lockOnModeOnFoot"));
+        assert_eq!(TARGETING[1], hash("aimAssistModeOnFoot"));
     }
 
     #[test]

@@ -108,8 +108,8 @@ end)
 
 ### Game systems
 
-All are on by default but `police`, `robberies`, `combat_roll` and `reduced_vehicle_damage`. A star (*)
-marks what has not been checked in the game yet.
+All are on by default but `police`, `robberies`, `combat_roll`, `aim_assist` and `reduced_vehicle_damage`. A
+star (*) marks what has not been checked in the game yet.
 
 **Phone and menus**
 
@@ -168,6 +168,7 @@ marks what has not been checked in the game yet.
 | Name | Off means |
 | --- | --- |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept |
+| `aim_assist` | Off by default: the game does not help this player aim (no lock, no slower stick near a target, no bent shots). On: help as the owner's [`aim_assist_preset`](ref:setting/aim_assist_preset) and [`aim_assist_strength`](ref:setting/aim_assist_strength) say |
 | `weapon_drops` | Nobody leaves a weapon behind when they die or are knocked out * |
 
 **Loot and shops**
@@ -206,6 +207,10 @@ What some of them need more words for:
   (`money.enabled = false`), whatever was set.
 - **`personal_vehicles`.** Your own [personal vehicles](personal-vehicles.md) work either way.
 - **`reduced_vehicle_damage`.** The player's own choice in the game's settings has no effect either way.
+- **`aim_assist`.** You turn it on or off, for a player or a routing bucket: help in a co-op bucket, for
+  example, and none in the fights. The preset and the strength are the owner's, the same for everyone. While
+  the server decides the preset, or the help is off, a script that calls `SET_PLAYER_TARGETING_MODE` itself is
+  overruled within a second. A player whose ROME VI is from before this system keeps their own help.
 - **`talking_faces`.** The other games still move this player's mouth by their own setting.
 - **Loot.** Food, drink, phones and notes stay with `world_loot` off, and turning it on brings
   everything back. With it off and `jewelry_store_loot` on for a player, they can empty a jeweler's

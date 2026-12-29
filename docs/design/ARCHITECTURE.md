@@ -647,11 +647,13 @@ left out by a side that does not know it:
 | `console_sign_in` | `console.support` | the field for the RCON password | `romevi_session::console` |
 | `vehicle_repair_service`, a game system | nothing | `vehicle.repaired`, from the game | `ToServer::Repaired` |
 | `syncEvery`, a field of `features` | nothing | syncs closer together than 50 ms, see below | `Features::sync_every` |
+| `aimAssist`, a field of `features` | nothing | what the game does with its aim help; the switch is the game system `aim_assist` | `romevi_session::features::aim` |
 | `ped_fights` | `ped.support` | the order `pedFights`: falls and fight styles | `romevi_session::entity::fall` |
 
 `syncEvery` is a field with a default, not a name among the systems: how far apart, in milliseconds, the
 server takes this game's syncs. An older server does not say it and an older game does not read it; both
 keep to 50 ms and to the bytes they had (`packet.to_client.order.features` and `.paced` in the wire pins).
+`aimAssist` is another (`.aimed`): without it a game leaves its player their own aim help.
 A faster end keeps more views and samples as baselines (64, not 32). Neither makes a delta against one an
 older end no longer has (`romevi_session::state::everyone_keeps`).
 

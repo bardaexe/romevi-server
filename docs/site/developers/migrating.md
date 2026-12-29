@@ -34,6 +34,7 @@ The protocol is the same, so older games go on playing on a newer server.
 | [`Interaction.Create`](ref:function/Interaction.Create), [`Interaction.CreateOnModel`](ref:function/Interaction.CreateOnModel) | Take a list of options. The form with one table still works | See [Interactions with options](#interactions-with-options) |
 | A resource's manifest | `manifest.toml` in place of `manifest.lua`, which is not read any more: the resource does not start | Write a `manifest.toml`. See [The manifest is TOML](#the-manifest-is-toml) |
 | [`World.SetExplosionDamage`](ref:function/World.SetExplosionDamage), and scripts that name an explosion's type | The damage goes by the game's own types | See [Explosion types are the game's numbers](#explosion-types-are-the-games-numbers) |
+| `aim_assist`, a [game system](game-systems.md) | New, and off by default: the game does not help players aim on a server any more | Turn it on for the players or buckets that should have it: `player:SetGameSystem('aim_assist', true)` |
 | Door and window natives | Refused until the car's model is loaded | Try again a moment later ([Natives](natives.md)) |
 | `Server.GetSetting('stamina')` | Nil: the owner has no such setting any more | Nothing: `SetGameSystem('stamina', ...)` and `IsGameSystemEnabled('stamina')` work as before |
 | `SetGameSystem('story_door_locks', ...)` | An unknown name, so an error: the story's doors are always open | Take the call out; lock the doors you want locked with [`Door`](ref:class/Door) |

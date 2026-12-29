@@ -1,3 +1,78 @@
+src/aim_assist.rs: 0xE9F1F0
+src/aim_assist.rs: 0x52E3B10
+src/aim_assist.rs: 0x3518D00
+src/aim_assist.rs: 0x48
+src/aim_assist.rs: 0x83
+src/aim_assist.rs: 0xEC
+src/aim_assist.rs: 0x28
+src/aim_assist.rs: 0xE8
+src/aim_assist.rs: 0x27
+src/aim_assist.rs: 0x00
+src/aim_assist.rs: 0x00
+src/aim_assist.rs: 0x00
+src/aim_assist.rs: 0x83
+src/aim_assist.rs: 0xF8
+src/aim_assist.rs: 0x03
+src/aim_assist.rs: 0x48
+src/aim_assist.rs: 0x83
+src/aim_assist.rs: 0xEC
+src/aim_assist.rs: 0x28
+src/aim_assist.rs: 0xE8
+src/aim_assist.rs: 0x27
+src/aim_assist.rs: 0x00
+src/aim_assist.rs: 0x00
+src/aim_assist.rs: 0x00
+src/aim_assist.rs: 0x83
+src/aim_assist.rs: 0xF8
+src/aim_assist.rs: 0x03
+src/aim_assist.rs: 0x75
+src/aim_assist.rs: 0x11
+src/aim_assist.rs: 0x48
+src/aim_assist.rs: 0x83
+src/aim_assist.rs: 0xEC
+src/aim_assist.rs: 0x38
+src/aim_assist.rs: 0xC5
+src/aim_assist.rs: 0xF8
+src/aim_assist.rs: 0x29
+src/aim_assist.rs: 0x74
+src/aim_assist.rs: 0x24
+src/aim_assist.rs: 0x20
+src/aim_assist.rs: 0xB3B2E
+src/aim_assist.rs: 0xDEB6BD
+src/aim_assist.rs: 0xC4700D
+src/aim_assist.rs: 0x2581DE
+src/aim_assist.rs: 0xE9EFE8
+src/aim_assist.rs: 0x203
+src/aim_assist.rs: 0x422B537
+src/aim_assist.rs: 0x338C34C
+src/aim_assist.rs: 0x422F2E6
+src/aim_assist.rs: 0x33900FB
+src/aim_assist.rs: 0x422FDB4
+src/aim_assist.rs: 0x3390BC9
+src/aim_assist.rs: 0x25281F2
+src/aim_assist.rs: 0x2DBB919
+src/aim_assist.rs: 0x352FA86
+src/aim_assist.rs: 0x1DB4085
+src/aim_assist.rs: 0x35180E5
+src/aim_assist.rs: 0xC16
+src/aim_assist.rs: 0xE8
+src/aim_assist.rs: 0x80
+src/aim_assist.rs: 0x78
+src/aim_assist.rs: 0x07
+src/aim_assist.rs: 0x01
+src/aim_assist.rs: const STRENGTH: u64 = 0xE9_F1F0
+src/aim_assist.rs: const PRESET: u64 = 0x52E_3B10
+src/aim_assist.rs: const LOCK_TIME: u64 = 0x351_8D00
+src/aim_assist.rs: const CALL_BYTES: usize = 5
+src/aim_assist.rs: const CALL: u8 = 0xE8
+src/aim_assist.rs: const PRESET_SIZE: usize = 1064
+src/aim_assist.rs: const OTHER_BYTES: i32 = -1
+src/aim_assist.rs: const WHOLE: f32 = 100.0
+src/aim_assist.rs: const KIND_SHIFT: u32 = 8
+src/aim_assist.rs: const KIND_PLAYER: u16 = 0
+src/aim_assist.rs: const KIND_SCALED: u16 = 1
+src/aim_assist.rs: const KIND_OFF: u16 = 2
+src/aim_assist.rs: const KIND_PRESET: u16 = 3
 src/blip.rs: 0x15446D0
 src/blip.rs: 0x375E010
 src/blip.rs: 0xC1B770
@@ -9041,6 +9116,12 @@ src/ui/settings_rows.rs: 0x239DFFF
 src/ui/settings_rows.rs: 0x336B85D4
 src/ui/settings_rows.rs: 0xB5374DF3
 src/ui/settings_rows.rs: 0xACB7D548
+src/ui/settings_rows.rs: 0x18A3FB95
+src/ui/settings_rows.rs: 0xF1E7BCB2
+src/ui/settings_rows.rs: 0x075CD1C2
+src/ui/settings_rows.rs: 0x1AE538A0
+src/ui/settings_rows.rs: 0x703F8C47
+src/ui/settings_rows.rs: 0x449BFB43
 src/ui/settings_rows.rs: 0x08
 src/ui/settings_rows.rs: 0x18
 src/ui/settings_rows.rs: const MAKE_ROW: u64 = 0x23A_1050

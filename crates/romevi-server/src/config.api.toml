@@ -1139,6 +1139,27 @@ example = "on"
 see = ["ref:method/Player:SetGameSystem"]
 
 [[setting]]
+name = "aim_assist"
+summary = "The game's aim help on your server: locking onto a target, slowing the stick near one, and bending shots that pass close onto it. Off by default: nobody has any of it, and its rows are not in the game's Settings screen. On: help as `aim_assist_preset` and `aim_assist_strength` say."
+description = "Off, the game's own Free Aim is not enough, since it still slows the stick and bends shots: all three go. Nothing of the players' settings is changed; their own count again off your server. Each player's game carries this out: a game that was changed can ignore it, and a player whose ROME VI is from before this setting keeps their own help. The server checks every hit itself, whatever helped the aim. A resource can turn it on or off for one player or one routing bucket."
+example = "on"
+see = ["ref:setting/aim_assist_preset", "ref:setting/aim_assist_strength", "ref:method/Player:SetGameSystem"]
+
+[[setting]]
+name = "aim_assist_preset"
+summary = "Which of the game's aim presets everyone gets while `aim_assist` is on. `player` (the default): each player's own choices, as in single player."
+description = "`assisted_full` locks onto a target when a player starts to aim, follows it for a while and lets the stick switch targets. `assisted_free_aim` goes to a target near the reticle and lets go after a moment. `free_aim` has no lock; the stick still slows near a target and shots that pass close are still bent. With one of these three the rows for it are not in the game's Settings screen; with `player` they are."
+example = "assisted_free_aim"
+see = ["ref:setting/aim_assist", "ref:setting/aim_assist_strength"]
+
+[[setting]]
+name = "aim_assist_strength"
+summary = "How much of the stick's help near a target is left while `aim_assist` is on, in percent. With a preset it is the same for everyone; with `player` it scales what each player chose."
+description = "It does not change how long a lock holds (the preset does) or how shots are bent. At 0 the stick is not slowed at all."
+example = "50"
+see = ["ref:setting/aim_assist", "ref:setting/aim_assist_preset"]
+
+[[setting]]
 name = "weapon_drops"
 summary = "People who die or are knocked out leave their weapons on the ground. Off: nothing falls, neither the weapon in their hand nor a holstered one."
 description = "It holds for players and for every person in the game. A weapon is not shot out of a living person's hand either. A weapon already on the ground when it is turned off stays until the game clears it away. What your resources give, place or drop on purpose is not touched. Not checked in the game yet."

@@ -194,6 +194,20 @@ know stops the start instead of being a variable, `exec` on the console applies 
 your resources' own settings are under `[variables]`. [server.toml, table by table](server-toml.md)
 explains the files.
 
+## Nobody has aim help unless you turn it on
+
+The game's help with aiming (the lock onto a target, the slower stick near one, shots bent onto it) is off
+on every server now, and its rows are not in the game's Settings screen there. To have it back as before,
+with each player's own choices, write:
+
+```toml
+[game]
+aim_assist = true
+```
+
+You can also give everyone the same help: see [Aim help](server-toml.md#more-about-the-game-systems). Players'
+own settings are untouched, and count off your server as before.
+
 ## Walls now hide players and stop explosions
 
 Where you or your resources put up boxes that block sight ([`occluder`](ref:command/occluder)),

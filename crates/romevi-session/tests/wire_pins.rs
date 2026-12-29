@@ -28,7 +28,7 @@ use romevi_session::{
         self, Body, Detail, EntityId, Kind, ObjectDetail, PackedBody, PackedEntity, PedDetail,
         Report, Role, Task, VehicleDetail,
     },
-    features::Features,
+    features::{Features, aim::AimAssist},
     gameui,
     nui::UiIndex,
     order::{self, Order},
@@ -292,10 +292,23 @@ fn pin_packets(pins: &mut Pins) {
     };
     let paced = ToClient::Order(Order::Features(Features {
         sync_every: Some(25),
-        ..features
+        ..features.clone()
     }));
     let text = String::from_utf8(paced.encode().unwrap()).unwrap();
     pins.text("packet.to_client.order.features.paced", text);
+    // And this one what it does with the game's aim help.
+    let aimed = ToClient::Order(Order::Features(Features {
+        sync_every: Some(25),
+        aim_assist: Some(AimAssist {
+            preset: "assisted_free_aim".to_owned(),
+            strength: 50,
+        }),
+        ..features
+    }));
+    let bytes = aimed.encode().unwrap();
+    assert_eq!(ToClient::decode(&bytes).unwrap(), aimed);
+    let text = String::from_utf8(bytes).unwrap();
+    pins.text("packet.to_client.order.features.aimed", text);
     for packet in to_server() {
         let bytes = packet.encode().unwrap();
         assert_eq!(ToServer::decode(&bytes).unwrap(), packet);

@@ -366,6 +366,9 @@ pub mod state;
 /// mended a shared vehicle (`vehicle.repaired`), to a server that names the game system
 /// `vehicle_repair_service`. The server mends it for every game when it counts (the views' repair
 /// count, [`condition::VehicleCondition::repairs`]), or says nothing.
+/// Protocol 42, since its second release: the features may say what a game does with its aim help
+/// ([`features::aim`]): the field `aimAssist` for the preset and the strength, and the game system
+/// `aim_assist`. Without the field a game leaves the player's own help.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;
