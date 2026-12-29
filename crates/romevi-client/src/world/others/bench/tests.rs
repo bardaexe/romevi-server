@@ -4,9 +4,9 @@
 //! The bench's movements over its connections at several frame rates.
 
 use super::measure::{Measured, measure};
-use super::network::{BAD, FRIEND, GOOD, Line};
+use super::network::{BAD, FRIEND, GOOD, Line, WIRELESS};
 use super::path::Path;
-use super::run::{Setup, run};
+use super::run::{Setup, What, run};
 use super::walker::Stops;
 
 /// A walk, a run and a sprint, in metres a second, and a car.
@@ -71,7 +71,7 @@ fn measured((path, on_foot): (&Path, bool), line: Line, theirs: f64, ours: f64) 
         line,
         theirs,
         ours,
-        on_foot,
+        what: if on_foot { What::OnFoot } else { What::Driver },
         settles: on_foot && !path.jumps(),
         stops: Stops::Slowing,
     };
@@ -131,6 +131,65 @@ fn bench_report() {
     }
 }
 
+/// What the delay report moves: a name, the path, and what goes along it.
+fn delayed() -> Vec<(&'static str, Path, What)> {
+    let turns: Vec<_> = (0..12)
+        .map(|n| (1.0, RUN, if n % 2 == 0 { 1.6 } else { -1.6 }))
+        .collect();
+    let stops: Vec<_> = (0..7)
+        .flat_map(|_| [(1.0, SPRINT, 0.0), (1.0, 0.0, 0.0)])
+        .collect();
+    // A street: bends at speed, braking for a corner, taking it, and off again.
+    let street: Vec<_> = (0..3)
+        .flat_map(|_| {
+            [
+                (1.5, CAR, 0.4),
+                (1.0, CAR, -0.5),
+                (1.2, 8.0, 0.0),
+                (1.3, 8.0, 0.9),
+            ]
+        })
+        .collect();
+    vec![
+        ("player runs", Path::made(0.8, &turns), What::OnFoot),
+        ("player stops", Path::made(0.8, &stops), What::OnFoot),
+        ("driver", Path::made(0.8, &street), What::Driver),
+        ("vehicle", Path::made(0.8, &street), What::Vehicle),
+        ("shared ped", Path::made(0.8, &turns), What::Ped),
+    ]
+}
+
+/// From the sender's game to the other player's screen: how late things are shown and how far
+/// they are from where they truly are, under each connection.
+/// `cargo test -p romevi-client delay_report -- --ignored --nocapture` prints it.
+#[test]
+#[ignore = "prints a table; run by hand"]
+fn delay_report() {
+    println!(
+        "what          connection        smp/s | behind ms | off truth m | off path m  worst | jitter m/s"
+    );
+    for (name, path, what) in delayed() {
+        for line in [GOOD, WIRELESS, FRIEND, BAD] {
+            let m = measure(
+                &path,
+                &run(&Setup {
+                    path: &path,
+                    line,
+                    theirs: 60.0,
+                    ours: 60.0,
+                    what,
+                    settles: what == What::OnFoot,
+                    stops: Stops::Slowing,
+                }),
+            );
+            println!(
+                "{name:<13} {:<17} {:>5.1} | {:>9.0} | {:>11.2} | {:>10.2} {:>6.2} | {:>10.2}",
+                line.name, m.samples, m.behind, m.from_truth, m.off, m.worst, m.jitter,
+            );
+        }
+    }
+}
+
 /// Every movement over every connection at every frame rate: no jump, no force, no restlessness.
 #[test]
 fn no_connection_makes_a_player_jump_or_twitch() {
@@ -185,7 +244,7 @@ fn a_ped_that_does_not_stop_by_itself_stops_with_its_player() {
                 line: GOOD,
                 theirs: 60.0,
                 ours,
-                on_foot: true,
+                what: What::OnFoot,
                 settles: true,
                 stops,
             };

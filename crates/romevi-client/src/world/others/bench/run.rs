@@ -6,6 +6,7 @@
 use std::time::{Duration, Instant};
 
 use romevi_session::datagram::{self, Lane, MOTION, Pace, Packet, SPACING, TAKEN_EARLY};
+use romevi_session::entity::{Body, Detail, ENTITY_BASE, EntityId, Kind, Shared, Take};
 use romevi_session::remote::Remotes;
 use romevi_session::{PlayerId, Transform};
 
@@ -26,6 +27,50 @@ const PLAYER: u64 = 4;
 /// The chance's start.
 const SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 
+/// What moves along the path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum What {
+    /// A player on foot, with the stand-in that walks after them.
+    OnFoot,
+    /// A player in a car, judged by where they are drawn.
+    Driver,
+    /// A vehicle another game simulates, judged by where it is drawn.
+    Vehicle,
+    /// A ped another game simulates, judged by where it is drawn.
+    Ped,
+}
+
+impl What {
+    /// The shared entity's kind, when it is one.
+    fn kind(self) -> Option<Kind> {
+        match self {
+            Self::OnFoot | Self::Driver => None,
+            Self::Vehicle => Some(Kind::Vehicle),
+            Self::Ped => Some(Kind::Ped),
+        }
+    }
+}
+
+/// The shared entity of `kind` that another game simulates and reported at `pose`.
+fn shared(kind: Kind, pose: &Transform) -> Shared {
+    Shared {
+        id: EntityId::new(u64::from(ENTITY_BASE)).expect("an entity's id"),
+        kind,
+        model: 1,
+        body: Body {
+            velocity: pose.action().velocity,
+            ..Body::at(pose.position(), pose.heading().to_degrees())
+        },
+        simulator: Some(PlayerId::new(PLAYER)),
+        generation: 1,
+        take: Take::ALL,
+        seats: Vec::new(),
+        street: false,
+        event: false,
+        detail: Detail::None,
+    }
+}
+
 /// What a run is made of.
 pub(super) struct Setup<'a> {
     pub path: &'a Path,
@@ -33,8 +78,8 @@ pub(super) struct Setup<'a> {
     /// The frames a second of the player's game and of this one.
     pub theirs: f64,
     pub ours: f64,
-    /// Whether the stand-in walks after what is drawn; a car's copy is judged by what is drawn.
-    pub on_foot: bool,
+    /// What moves; only a player on foot has a stand-in that walks after what is drawn.
+    pub what: What,
     /// Whether the game puts the stand-in's feet on the ground (not while it jumps).
     pub settles: bool,
     /// How the stand-in stops.
@@ -214,7 +259,8 @@ pub(super) fn run(setup: &Setup) -> Ran {
     let mut chance = Chance(SEED);
     let mut theirs = Game::new(setup.line, start, 0.0);
     let mut ours = Game::new(HERE, start, 17.0);
-    let id = PlayerId::new(PLAYER);
+    let (id, kind) = (PlayerId::new(PLAYER), setup.what.kind());
+    let on_foot = setup.what == What::OnFoot;
     let (mut remotes, mut known) = (Remotes::default(), None);
     let mut waiting = Vec::new();
     let mut stand_in = StandIn::new(setup.stops);
@@ -236,7 +282,9 @@ pub(super) fn run(setup: &Setup) -> Ran {
         theirs.heard(now, clock(now));
         if ms % LOOK == 0 {
             for (time, pose) in waiting.drain(..) {
-                remotes.receive(time, now, &[(id, Some(pose))], &[]);
+                let entities: Vec<Shared> =
+                    kind.map(|kind| shared(kind, &pose)).into_iter().collect();
+                remotes.receive(time, now, &[(id, Some(pose))], &entities);
             }
         }
         if now >= ours.wakes {
@@ -254,17 +302,18 @@ pub(super) fn run(setup: &Setup) -> Ran {
         if now - drawn_at >= 1000.0 / setup.ours {
             let dt = ((now - drawn_at) / 1000.0) as f32;
             drawn_at = now;
+            let entity = remotes.entities(now, None).first().map(|e| e.body.position);
             if let Some((_, pose)) = remotes.poses(now).first() {
-                let put = setup.on_foot && stand_in.frame(pose, clock(now), dt);
+                let put = on_foot && stand_in.frame(pose, clock(now), dt);
                 if setup.settles {
                     stand_in.settle(setup.path, dt);
                 }
                 frames.push(Frame {
                     ms: now,
-                    ped: if setup.on_foot {
+                    ped: if on_foot {
                         stand_in.ped.at
                     } else {
-                        pose.position()
+                        entity.unwrap_or(pose.position())
                     },
                     facing: stand_in.ped.facing,
                     put,

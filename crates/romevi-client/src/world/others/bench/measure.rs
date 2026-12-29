@@ -26,6 +26,9 @@ const STANDS: f32 = 0.05;
 pub(super) struct Measured {
     /// How far behind the true movement the stand-in is best described, in milliseconds.
     pub behind: f64,
+    /// How far it is from where the thing truly is at that moment, in metres: the mean. What delay
+    /// and prediction leave of desync, in one figure.
+    pub from_truth: f32,
     /// How far off the movement that long ago it is: 95 % of the frames, and the most, metres.
     pub off: f32,
     pub worst: f32,
@@ -102,6 +105,11 @@ pub(super) fn measure(path: &Path, ran: &Ran) -> Measured {
         .collect();
     let mut measured = Measured {
         behind: ago,
+        from_truth: frames
+            .iter()
+            .map(|frame| apart(frame.ped, path.at(frame.ms).at))
+            .sum::<f32>()
+            / frames.len().max(1) as f32,
         worst: off.iter().copied().fold(0.0, f32::max),
         off: percentile(&mut off, 95),
         puts: frames.iter().filter(|frame| frame.put).count(),
