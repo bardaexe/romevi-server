@@ -68,16 +68,33 @@ fn set_channel(game: &Game, vehicle: &Value, hash: u32, on: bool) {
     );
 }
 
-/// What a driven car shows, as [`status`] flags (lights, indicators, horn; the siren, the engine
-/// and the doors are read with the rest of its state, `super::body`). `driver` is who sits at its
-/// wheel: the horn is theirs.
+/// The [`status`] flags of a car's lamps: its lights, high beams, hazard and indicators.
+const LAMPS: u16 = status::LIGHTS | status::HIGH_BEAMS | status::HAZARD;
+
+/// What a driven car shows, as [`status`] flags: its [`lamps`], and its brake lights and horn,
+/// which are its driver's (the siren, the engine and the doors are read with the rest of its
+/// state, `super::body`). `driver` is who sits at its wheel.
 pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> u16 {
+    let mut flags = lamps(game, vehicle);
+    if channel(game, vehicle, BRAKE_LIGHTS) {
+        flags |= status::BRAKE_LIGHTS;
+    }
+    if game.bool(
+        native!("_IS_PED_PRESSING_HORN"),
+        std::slice::from_ref(driver),
+    ) {
+        flags |= status::HORN;
+    }
+    flags
+}
+
+/// What a car's lamps show, as [`LAMPS`] flags, with or without someone at its wheel.
+pub(super) fn lamps(game: &Game, vehicle: &Value) -> u16 {
     let mut flags = 0;
     let high = channel(game, vehicle, HIGH_BEAMS);
     for (on, bit) in [
         (high || channel(game, vehicle, LOW_BEAMS), status::LIGHTS),
         (high, status::HIGH_BEAMS),
-        (channel(game, vehicle, BRAKE_LIGHTS), status::BRAKE_LIGHTS),
         (channel(game, vehicle, HAZARD), status::HAZARD),
         (
             channel(game, vehicle, INDICATOR_LEFT),
@@ -87,19 +104,19 @@ pub(super) fn read(game: &Game, vehicle: &Value, driver: &Value) -> u16 {
             channel(game, vehicle, INDICATOR_RIGHT),
             status::INDICATOR_RIGHT,
         ),
-        (
-            game.bool(
-                native!("_IS_PED_PRESSING_HORN"),
-                std::slice::from_ref(driver),
-            ),
-            status::HORN,
-        ),
     ] {
         if on {
             flags |= bit;
         }
     }
     flags
+}
+
+/// Whether the lamps of a car nobody sits at the wheel of are read: while its engine runs
+/// (`engine_runs`; a driver who got out left them on), or while the server's flags (`known`)
+/// still have one lit, until a read finds them off. A dark parked car costs no reads.
+pub(super) fn empty_car_is_read(engine_runs: bool, known: u16) -> bool {
+    engine_runs || known & LAMPS != 0
 }
 
 /// The doors a car shows here, as [`door`] bits: each of the doors it has (`there`,

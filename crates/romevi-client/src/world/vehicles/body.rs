@@ -62,7 +62,7 @@ pub(super) fn copy_state(game: &Game, vehicle: &Value, known: u16, there: u32) -
     if engine <= ENGINE_DESTROYED {
         flags |= status::DESTROYED;
     }
-    let (shown, inputs) = driven(game, vehicle);
+    let (shown, inputs) = driven(game, vehicle, flags & status::ENGINE != 0, known);
     flags |= shown;
     // Its doors, driven or not: a player opens one of a parked car, and a resource does.
     let doors = lights::doors(game, vehicle, there);
@@ -100,9 +100,10 @@ fn siren(game: &Game, vehicle: &Value) -> u16 {
     }
 }
 
-/// What a car shows (its [`status::SHOWN`] flags) and its driver's controls, read while someone
-/// drives it: a parked car shows nothing.
-fn driven(game: &Game, vehicle: &Value) -> (u16, Inputs) {
+/// What a car shows (its [`status::SHOWN`] flags) and its driver's controls. With nobody at the
+/// wheel it has no controls, brake lights or horn, and its lamps are read only while
+/// [`lights::empty_car_is_read`] says so (`engine_runs`, and the server's flags, `known`).
+fn driven(game: &Game, vehicle: &Value, engine_runs: bool, known: u16) -> (u16, Inputs) {
     match game.entity(
         native!("GET_PED_IN_VEHICLE_SEAT"),
         &[vehicle.clone(), json!(romevi_session::DRIVER)],
@@ -111,6 +112,9 @@ fn driven(game: &Game, vehicle: &Value) -> (u16, Inputs) {
             lights::read(game, vehicle, &driver),
             controls::read(game, vehicle),
         ),
+        None if lights::empty_car_is_read(engine_runs, known) => {
+            (lights::lamps(game, vehicle), Inputs::default())
+        }
         None => (0, Inputs::default()),
     }
 }
