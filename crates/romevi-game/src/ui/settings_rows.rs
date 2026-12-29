@@ -17,7 +17,8 @@
 //! for those in [`TARGETING`] while the server decides the aim help, it is answered that there is
 //! none, and no row is taken from the game's pool. The settings keep their values,
 //! and the rows are back the next time the tab is built off a server. Read in the image's code;
-//! not seen in the game.
+//! seen in the game on a server: the rows of the aim help gone, and back once a server leaves it to
+//! the player.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 

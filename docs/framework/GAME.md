@@ -552,6 +552,18 @@ log says so at the start (`aim assist hook ...`) and again when a server asks fo
 carried out`), and the player's rows stay in the Settings screen. A server that does not send `aimAssist`
 (before 1.0.2) changes nothing.
 
+Seen in the game (build 1.0.2.1, a scripted gamepad): the forced mode goes to 2, 1 and 0 with off and
+free aim, assisted free aim and full; the player's own values keep their bytes; the rows Targeting, Aim
+Assist Strength, Shooting Assist and Drive-By Assist are gone while the server decides and there with
+`player`. The same push of the stick across a person 8 m away turned the camera by 0.031 to 0.032 rad/s with
+the help off, 0.022 with free aim at 100 %, and also 0.022 at 50 %: that slowing is even over the whole way,
+so it follows one of the two questions that are "no" at 0, not the factor `1 - a * b * strength`. At 0 % it
+was as fast as off.
+
+Not proven in the game: that no shot is bent with the help off. Shots 0.6 m and more beside the person went
+straight, but they did so with free aim at 0 % too, so nothing was bent in either case. The lock of the two
+assisted presets was not seen: the person stood behind the corner of a wall in that part.
+
 Not known: whether the sticky reticle (`StickyAim...`) and melee's turn to the opponent are left with the
 help off; neither was traced.
 

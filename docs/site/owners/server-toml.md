@@ -1055,7 +1055,8 @@ stick and bends shots. With it on, `game.aim_assist_preset` says which help ther
 
 `game.aim_assist_strength` is how much of the stick's help is left, in percent: the same for everyone
 with one of the game's presets, and a part of what each player chose with `"player"`. It does not
-change how long a lock holds or how shots are bent. All three keys can be changed while people play.
+change how long a lock holds or how shots are bent. Part of the slower stick is all or nothing: in our
+measurement 50 slowed the aim across a person as much as 100 did, and only 0 took that away. All three keys can be changed while people play.
 
 ```toml
 [game]

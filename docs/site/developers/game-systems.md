@@ -168,7 +168,7 @@ star (*) marks what has not been checked in the game yet.
 | Name | Off means |
 | --- | --- |
 | `combat_roll` | No combat roll (off by default). On: Jump while aiming rolls the player along the way they move, their aim kept |
-| `aim_assist` | Off by default: the game does not help this player aim (no lock, no slower stick near a target, no bent shots). On: help as the owner's [`aim_assist_preset`](ref:setting/aim_assist_preset) and [`aim_assist_strength`](ref:setting/aim_assist_strength) say |
+| `aim_assist` | Off by default: the game does not help this player aim (no lock, no slower stick near a target, no bent shots). On: help as the owner's [`aim_assist_preset`](ref:setting/aim_assist_preset) and [`aim_assist_strength`](ref:setting/aim_assist_strength) say (the lock and the bent shots *) |
 | `weapon_drops` | Nobody leaves a weapon behind when they die or are knocked out * |
 
 **Loot and shops**
