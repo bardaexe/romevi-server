@@ -12,7 +12,7 @@ use std::io::Read;
 
 use crate::address::{Address, allowed};
 use crate::feed::{Source, Why};
-use crate::{manifest, os};
+use crate::{manifest, os, os_updater};
 
 /// The portal's API.
 const PORTAL: &str = "https://api.romevi.net";
@@ -66,7 +66,7 @@ struct WinHttp {
 
 impl WinHttp {
     fn load() -> Option<Self> {
-        let dll = os::Dll::load(&os::windows_folder()?.join("winhttp.dll")).ok()?;
+        let dll = os::Dll::load(&os_updater::windows_folder()?.join("winhttp.dll")).ok()?;
         // SAFETY: WinHTTP's documented functions of these names, with the signatures above.
         unsafe {
             Some(Self {

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://vicemods6.com/schemas/vicemod/v2.json",
+  "schemaVersion": 2,
+  "id": "owner/rome-vi",
+  "name": "ROME VI: multiplayer for GTA VI",
+  "version": "0.0.0",
+  "summary": "Multiplayer on community servers. Free account, 18+. Goes online: read what it sends. Records gameplay on servers.",
+  "authors": [
+    {
+      "name": "ROME VI"
+    }
+  ],
+  "license": "LicenseRef-Custom",
+  "links": {
+    "homepage": "https://romevi.net",
+    "source": "https://github.com/bardaexe/romevi-server",
+    "issues": "https://github.com/bardaexe/romevi-server/issues"
+  },
+  "kind": "plugin",
+  "categories": ["gameplay", "world"],
+  "tags": ["multiplayer", "online", "servers", "roleplay", "freeroam", "racing"],
+  "game": {
+    "id": "gta6",
+    "builds": ["1.0.2.1"]
+  },
+  "dependencies": [
+    {
+      "id": "launcher:vm6-native-v1",
+      "version": "*"
+    }
+  ],
+  "install": [
+    {
+      "from": "native/",
+      "to": "game:/vicemods/plugins/owner/rome-vi/"
+    }
+  ],
+  "native": {
+    "abi": 1,
+    "entrypoints": [
+      {
+        "id": "main",
+        "path": "game:/vicemods/plugins/owner/rome-vi/romevi.dll",
+        "export": "vm6_mod_query"
+      }
+    ]
+  }
+}

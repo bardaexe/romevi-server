@@ -23,6 +23,9 @@ use crate::platform::companion::OWN_VARIABLES;
 use crate::platform::host;
 use crate::selfhost::os;
 
+/// The list of a packed version's files. The first DLL of such a version, which no updater follows, names
+/// it among the signed files (`crates/romevi-mod/src/packaged.rs`).
+const LIST: &str = "SHA256SUMS";
 /// The program's folder in a version, and its name.
 const FOLDER: &str = "launcher";
 const PROGRAM: &str = "romevi.exe";
@@ -47,6 +50,30 @@ fn version_folder() -> Option<PathBuf> {
 pub(super) fn version() -> Option<String> {
     let folder = version_folder()?;
     Some(folder.file_name()?.to_str()?.to_owned())
+}
+
+/// The SHA-256 of the list of this version's files, when it is a packed one: its launcher checks them by
+/// it, and is the only one that may answer this game.
+fn packed() -> Option<String> {
+    let folder = version_folder()?;
+    host::signed_in(&folder).remove(&folder.join(LIST))
+}
+
+/// The words for the player when `answering` is not the launcher of this packed version; none for a
+/// version of any other kind, which takes every launcher.
+pub(super) fn objection(answering: Option<&Path>) -> Option<String> {
+    packed()?;
+    let own = version_folder()?.join(FOLDER).join(PROGRAM);
+    not_ours(answering, &own)
+}
+
+/// Whether it is the same file, whatever Windows calls the folders on the way to it.
+fn not_ours(answering: Option<&Path>, own: &Path) -> Option<String> {
+    let real = |path: &Path| std::fs::canonicalize(path).ok();
+    let same = answering
+        .and_then(real)
+        .is_some_and(|answering| real(own) == Some(answering));
+    (!same).then(|| "ROME VI's launcher is open. Close it and try again".into())
 }
 
 fn sha256_of(file: &mut File) -> std::io::Result<String> {
@@ -93,7 +120,10 @@ pub(super) fn start() -> Result<(), String> {
         .join(FOLDER);
     let program = folder.join(PROGRAM);
     let _held = held(&program)?;
-    let arguments = format!("social --game {}", std::process::id());
+    let mut arguments = format!("social --game {}", std::process::id());
+    if let Some(list) = packed() {
+        arguments += &format!(" --list {list}");
+    }
     let own = |name: &OsString| {
         OWN_VARIABLES
             .iter()
@@ -138,6 +168,16 @@ pub(super) fn outliving(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_packed_version_takes_no_other_launcher() {
+        assert_eq!(objection(None), None, "this version is not a packed one");
+        let own = std::env::current_exe().unwrap();
+        assert_eq!(not_ours(Some(&own), &own), None);
+        for other in [Some(own.parent().unwrap()), None] {
+            assert!(not_ours(other, &own).unwrap().contains("Close it"));
+        }
+    }
 
     #[test]
     fn only_the_signed_program_with_nothing_strange_beside_it_is_started() {

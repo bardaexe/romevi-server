@@ -13,9 +13,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::feed::{self, Offer, Source, Why};
-use crate::home::{self, VERSIONS};
-use crate::manifest::{self, Release};
-use crate::package::{self, MANIFEST, checked, inside};
+use crate::installed::{self, MANIFEST};
+use crate::manifest::Release;
+use crate::package::{Listed, checked, inside};
+use crate::versions::{self, VERSIONS};
 use crate::{fetch, unpack};
 
 /// Where a version is made. No version has this name.
@@ -105,7 +106,7 @@ fn lay(
     tell: &dyn Fn(Step),
 ) -> Result<(), Why> {
     let release = &offer.release;
-    let folder = home::folder_of(home, &release.version)
+    let folder = versions::folder_of(home, &release.version)
         .ok_or(Why::NotSigned("its version is no version's name"))?;
     let (part, made) = (making.join(PART), making.join(&release.version));
     fetch::package(&part, offer, source, room, tell)?;
@@ -128,10 +129,12 @@ pub fn tidy(home: &Path) {
 /// Why `offer` is not taken, by the newest version here whose manifest is signed, whole or not: never an
 /// older one, and nothing where that one is whole.
 fn unwanted(home: &Path, keys: &[&str], offer: &Offer) -> Option<&'static str> {
-    let mut signed = home::versions(home).into_iter().filter_map(|(at, folder)| {
-        let release = package::signed(&folder, at.text(), keys).ok()?;
-        Some((at, folder, release))
-    });
+    let mut signed = versions::versions(home)
+        .into_iter()
+        .filter_map(|(at, folder)| {
+            let release = installed::signed(&folder, at.text(), keys).ok()?;
+            Some((at, folder, release))
+        });
     let (version, folder, release) = signed.next()?;
     if release.channel == LOCAL {
         return Some("the version here was made on this PC");
@@ -141,14 +144,14 @@ fn unwanted(home: &Path, keys: &[&str], offer: &Offer) -> Option<&'static str> {
     }
     let whole = || {
         wrong(&folder, &release.files).is_empty()
-            && package::strange(&folder, &release.files).is_none_or(|strange| strange.is_empty())
+            && installed::strange(&folder, &release.files).is_none_or(|strange| strange.is_empty())
     };
     (version == offer.version && whole()).then_some("the newest version is here already")
 }
 
 /// The files that are missing in `folder` or not as signed.
-fn wrong<'a>(folder: &Path, files: &'a [manifest::File]) -> Vec<&'a manifest::File> {
-    let right = |file: &manifest::File| {
+fn wrong<'a>(folder: &Path, files: &'a [Listed]) -> Vec<&'a Listed> {
+    let right = |file: &Listed| {
         inside(folder, &file.path).is_some_and(|path| checked(&path, &file.sha256).is_some())
     };
     files.iter().filter(|file| !right(file)).collect()
@@ -196,7 +199,7 @@ fn moved(from: &Path, to: &Path) -> Result<(), Why> {
 
 /// Put back what is wrong of the version in `folder` from the whole one in `made`, its manifest last.
 fn mend(made: &Path, folder: &Path, release: &Release) -> Result<(), Why> {
-    for path in package::strange(folder, &release.files).unwrap_or_default() {
+    for path in installed::strange(folder, &release.files).unwrap_or_default() {
         if path.is_dir() {
             std::fs::remove_dir_all(path)?;
         } else {

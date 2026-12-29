@@ -7,12 +7,8 @@
 
 use std::path::Path;
 
-const TEXTS: [(&str, &str); 6] = [
+const TEXTS: [(&str, &str); 5] = [
     ("CompanyName", "ROME VI"),
-    (
-        "FileDescription",
-        "ROME VI as a mod: installs ROME VI and starts it in the game",
-    ),
     ("InternalName", "romevi"),
     (
         "LegalCopyright",
@@ -21,6 +17,9 @@ const TEXTS: [(&str, &str); 6] = [
     ("OriginalFilename", "romevi.dll"),
     ("ProductName", "ROME VI"),
 ];
+/// The DLL's description, with the updater and without it.
+const INSTALLS: &str = "ROME VI as a mod: installs ROME VI and starts it in the game";
+const PACKED: &str = "ROME VI as a mod: starts the ROME VI it was packed with";
 /// English (United States), and the code page of UTF-16.
 const LANGUAGE: u16 = 0x0409;
 const UTF16: u16 = 1200;
@@ -78,8 +77,12 @@ fn fixed(version: &str) -> Vec<u8> {
     words.into_iter().flat_map(u32::to_le_bytes).collect()
 }
 
-fn version_info(version: &str) -> Vec<u8> {
-    let versions = [("FileVersion", version), ("ProductVersion", version)];
+fn version_info(version: &str, description: &str) -> Vec<u8> {
+    let versions = [
+        ("FileDescription", description),
+        ("FileVersion", version),
+        ("ProductVersion", version),
+    ];
     let texts: Vec<Vec<u8>> = (TEXTS.into_iter().chain(versions))
         .map(|(name, text)| block(name, &wide(text), true, &[]))
         .collect();
@@ -116,7 +119,9 @@ fn main() {
     }
     // An empty first entry marks the file as one of 32-bit resources.
     let mut resource = entry(0, 0, 0, 0, &[]);
-    let info = version_info(&of("CARGO_PKG_VERSION"));
+    let updater = std::env::var_os("CARGO_FEATURE_UPDATER").is_some();
+    let description = if updater { INSTALLS } else { PACKED };
+    let info = version_info(&of("CARGO_PKG_VERSION"), description);
     resource.extend(entry(VERSION_TYPE, 1, FLAGS, LANGUAGE, &info));
     let path = Path::new(&of("OUT_DIR")).join("version.res");
     std::fs::write(&path, resource).expect("the version resource is written");

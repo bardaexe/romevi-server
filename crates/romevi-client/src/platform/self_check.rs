@@ -87,6 +87,9 @@ const VISE_FILES: [&str; 7] = [
     ".vise-stage-manifest.json",
     "vise-luau.asi",
 ];
+/// Where Vice Mods puts a mod's files, in the game's folder. Its loader loads them itself, from no mods
+/// folder of the runtime.
+const VICE_MODS: &str = r"\vicemods\plugins\";
 /// Steam's and OBS's overlays: by name, and by how the name begins.
 const OVERLAY: &str = "gameoverlayrenderer64.dll";
 const OVERLAY_START: &str = "graphics-hook";
@@ -107,6 +110,13 @@ fn under(path: &str, folder: &str) -> bool {
         && path
             .strip_prefix(&folder)
             .is_some_and(|rest| rest.starts_with(['\\', '/']))
+}
+
+/// The mod of Vice Mods a loaded module is, by its path from the game's folder on.
+fn of_vice_mods(path: &str) -> Option<String> {
+    let path = path.to_lowercase().replace('/', r"\");
+    let at = path.find(VICE_MODS)?;
+    Some(path[at + 1..].to_owned())
 }
 
 fn beside(inputs: &Inputs, report: &mut Report) {
@@ -164,6 +174,9 @@ fn loaded(inputs: &Inputs, report: &mut Report) {
             || name.starts_with(OVERLAY_START)
         {
             continue;
+        }
+        if let Some(mod_of_theirs) = of_vice_mods(path) {
+            report.loaders.push(mod_of_theirs);
         }
         let of_runtime = under(path, &inputs.runtime_dir);
         if inputs.wine && of_runtime && WINE_GRAPHICS.contains(&name.as_str()) {
@@ -305,6 +318,23 @@ mod tests {
         inputs.ours = names(&[own]);
         inputs.modules.push(r"C:\Games\menu.asi".into());
         assert!(!check(inputs).clean());
+    }
+
+    #[test]
+    fn a_mod_loaded_by_vice_mods_is_named_and_rome_vi_from_there_is_not() {
+        let mut inputs = stock();
+        inputs.framework_dir = r"D:\GTA\vicemods\plugins\us\rome-vi\romevi\1.0\framework".into();
+        inputs.modules.extend(names(&[
+            r"D:\GTA\vicemods\plugins\us\rome-vi\romevi.dll",
+            r"D:\GTA\vicemods\plugins\us\rome-vi\romevi\1.0\framework\romevi-client.dll",
+        ]));
+        assert!(check(inputs.clone()).clean());
+        let trainer = r"D:\GTA\ViceMods\plugins\them\menu\Menu.dll";
+        inputs.modules.push(trainer.into());
+        assert_eq!(
+            check(inputs).loaders,
+            [r"vicemods\plugins\them\menu\menu.dll"]
+        );
     }
 
     #[test]

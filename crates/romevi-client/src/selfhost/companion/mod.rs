@@ -71,6 +71,7 @@ fn line(family: &dyn Family, runtime: &Runtime) -> Line {
     let has = |name: &String| runtimes::names(os::program(), name);
     let only = runtime.release.switches.only_mods_folder.clone();
     let presence = runtime.release.switches.presence_off.clone();
+    let start = STARTED_AS.get().cloned().unwrap_or_default();
     Line::of(Game {
         version: program::version().unwrap_or_default(),
         runtime: companion::Runtime {
@@ -86,7 +87,7 @@ fn line(family: &dyn Family, runtime: &Runtime) -> Line {
         mods_folders: family.mods_folders(runtime, &beside),
         settings: family.settings_file(runtime, &beside),
         carry: family.carried(runtime, &beside),
-        start: STARTED_AS.get().cloned().unwrap_or_default(),
+        start: start.without(&description.mods.off),
         link: settings::text(companion::KEPT_LINK),
     })
 }

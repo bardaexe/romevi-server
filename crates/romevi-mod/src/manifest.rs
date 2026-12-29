@@ -11,6 +11,8 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::package::Listed;
+
 /// The keys a release's manifest may be signed with, public halves only, each the `x` of
 /// `https://api.romevi.net/api/v1/downloads/keys`: the launcher's `RELEASE_KEYS`. Both are tested
 /// against the same list (`tests/next-version.json`).
@@ -31,15 +33,6 @@ pub fn keys() -> Vec<&'static str> {
     RELEASE_KEYS.iter().copied().chain(LOCAL_KEY).collect()
 }
 
-/// One file of a version.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
-pub struct File {
-    /// Relative to the version's folder, with `/`.
-    pub path: String,
-    /// 64 hex digits.
-    pub sha256: String,
-}
-
 /// The file a version is downloaded as.
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 pub struct Download {
@@ -56,7 +49,7 @@ pub struct Release {
     pub version: String,
     /// Empty in one made on this PC, which names no download.
     pub package: Download,
-    pub files: Vec<File>,
+    pub files: Vec<Listed>,
 }
 
 #[derive(Deserialize)]
@@ -76,7 +69,7 @@ struct Payload {
     version: String,
     #[serde(default)]
     package: Download,
-    files: Vec<File>,
+    files: Vec<Listed>,
 }
 
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]

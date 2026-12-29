@@ -52,6 +52,32 @@ there and none may be loaded, `romevi.dll` starts `launcher\romevi.exe social --
 version where that program is as signed and nothing unsigned lies beside it, and waits for its exit code;
 this game goes on without ROME VI.
 
+## The build for Vice Mods
+
+A site that brings new versions itself, and allows no program that updates itself beside it, gets another
+build of the same source (`scripts/vice-mods-package.py`, `.github/workflows/mod.yml`). What it is, is
+decided when it is compiled: without the feature `updater` neither `romevi-mod` nor the launcher
+(romevi-client `docs/ROMEVI-MOD.md`) has the code that looks for, downloads, replaces or repairs ROME VI.
+The packing script refuses a program that still holds a trace of it.
+
+```text
+vicemod.json, README.md, CHANGELOG.md, LICENSE, icon.png
+native\romevi.dll
+native\romevi\<version>\framework\...
+native\romevi\<version>\launcher\romevi.exe
+native\romevi\<version>\mods\romevi.dll       the same DLL, for a start into a server
+native\romevi\<version>\SHA256SUMS
+```
+
+- What lies in `native` goes into `vicemods\plugins\<owner>\<slug>` with their app, where their loader
+  loads the DLL by its export `vm6_mod_query` (`src/vice_mods.rs`), or by hand into a runtime's `mods` folder.
+- The DLL is built last: the version and the SHA-256 of `SHA256SUMS` are compiled into it
+  (`ROMEVI_PACKED`, `src/packaged.rs`). It loads that version alone, with every file as listed. The framework
+  passes the list's SHA-256 to the launcher (`social --game <pid> --list <sha256>`).
+- An open launcher of the usual kind does not know a packed version: the player is asked to close it.
+- When two `romevi.dll` are in one game, the first runs and the other stays idle.
+- Logs and data stay in `%LOCALAPPDATA%\ROME VI\mod`; nothing is written into the package's folders.
+
 ## The first install
 
 With no version there, or none that the program above puts right, `romevi.dll` brings one itself

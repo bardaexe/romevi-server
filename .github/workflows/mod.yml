@@ -16,6 +16,12 @@ name: Mod release
 # romevi-dll.zip, for sites that take only archives, is a file of the run (Artifacts).
 # On any other branch the package is made and not published.
 #
+# Vice Mods gets a package of its own, without any updater (scripts/vice-mods-package.py): romevi.dll and
+# the launcher are built for it without their feature `updater`. It is made when the repository variable
+# VICEMODS_MOD_ID (owner/slug there) is set and the published launcher's source has that feature, and sent
+# for their review when a version goes out on Release and the variable VICEMODS_PROJECT_ID and the secret
+# VICEMODS_TOKEN (their scope versions:write) are set. Neither job can fail the release.
+#
 # A run that failed is gone on with, by "Re-run failed jobs" or by a new run of the same commit: the
 # tests, the framework and the program that draws pages each leave their result as a part
 # (scripts/part.py: an artifact that names its commit and checksums), and a job whose part is there
@@ -98,6 +104,7 @@ jobs:
         shell: bash
     outputs:
       dll: ${{ steps.fetch.outputs.dll }}
+      launcher: ${{ steps.fetch.outputs.launcher }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -146,6 +153,7 @@ jobs:
         if: steps.part.outputs.have != 'true'
         run: |
           cargo test --locked -p romevi-client -p romevi-script-plugin -p romevi-mod -p romevi-abi
+          cargo test --locked -p romevi-mod --no-default-features
           python scripts/part.py pack mod-tested part
       - uses: actions/upload-artifact@v7
         with:
@@ -397,3 +405,155 @@ jobs:
         run: |
           python scripts/part.py open parts --part mod-tested --part mod-package --input "version=$VERSION"
           python scripts/publish-to-portal.py mod "$CHANNEL" windows "$VERSION" parts/romevi-mod-windows.zip --notes notes.md --source "$SOURCE"
+
+  # The package for Vice Mods: it brings everything and has no updater in it. After the release's own
+  # package, whose parts it takes.
+  vice-mods-package:
+    name: Package for Vice Mods
+    needs: [version, fetch, framework, pages, package]
+    if: vars.VICEMODS_MOD_ID != ''
+    runs-on: windows-latest
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      made: ${{ steps.pack.outputs.made }}
+    steps:
+      - uses: actions/checkout@v7
+      # The source of the published launcher, the one the release's own package holds.
+      - uses: actions/checkout@v7
+        with:
+          repository: bardaexe/romevi-client
+          ref: v${{ needs.fetch.outputs.launcher }}
+          path: launcher-source
+          persist-credentials: false
+      - name: Look whether that launcher can be built without its updater
+        id: launcher
+        run: |
+          if grep -q '^updater = ' launcher-source/src-tauri/Cargo.toml; then
+            echo "variant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The published launcher has no build without an updater yet: no package for Vice Mods."
+          fi
+      - uses: actions/setup-python@v7
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          python-version: '3.13'
+      - name: Read the pnpm version
+        id: pnpm
+        if: steps.launcher.outputs.variant == 'true'
+        run: |
+          version=$(node -p "((require('./launcher-source/package.json').packageManager || '').match(/^pnpm@([^+]+)/) || [])[1] || '10'")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          version: ${{ steps.pnpm.outputs.version }}
+      - uses: actions/setup-node@v7
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          node-version: 22
+      # The launcher is built with the stable toolchain, not with this repository's.
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.launcher.outputs.variant == 'true'
+      - uses: Swatinem/rust-cache@v2
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          key: vice-mods
+          workspaces: |
+            .
+            launcher-source/src-tauri
+      - uses: taiki-e/install-action@v2
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          tool: cargo-about
+      - name: Build the launcher without its updater
+        if: steps.launcher.outputs.variant == 'true'
+        working-directory: launcher-source
+        env:
+          RUSTUP_TOOLCHAIN: stable
+          ROMEVI_PACKAGED: '1'
+          VERSION: ${{ needs.fetch.outputs.launcher }}
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/third-party-notices.mjs public/THIRD-PARTY-LICENSES.txt --cargo src-tauri/Cargo.toml
+          # The version its tag stands for, as the launcher's own release sets it.
+          node -e "const f='src-tauri/tauri.conf.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+          node -e "const f='src-tauri/Cargo.toml',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/^version = \".*\"/m,'version = \"'+process.env.VERSION+'\"'))"
+          pnpm tauri build --no-bundle -- --no-default-features
+      - uses: actions/download-artifact@v8
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          name: mod-framework
+          path: parts
+      - uses: actions/download-artifact@v8
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          name: mod-pages
+          path: parts
+      - uses: actions/download-artifact@v8
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          name: romevi-mod-windows
+          path: whole
+      - uses: actions/download-artifact@v8
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          name: mod-notes
+      - name: Package
+        id: pack
+        if: steps.launcher.outputs.variant == 'true'
+        env:
+          DLL: ${{ needs.fetch.outputs.dll }}
+          VERSION: ${{ needs.version.outputs.version }}
+          MOD_ID: ${{ vars.VICEMODS_MOD_ID }}
+        run: |
+          python scripts/part.py open parts --part mod-framework --part mod-pages --input "dll=$DLL"
+          mkdir -p built
+          cp parts/romevi_client.dll parts/romevi_script_plugin.dll built/
+          python -m zipfile -e parts/pages.zip pages
+          cp pages/release/*.exe built/
+          # The libraries' licenses, as the release's own package lists them, and the launcher's.
+          python -m zipfile -e whole/romevi-mod-windows.zip whole/files
+          mkdir -p their-licenses
+          find whole/files -name 'THIRD-PARTY-LICENSES-*.txt' -exec cp {} their-licenses/ \;
+          cp launcher-source/public/THIRD-PARTY-LICENSES.txt their-licenses/THIRD-PARTY-LICENSES-launcher.txt
+          python scripts/vice-mods-package.py lay "$VERSION" stage --launcher launcher-source/src-tauri/target/release/romevi.exe \
+            --built built --nui pages/nui-runtime --licenses their-licenses --commit "$GITHUB_SHA" > laid
+          ROMEVI_PACKED=$(sed -n 's/^packed=//p' laid)
+          export ROMEVI_PACKED
+          cargo build --release --locked -p romevi-mod --no-default-features
+          python scripts/vice-mods-package.py pack "$VERSION" stage target/release/romevi.dll out --id "$MOD_ID" --notes notes.md
+          echo "made=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.launcher.outputs.variant == 'true'
+        with:
+          name: romevi-mod-vicemods
+          path: out/romevi.vmod
+          if-no-files-found: error
+          overwrite: true
+
+  vice-mods-publish:
+    name: Send to Vice Mods
+    needs: [version, publish, vice-mods-package]
+    if: inputs.channel == 'release' && needs.vice-mods-package.outputs.made == 'true' && vars.VICEMODS_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v8
+        with:
+          name: romevi-mod-vicemods
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod-notes
+      - name: Send the version for their review
+        env:
+          VICEMODS_TOKEN: ${{ secrets.VICEMODS_TOKEN }}
+          PROJECT: ${{ vars.VICEMODS_PROJECT_ID }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python scripts/publish-to-vicemods.py "$PROJECT" "$VERSION" romevi.vmod --notes notes.md

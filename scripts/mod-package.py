@@ -196,30 +196,18 @@ def fetch(folder):
 # --- The package ---
 
 
-def layout(folder, built, nui, licenses, commit, version, built_from):
-    """The package's files, by their path in it: a file to copy, or bytes."""
+def version_files(launcher, built, nui, licenses, commit, version):
+    """A version's files but the first DLL, by their path in it: a file to copy, or bytes."""
     files = {
         "framework/romevi-client.dll": built / "romevi_client.dll",
         "framework/romevi-lua.dll": built / "romevi_script_plugin.dll",
         "framework/nui/romevi-nui.exe": built / "romevi-nui.exe",
         "framework/nui/romevi-nui-start.exe": built / "romevi-nui-start.exe",
-        "launcher/romevi.exe": folder / "launcher" / "romevi.exe",
+        "launcher/romevi.exe": launcher,
     }
     for file in sorted(nui.rglob("*")):
         if file.is_file():
             files[f"framework/nui/{file.relative_to(nui).as_posix()}"] = file
-    before = built_from_of(folder / "earlier")
-    reuse = before is not None and before[0] == built_from
-    dll = folder / "earlier" / FIRST_DLL if reuse else built / FIRST_DLL
-    files[f"mods/{FIRST_DLL}"] = dll
-    # Every first DLL ever given out: the list only grows.
-    known = []
-    for list_of_them in (folder / "earlier" / KNOWN, OTHER_KNOWN):
-        if list_of_them.is_file():
-            known += known_hashes(list_of_them.read_text(encoding="utf-8"))
-    known.append(digest(dll))
-    files[f"mods/{KNOWN}"] = "".join(f"{line}\n" for line in dict.fromkeys(known)).encode()
-    files[f"mods/{BUILT_FROM}"] = "".join(f"{line}\n" for line in (before if reuse else (built_from, commit))).encode()
     for name in ("LICENSE", "NOTICE.md", "ADDITIONAL-TERMS.md"):
         files[name] = ROOT / name
     for file in sorted((ROOT / "LICENSES").iterdir()):
@@ -236,6 +224,24 @@ def layout(folder, built, nui, licenses, commit, version, built_from):
     return files
 
 
+def layout(folder, built, nui, licenses, commit, version, built_from):
+    """The package's files, by their path in it: a file to copy, or bytes."""
+    files = version_files(folder / "launcher" / "romevi.exe", built, nui, licenses, commit, version)
+    before = built_from_of(folder / "earlier")
+    reuse = before is not None and before[0] == built_from
+    dll = folder / "earlier" / FIRST_DLL if reuse else built / FIRST_DLL
+    files[f"mods/{FIRST_DLL}"] = dll
+    # Every first DLL ever given out: the list only grows.
+    known = []
+    for list_of_them in (folder / "earlier" / KNOWN, OTHER_KNOWN):
+        if list_of_them.is_file():
+            known += known_hashes(list_of_them.read_text(encoding="utf-8"))
+    known.append(digest(dll))
+    files[f"mods/{KNOWN}"] = "".join(f"{line}\n" for line in dict.fromkeys(known)).encode()
+    files[f"mods/{BUILT_FROM}"] = "".join(f"{line}\n" for line in (before if reuse else (built_from, commit))).encode()
+    return files
+
+
 def content(source):
     return source if isinstance(source, bytes) else Path(source).read_bytes()
 
@@ -244,9 +250,7 @@ def check(files, keys):
     """Refuses a package that players' PCs would refuse, or that none could ever take."""
     if f"licenses/{FIRST_DLL_LICENSES}" not in files:
         raise Refused(f"licenses/{FIRST_DLL_LICENSES} is not there")
-    missing = [name for name, source in files.items() if not isinstance(source, bytes) and not Path(source).is_file()]
-    if missing:
-        raise Refused(f"not there: {', '.join(missing)}")
+    check_paths(files)
     if not keys:
         raise Refused(f"no release key in {KEYS_IN.relative_to(ROOT).as_posix()}: the first DLL would take nothing")
     for name in (f"mods/{FIRST_DLL}", "launcher/romevi.exe"):
@@ -256,6 +260,13 @@ def check(files, keys):
                 raise Refused(f"{name} does not carry the release key {key}")
         if TEST_DLL in carried:
             raise Refused(f"{name} was built to try a package on one PC")
+
+
+def check_paths(files):
+    """Every file is there and has a path that Windows and a ZIP take."""
+    missing = [name for name, source in files.items() if not isinstance(source, bytes) and not Path(source).is_file()]
+    if missing:
+        raise Refused(f"not there: {', '.join(missing)}")
     for name in files:
         parts = name.split("/")
         if "\\" in name or any(part in ("", ".", "..") for part in parts):

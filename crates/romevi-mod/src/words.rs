@@ -1,9 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the player reads while ROME VI is installed: two short lines.
+//! What the player reads of ROME VI while it is not in the game yet: two short lines.
 
+#[cfg(feature = "updater")]
 use crate::feed::Why;
+#[cfg(feature = "updater")]
 use crate::install::Step;
 
 /// What the notice shows.
@@ -17,6 +19,7 @@ pub struct Words {
 
 /// A whole, in percent.
 pub const WHOLE: u32 = 100;
+#[cfg(feature = "updater")]
 const MEGABYTE: u64 = 1_000_000;
 
 fn words(title: &str, line: impl Into<String>) -> Words {
@@ -27,6 +30,7 @@ fn words(title: &str, line: impl Into<String>) -> Words {
     }
 }
 
+#[cfg(feature = "updater")]
 pub fn progress(step: Step) -> Words {
     let Step::Downloading { done, size } = step else {
         return words("ROME VI is being installed", "Almost done.");
@@ -42,6 +46,7 @@ pub fn progress(step: Step) -> Words {
     }
 }
 
+#[cfg(feature = "updater")]
 /// `first`: nothing was installed before.
 pub fn done(first: bool) -> Words {
     if first {
@@ -54,6 +59,7 @@ pub fn done(first: bool) -> Words {
     }
 }
 
+#[cfg(feature = "updater")]
 /// Between two tries.
 pub fn waiting() -> Words {
     words(
@@ -62,18 +68,32 @@ pub fn waiting() -> Words {
     )
 }
 
-/// A game that was started to join a server closes again. `files`: its files are what is wrong, which an
-/// ordinary start puts right.
+/// What the player does about ROME VI's own files when they are what is wrong.
+#[cfg(feature = "updater")]
+const REPAIRED: &str = "Start it once without joining: ROME VI repairs itself. Then join again.";
+#[cfg(not(feature = "updater"))]
+const REPAIRED: &str = "Install ROME VI again in Vice Mods, then join again.";
+
+/// A game that was started to join a server closes again. `files`: ROME VI's own files are what is wrong.
 pub fn not_joined(files: bool) -> Words {
     let line = if files {
-        "Some of ROME VI's files are missing or damaged. The game closes now. \
-         Start it once without joining: ROME VI repairs itself. Then join again."
+        format!("Some of ROME VI's files are missing or damaged. The game closes now. {REPAIRED}")
     } else {
-        "ROME VI could not start in the game. The game closes now. Try to join again."
+        "ROME VI could not start in the game. The game closes now. Try to join again.".to_owned()
     };
     words("ROME VI could not join the server", line)
 }
 
+/// Nothing of the package may be loaded.
+#[cfg(not(feature = "updater"))]
+pub fn damaged() -> Words {
+    words(
+        "ROME VI is not in this game",
+        "Some of its files are missing or damaged. Install ROME VI again in Vice Mods.",
+    )
+}
+
+#[cfg(feature = "updater")]
 pub fn none_yet() -> Words {
     words(
         "ROME VI was not installed",
@@ -81,6 +101,7 @@ pub fn none_yet() -> Words {
     )
 }
 
+#[cfg(feature = "updater")]
 pub fn failed(why: &Why) -> Words {
     let line = match why {
         Why::Offline(_) => "No connection to romevi.net. The next start tries again.",
@@ -95,7 +116,7 @@ pub fn failed(why: &Why) -> Words {
     words("ROME VI was not installed", line)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "updater"))]
 mod tests {
     use super::*;
 

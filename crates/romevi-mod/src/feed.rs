@@ -10,9 +10,9 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::home::Version;
 use crate::manifest::{self, Release};
 use crate::package::{IN_GAME, inside};
+use crate::versions::Version;
 
 /// The channel followed here. Others need an account, which ROME VI's own program has.
 const CHANNEL: &str = "release";

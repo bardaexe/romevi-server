@@ -12,12 +12,12 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::feed::Why;
-use crate::home::Version;
 use crate::http::Portal;
 use crate::install::{Brought, Step};
-use crate::package::{self, Package};
+use crate::package::Package;
+use crate::versions::Version;
 use crate::words::{self, Words};
-use crate::{install, log, manifest, notice, os};
+use crate::{install, installed, log, manifest, notice, os_updater as os, versions};
 
 /// What ROME VI's own program is told to put the home right.
 const REPAIR: &str = "social --repair";
@@ -33,8 +33,21 @@ const WAITS: [Duration; 4] = [
 const DONE_STAYS: Duration = Duration::from_secs(45);
 const FAILED_STAYS: Duration = Duration::from_secs(20);
 
+/// The version to run: the newest complete one in the home.
+pub fn package(home: &Path) -> Option<Package> {
+    let (found, passed) = installed::newest(&versions::versions(home), &manifest::keys());
+    for (version, why) in passed {
+        log::line(&format!("version {version} is passed over: {why}"));
+    }
+    if found.is_none() {
+        log::line(&format!("no complete version in {}", home.display()));
+    }
+    found
+}
+
 /// Without a version to load. The game goes on without ROME VI.
-pub fn without_a_version(home: &Path, versions: &[(Version, PathBuf)]) {
+pub fn without_a_version(home: &Path) {
+    let versions = &versions::versions(home);
     if repaired(versions) {
         return notice::show(words::done(false), Some(DONE_STAYS));
     }
@@ -77,7 +90,7 @@ pub fn beside(home: &Path, package: &Package) {
 
 /// Whether ROME VI's own program, where one is as signed, put the home right.
 fn repaired(versions: &[(Version, PathBuf)]) -> bool {
-    let Some(program) = package::repairer(versions, &manifest::keys()) else {
+    let Some(program) = installed::repairer(versions, &manifest::keys()) else {
         return false;
     };
     log::line("ROME VI's own program repairs its files");
