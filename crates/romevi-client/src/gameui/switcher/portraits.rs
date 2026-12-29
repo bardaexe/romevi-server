@@ -4,12 +4,18 @@
 //! The portraits, made by the game itself: its own portrait system (`_STREAMING_PRESET_*`, which
 //! photographs the story's characters for its screens) photographs a person with the entry's look,
 //! made for it out of sight and taken away afterwards. What it gives is a head and shoulders with
-//! nothing behind them. Each look is photographed once a run of the
-//! game and kept under a name of its own; one person sits at a time. Nothing leaves this PC.
+//! nothing behind them. Each look is photographed once a run of the game; one person sits at a time.
+//! Nothing leaves this PC.
+//!
+//! The game holds eight portraits and no more, so each one's pixels are taken from it
+//! (`romevi_game::ui::portraits`) and kept in a picture of ours, which is what is shown. Its own eight
+//! places are free again at once, for the story and for the next. Only where that cannot be done is the
+//! game's picture shown, and then few looks have one ([`MOST_IN_PLACE`]).
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use romevi_game::ui::portraits as copies;
 use romevi_session::Look;
 use serde_json::{Value, json};
 
@@ -30,10 +36,13 @@ const ASK_AGAIN: Duration = Duration::from_secs(10);
 const MOST_LOSSES: u32 = 2;
 /// How long a look's portrait may take, from the order to its texture.
 const PATIENCE: Duration = Duration::from_secs(60);
-/// The names of our portraits: a mark of the framework's, and a number counted up.
-const FIRST_NAME: u32 = 0x524F_4D00;
-/// The most portraits a run of the game keeps: each is a texture of the game's.
-const MOST: usize = 48;
+/// How long a copied portrait may take before it is ordered the game's own way.
+const COPY_PATIENCE: Duration = Duration::from_secs(45);
+/// The most portraits left in the game's own places: it has eight, and needs some itself.
+const MOST_IN_PLACE: usize = 6;
+/// The most portraits a run of the game keeps: each is a texture of the game's, kept until it ends. It
+/// keeps a broken or hostile server from filling the graphics card.
+const MOST: usize = 512;
 
 /// A picture for a sprite: its key in the game's store and its texture's name.
 pub(super) type Picture = (u64, u32);
@@ -43,7 +52,9 @@ pub(super) type Picture = (u64, u32);
 struct Made {
     /// The name it was photographed under, and its texture's key.
     name: u32,
-    key: u64,
+    picture: Picture,
+    /// It is the game's own picture, not a copy.
+    in_place: bool,
 }
 
 /// A person having their portrait made.
@@ -77,6 +88,8 @@ pub(super) struct Portraits {
     named: u32,
     losses: u32,
     requested: bool,
+    /// A portrait's pixels came, so copying works here.
+    copied_once: bool,
 }
 
 impl Portraits {
@@ -86,7 +99,7 @@ impl Portraits {
             .get(look)
             .copied()
             .flatten()
-            .map(|made| (made.key, TEXTURE))
+            .map(|made| made.picture)
     }
 
     /// Before the portraits are drawn: one the game no longer has is not drawn, and is made again.
@@ -96,8 +109,11 @@ impl Portraits {
             let Some(made) = portrait else {
                 return true;
             };
+            if !made.in_place {
+                return true;
+            }
             if let Some(key) = texture(game, made.name) {
-                made.key = key;
+                made.picture.0 = key;
                 return true;
             }
             *losses += 1;
@@ -122,7 +138,9 @@ impl Portraits {
             return;
         }
         let next = wanted.iter().find(|look| !self.kept.contains_key(**look));
-        let Some(look) = next.filter(|_| self.kept.len() < MOST) else {
+        let in_place = self.kept.values().flatten().filter(|made| made.in_place);
+        let room = self.kept.len() < MOST && (copies::copied() || in_place.count() < MOST_IN_PLACE);
+        let Some(look) = next.filter(|_| room) else {
             return;
         };
         if !std::mem::replace(&mut self.requested, true) {
@@ -161,16 +179,30 @@ impl Portraits {
         if now.saturating_duration_since(dressed) < SETTLE {
             return Some(sitting);
         }
-        let made = sitting
+        let came = sitting
             .asked
-            .and_then(|(name, _)| Some((name, texture(game, name)?)));
-        if let Some((name, key)) = made {
+            .and_then(|(name, _)| self.finished(game, name));
+        if let Some(Err(why)) = &came {
+            // Photographed again after another moment.
+            tracing::info!("switcher: photographed again: {why}");
+            sitting.asked = None;
+            sitting.dressed = Some(now);
+            return Some(sitting);
+        }
+        if let Some(Ok(made)) = came {
             tracing::info!(
                 "switcher: a portrait of model {:016X} in {} ms",
                 sitting.sitter.look().model,
                 now.saturating_duration_since(sitting.since).as_millis()
             );
-            return self.over(game, sitting, Some(Made { name, key }), now);
+            return self.over(game, sitting, Some(made), now);
+        }
+        let asked_first = now.saturating_duration_since(dressed);
+        if copies::copied() && !self.copied_once && asked_first > COPY_PATIENCE {
+            tracing::warn!("switcher: the portraits cannot be copied, so only a few are made");
+            copies::give_up_copies();
+            sitting.asked = None;
+            sitting.since = now;
         }
         let waited = |(_, at): (u32, Instant)| now.saturating_duration_since(at) > ASK_AGAIN;
         if sitting.asked.is_none_or(waited) {
@@ -179,12 +211,38 @@ impl Portraits {
         Some(sitting)
     }
 
+    /// The portrait ordered as `name`, once it is there: a picture of ours with its pixels, or the game's.
+    fn finished(&mut self, game: &Game, name: u32) -> Option<Result<Made, String>> {
+        if !copies::copied() {
+            let picture = (texture(game, name)?, TEXTURE);
+            return Some(Ok(Made {
+                name,
+                picture,
+                in_place: true,
+            }));
+        }
+        let copy = match copies::take(name)? {
+            Ok(copy) => copy,
+            Err(why) => return Some(Err(why)),
+        };
+        // Its pixels came, so copying works here.
+        self.copied_once = true;
+        let own = format!("romevi_portrait_{name:x}");
+        let (width, height) = (copy.width, copy.height);
+        let put = romevi_game::phone::put_picture(game.image(), &own, width, height, &copy.pixels);
+        Some(put.map(|picture| Made {
+            name,
+            picture,
+            in_place: false,
+        }))
+    }
+
     /// The photograph asked for: its name, or none while the game is not ready for one.
     fn photograph(&mut self, game: &Game, ped: u128, now: Instant) -> Option<(u32, Instant)> {
         if !game.bool(native!("_STREAMING_PRESET_ARE_ASSETS_READY"), &[]) {
             return None;
         }
-        let name = FIRST_NAME + self.named;
+        let name = copies::FIRST_NAME + self.named;
         let arguments: [Value; 3] = [json!(name), entity(ped), json!(VARIANT)];
         if !game.bool(native!("_STREAMING_PRESET_RENDER_CHARACTER"), &arguments) {
             return None;

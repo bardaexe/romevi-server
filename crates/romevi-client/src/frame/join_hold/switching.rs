@@ -6,8 +6,9 @@
 
 use std::time::{Duration, Instant};
 
+use super::Hold;
+use super::report::after;
 use super::rule::{self, Facts, Rule, Stage};
-use super::{Hold, after};
 use crate::game::Game;
 
 /// A switch to another server joins at `now`, under its cover: the hold waits again for the

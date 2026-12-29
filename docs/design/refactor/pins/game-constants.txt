@@ -7129,6 +7129,7 @@ src/phone/picture.rs: const HEIGHT_MASK: u32 = 0xFFFF
 src/phone/picture.rs: const CONTEXT_RENDERER: usize = 0x18
 src/phone/picture.rs: const DATA_FLAGS: usize = 0x10
 src/phone/picture.rs: const REFERENCE_KEY: usize = 8
+src/phone/picture.rs: const LENT_SIDE: u32 = 256
 src/phone/screens.rs: 0x0C7108C0
 src/phone/screens.rs: 0x8C61189D
 src/phone/screens.rs: 0xBF03BCA5
@@ -8788,6 +8789,56 @@ src/ui/pause/tree.rs: const DEEPEST: usize = 14
 src/ui/pause/tree.rs: const WIDEST: u32 = 256
 src/ui/pause/tree.rs: const MOST_WIDGETS: usize = 1024
 src/ui/pause/tree.rs: const TABLES: std::ops::Range<u64> = 0x5F4_1000..0x67E_2000
+src/ui/portraits.rs: 0x308240
+src/ui/portraits.rs: 0x2619E30
+src/ui/portraits.rs: 0x8
+src/ui/portraits.rs: 0x20
+src/ui/portraits.rs: 0x80
+src/ui/portraits.rs: 0x88
+src/ui/portraits.rs: 0x8C
+src/ui/portraits.rs: 0x98
+src/ui/portraits.rs: 0x8
+src/ui/portraits.rs: 0xA
+src/ui/portraits.rs: 0xF
+src/ui/portraits.rs: 0x18
+src/ui/portraits.rs: 0x24
+src/ui/portraits.rs: 0x38
+src/ui/portraits.rs: 0x10
+src/ui/portraits.rs: 0x0B
+src/ui/portraits.rs: 0x1C
+src/ui/portraits.rs: 0x1D
+src/ui/portraits.rs: 0x524F4D00
+src/ui/portraits.rs: 0x524FFFFF
+src/ui/portraits.rs: const ADDED: Code = Code { name: "a portrait taken into the table", rva: 0x30_8240, bytes: "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 01 00 00", }
+src/ui/portraits.rs: const ADDED_MOVED: usize = 8
+src/ui/portraits.rs: const SAVED: Code = Code { name: "the job that saves a portrait", rva: 0x261_9E30, bytes: "41 57 41 56 41 54 56 57 55 53 48 81 EC 30 01 00 00 4C 8B 71 20 4D 85 F6", }
+src/ui/portraits.rs: const SAVED_MOVED: usize = 6
+src/ui/portraits.rs: const ORDER_FOLDER: usize = 0x8
+src/ui/portraits.rs: const JOB_WRITER: usize = 0x20
+src/ui/portraits.rs: const WRITER_STATE: usize = 0x80
+src/ui/portraits.rs: const WRITER_DOES: usize = 0x88
+src/ui/portraits.rs: const WRITER_NAME: usize = 0x8C
+src/ui/portraits.rs: const WRITER_PICTURE: usize = 0x98
+src/ui/portraits.rs: const STATE_TO_SAVE: u32 = 3
+src/ui/portraits.rs: const STATE_SAVED: u32 = 6
+src/ui/portraits.rs: const DOES_SAVE: u32 = 2
+src/ui/portraits.rs: const PICTURE_WIDTH: usize = 0x8
+src/ui/portraits.rs: const PICTURE_HEIGHT: usize = 0xA
+src/ui/portraits.rs: const PICTURE_FORMAT: usize = 0xF
+src/ui/portraits.rs: const PICTURE_PIXELS: usize = 0x18
+src/ui/portraits.rs: const PICTURE_BYTES: usize = 0x24
+src/ui/portraits.rs: const PICTURE_PLACES: usize = 0x38
+src/ui/portraits.rs: const PLACE_OF: usize = 0x10
+src/ui/portraits.rs: const RGBA16: u8 = 0x0B
+src/ui/portraits.rs: const RGBA8: u8 = 0x1C
+src/ui/portraits.rs: const RGBA8_SRGB: u8 = 0x1D
+src/ui/portraits.rs: const FIRST_NAME: u32 = 0x524F_4D00
+src/ui/portraits.rs: const LAST_NAME: u32 = 0x524F_FFFF
+src/ui/portraits.rs: const FOLDER: &std::ffi::CStr = c"romevi"
+src/ui/portraits.rs: const SIDE: usize = 256
+src/ui/portraits.rs: const RGBA: usize = 4
+src/ui/portraits.rs: const LEAST_COVERED: usize = 10
+src/ui/portraits.rs: const SOLID: u8 = 128
 src/ui/prompt.rs: const MOST_WORDS: usize = 60
 src/ui/screen_text/archive.rs: const MOST_PATH: u64 = 512
 src/ui/screen_text/archive.rs: const SIGNATURE: usize = 3
@@ -8907,11 +8958,34 @@ src/ui/switch_tiles/fields.rs: const VISIBLE_CHARACTERS: u64 = 0
 src/ui/switch_tiles/fields.rs: const LEFT_ONLY: i32 = 0
 src/ui/switch_tiles/fields.rs: const BOTH: i32 = 3
 src/ui/switch_tiles/fields.rs: const VISIBLE: u64 = 140
-src/ui/switch_tiles/fields.rs: const LEFT: Side = Side { mission_count: 76, temperament: 80, highlighted: 84, state: 88, cooldown_visible: 120, dictionary: 128, texture: 136, }
-src/ui/switch_tiles/fields.rs: const RIGHT: Side = Side { mission_count: 12, temperament: 16, highlighted: 20, state: 24, cooldown_visible: 56, dictionary: 64, texture: 72, }
+src/ui/switch_tiles/fields.rs: const LEFT: Side = Side { mission_count: 76, highlighted: 84, state: 88, cooldown_visible: 120, dictionary: 128, texture: 136, }
+src/ui/switch_tiles/fields.rs: const RIGHT: Side = Side { mission_count: 12, highlighted: 20, state: 24, cooldown_visible: 56, dictionary: 64, texture: 72, }
 src/ui/switch_tiles/fields.rs: const DARK: i32 = 0
 src/ui/switch_tiles/fields.rs: const PLAIN: i32 = 1
-src/ui/switch_tiles/fields.rs: const CALM_MOOD: i32 = 3
+src/ui/switch_tiles/moods.rs: 0xB844A0
+src/ui/switch_tiles/moods.rs: 0x74E40B0
+src/ui/switch_tiles/moods.rs: 0x168
+src/ui/switch_tiles/moods.rs: 0x170
+src/ui/switch_tiles/moods.rs: 0x134
+src/ui/switch_tiles/moods.rs: 0x154
+src/ui/switch_tiles/moods.rs: 0x5D7D553F
+src/ui/switch_tiles/moods.rs: 0x8A596BB3
+src/ui/switch_tiles/moods.rs: 0x521BF930
+src/ui/switch_tiles/moods.rs: 0x5E5AF3EA
+src/ui/switch_tiles/moods.rs: 0xBF1F310E
+src/ui/switch_tiles/moods.rs: 0x0E638F82
+src/ui/switch_tiles/moods.rs: 0xBA8344D7
+src/ui/switch_tiles/moods.rs: 0xDEE50B0F
+src/ui/switch_tiles/moods.rs: 0x4454A5D2
+src/ui/switch_tiles/moods.rs: 0x7681B452
+src/ui/switch_tiles/moods.rs: const SET_VISIBLE: Code = Code { name: "the UI element's visibility", rva: 0xB8_44A0, bytes: "56 48 83 EC 20 38 91 54 01 00 00 75 06 48 83 C4 20 5E C3 88 91 54 01 00 00 BA A2 06 A8 E1", }
+src/ui/switch_tiles/moods.rs: const ROOT: u64 = 0x74E_40B0
+src/ui/switch_tiles/moods.rs: const CHILDREN: u64 = 0x168
+src/ui/switch_tiles/moods.rs: const CHILD_LIST: u64 = 0x170
+src/ui/switch_tiles/moods.rs: const NAME: u64 = 0x134
+src/ui/switch_tiles/moods.rs: const VISIBLE: u64 = 0x154
+src/ui/switch_tiles/moods.rs: const MOST_CHILDREN: u32 = 256
+src/ui/switch_tiles/moods.rs: const FACE: u32 = 0x7681_B452
 src/ui/switch_tiles/source.rs: 0xC7258F1E
 src/ui/switch_tiles/source.rs: 0x588348A4
 src/ui/switch_tiles/source.rs: 0x112824C0

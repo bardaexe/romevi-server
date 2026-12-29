@@ -107,6 +107,31 @@ Command.Register('whoami', function(player)
 end)
 '''
 
+[["ref:method/PlayerCharacterSwitcher:SetOptions"]]
+title = "Show names, and three portraits at once"
+lua = '''
+Player.OnSpawned(function(player)
+    player.CharacterSwitcher:SetOptions({ name = true, line = true, slots = 3 })
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:GetOptions"]]
+title = "Turn the names on and off"
+lua = '''
+Command.Register('names', function(player)
+    local switcher = player.CharacterSwitcher
+    switcher:SetOptions({ name = not switcher:GetOptions().name })
+end)
+'''
+
+[["ref:method/PlayerCharacterSwitcher:Select"]]
+title = "Open it on a character"
+lua = '''
+Command.Register('toleo', function(player)
+    if player.CharacterSwitcher:Select('leo') then player.CharacterSwitcher:Open() end
+end)
+'''
+
 [["ref:method/PlayerCharacterSwitcher:Open"]]
 title = "Open the switcher with a command"
 lua = '''

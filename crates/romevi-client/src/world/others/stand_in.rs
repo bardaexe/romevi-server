@@ -225,7 +225,7 @@ pub(super) fn give_up(game: &Game, body: Body) -> Option<u128> {
     let live = body.live();
     match live {
         Some(guid) => game.delete(guid),
-        None => crate::world::look::dropped(body),
+        None => crate::game::dropped::dropped(body),
     }
     live
 }

@@ -97,6 +97,8 @@ fn to_client_name(packet: &ToClient) -> &'static str {
         ToClient::UiPauseOpen { .. } => "ui_pause_open",
         ToClient::UiPauseClose { .. } => "ui_pause_close",
         ToClient::UiSwitcher { .. } => "ui_switcher",
+        ToClient::UiSwitcherOptions(_) => "ui_switcher_options",
+        ToClient::UiSwitcherSelect { .. } => "ui_switcher_select",
         ToClient::UiSwitcherShow { .. } => "ui_switcher_show",
         ToClient::UiSwitcherPicture(_) => "ui_switcher_picture",
         ToClient::PhoneApps { .. } => "phone_apps",

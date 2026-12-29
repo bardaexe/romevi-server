@@ -5,7 +5,7 @@
 //! (`crate::world::gameui::switcher`), each a set of its own. A game keeps a picture under its name for as
 //! long as it runs, so a picture travels under a name of its contents (the resource, its name
 //! for it and its bytes), and one with new contents is another: a game holds at most
-//! [`MAX_PICTURES`] of them a connection.
+//! so many of them a connection ([`Pictures::with_room_for`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,14 +23,22 @@ const HEIGHT: std::ops::Range<usize> = 20..24;
 const FNV_OFFSET: u64 = 0xCBF2_9CE4_8422_2325;
 const FNV_PRIME: u64 = 0x0100_0000_01B3;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Pictures {
+    /// The most a game holds of them.
+    room: usize,
     /// (resource, its name) -> the name the game knows it by.
     named: BTreeMap<(String, String), String>,
     /// The game's name -> the PNG, for as long as a resource names it.
     bytes: BTreeMap<String, Vec<u8>>,
     /// The game's names sent on this connection.
     sent: BTreeSet<String>,
+}
+
+impl Default for Pictures {
+    fn default() -> Self {
+        Self::with_room_for(MAX_PICTURES)
+    }
 }
 
 /// A PNG's width and height, when `png` is one.
@@ -63,6 +71,15 @@ pub(super) fn wire_name(resource: &str, name: &str, png: &[u8]) -> String {
 }
 
 impl Pictures {
+    pub(crate) const fn with_room_for(room: usize) -> Self {
+        Self {
+            room,
+            named: BTreeMap::new(),
+            bytes: BTreeMap::new(),
+            sent: BTreeSet::new(),
+        }
+    }
+
     /// Picture `name` of `resource` is `png` now.
     pub(crate) fn set(&mut self, resource: &str, name: &str, png: &[u8]) -> Result<(), Refused> {
         let (width, height) = size(png).ok_or(NOT_PNG)?;
@@ -82,7 +99,7 @@ impl Pictures {
             .filter(|w| !self.sent.contains(*w))
             .count();
         let known = self.sent.contains(&wire) || self.bytes.contains_key(&wire);
-        if !known && self.sent.len() + waiting >= MAX_PICTURES {
+        if !known && self.sent.len() + waiting >= self.room {
             return Err(LIMIT);
         }
         self.named.insert(key, wire.clone());
@@ -102,7 +119,7 @@ impl Pictures {
     pub(crate) fn take_unsent(&mut self) -> Vec<Picture> {
         let mut out = Vec::new();
         for (wire, png) in &self.bytes {
-            if self.sent.len() >= MAX_PICTURES {
+            if self.sent.len() >= self.room {
                 break;
             }
             if self.sent.insert(wire.clone()) {

@@ -34,9 +34,10 @@ you add it is there, and with the last one you take away it closes and is gone.
 
 ## What the player sees
 
-The game's own switch, in the bottom right corner of the screen: two portraits side by side, the
-highlighted one with a light frame, and its name and line beside them. With more than two characters
-the portraits move along as the player does, and the name says which one it is (`Maya 3/5`).
+The game's own switch, in the bottom right corner of the screen: the portraits side by side, the
+highlighted one with a light frame. There is nothing else, as in the story, unless you
+[turn it on](#what-it-shows). A player may have as many characters as you like. Every one is shown that
+the screen has room for (about sixteen on a usual one), and with more the row moves along as the player does.
 
 The player holds the key and lets go to choose: held, it goes on to the next character who is not
 locked, and the menu's left and right move it further. Or the player presses it once, moves with the
@@ -45,6 +46,9 @@ D-pad, so pressed again it moves on. The back button closes it, as the key does 
 
 As in the story, the key has to be down for a moment (about a quarter of a second) before the switch
 comes up: a quick tap does nothing.
+
+The world goes on while it is open. The story slows the time then; on a server nothing does, neither for the
+player nor for the others.
 
 It closes by itself when the player dies, when another of the game's screens or the phone comes up, and
 when the last character is taken away.
@@ -56,14 +60,15 @@ when the last character is taken away.
 | Field | What it is |
 | --- | --- |
 | `id` | Yours: a string or a whole number. You get it back when the player chooses |
-| `name` | 1 to 40 bytes |
-| `line` | A second line, at most 60 bytes |
+| `name` | 1 to 40 bytes. Shown when the option `name` is on |
+| `line` | At most 60 bytes. Shown under the name when the option `line` is on |
 | `skin` | Who the portrait shows, as [`player:SetSkin`](ref:method/Player:SetSkin) takes it |
 | `picture` | The bytes of a PNG file, shown instead of the portrait |
-| `locked` | `true`, or why in at most 60 bytes: it is greyed and cannot be chosen |
+| `locked` | `true`, or why in at most 60 bytes (shown in place of the line): it is greyed and cannot be chosen |
 | `current` | The character the player is now |
 
-A player has at most eight, every resource's together, in the order you add them. Change one with
+There is no limit on how many you add, and they stand in the order you add them. (A player's game takes
+at most 512 pictures of yours; portraits need none.) Change one with
 [`player.CharacterSwitcher:Change`](ref:method/PlayerCharacterSwitcher:Change), also while the switcher is
 open; what you leave out stays, and `false` takes a field off:
 
@@ -76,11 +81,34 @@ end
 A character goes with [`player.CharacterSwitcher:Remove`](ref:method/PlayerCharacterSwitcher:Remove), when
 your resource stops, and when the player leaves: add them again when a player joins.
 
+## What it shows
+
+[`player.CharacterSwitcher:SetOptions`](ref:method/PlayerCharacterSwitcher:SetOptions) turns on what the
+game's own switch does not have, and says how many portraits there are at once:
+
+| Option | What it does | At first |
+| --- | --- | --- |
+| `name` | The highlighted character's name stands left of the portraits | off |
+| `line` | Their line stands under it, or why they are locked | off |
+| `counter` | It says which one of how many it is (`3/5`) | off |
+| `slots` | The most portraits at once, from 1; `false` for as many as there is room for | `false` |
+
+```lua
+Player.OnSpawned(function(player)
+    player.CharacterSwitcher:SetOptions({ name = true, line = true, slots = 3 })
+end)
+```
+
+What you leave out stays, and a change is seen at once, also while the switcher is open. With more
+characters than `slots` the row moves along with the highlight. With fewer it is shorter: like the game's
+own, it has no empty places. The options are the player's, so with several resources the last word counts;
+they are as at first again when the resource that set them stops.
+
 ## The portrait
 
 The player's own game makes the portrait, with its own portrait camera, of a person in the skin
-you give: face, hair and clothes. It is made once for each skin, a few seconds after you add the
-character, and kept while the game runs. Until it is there, and for a character with no skin, an
+you give: face, hair and clothes. It is made once for each skin and kept while the game runs. One takes
+about ten seconds, one after another, those nearest to the highlighted character first. Until it is there, and for a character with no skin, an
 outline is shown. No picture is sent to your server or to other players.
 
 Give a `picture` when you want your own instead. It is a PNG of at most 160 KB and 512 pixels a
@@ -102,6 +130,10 @@ every choice against what it offered: a locked, current or removed character is 
 
 [`CharacterSwitcher.OnClosed`](ref:hook/CharacterSwitcher.OnClosed) says each time it closed, and
 why.
+
+A script opens it with [`player.CharacterSwitcher:Open`](ref:method/PlayerCharacterSwitcher:Open), closes it
+with [`player.CharacterSwitcher:Close`](ref:method/PlayerCharacterSwitcher:Close), and moves the highlight with
+[`player.CharacterSwitcher:Select`](ref:method/PlayerCharacterSwitcher:Select). The choice is always the player's.
 
 ## Choosing before the first spawn
 

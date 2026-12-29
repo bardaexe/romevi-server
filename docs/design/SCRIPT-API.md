@@ -2303,10 +2303,14 @@ The characters a player may switch to, on the story's own key: `player.Character
 No setting: a player with no entries has no switcher.
 
 - `switcher:Add({ id, name, line, skin, picture, locked, current })`: `true`, or `false` and
-  `'exists'`, `'limit'` (eight a player), `'not-png'`, `'too-large'` or `'gone'`.
+  `'exists'`, `'limit'` (512 pictures sent to one game), `'not-png'`, `'too-large'` or `'gone'`.
   `:Change(id, changes)` (false takes a field off), `:Remove(id)`, `:Clear()`, `:Get(id)`, `:All()`,
   `:SetCurrent(id)`, `:GetCurrent()`.
 - `:Open()`, `:Close()`, `:IsOpen()`, `:IsSupported()`, `.Player`.
+- `switcher:SetOptions({ name, line, counter, slots })` and `:GetOptions()`: what is shown beside the
+  portraits (all off at first, as in the game's own) and how many portraits at once (`false`: as many as
+  there is room for). The player's, set by the last resource, back to the first when it stops.
+  `switcher:Select(id)` moves the highlight. There is no limit on the characters.
 - For all players, in the group: `CharacterSwitcher.OnChosen(fn(player, id))`, to the entry's resource
   alone; it changes nothing by itself. `CharacterSwitcher.OnClosed(fn(player, reason))`.
 

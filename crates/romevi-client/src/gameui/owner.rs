@@ -8,6 +8,7 @@
 
 use std::time::{Duration, Instant};
 
+use romevi_game::phone::OwnerPicture;
 use romevi_session::Look;
 use romevi_session::phone::apps::Owner;
 
@@ -46,7 +47,7 @@ pub(super) struct PhoneOwner {
     still: Still,
     looked: Option<Instant>,
     /// What the phone was given last.
-    shown: (Option<String>, Option<u64>),
+    shown: (Option<String>, Option<OwnerPicture>),
 }
 
 impl PhoneOwner {
@@ -81,11 +82,12 @@ impl PhoneOwner {
         let picture = if let Some(name) = sent {
             switcher.owner_looks(None);
             let key = romevi_game::phone::picture_key(name);
-            romevi_game::phone::picture_ready(key).then_some(key)
+            romevi_game::phone::picture_ready(key).then_some(OwnerPicture::Sent(key))
         } else {
             let look = self.still.look(crate::world::look::current(), now);
             switcher.owner_looks(look);
-            switcher.owner_picture(game)
+            let made = switcher.owner_picture(game);
+            made.map(|(key, texture)| OwnerPicture::Made(key, texture))
         };
         let name = self
             .said
@@ -99,7 +101,7 @@ impl PhoneOwner {
     }
 }
 
-fn give(name: Option<&str>, picture: Option<u64>) {
+fn give(name: Option<&str>, picture: Option<OwnerPicture>) {
     if let Err(why) = romevi_game::phone::set_owner(name, picture) {
         tracing::warn!("phone: the owner's name is not shown: {why}");
     }

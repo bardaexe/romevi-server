@@ -81,11 +81,25 @@ pub(super) struct Owner {
     pub picture: Option<u64>,
 }
 
-/// The name and the picture (its key in the game's picture store) of the phone's owner while the
-/// story is hidden; none: the game's own for a phone without one. The apps show them the next
-/// time they open.
-pub fn set_owner(name: Option<&str>, picture: Option<u64>) -> Result<(), String> {
-    OWNER_PICTURE.store(picture.unwrap_or(0), Ordering::Release);
+/// The picture of a phone's owner, by its key in the game's picture store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnerPicture {
+    /// One the server sent (`super::picture_key`).
+    Sent(u64),
+    /// One the game made itself, and its texture's name.
+    Made(u64, u32),
+}
+
+/// The name and the picture of the phone's owner while the story is hidden; none: the game's own for
+/// a phone without one. The apps show them the next time they open.
+pub fn set_owner(name: Option<&str>, picture: Option<OwnerPicture>) -> Result<(), String> {
+    let (key, made) = match picture {
+        Some(OwnerPicture::Sent(key)) => (key, None),
+        Some(OwnerPicture::Made(key, texture)) => (key, Some((key, texture))),
+        None => (0, None),
+    };
+    super::picture::lend(made);
+    OWNER_PICTURE.store(key, Ordering::Release);
     let label = name.map(text::label).transpose();
     OWNER_NAME.store(
         label.as_ref().ok().copied().flatten().unwrap_or(0),

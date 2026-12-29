@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use romevi_session::Look;
-use romevi_session::gameui::switcher::{self as wire, Left};
+use romevi_session::gameui::switcher::{self as wire, Left, Options};
 use romevi_session::gameui::{MAX_LABEL, clean};
 use romevi_session::packet::ToClient;
 
@@ -38,7 +38,6 @@ struct Offered {
 }
 
 /// One player's switcher.
-#[derive(Default)]
 struct Switcher {
     entries: Vec<Offered>,
     current: Option<u32>,
@@ -51,6 +50,30 @@ struct Switcher {
     changed: bool,
     /// Asked by a script to show it, or to take it down, since the last sending.
     asked: Option<bool>,
+    /// What it shows, whose word that is, and whether the game was not told of it yet.
+    options: Options,
+    options_of: Option<String>,
+    options_changed: bool,
+    /// The character a script put the highlight on since the last sending.
+    selected: Option<u32>,
+}
+
+impl Default for Switcher {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+            current: None,
+            pictures: Pictures::with_room_for(wire::MAX_PICTURES),
+            shows: None,
+            open: false,
+            changed: false,
+            asked: None,
+            options: Options::default(),
+            options_of: None,
+            options_changed: false,
+            selected: None,
+        }
+    }
 }
 
 /// What resources are to hear of a player's switcher.
@@ -246,6 +269,28 @@ impl Switchers {
             .collect()
     }
 
+    /// What `player`'s switcher shows: `resource`'s word, until it stops or another says otherwise.
+    pub(crate) fn set_options(&mut self, player: u64, resource: &str, options: Options) {
+        let switcher = self.players.entry(player).or_default();
+        switcher.options_changed |= switcher.options != options;
+        switcher.options = options;
+        switcher.options_of = Some(resource.to_owned());
+    }
+
+    pub(crate) fn options(&self, player: u64) -> Options {
+        self.players
+            .get(&player)
+            .map_or_else(Options::default, |all| all.options)
+    }
+
+    /// The highlight goes to entry `id`: now, or once the switcher comes up.
+    pub(crate) fn select(&mut self, player: u64, resource: &str, id: &str) -> Result<(), Refused> {
+        let switcher = self.players.get_mut(&player).ok_or("gone")?;
+        let at = switcher.at(resource, id).ok_or("gone")?;
+        switcher.selected = Some(switcher.entries[at].key);
+        Ok(())
+    }
+
     /// Show `player` their switcher.
     pub(crate) fn open(&mut self, view: &dyn View, player: u64) -> Result<(), Refused> {
         let switcher = self.players.get_mut(&player).ok_or("empty")?;
@@ -297,6 +342,7 @@ impl Switchers {
         let switcher = self.players.entry(player).or_default();
         switcher.shows = Some(shows);
         switcher.changed = !switcher.entries.is_empty();
+        switcher.options_changed = switcher.options != Options::default();
     }
 
     /// `player`'s game shows it. One with no entries any more is on its way down again.
@@ -343,6 +389,7 @@ impl Switchers {
         if let Some(switcher) = self.players.get_mut(&player) {
             switcher.shows = None;
             switcher.asked = None;
+            switcher.selected = None;
             switcher.pictures.unsent();
             if switcher.close() {
                 let reason = "left";
@@ -359,10 +406,15 @@ impl Switchers {
         }
     }
 
-    /// Resource `name` stopped: its entries go from every player's switcher.
+    /// Resource `name` stopped: its entries go from every player's switcher, and its options.
     pub(crate) fn stopped(&mut self, name: &str) {
         for switcher in self.players.values_mut() {
             switcher.take(|entry| entry.resource == name);
+            if switcher.options_of.as_deref() == Some(name) {
+                switcher.options_of = None;
+                switcher.options_changed |= switcher.options != Options::default();
+                switcher.options = Options::default();
+            }
         }
     }
 
@@ -401,7 +453,17 @@ impl Switchers {
                     let reason = "empty";
                     self.fired.push(Fired::Closed { player, reason });
                 }
-                out.push((player, ToClient::UiSwitcher { entries }));
+                let mut parts = wire::parts(entries).into_iter().peekable();
+                while let Some(entries) = parts.next() {
+                    let more = parts.peek().is_some();
+                    out.push((player, ToClient::UiSwitcher { entries, more }));
+                }
+            }
+            if std::mem::take(&mut switcher.options_changed) {
+                out.push((player, ToClient::UiSwitcherOptions(switcher.options)));
+            }
+            if let Some(key) = switcher.selected.take() {
+                out.push((player, ToClient::UiSwitcherSelect { key }));
             }
             if let Some(open) = switcher.asked.take() {
                 out.push((player, ToClient::UiSwitcherShow { open }));

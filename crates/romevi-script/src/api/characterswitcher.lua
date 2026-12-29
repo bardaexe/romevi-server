@@ -17,6 +17,8 @@ local PlayerCharacterSwitcher = api.Class('PlayerCharacterSwitcher', { var = 'sw
 local MAX_ID, MAX_NAME, MAX_LINE = 64, 40, 60
 local FIELDS = { 'id', 'name', 'line', 'skin', 'picture', 'locked', 'current' }
 local CHANGES = { 'name', 'line', 'skin', 'picture', 'locked', 'current' }
+local OPTIONS = { 'name', 'line', 'counter', 'slots' }
+local MAX_SLOTS = 65535
 local INTEGER, STRING = 'i', 's'
 
 local switchers = setmetatable({}, { __mode = 'k' })    -- Player -> PlayerCharacterSwitcher
@@ -50,14 +52,14 @@ local function text(where, what, value, least, most)
     return value
 end
 
-local function known(where, what, value, names)
+local function known(where, what, value, names, whose)
     if type(value) ~= 'table' or api.ClassOf(value) then
         api.Fail('%s: %s must be a table, not %s', where, what, api.ClassOf(value) or type(value))
     end
     for key in pairs(value) do
         local found = false
         for _, name in ipairs(names) do found = found or name == key end
-        if not found then api.Unknown('A character', key, names) end
+        if not found then api.Unknown(whose or 'A character', key, names) end
     end
 end
 
@@ -196,6 +198,39 @@ PlayerCharacterSwitcher:Method('All', function(self)
         list[i] = shown(entry)
     end
     return list
+end)
+
+-- What is given, over what there is. False for the slots: as many as there is room for.
+PlayerCharacterSwitcher:Method('SetOptions', function(self, options)
+    local where = 'switcher:SetOptions'
+    local owner = playerId(self)
+    known(where, 'argument 1 (options)', options, OPTIONS, 'The switcher')
+    local now = ui(where).switcherOptions(owner)
+    for _, name in ipairs({ 'name', 'line', 'counter' }) do
+        api.Arg(where, 1, options[name], 'boolean?', name)
+        if options[name] ~= nil then now[name] = options[name] end
+    end
+    local slots = options.slots
+    if slots == false then
+        now.slots = nil
+    elseif slots ~= nil then
+        if mathtype(slots) ~= 'integer' or slots < 1 or slots > MAX_SLOTS then
+            api.Fail('%s: slots must be a whole number of 1 to %d, or false', where, MAX_SLOTS)
+        end
+        now.slots = slots
+    end
+    if not api.Data(self).player:IsConnected() then return false, 'gone' end
+    ui(where).switcherSetOptions(owner, now)
+    return true
+end)
+
+PlayerCharacterSwitcher:Method('GetOptions', function(self)
+    return ui('switcher:GetOptions').switcherOptions(playerId(self))
+end)
+
+PlayerCharacterSwitcher:Method('Select', function(self, id)
+    local where = 'switcher:Select'
+    return done(ui(where).switcherSelect(playerId(self), wireId(where, id)))
 end)
 
 PlayerCharacterSwitcher:Method('Open', function(self)

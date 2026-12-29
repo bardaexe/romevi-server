@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::game::making::{Body, step};
-use crate::game::{Game, every_style};
+use crate::game::{Game, dropped, every_style};
 
 /// How long the game is given to remove a deleted person before it is asked again.
 pub(crate) const DELETE_RETRY: Duration = Duration::from_millis(500);
@@ -67,21 +67,8 @@ pub(super) fn abandon(game: &Game, body: Body, now: Instant) {
     if let Some(ped) = body.live() {
         retire(game, ped, now);
     } else {
-        dropped(body);
+        dropped::dropped(body);
     }
-}
-
-/// A copy of a shared entity or of another player's car dropped, whatever its making had come to:
-/// one still being created is followed and deleted once it comes. A live one is the caller's.
-pub(crate) fn dropped(body: Body) {
-    if comes_late(&body) {
-        follow(Leftover::Coming(body));
-    }
-}
-
-/// Whether the game may still finish `body` after it is dropped.
-fn comes_late(body: &Body) -> bool {
-    matches!(body, Body::Creating(..))
 }
 
 /// Delete `ped` and follow it until the game says it is gone.
@@ -108,14 +95,18 @@ fn follow(leftover: Leftover) {
 
 /// Whether a person is still followed.
 pub(super) fn any() -> bool {
-    !LEFTOVERS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .is_empty()
+    dropped::any()
+        || !LEFTOVERS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty()
 }
 
 /// Once a frame, on the main thread.
 pub(super) fn tick(game: &Game, now: Instant) {
+    for body in dropped::take() {
+        follow(Leftover::Coming(body));
+    }
     let mut leftovers = LEFTOVERS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

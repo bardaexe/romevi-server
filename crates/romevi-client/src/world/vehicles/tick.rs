@@ -126,7 +126,7 @@ pub(super) fn drop_copies(game: &Game, vehicles: &mut Vehicles) {
                 game.delete(guid);
             }
         } else {
-            crate::world::look::dropped(copy.body);
+            crate::game::dropped::dropped(copy.body);
         }
     }
     vehicles.riders.clear();
@@ -178,7 +178,7 @@ fn drop_gone(game: &Game, vehicles: &mut Vehicles, entities: &[entity::Shared]) 
                 game.delete(guid);
             }
         } else {
-            crate::world::look::dropped(copy.body);
+            crate::game::dropped::dropped(copy.body);
         }
     }
 }

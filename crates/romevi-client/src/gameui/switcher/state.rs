@@ -5,21 +5,20 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use romevi_game::ui::switch_tiles::fields::Tile;
 use romevi_game::ui::{open_screens, screen_text};
 use romevi_session::Look;
-use romevi_session::gameui::switcher::{self, Entry};
+use romevi_session::gameui::switcher::{self, Entry, Options};
 use romevi_session::packet::{ToClient, ToServer};
-use romevi_session::phone;
 use serde_json::json;
 
 use super::art::Art;
 use super::layout::{self, Block, Shown, Shows};
 use super::portraits::{Picture, Portraits};
-use super::tiles::{TILES, Tiles, first_shown};
+use super::tiles::{Tiles, first_shown};
 use super::wheel::{Buttons, Told, Wheel};
 use crate::game::local::Reading;
 use crate::game::{Game, native};
@@ -34,6 +33,8 @@ const NEXT: [u32; 2] = [0x65F9_EC5B, 0xDEB3_4313];
 /// pad.
 const ACCEPT: u32 = 0x43DB_F61F;
 const BACK: u32 = 0x3085_88E6;
+/// How long a row of ours takes to come up, and to go: the game's own fades too.
+const FADE: Duration = Duration::from_millis(200);
 /// A screen's shape when the game does not say.
 const USUAL_ASPECT: f32 = 16.0 / 9.0;
 
@@ -51,8 +52,15 @@ pub(in crate::gameui) struct Switcher {
     wheel: Wheel,
     portraits: Portraits,
     tiles: Tiles,
+    /// The entries that came so far of a list in parts.
+    coming: Vec<Entry>,
+    options: Options,
     /// The first character on the tiles.
     first: usize,
+    /// The row of ours that was drawn last, how far it came up, and when that was.
+    row: Vec<Tile>,
+    shade: f32,
+    drawn: Option<Instant>,
     /// The pictures the server sent, by name: waiting for the game's store, then in it.
     sent: HashMap<String, Vec<u8>>,
     pictures: HashMap<String, Picture>,
@@ -68,6 +76,8 @@ pub(in crate::gameui) fn ours(packet: &ToClient) -> bool {
     matches!(
         packet,
         ToClient::UiSwitcher { .. }
+            | ToClient::UiSwitcherOptions(_)
+            | ToClient::UiSwitcherSelect { .. }
             | ToClient::UiSwitcherShow { .. }
             | ToClient::UiSwitcherPicture(_)
     )
@@ -76,7 +86,16 @@ pub(in crate::gameui) fn ours(packet: &ToClient) -> bool {
 impl Switcher {
     pub(in crate::gameui) fn receive(&mut self, packet: ToClient) {
         match packet {
-            ToClient::UiSwitcher { entries } => self.wheel.set(switcher::checked(entries)),
+            ToClient::UiSwitcher { entries, more } => {
+                let room = switcher::MAX_ENTRIES.saturating_sub(self.coming.len());
+                self.coming.extend(entries.into_iter().take(room));
+                if !more {
+                    let entries = std::mem::take(&mut self.coming);
+                    self.wheel.set(switcher::checked(entries));
+                }
+            }
+            ToClient::UiSwitcherOptions(options) => self.options = options,
+            ToClient::UiSwitcherSelect { key } => self.wheel.select(key),
             ToClient::UiSwitcherShow { open } => self.wheel.ask(open),
             ToClient::UiSwitcherPicture(picture) => self.keep(picture),
             _ => {}
@@ -84,11 +103,11 @@ impl Switcher {
     }
 
     /// A picture of the server's, until the game's store takes it.
-    fn keep(&mut self, picture: phone::Picture) {
+    fn keep(&mut self, picture: romevi_session::phone::Picture) {
         let Ok(picture) = picture.checked() else {
             return;
         };
-        let full = self.sent.len() + self.pictures.len() >= phone::MAX_PICTURES;
+        let full = self.sent.len() + self.pictures.len() >= switcher::MAX_PICTURES;
         if full || self.pictures.contains_key(&picture.name) {
             return;
         }
@@ -103,7 +122,12 @@ impl Switcher {
         self.wheel = Wheel::default();
         self.portraits.clear(game);
         self.tiles.clear(game);
+        self.coming.clear();
+        self.options = Options::default();
         self.first = 0;
+        self.row.clear();
+        self.shade = 0.0;
+        self.drawn = None;
         self.sent.clear();
         self.pictures.clear();
         self.owner = None;
@@ -116,11 +140,11 @@ impl Switcher {
         self.owner = look;
     }
 
-    /// The key of the owner's portrait in the game's picture store, once it is made.
-    pub(in crate::gameui) fn owner_picture(&mut self, game: &Game) -> Option<u64> {
+    /// The owner's portrait in the game's picture store, once it is made.
+    pub(in crate::gameui) fn owner_picture(&mut self, game: &Game) -> Option<Picture> {
         let look = self.owner.as_ref()?;
         self.portraits.check(game);
-        self.portraits.of(look).map(|(key, _)| key)
+        self.portraits.of(look)
     }
 
     /// One frame, for a player with a seat: `reading` once they are in the world.
@@ -161,9 +185,10 @@ impl Switcher {
         }
         if let Some(highlight) = self.wheel.highlighted() {
             self.portraits.check(game);
-            self.draw(game, highlight);
+            self.draw(game, highlight, now);
         } else {
             self.tiles.hide(game);
+            self.go(game, now);
         }
     }
 
@@ -185,7 +210,7 @@ impl Switcher {
         }
     }
 
-    /// The textures an entry needs, made while the switcher is down: ours, the server's pictures,
+    /// The textures an entry needs, made as soon as it is there: ours, the server's pictures,
     /// and the portraits, one after another.
     fn prepare(&mut self, game: &Game, at: Option<[f32; 3]>, now: Instant) {
         let entries = !self.wheel.entries().is_empty();
@@ -214,12 +239,14 @@ impl Switcher {
             }
         }
         if let Some(at) = at {
-            let wanted: Vec<&Look> = self
-                .wheel
-                .entries()
-                .iter()
-                .filter(|entry| entry.picture.is_none())
-                .filter_map(|entry| entry.look.as_ref())
+            // The ones nearest to the highlight first: with many characters the last take a while.
+            let around = self.wheel.around();
+            let mut near: Vec<(usize, &Entry)> = self.wheel.entries().iter().enumerate().collect();
+            near.sort_by_key(|(place, _)| place.abs_diff(around));
+            let wanted: Vec<&Look> = near
+                .into_iter()
+                .filter(|(_, entry)| entry.picture.is_none())
+                .filter_map(|(_, entry)| entry.look.as_ref())
                 .chain(self.owner.as_ref())
                 .collect();
             self.portraits.step(game, &wanted, at, now);
@@ -259,19 +286,21 @@ impl Switcher {
             .unwrap_or(art.outline)
     }
 
-    /// The characters around the highlighted one on the game's own tiles, or on ours in their place,
-    /// and the highlighted one's words beside them.
-    fn draw(&mut self, game: &Game, highlight: usize) {
+    /// The characters around the highlighted one on the game's own tiles, or on a row of ours, and what a
+    /// script asked for beside them.
+    fn draw(&mut self, game: &Game, highlight: usize, now: Instant) {
         let Some(Ok(art)) = self.art else {
             return;
         };
         let entries = self.wheel.entries();
-        self.first = first_shown(self.first, highlight, entries.len());
+        let aspect = aspect(game);
+        let visible = layout::visible(entries.len(), &self.options, aspect);
+        self.first = first_shown(self.first, highlight, entries.len(), visible);
         let tiles: Vec<Tile> = entries
             .iter()
             .enumerate()
             .skip(self.first)
-            .take(TILES)
+            .take(visible)
             .map(|(place, entry)| Tile {
                 picture: self.picture(entry, &art),
                 marked: place == highlight,
@@ -279,25 +308,71 @@ impl Switcher {
             })
             .collect();
         let ours = !self.tiles.show(game, &tiles);
-        let aspect = game
-            .float(native!("_GET_ASPECT_RATIO"), &[])
-            .filter(|aspect| aspect.is_finite() && *aspect > 0.0)
-            .unwrap_or(USUAL_ASPECT);
+        self.shade(now, true);
         let shown = Shown {
             entries: self.wheel.entries(),
             highlight,
             tiles: &tiles,
+            options: self.options,
+            shade: self.shade,
         };
         if ours {
-            for block in &layout::blocks(&shown, aspect) {
-                let picture = match block.shows {
-                    Shows::White => art.white,
-                    Shows::Portrait(place) => tiles[place].picture,
-                };
-                draw_block(game, picture, block);
-            }
+            draw_row(game, &art, &shown, aspect);
         }
         crate::ingame::screen_text::draw_now(game, &layout::words(&shown, aspect));
+        self.row = if ours { tiles } else { Vec::new() };
+    }
+
+    /// A row of ours on its way out, once the switcher is down.
+    fn go(&mut self, game: &Game, now: Instant) {
+        if self.shade <= 0.0 {
+            return;
+        }
+        self.shade(now, false);
+        let Some(Ok(art)) = self.art else {
+            return;
+        };
+        let shown = Shown {
+            entries: &[],
+            highlight: 0,
+            tiles: &self.row,
+            options: self.options,
+            shade: self.shade,
+        };
+        draw_row(game, &art, &shown, aspect(game));
+        if self.shade <= 0.0 {
+            self.row.clear();
+        }
+    }
+
+    /// The shade a frame later: towards whole while it is `up`, towards nothing else.
+    fn shade(&mut self, now: Instant, up: bool) {
+        let before = self.drawn.replace(now);
+        // The first frame of a new way begins at its own time, not at the last one's.
+        let since = before.map_or(Duration::ZERO, |before| {
+            now.saturating_duration_since(before).min(FADE / 4)
+        });
+        let step = since.as_secs_f32() / FADE.as_secs_f32();
+        let to = if up { step } else { -step };
+        self.shade = (self.shade + to).clamp(0.0, 1.0);
+    }
+}
+
+/// The screen's width over its height.
+fn aspect(game: &Game) -> f32 {
+    game.float(native!("_GET_ASPECT_RATIO"), &[])
+        .filter(|aspect| aspect.is_finite() && *aspect > 0.0)
+        .unwrap_or(USUAL_ASPECT)
+}
+
+/// A row of tiles of ours.
+fn draw_row(game: &Game, art: &Art, shown: &Shown, aspect: f32) {
+    for block in &layout::blocks(shown, aspect) {
+        let picture = match block.shows {
+            Shows::White => art.white,
+            Shows::Portrait(place) => shown.tiles[place].picture,
+        };
+        draw_block(game, picture, block);
     }
 }
 

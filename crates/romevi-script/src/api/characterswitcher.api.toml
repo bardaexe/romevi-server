@@ -54,8 +54,12 @@ on its server. The game shows each character with a portrait it makes of the cha
 the player's own PC, or with a picture the resource gives.
 
 A character belongs to the resource that added it, under an id of its own. It goes when the
-resource stops and when the player leaves. A player has at most eight, every resource's together,
-in the order they were added.
+resource stops and when the player leaves. A player may have as many as you like, every resource's
+together, in the order they were added.
+
+The switcher shows what the game's own does and nothing else: the portraits. A name, a line and a
+count beside them, and how many portraits there are at once, are yours to turn on with
+`switcher:SetOptions`.
 """
 see = ["ref:hook/CharacterSwitcher.OnChosen", "ref:method/Player:SetSkin", "ref:method/Player:SetSpawnHold"]
 
@@ -69,8 +73,7 @@ name = "Add"
 summary = "Gives the player one more character to switch to."
 description = """
 `'exists'` when this resource has one with that id for them (change it with
-`switcher:Change`), `'limit'` when they have eight, or when their game was sent sixteen
-pictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with
+`switcher:Change`), `'limit'` when their game was sent 512 pictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with
 `'not-png'` or `'too-large'`, and the character is not added. Raises when an option is not what it
 should be.
 """
@@ -132,6 +135,35 @@ summary = "The character of this resource's that is marked as the player's now."
 returns = [{ type = "string|integer|nil", doc = "Its id." }]
 
 [[class.method]]
+name = "SetOptions"
+summary = "Says what the player's switcher shows: only what you give, also while it is open."
+description = """
+At first all three words are off and there are as many portraits as the screen has room for. The
+options are the player's, not a resource's: the last word counts, and when the resource that said
+it stops they are as at first. Raises when an option is not what it should be.
+"""
+params = [
+  { name = "options", type = "SwitcherOptions" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "GetOptions"
+summary = "What the player's switcher shows now."
+returns = [{ type = "SwitcherOptions", doc = "`slots` is nil when there are as many portraits as there is room for." }]
+
+[[class.method]]
+name = "Select"
+summary = "Moves the highlight to a character: at once while the switcher is open, else where it opens next."
+description = "It chooses nothing: the player still does."
+params = [
+  { name = "id", type = "string|integer" },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
 name = "Open"
 summary = "Shows the player the switcher, as if they had pressed its key."
 description = """
@@ -164,11 +196,11 @@ name = "SwitcherCharacter"
 summary = "A character in a player's switcher."
 fields = [
   { name = "id", type = "string|integer", doc = "Yours, unique among this resource's for the player. A string has 1 to 64 bytes." },
-  { name = "name", type = "string", doc = "1 to 40 bytes." },
-  { name = "line", type = "string", optional = true, doc = "A second line under the name, at most 60 bytes." },
+  { name = "name", type = "string", doc = "1 to 40 bytes. The player sees it when the switcher's option `name` is on." },
+  { name = "line", type = "string", optional = true, doc = "A line under the name, at most 60 bytes. The player sees it when the switcher's option `line` is on." },
   { name = "skin", type = "Skin", optional = true, doc = "Who the portrait shows: what `player:SetSkin` takes and `player:GetSkin` gives. The player's game makes the portrait of it once and keeps it. With neither a skin nor a picture an outline is shown." },
   { name = "picture", type = "string", optional = true, doc = "The bytes of a PNG file (`Files.Read`), shown instead of the portrait: at most 160 KB and 512 pixels a side, best square." },
-  { name = "locked", type = "string|boolean", optional = true, doc = "It is shown greyed and cannot be chosen. A string says why, in place of the second line: at most 60 bytes." },
+  { name = "locked", type = "string|boolean", optional = true, doc = "It is shown greyed and cannot be chosen. A string says why, in place of the line: at most 60 bytes." },
   { name = "current", type = "boolean", optional = true, doc = "The character the player is now." },
 ]
 
@@ -182,6 +214,16 @@ fields = [
   { name = "picture", type = "string|boolean", optional = true, doc = "False takes it off: the portrait is shown again." },
   { name = "locked", type = "string|boolean", optional = true, doc = "False opens it again." },
   { name = "current", type = "boolean", optional = true },
+]
+
+[[shape]]
+name = "SwitcherOptions"
+summary = "What a player's switcher shows beside its portraits, and how many of them. What is left out stays."
+fields = [
+  { name = "name", type = "boolean", optional = true, doc = "The highlighted character's name." },
+  { name = "line", type = "boolean", optional = true, doc = "The highlighted character's line, or why it is locked." },
+  { name = "counter", type = "boolean", optional = true, doc = "Which one of how many is highlighted, as `2/5`." },
+  { name = "slots", type = "integer|boolean", optional = true, doc = "The most portraits at once, from 1. With more characters the row moves along with the highlight; with fewer it is shorter. False: as many as the screen has room for." },
 ]
 
 [[extend]]

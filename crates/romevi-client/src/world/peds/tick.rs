@@ -92,7 +92,7 @@ pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
         match copy.body.live() {
             Some(guid) if !copy.scripted => game.delete(guid),
             Some(_) => {}
-            None => crate::world::look::dropped(copy.body),
+            None => crate::game::dropped::dropped(copy.body),
         }
     }
     peds.reports.clear();
@@ -141,7 +141,7 @@ fn drop_gone(game: &Game, peds: &mut Peds, entities: &[entity::Shared]) {
         match copy.body.live() {
             Some(guid) if !(copy.scripted && events::hosted().is_some()) => game.delete(guid),
             Some(_) => {}
-            None => crate::world::look::dropped(copy.body),
+            None => crate::game::dropped::dropped(copy.body),
         }
     }
 }

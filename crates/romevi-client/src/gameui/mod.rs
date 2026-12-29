@@ -17,6 +17,7 @@
 //! natives follows SixM (`mods/sixm/src/game_prompt.rs`, `game_interaction.rs`, `list_menu.rs`;
 //! GPL-3.0-or-later), whose recipes come from VISE and vise-skate (MIT): the root `NOTICE.md`.
 
+mod beside;
 mod groups;
 mod interactions;
 mod menu;

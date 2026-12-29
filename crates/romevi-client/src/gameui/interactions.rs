@@ -20,14 +20,13 @@ use std::time::{Duration, Instant};
 
 use romevi_session::gameui::{Interaction, Offer, Offers, Target};
 
+use super::beside::{distance, side};
 use super::slots::{Had, Of, Use, arrange};
 
 /// How much further than its radius a shown option stays, so it does not flicker.
 pub(crate) const HYSTERESIS: f32 = 0.75;
 /// How often a made group is checked.
 pub(crate) const CHECK_EVERY: Duration = Duration::from_secs(1);
-/// How far out of a vehicle's side its options stand, clear of its body.
-const CLEAR_OF_THE_SIDE: f32 = 0.15;
 /// How far an object of a model moves before its options are made again where it is now.
 pub(crate) const MOVED: f32 = 0.1;
 /// The words of the button that turns the page.
@@ -198,24 +197,6 @@ pub(crate) struct Interactions {
     made: BTreeMap<Key, Made>,
     /// The options near enough to be shown at the last step.
     near: BTreeSet<Of>,
-}
-
-fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
-    let difference = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    (difference[0] * difference[0] + difference[1] * difference[1] + difference[2] * difference[2])
-        .sqrt()
-}
-
-/// The middle of the side of `body` (the low and the high corner) that `player` stands at: in the middle of
-/// a vehicle its options would be behind its own body, where the game shows none.
-pub(super) fn side([low, high]: [[f32; 3]; 2], player: [f32; 3]) -> [f32; 3] {
-    let middle = |axis: usize| (low[axis] + high[axis]) / 2.0;
-    let half = |axis: usize| ((high[axis] - low[axis]) / 2.0).max(f32::EPSILON);
-    let out = |axis: usize| (player[axis] - middle(axis)) / half(axis);
-    let axis = usize::from(out(0).abs() < out(1).abs());
-    let mut place = [middle(0), middle(1), middle(2)];
-    place[axis] += (half(axis) + CLEAR_OF_THE_SIDE).copysign(out(axis));
-    place
 }
 
 fn bits(place: [f32; 3]) -> [u32; 3] {

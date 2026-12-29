@@ -824,11 +824,11 @@
 ---A character in a player's switcher.
 ---@class SwitcherCharacter
 ---@field id string|integer Yours, unique among this resource's for the player. A string has 1 to 64 bytes.
----@field name string 1 to 40 bytes.
----@field line? string A second line under the name, at most 60 bytes.
+---@field name string 1 to 40 bytes. The player sees it when the switcher's option `name` is on.
+---@field line? string A line under the name, at most 60 bytes. The player sees it when the switcher's option `line` is on.
 ---@field skin? Skin Who the portrait shows: what `player:SetSkin` takes and `player:GetSkin` gives. The player's game makes the portrait of it once and keeps it. With neither a skin nor a picture an outline is shown.
 ---@field picture? string The bytes of a PNG file (`Files.Read`), shown instead of the portrait: at most 160 KB and 512 pixels a side, best square.
----@field locked? string|boolean It is shown greyed and cannot be chosen. A string says why, in place of the second line: at most 60 bytes.
+---@field locked? string|boolean It is shown greyed and cannot be chosen. A string says why, in place of the line: at most 60 bytes.
 ---@field current? boolean The character the player is now.
 
 ---What `switcher:Change` changes of a character. What is left out stays.
@@ -839,6 +839,13 @@
 ---@field picture? string|boolean False takes it off: the portrait is shown again.
 ---@field locked? string|boolean False opens it again.
 ---@field current? boolean
+
+---What a player's switcher shows beside its portraits, and how many of them. What is left out stays.
+---@class SwitcherOptions
+---@field name? boolean The highlighted character's name.
+---@field line? boolean The highlighted character's line, or why it is locked.
+---@field counter? boolean Which one of how many is highlighted, as `2/5`.
+---@field slots? integer|boolean The most portraits at once, from 1. With more characters the row moves along with the highlight; with fewer it is shorter. False: as many as the screen has room for.
 
 ---A colour laid over a particle effect.
 ---@class Tint
@@ -14112,8 +14119,12 @@ function Player.OnSightLost(fn) end
 ---the player's own PC, or with a picture the resource gives.
 ---
 ---A character belongs to the resource that added it, under an id of its own. It goes when the
----resource stops and when the player leaves. A player has at most eight, every resource's together,
----in the order they were added.
+---resource stops and when the player leaves. A player may have as many as you like, every resource's
+---together, in the order they were added.
+---
+---The switcher shows what the game's own does and nothing else: the portraits. A name, a line and a
+---count beside them, and how many portraits there are at once, are yours to turn on with
+---`switcher:SetOptions`.
 ---
 ---**Offer a character while the player has none**
 ---```lua
@@ -14133,8 +14144,7 @@ local PlayerCharacterSwitcher_methods = {}
 ---Gives the player one more character to switch to.
 ---
 ---`'exists'` when this resource has one with that id for them (change it with
----`switcher:Change`), `'limit'` when they have eight, or when their game was sent sixteen
----pictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with
+---`switcher:Change`), `'limit'` when their game was sent 512 pictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with
 ---`'not-png'` or `'too-large'`, and the character is not added. Raises when an option is not what it
 ---should be.
 ---
@@ -14249,6 +14259,50 @@ function PlayerCharacterSwitcher_methods:SetCurrent(id) end
 ---```
 ---@return string|integer|nil # Its id.
 function PlayerCharacterSwitcher_methods:GetCurrent() end
+
+---Says what the player's switcher shows: only what you give, also while it is open.
+---
+---At first all three words are off and there are as many portraits as the screen has room for. The
+---options are the player's, not a resource's: the last word counts, and when the resource that said
+---it stops they are as at first. Raises when an option is not what it should be.
+---
+---**Show names, and three portraits at once**
+---```lua
+---Player.OnSpawned(function(player)
+---    player.CharacterSwitcher:SetOptions({ name = true, line = true, slots = 3 })
+---end)
+---```
+---@param options SwitcherOptions
+---@return boolean
+---@return reason?
+function PlayerCharacterSwitcher_methods:SetOptions(options) end
+
+---What the player's switcher shows now.
+---
+---**Turn the names on and off**
+---```lua
+---Command.Register('names', function(player)
+---    local switcher = player.CharacterSwitcher
+---    switcher:SetOptions({ name = not switcher:GetOptions().name })
+---end)
+---```
+---@return SwitcherOptions # `slots` is nil when there are as many portraits as there is room for.
+function PlayerCharacterSwitcher_methods:GetOptions() end
+
+---Moves the highlight to a character: at once while the switcher is open, else where it opens next.
+---
+---It chooses nothing: the player still does.
+---
+---**Open it on a character**
+---```lua
+---Command.Register('toleo', function(player)
+---    if player.CharacterSwitcher:Select('leo') then player.CharacterSwitcher:Open() end
+---end)
+---```
+---@param id string|integer
+---@return boolean
+---@return reason?
+function PlayerCharacterSwitcher_methods:Select(id) end
 
 ---Shows the player the switcher, as if they had pressed its key.
 ---

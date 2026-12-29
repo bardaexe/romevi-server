@@ -824,11 +824,11 @@
 ---A character in a player's switcher.
 ---@class SwitcherCharacter
 ---@field id string|integer Yours, unique among this resource's for the player. A string has 1 to 64 bytes.
----@field name string 1 to 40 bytes.
----@field line? string A second line under the name, at most 60 bytes.
+---@field name string 1 to 40 bytes. The player sees it when the switcher's option `name` is on.
+---@field line? string A line under the name, at most 60 bytes. The player sees it when the switcher's option `line` is on.
 ---@field skin? Skin Who the portrait shows: what `player:SetSkin` takes and `player:GetSkin` gives. The player's game makes the portrait of it once and keeps it. With neither a skin nor a picture an outline is shown.
 ---@field picture? string The bytes of a PNG file (`Files.Read`), shown instead of the portrait: at most 160 KB and 512 pixels a side, best square.
----@field locked? string|boolean It is shown greyed and cannot be chosen. A string says why, in place of the second line: at most 60 bytes.
+---@field locked? string|boolean It is shown greyed and cannot be chosen. A string says why, in place of the line: at most 60 bytes.
 ---@field current? boolean The character the player is now.
 
 ---What `switcher:Change` changes of a character. What is left out stays.
@@ -839,6 +839,13 @@
 ---@field picture? string|boolean False takes it off: the portrait is shown again.
 ---@field locked? string|boolean False opens it again.
 ---@field current? boolean
+
+---What a player's switcher shows beside its portraits, and how many of them. What is left out stays.
+---@class SwitcherOptions
+---@field name? boolean The highlighted character's name.
+---@field line? boolean The highlighted character's line, or why it is locked.
+---@field counter? boolean Which one of how many is highlighted, as `2/5`.
+---@field slots? integer|boolean The most portraits at once, from 1. With more characters the row moves along with the highlight; with fewer it is shorter. False: as many as the screen has room for.
 
 ---A colour laid over a particle effect.
 ---@class Tint

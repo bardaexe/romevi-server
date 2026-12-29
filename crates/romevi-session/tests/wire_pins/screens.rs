@@ -63,7 +63,15 @@ pub fn screens() -> Vec<ToClient> {
                 locked: Some("In prison".into()),
                 current: true,
             }],
+            more: true,
         },
+        ToClient::UiSwitcherOptions(gameui::switcher::Options {
+            name: true,
+            line: true,
+            counter: true,
+            slots: std::num::NonZeroU16::new(4),
+        }),
+        ToClient::UiSwitcherSelect { key: 3 },
         ToClient::UiSwitcherShow { open: true },
         ToClient::UiSwitcherPicture(phone::Picture {
             name: "a1b2".into(),

@@ -192,6 +192,7 @@ pub(super) fn install_fuel(image: &Image) {
 /// The game's own phone for server resources and the phone model the server keeps, unless the
 /// switch is off.
 pub(super) fn install_phone(image: &'static Image) {
+    romevi_game::ui::portraits::install(image);
     if !settings::switch(settings::GAME_PHONE) {
         tracing::info!(
             "phone: off ({}=0); the phone is the game's alone",

@@ -443,9 +443,27 @@ const CONTEXT_RENDERER: usize = 0x18;
 const DATA_FLAGS: usize = 0x10;
 const REFERENCE_KEY: usize = 8;
 
+/// A square picture the game made itself and keeps under a key, with its texture's name: the UI asks for
+/// a key alone and finds only textures named as the key's own dictionary is.
+static LENT: (AtomicU64, AtomicU32) = (AtomicU64::new(0), AtomicU32::new(0));
+/// The side the UI hears of it: it only takes the shape from that.
+const LENT_SIDE: u32 = 256;
+
+/// The UI finds the game's own picture `key` by its `texture` from now; none: no such one any more.
+pub(super) fn lend(picture: Option<(u64, u32)>) {
+    LENT.0.store(0, Ordering::Release);
+    if let Some((key, texture)) = picture {
+        LENT.1.store(texture, Ordering::Release);
+        LENT.0.store(key, Ordering::Release);
+    }
+}
+
 fn shown(key: u64) -> Option<(u32, u32, u32)> {
     if key == 0 {
         return None;
+    }
+    if LENT.0.load(Ordering::Acquire) == key {
+        return Some((LENT.1.load(Ordering::Acquire), LENT_SIDE, LENT_SIDE));
     }
     SHOWN
         .iter()
@@ -561,4 +579,20 @@ pub(super) fn install(image: &Image) -> Result<(), String> {
         detour(image, hook, *replacement, trampoline)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_the_game_made_is_found_by_its_textures_name() {
+        const KEY: u64 = 0x5EED;
+        lend(Some((KEY, 77)));
+        assert_eq!(shown(KEY), Some((77, LENT_SIDE, LENT_SIDE)));
+        assert_eq!(shown(KEY + 1), None);
+        lend(None);
+        assert_eq!(shown(KEY), None);
+        assert_eq!(shown(0), None);
+    }
 }

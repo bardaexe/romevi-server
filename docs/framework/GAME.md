@@ -583,8 +583,9 @@ count and no name in either. (The game has the same tile as a component of its o
 `character_switch_single`, bound to nobody. No page uses it.)
 
 So a server's characters are on the game's own tiles (`romevi-game/src/ui/switch_tiles/`, used by
-`gameui/switcher/tiles.rs`), on the story's key (`INPUT_SHOW_SWITCH_CHARACTER`, right on the D-pad), and more than two take
-turns on them:
+`gameui/switcher/tiles.rs`), on the story's key (`INPUT_SHOW_SWITCH_CHARACTER`, right on the D-pad), as long as one or two are
+to be seen at once. A longer row is drawn by us, in the same corner, measures and colours, and moves with
+the highlight when there are more characters than room (`gameui/switcher/layout.rs`):
 
 - The object is found by its name in the UI's table of sources, and followed with the game's own
   function, since the scripts' memory may move it. Each field written is told to the UI, as the
@@ -598,11 +599,12 @@ turns on them:
   stays). It means nothing for a server's characters and no value takes it away, so its two elements
   (`OBJ_Temperament`) are made invisible with the UI's own function (`switch_tiles/moods.rs`). An
   element is found from the UI's root through each one's list of children, by name.
-- The page has no names, no line and no count. The highlighted character's name and line, and the count (`1/3`), are drawn by us left of the tiles.
-- The screen effect and the lowered sound of an open switch are the story's. Its slowed time is not
-  there, because the world is everybody's.
-- With `game_hud` off, or where a check fails, the same two tiles are drawn by us, without the blur
-  (`switcher: drawn by us`).
+- The page has no names, no line and no count. A script may ask for each (`switcher:SetOptions`); they are
+  drawn by us left of the tiles, and are off without its word.
+- The screen effect of an open switch is the story's. Its slowed time, and the lowered sound (audio flag 38)
+  that goes with it, are not there, because the world is everybody's and goes on.
+- With `game_hud` off, or where a check fails, one or two tiles are drawn by us too
+  (`switcher: drawn by us`). What we draw has no blur behind it, and fades in 0.2 seconds.
 
 Read from the game's files and scripts on 2026-12-28, and the object was read in the running game. Our
 characters were seen on the tiles on 2026-12-29.
@@ -618,7 +620,15 @@ there, then a key that the sprite natives take with the texture `0xA6700457`. Se
 - The picture is square: head and shoulders in studio light, with nothing behind them.
 - Variant 1 gave one in seconds. The one order with variant 0 had given none after twenty.
 
-Not yet seen: whether a picture outlives its ped. The switcher asks for the texture again as it
+**The game holds eight of them and no more.** It draws each into one of eight pictures (128 bytes each from
+`+0x766AD08`, the state at `+0x78`: 3 is free or done, 5 held), which stays taken as long as the portrait is in its
+table (`+0x7666A28`). The ninth order waits for ever; seen in the game on 2026-12-29. No native gives one back. A
+portrait whose order names a folder goes another way: it is read back from the graphics card, its picture is free at
+once, and a job (`+0x2619E30`) writes a PNG. `romevi-game/src/ui/portraits.rs` gives our orders a folder's name as
+they enter the table (`+0x308240`) and takes the pixels in place of the job, so no file is written. The portrait is
+then a picture of ours in the game's picture store, which has room for 9000. The phone's owner has theirs the same way.
+
+Where the pixels cannot be had, the game's own picture is shown and six looks at most have one. The switcher then asks for the texture again as it
 draws, says in the log when one is gone (`switcher: the game lost the portrait`), makes it again
 twice, and then shows its outline.
 

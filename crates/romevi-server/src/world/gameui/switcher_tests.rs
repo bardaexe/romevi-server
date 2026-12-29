@@ -56,7 +56,7 @@ fn offered(ids: &[&str]) -> Switchers {
 
 fn entries(out: &[(u64, ToClient)]) -> Option<&[wire::Entry]> {
     out.iter().rev().find_map(|(_, packet)| match packet {
-        ToClient::UiSwitcher { entries } => Some(entries.as_slice()),
+        ToClient::UiSwitcher { entries, .. } => Some(entries.as_slice()),
         _ => None,
     })
 }
@@ -158,7 +158,7 @@ fn a_death_closes_it_and_a_held_spawn_does_not_keep_it_shut() {
 }
 
 #[test]
-fn resources_keep_to_their_own_entries_and_to_the_limit() {
+fn resources_keep_to_their_own_entries_and_a_player_has_as_many_as_they_give() {
     let mut all = offered(&["maya"]);
     let maya = ("shop", "maya");
     assert_eq!(all.add(1, maya, named("M"), None), Err("exists"));
@@ -169,12 +169,67 @@ fn resources_keep_to_their_own_entries_and_to_the_limit() {
     assert!(all.entries(1, "shop")[0].2);
     assert_eq!(all.entries(1, "jobs").len(), 1);
     assert!(all.clear(1, "jobs"));
-    for more in 1..wire::MAX_ENTRIES {
+    for more in 1..1000 {
         let id = more.to_string();
-        all.add(1, ("shop", &id), named(&id), None).unwrap();
+        let character = Character {
+            look: Some(Look::new(7, vec![u32::MAX; 40])),
+            ..named(&id)
+        };
+        all.add(1, ("shop", &id), character, None).unwrap();
     }
-    let over = ("shop", "over");
-    assert_eq!(all.add(1, over, named("O"), None), Err("limit"));
+    // They go in as many packets as they need, the last of which says that it is the last.
+    let sent: Vec<(usize, bool)> = all
+        .take_out()
+        .iter()
+        .filter_map(|(_, packet)| match packet {
+            ToClient::UiSwitcher { entries, more } => Some((entries.len(), *more)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sent.iter().map(|(count, _)| count).sum::<usize>(), 1000);
+    let last = sent.iter().position(|(_, more)| !more);
+    assert!(sent.len() > 1 && last == Some(sent.len() - 1), "{sent:?}");
+}
+
+#[test]
+fn what_it_shows_is_a_script_s_word_until_its_resource_stops() {
+    let mut all = offered(&["maya"]);
+    let shown = |out: &[(u64, ToClient)]| {
+        out.iter().find_map(|(_, packet)| match packet {
+            ToClient::UiSwitcherOptions(options) => Some(*options),
+            _ => None,
+        })
+    };
+    assert_eq!(shown(&all.take_out()), None, "nothing said, nothing shown");
+    let options = Options {
+        name: true,
+        slots: std::num::NonZeroU16::new(3),
+        ..Options::default()
+    };
+    all.game_opened(1);
+    all.set_options(1, "shop", options);
+    assert_eq!(all.options(1), options);
+    assert_eq!(shown(&all.take_out()), Some(options), "also while it is up");
+    all.set_options(1, "shop", options);
+    assert_eq!(shown(&all.take_out()), None, "nothing changed");
+    all.reconnected(1);
+    all.supports(1, true);
+    assert_eq!(shown(&all.take_out()), Some(options), "a new game hears it");
+    all.stopped("jobs");
+    assert_eq!(all.options(1), options);
+    all.stopped("shop");
+    assert_eq!(shown(&all.take_out()), Some(Options::default()));
+}
+
+#[test]
+fn a_script_puts_the_highlight_on_an_entry_of_its_own() {
+    let mut all = offered(&["maya", "leo"]);
+    let key = entries(&all.take_out()).unwrap()[1].key;
+    assert_eq!(all.select(1, "jobs", "leo"), Err("gone"));
+    assert_eq!(all.select(1, "shop", "zoe"), Err("gone"));
+    assert_eq!(all.select(1, "shop", "leo"), Ok(()));
+    assert_eq!(all.take_out(), [(1, ToClient::UiSwitcherSelect { key })]);
+    assert!(all.take_out().is_empty(), "once");
 }
 
 #[test]

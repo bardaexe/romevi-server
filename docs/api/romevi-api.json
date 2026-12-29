@@ -28,13 +28,13 @@
     "convars": 194,
     "globals": 2,
     "manifest": 16,
-    "members": 1107,
+    "members": 1110,
     "natives": 6829,
     "page": 5,
     "principals": 7,
     "reasons": 38,
     "settings": 223,
-    "shapes": 123
+    "shapes": 124
   },
   "classes": [
     {
@@ -28898,7 +28898,7 @@
       "extends": null,
       "global": false,
       "summary": "The characters one player may switch to: `player.CharacterSwitcher`.",
-      "description": "The switcher is on the key the story uses for its own switch.\n\nEvery character in a player's switcher is one a resource added for that player. There is no\nsetting: a player with no characters has no switcher, and its key does nothing; with the first one\nit is there. The story's own characters are never in it.\n\nChoosing changes nothing by itself: `CharacterSwitcher.OnChosen` tells the resource whose\ncharacter it is, and the resource changes the skin, the place, the money, whatever a character is\non its server. The game shows each character with a portrait it makes of the character's skin, on\nthe player's own PC, or with a picture the resource gives.\n\nA character belongs to the resource that added it, under an id of its own. It goes when the\nresource stops and when the player leaves. A player has at most eight, every resource's together,\nin the order they were added.",
+      "description": "The switcher is on the key the story uses for its own switch.\n\nEvery character in a player's switcher is one a resource added for that player. There is no\nsetting: a player with no characters has no switcher, and its key does nothing; with the first one\nit is there. The story's own characters are never in it.\n\nChoosing changes nothing by itself: `CharacterSwitcher.OnChosen` tells the resource whose\ncharacter it is, and the resource changes the skin, the place, the money, whatever a character is\non its server. The game shows each character with a portrait it makes of the character's skin, on\nthe player's own PC, or with a picture the resource gives.\n\nA character belongs to the resource that added it, under an id of its own. It goes when the\nresource stops and when the player leaves. A player may have as many as you like, every resource's\ntogether, in the order they were added.\n\nThe switcher shows what the game's own does and nothing else: the portraits. A name, a line and a\ncount beside them, and how many portraits there are at once, are yours to turn on with\n`switcher:SetOptions`.",
       "call": null,
       "operators": [],
       "properties": [
@@ -28926,7 +28926,7 @@
             "server"
           ],
           "summary": "Gives the player one more character to switch to.",
-          "description": "`'exists'` when this resource has one with that id for them (change it with\n`switcher:Change`), `'limit'` when they have eight, or when their game was sent sixteen\npictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with\n`'not-png'` or `'too-large'`, and the character is not added. Raises when an option is not what it\nshould be.",
+          "description": "`'exists'` when this resource has one with that id for them (change it with\n`switcher:Change`), `'limit'` when their game was sent 512 pictures already, `'gone'` when they left. A picture that is no PNG or too large is refused with\n`'not-png'` or `'too-large'`, and the character is not added. Raises when an option is not what it\nshould be.",
           "params": [
             {
               "name": "character",
@@ -29203,6 +29203,115 @@
             {
               "title": "Say who a player is",
               "lua": "Command.Register('whoami', function(player)\n    print(player.Name, 'is', player.CharacterSwitcher:GetCurrent() or 'nobody yet')\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/characterswitcher.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerCharacterSwitcher:SetOptions",
+          "name": "SetOptions",
+          "sides": [
+            "server"
+          ],
+          "summary": "Says what the player's switcher shows: only what you give, also while it is open.",
+          "description": "At first all three words are off and there are as many portraits as the screen has room for. The\noptions are the player's, not a resource's: the last word counts, and when the resource that said\nit stops they are as at first. Raises when an option is not what it should be.",
+          "params": [
+            {
+              "name": "options",
+              "type": "SwitcherOptions",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show names, and three portraits at once",
+              "lua": "Player.OnSpawned(function(player)\n    player.CharacterSwitcher:SetOptions({ name = true, line = true, slots = 3 })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/characterswitcher.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerCharacterSwitcher:GetOptions",
+          "name": "GetOptions",
+          "sides": [
+            "server"
+          ],
+          "summary": "What the player's switcher shows now.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "SwitcherOptions",
+              "doc": "`slots` is nil when there are as many portraits as there is room for."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Turn the names on and off",
+              "lua": "Command.Register('names', function(player)\n    local switcher = player.CharacterSwitcher\n    switcher:SetOptions({ name = not switcher:GetOptions().name })\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/characterswitcher.api.toml"
+        },
+        {
+          "id": "ref:method/PlayerCharacterSwitcher:Select",
+          "name": "Select",
+          "sides": [
+            "server"
+          ],
+          "summary": "Moves the highlight to a character: at once while the switcher is open, else where it opens next.",
+          "description": "It chooses nothing: the player still does.",
+          "params": [
+            {
+              "name": "id",
+              "type": "string|integer",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Open it on a character",
+              "lua": "Command.Register('toleo', function(player)\n    if player.CharacterSwitcher:Select('leo') then player.CharacterSwitcher:Open() end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/characterswitcher.api.toml"
@@ -45188,13 +45297,13 @@
           "name": "name",
           "type": "string",
           "optional": false,
-          "doc": "1 to 40 bytes."
+          "doc": "1 to 40 bytes. The player sees it when the switcher's option `name` is on."
         },
         {
           "name": "line",
           "type": "string",
           "optional": true,
-          "doc": "A second line under the name, at most 60 bytes."
+          "doc": "A line under the name, at most 60 bytes. The player sees it when the switcher's option `line` is on."
         },
         {
           "name": "skin",
@@ -45212,7 +45321,7 @@
           "name": "locked",
           "type": "string|boolean",
           "optional": true,
-          "doc": "It is shown greyed and cannot be chosen. A string says why, in place of the second line: at most 60 bytes."
+          "doc": "It is shown greyed and cannot be chosen. A string says why, in place of the line: at most 60 bytes."
         },
         {
           "name": "current",
@@ -45266,6 +45375,41 @@
           "type": "boolean",
           "optional": true,
           "doc": ""
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/characterswitcher.api.toml"
+    },
+    {
+      "id": "ref:shape/SwitcherOptions",
+      "name": "SwitcherOptions",
+      "summary": "What a player's switcher shows beside its portraits, and how many of them. What is left out stays.",
+      "description": "",
+      "fields": [
+        {
+          "name": "name",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The highlighted character's name."
+        },
+        {
+          "name": "line",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The highlighted character's line, or why it is locked."
+        },
+        {
+          "name": "counter",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Which one of how many is highlighted, as `2/5`."
+        },
+        {
+          "name": "slots",
+          "type": "integer|boolean",
+          "optional": true,
+          "doc": "The most portraits at once, from 1. With more characters the row moves along with the highlight; with fewer it is shorter. False: as many as the screen has room for."
         }
       ],
       "since": null,

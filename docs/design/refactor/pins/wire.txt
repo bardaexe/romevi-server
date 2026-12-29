@@ -22,7 +22,9 @@ packet.to_client.ui_pause_page	{"t":"ui.pause.page","page":4,"serial":9,"title":
 packet.to_client.ui_pause_forget	{"t":"ui.pause.forget","page":4}
 packet.to_client.ui_pause_open	{"t":"ui.pause.open","page":4,"serial":9}
 packet.to_client.ui_pause_close	{"t":"ui.pause.close","page":4}
-packet.to_client.ui_switcher	{"t":"ui.switcher","entries":[{"key":3,"name":"Maya","line":"Level 12","look":{"model":4660,"pieces":[5,6]},"picture":"a1b2","locked":"In prison","current":true}]}
+packet.to_client.ui_switcher	{"t":"ui.switcher","entries":[{"key":3,"name":"Maya","line":"Level 12","look":{"model":4660,"pieces":[5,6]},"picture":"a1b2","locked":"In prison","current":true}],"more":true}
+packet.to_client.ui_switcher_options	{"t":"ui.switcher.options","name":true,"line":true,"counter":true,"slots":4}
+packet.to_client.ui_switcher_select	{"t":"ui.switcher.select","key":3}
 packet.to_client.ui_switcher_show	{"t":"ui.switcher.show","open":true}
 packet.to_client.ui_switcher_picture	{"t":"ui.switcher.picture","name":"a1b2","png":"iVBORw=="}
 packet.to_client.phone_apps	{"t":"phone.apps","apps":[{"app":4,"content":"list"},{"app":5,"content":{"page":{"resource":"bank","page":"phone/index.html","sideways":true,"cursor":true}}}]}

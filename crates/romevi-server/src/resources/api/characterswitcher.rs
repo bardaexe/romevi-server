@@ -7,6 +7,9 @@
 use super::player::look::{colours, look};
 use crate::resources::gameui::{Primitives, done, with};
 use crate::world::gameui::switcher::Character;
+use romevi_session::gameui::switcher::Options;
+use std::num::NonZeroU16;
+
 use romevi_script::mlua::{self, Lua, Table};
 
 /// A character as `characterswitcher.lua` hands it over; its `skin` is `{ model, pieces, colours,
@@ -116,8 +119,45 @@ fn entries(primitives: &Primitives) -> mlua::Result<()> {
     )
 }
 
-/// The switcher shown and taken down, and what a player's game can do of it.
+/// The switcher shown and taken down, what it shows, and what a player's game can do of it.
 fn showing(primitives: &Primitives) -> mlua::Result<()> {
+    primitives.add(
+        "switcherSetOptions",
+        |_lua, (player, table): (u64, Table), ui, world, resource| {
+            let options = Options {
+                name: table.get("name")?,
+                line: table.get("line")?,
+                counter: table.get("counter")?,
+                slots: table.get::<Option<u16>>("slots")?.and_then(NonZeroU16::new),
+            };
+            with(ui, world, |registry, _, _| {
+                registry.switcher.set_options(player, resource, options);
+            });
+            Ok(())
+        },
+    )?;
+    primitives.add(
+        "switcherOptions",
+        |lua, player: u64, ui, world, _resource| {
+            let options = with(ui, world, |registry, _, _| {
+                registry.switcher.options(player)
+            });
+            let table = lua.create_table()?;
+            table.set("name", options.name)?;
+            table.set("line", options.line)?;
+            table.set("counter", options.counter)?;
+            table.set("slots", options.slots.map(NonZeroU16::get))?;
+            Ok(table)
+        },
+    )?;
+    primitives.add(
+        "switcherSelect",
+        |_lua, (player, id): (u64, String), ui, world, resource| {
+            Ok(done(with(ui, world, |registry, _, _| {
+                registry.switcher.select(player, resource, &id)
+            })))
+        },
+    )?;
     primitives.add("switcherOpen", |_lua, player: u64, ui, world, _resource| {
         Ok(done(with(ui, world, |registry, live, _| {
             registry.switcher.open(live, player)

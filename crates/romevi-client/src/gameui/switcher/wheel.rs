@@ -51,6 +51,8 @@ pub(super) struct Wheel {
     key: bool,
     /// A script asked for it and it could not come up yet.
     asked: bool,
+    /// Whom a script wants highlighted once it comes up, by the server's number.
+    start: Option<u32>,
 }
 
 impl Wheel {
@@ -81,6 +83,31 @@ impl Wheel {
         if !open {
             self.up = None;
         }
+    }
+
+    /// A script's word: the highlight goes to `key`, or starts there.
+    pub(super) fn select(&mut self, key: u32) {
+        let Some(up) = &mut self.up else {
+            self.start = Some(key);
+            return;
+        };
+        if let Some(place) = self.entries.iter().position(|entry| entry.key == key) {
+            self.highlight = place;
+            up.moved = true;
+        }
+    }
+
+    /// Where the highlight is, or would come up.
+    pub(super) fn around(&self) -> usize {
+        self.highlighted().unwrap_or_else(|| self.beginning())
+    }
+
+    fn beginning(&self) -> usize {
+        let place = |of: &dyn Fn(&Entry) -> bool| self.entries.iter().position(of);
+        self.start
+            .and_then(|key| place(&|entry| entry.key == key))
+            .or_else(|| place(&|entry| entry.current))
+            .unwrap_or(0)
     }
 
     /// One frame: `may` when nothing of the game's stands in its way.
@@ -141,15 +168,11 @@ impl Wheel {
             return None;
         }
         self.asked = false;
-        self.highlight = self
-            .entries
-            .iter()
-            .position(|entry| entry.current)
-            .unwrap_or(0);
+        self.highlight = self.beginning();
         self.up = Some(Up {
             since: now,
             held: pressed,
-            moved: false,
+            moved: self.start.take().is_some(),
         });
         Some(Told::Opened)
     }
@@ -286,6 +309,26 @@ mod tests {
         let right = Buttons { next: true, ..KEY };
         assert_eq!(wheel.step(now, right, true), None);
         assert_eq!(wheel.highlighted(), Some(1));
+    }
+
+    #[test]
+    fn a_script_moves_the_highlight_or_says_where_it_starts() {
+        let now = Instant::now();
+        let mut wheel = with(&[1, 2, 3]);
+        wheel.select(3);
+        assert_eq!((wheel.highlighted(), wheel.around()), (None, 2));
+        wheel.ask(true);
+        wheel.step(now, NONE, true);
+        assert_eq!(wheel.highlighted(), Some(2));
+        wheel.select(2);
+        assert_eq!(wheel.highlighted(), Some(1));
+        wheel.select(9);
+        assert_eq!(wheel.highlighted(), Some(1), "nobody of that number");
+        // Only the next time: then it starts on who the player is again.
+        wheel.ask(false);
+        wheel.ask(true);
+        wheel.step(now, NONE, true);
+        assert_eq!(wheel.highlighted(), Some(0));
     }
 
     #[test]

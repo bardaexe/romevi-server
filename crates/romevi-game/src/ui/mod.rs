@@ -27,6 +27,7 @@ pub mod notice;
 mod notice_fit;
 pub mod open_screens;
 pub mod pause;
+pub mod portraits;
 pub mod prompt;
 pub mod screen_text;
 pub mod settings_rows;

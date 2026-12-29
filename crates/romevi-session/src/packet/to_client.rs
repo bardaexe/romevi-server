@@ -160,7 +160,16 @@ pub enum ToClient {
     #[serde(rename = "ui.switcher")]
     UiSwitcher {
         entries: Vec<crate::gameui::switcher::Entry>,
+        /// More of them come in the next one of these.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        more: bool,
     },
+    /// What the switcher shows, and how many tiles.
+    #[serde(rename = "ui.switcher.options")]
+    UiSwitcherOptions(crate::gameui::switcher::Options),
+    /// The highlight goes to this character: now, or once the switcher comes up.
+    #[serde(rename = "ui.switcher.select")]
+    UiSwitcherSelect { key: u32 },
     /// Show the switcher (`switcher:Open`), or take it down.
     #[serde(rename = "ui.switcher.show")]
     UiSwitcherShow { open: bool },

@@ -3,6 +3,8 @@
 
 -- /characters        show the switcher, as its key does
 -- /jail <id>         lock a character, or open it again
+-- /names             the name, the line and the count beside the portraits, on or off
+-- /slots <number>    how many portraits at once; without a number, as many as there is room for
 
 -- The characters: the skins are the game's own people, in the first outfit it has for each.
 local CHARACTERS = {
@@ -44,6 +46,17 @@ Command.Register('characters', function(player)
     local opened, why = player.CharacterSwitcher:Open()
     if not opened then player:Notify('The switcher did not open: ' .. why) end
 end, { help = 'Switch to another character' })
+
+Command.Register('names', function(player)
+    local on = not player.CharacterSwitcher:GetOptions().name
+    player.CharacterSwitcher:SetOptions({ name = on, line = on, counter = on })
+end, { help = 'Show who is highlighted, or only the portraits' })
+
+Command.Register('slots', function(player, args)
+    local slots = math.tointeger(tonumber(args[1]))
+    if slots and slots < 1 then slots = nil end
+    player.CharacterSwitcher:SetOptions({ slots = slots or false })
+end, { help = 'How many portraits at once: /slots <number>' })
 
 Command.Register('jail', function(player, args)
     local character = player.CharacterSwitcher:Get(args[1] or 'leo')

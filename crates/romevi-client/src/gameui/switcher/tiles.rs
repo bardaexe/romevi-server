@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The two tiles of the game's own switch on this frame: which characters are on them, and whether the
-//! game's HUD shows them or our drawing of the same has to.
+//! The tiles on this frame: which characters are on them, and whether the game's own switch shows them or
+//! our drawing of the same has to. The game's has two and no more ([`TILES`]), so a longer row is ours.
 //!
 //! The story's hand on the tiles is held back on every server, with characters or without: nobody of
 //! the story's is ever on them there.
@@ -14,20 +14,18 @@ use serde_json::json;
 
 use crate::game::{Game, native};
 
-/// How many characters the game's switch shows at once: its page has two tiles.
-pub(super) const TILES: usize = 2;
+/// How many characters the game's own switch shows at once: its page has two tiles.
+const TILES: usize = 2;
 /// How often the story's hand on the tiles is looked at.
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 /// The screen effect the story puts over the world while its switch is up.
 const EFFECT: u32 = 0x9BF2_2E99;
-/// The audio flag it sets meanwhile, which holds the world's sound down.
-const QUIET_WORLD: i32 = 38;
 
-/// The first of the characters on the tiles: the one before stays, unless the highlighted one would not
-/// be seen.
-pub(super) fn first_shown(before: usize, highlight: usize, count: usize) -> usize {
-    let last = count.saturating_sub(TILES);
-    let nearest = highlight.saturating_sub(TILES - 1);
+/// The first of the characters on `visible` tiles: the one before stays, unless the highlighted one would
+/// not be seen.
+pub(super) fn first_shown(before: usize, highlight: usize, count: usize, visible: usize) -> usize {
+    let last = count.saturating_sub(visible);
+    let nearest = (highlight + 1).saturating_sub(visible);
     before.clamp(nearest.min(last), highlight.min(last))
 }
 
@@ -40,7 +38,7 @@ pub(super) struct Tiles {
     shown: bool,
     /// The game's own could not be used: ours is drawn for the rest of the session.
     unusable: bool,
-    /// The effect and the sound of an open switch are on.
+    /// The effect of an open switch is on.
     around: bool,
     /// The log heard that the story's faces under the tiles could not be hidden.
     faces: bool,
@@ -77,7 +75,11 @@ impl Tiles {
         self.around(game, true);
         let hud =
             crate::platform::features::current().is_none_or(|features| features.system("game_hud"));
-        if self.unusable || !hud || !self.held.is_some_and(story::Held::is_held) {
+        if tiles.len() > TILES
+            || self.unusable
+            || !hud
+            || !self.held.is_some_and(story::Held::is_held)
+        {
             self.take_down(game);
             return false;
         }
@@ -126,8 +128,8 @@ impl Tiles {
         }
     }
 
-    /// The effect over the world and its lower sound, as the story's switch has them. Its slowed time is
-    /// left out: the world is everybody's.
+    /// The effect over the world, as the story's switch has it. Its slowed time and the sound that goes with
+    /// that are left out, however it opens and closes: the world is everybody's and goes on.
     fn around(&mut self, game: &Game, on: bool) {
         if std::mem::replace(&mut self.around, on) == on {
             return;
@@ -139,7 +141,6 @@ impl Tiles {
             native!("FORCE_EXPOSURE_READBACK")
         };
         game.run(effect, &[json!(EFFECT)]);
-        game.run(native!("SET_AUDIO_FLAG"), &[json!(QUIET_WORLD), json!(on)]);
     }
 }
 
@@ -149,26 +150,26 @@ mod tests {
 
     #[test]
     fn the_highlighted_one_is_always_on_a_tile_and_the_tiles_are_full() {
-        for count in 1..=8 {
+        for (count, visible) in (1..=8).flat_map(|count| (1..=5).map(move |tiles| (count, tiles))) {
             let mut first = 0;
             // To the end, around it, and back again.
             let there = (0..count).chain([0]);
             for highlight in there.chain((0..count).rev()) {
-                first = first_shown(first, highlight, count);
+                first = first_shown(first, highlight, count, visible);
                 assert!(
-                    (first..first + TILES).contains(&highlight),
-                    "{highlight} of {count}"
+                    (first..first + visible).contains(&highlight),
+                    "{highlight} of {count} on {visible}"
                 );
-                assert!(first + TILES <= count.max(TILES));
+                assert!(first + visible <= count.max(visible));
             }
         }
     }
 
     #[test]
     fn the_tiles_stay_while_the_highlight_moves_on_them() {
-        assert_eq!(first_shown(1, 1, 5), 1);
-        assert_eq!(first_shown(1, 2, 5), 1);
-        assert_eq!(first_shown(1, 3, 5), 2);
-        assert_eq!(first_shown(4, 0, 5), 0);
+        assert_eq!(first_shown(1, 1, 5, 2), 1);
+        assert_eq!(first_shown(1, 2, 5, 2), 1);
+        assert_eq!(first_shown(1, 3, 5, 2), 2);
+        assert_eq!(first_shown(4, 0, 5, 2), 0);
     }
 }

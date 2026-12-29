@@ -15,6 +15,7 @@
 //! switch's cover (`crate::frame::switch`), and the release lowers the cover instead of the
 //! game's loading screen.
 
+mod report;
 mod rule;
 mod shows;
 mod switching;
@@ -118,47 +119,13 @@ pub(super) fn tick(game: &Game, isolated: bool, joined: bool) {
     }
     let now = Instant::now();
     let step = hold.rule.step(facts, now);
-    note(&mut hold, &facts, now);
+    report::note(&mut hold, &facts, now);
     match step {
         Step::Wait => {}
         Step::Release { waited } => release(game, &hold, &facts, waited, None),
         Step::ReleaseLate { waited, missing } => {
             release(game, &hold, &facts, waited, Some(&missing))
         }
-    }
-}
-
-/// Note when each fact first held, and log what the hold waits for when it changes.
-fn note(hold: &mut Hold, facts: &Facts, now: Instant) {
-    if hold.rule.asked_at().is_none() || !facts.gate {
-        return;
-    }
-    if !facts.look_busy {
-        hold.look_done.get_or_insert(now);
-    }
-    if facts.spawn_placed {
-        hold.placed.get_or_insert(now);
-    }
-    if facts.spawn_landed {
-        hold.landed.get_or_insert(now);
-    }
-    let awaited = rule::missing(facts);
-    if hold.awaited.as_ref() != Some(&awaited) {
-        if hold.awaited.is_none() {
-            tracing::info!("join: the game asked to take its loading screen down; it is held");
-        }
-        if !awaited.is_empty() {
-            tracing::info!("join: the loading screen waits for {}", awaited.join(", "));
-        }
-        hold.awaited = Some(awaited);
-    }
-}
-
-/// How long after the game asked `at` was, for the log.
-fn after(asked: Option<Instant>, at: Option<Instant>) -> String {
-    match (asked, at) {
-        (Some(asked), Some(at)) => format!("{:.1} s", at.duration_since(asked).as_secs_f32()),
-        _ => "not seen".to_owned(),
     }
 }
 
@@ -191,26 +158,5 @@ fn release(
         end_the_first(game);
     }
     sky::show(game);
-    let cutscene = game.bool(native!("_IS_CUTSCENE_PLAYING"), &[]);
-    let asked = hold.rule.asked_at();
-    let spawn = if facts.spawn_held {
-        "held by a resource".to_owned()
-    } else {
-        after(asked, hold.placed)
-    };
-    let summary = format!(
-        "join: the loading screen comes down {:.1} s after the game asked (look {}, spawn {}, landing {}; a cutscene playing: {cutscene})",
-        waited.as_secs_f32(),
-        after(asked, hold.look_done),
-        spawn,
-        after(asked, hold.landed),
-    );
-    match missing {
-        None => tracing::info!("{summary}; ended by {}", rule::ended_by(facts)),
-        Some(missing) => tracing::warn!(
-            "{summary}: the limit of {} s passed still waiting for {}",
-            rule::JOIN_HOLD_LIMIT.as_secs(),
-            missing.join(", ")
-        ),
-    }
+    report::released(game, hold, facts, waited, missing);
 }
