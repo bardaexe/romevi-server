@@ -72,6 +72,7 @@ fn advance(
             return;
         }
     }
+    super::copies::own_again(vehicles);
     if std::mem::take(&mut vehicles.moved) {
         leave_bucket(game, vehicles, Instant::now());
     }

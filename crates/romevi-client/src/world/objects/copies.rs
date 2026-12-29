@@ -18,6 +18,7 @@ use crate::game::model_hold::ModelHold;
 use crate::game::motion;
 use crate::game::native;
 use crate::game::{Game, entity as handle};
+use crate::platform::recycle::Ownership;
 use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::registry;
 
@@ -70,6 +71,8 @@ pub(super) struct Objects {
     /// The pickup claimed and not answered, and when.
     pub(super) claimed: Option<(EntityId, Instant)>,
     pub(super) reset: bool,
+    /// Under which framework script thread the copies were made its own ([`own_again`]).
+    pub(super) ownership: Ownership,
 }
 
 pub(super) static OBJECTS: LazyLock<Mutex<Objects>> = LazyLock::new(Mutex::default);
@@ -167,11 +170,30 @@ pub(super) fn create(game: &Game, model: u64, position: [f32; 3], hold: ModelHol
 /// (radians).
 pub(super) fn made(game: &Game, guid: u128, position: [f32; 3], heading: f32) {
     let object = handle(guid);
+    own(game, &object);
+    motion::put(game, &object, position, heading);
+}
+
+/// The game ended the framework's script thread, and what the thread made its own went with it:
+/// each prop's copy is made the new thread's own again. What an event's script made stays the
+/// script's, and a door is the map's.
+pub(super) fn own_again(game: &Game, objects: &mut Objects) {
+    if !objects.ownership.renewed() {
+        return;
+    }
+    for copy in objects.copies.values().filter(|copy| !copy.scripted) {
+        if let Body::Live(guid) = copy.body {
+            own(game, &handle(guid));
+        }
+    }
+}
+
+/// A prop's copy is the framework's own: its script thread's mission entity.
+fn own(game: &Game, object: &Value) {
     game.run(
         native!("SET_ENTITY_AS_MISSION_ENTITY"),
         &[object.clone(), json!(true), json!(true)],
     );
-    motion::put(game, &object, position, heading);
 }
 
 /// Apply what the server decided of a prop's copy: frozen, hidden, solid. False when the copy is

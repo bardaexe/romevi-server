@@ -67,6 +67,7 @@ fn advance(
             return;
         }
     }
+    super::copies::own_again(game, objects);
     answered(objects);
     drop_gone(game, objects, entities);
     let now = Instant::now();

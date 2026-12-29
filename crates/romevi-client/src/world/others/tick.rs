@@ -87,7 +87,8 @@ fn advance(game: &Game, shown: bool, players: &[(PlayerId, Transform)], seen: &S
     let Ok(mut guard) = STAND_INS.lock() else {
         return;
     };
-    let StandIns { list, made } = &mut *guard;
+    super::stand_in::own_again(&mut guard);
+    let StandIns { list, made, .. } = &mut *guard;
     remove_gone(game, list, shown, players);
     if !shown {
         return;

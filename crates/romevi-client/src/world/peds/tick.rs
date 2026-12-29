@@ -73,6 +73,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
             return;
         }
     }
+    super::copies::own_again(peds);
     relate(game, peds);
     drop_gone(game, peds, entities);
     let mut round = Round::default();

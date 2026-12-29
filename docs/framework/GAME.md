@@ -76,6 +76,16 @@ Natives must run inside a game script. The previous framework started one of its
 6. Leave (`+0x65FD0(&saved)`) and check the current thread id is the one remembered in step 4.
    A mismatch stops every native tick for the rest of the session.
 
+ROME VI's frame driver (`attach/tick.rs`) does the same and also ends its thread itself for a
+switch to another server. When the look-up of step 3 no longer finds the thread (the game ended
+it, for example when it ends its scripts), a fresh one is started at the next frame, at most
+five times within 30 seconds (`attach/lost.rs`); more often, or any other failure of the frame,
+ends the session as a frame that keeps panicking does. What the old thread had made its mission
+entities is no longer the framework's: `platform/recycle.rs` notices the new thread, and the
+shared vehicles, peds, objects and the other players' stand-ins make their copies the new
+thread's own again (`Ownership`). Whether the game ends the thread by itself on a server still
+needs checking in the game.
+
 ## Starting as a continued game
 
 Each online run gets a fresh, empty save folder from the runtime, so the game's save provider
