@@ -5,7 +5,7 @@
 //! the pages (scripts, requests and their answers, files, sound).
 
 use romevi_nui::{
-    audio, guard,
+    audio, console, guard,
     ipc::FromHost,
     keys,
     web::{self, Answer, Pages, Route},
@@ -81,6 +81,8 @@ pub(super) struct Delegate {
     pub(super) hung: RefCell<Vec<String>>,
     /// What pages said of the keys they had, a line each ([`keys::Presses::said`]).
     pub(super) keyed: RefCell<Vec<String>>,
+    /// Every console line of the pages goes to the log, not only warnings and errors.
+    pub(super) everything: bool,
 }
 
 /// The pages' clipboard: theirs alone. They copy and paste among themselves; the player's own
@@ -136,9 +138,13 @@ impl WebViewDelegate for Delegate {
         }
     }
     fn show_console_message(&self, _webview: WebView, level: ConsoleLogLevel, message: String) {
-        if matches!(level, ConsoleLogLevel::Warn | ConsoleLogLevel::Error) {
-            self.note(format!("page {level:?}: {message}"));
-        }
+        let level = match level {
+            ConsoleLogLevel::Error => "error",
+            ConsoleLogLevel::Warn => "warning",
+            _ if !self.everything => return,
+            _ => "says",
+        };
+        self.note(console::line(level, &message));
     }
     fn notify_crashed(&self, _webview: WebView, reason: String, _backtrace: Option<String>) {
         self.note(format!("a page crashed: {reason}"));

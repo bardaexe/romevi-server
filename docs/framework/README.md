@@ -967,7 +967,13 @@ from input handed to the engine to the next picture handed over (average and lon
 into its frames a second with the time of each upload (average/longest), the copies lost (the
 host wrote over a picture while it was copied), the pages' callbacks with the time from the
 page's call to the server and to its answer, and the processors' worth the host used of what
-its cap allows. What to change when one of these numbers is high:
+its cap allows.
+
+Pages' console lines are named by `romevi-nui/src/console.rs`: the engine gives a line's text without
+its page, so the bridge in each page marks what the page writes with its resource and the place of
+the call. Warnings and errors always go to `framework.log`; `ROMEVI_NUI_CONSOLE=1` adds the rest.
+
+What to change when one of the numbers is high:
 
 | Number | Then |
 |---|---|

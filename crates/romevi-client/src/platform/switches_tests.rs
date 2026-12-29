@@ -53,7 +53,7 @@ const GIVEN: [&str; 18] = [
 
 /// Off in a player's game on purpose: logs, trials, and values that only change how something is
 /// done. No released feature may need one of these.
-const OFF: [&str; 24] = [
+const OFF: [&str; 25] = [
     "ROMEVI_ASR_MODEL",
     "ROMEVI_ASR_PYTHON",
     // Kinds of streamed files not proven in the game yet; the guide says so.
@@ -62,6 +62,8 @@ const OFF: [&str; 24] = [
     "ROMEVI_COPY_SIRENS",
     "ROMEVI_GFX_PROBE",
     "ROMEVI_KEYS_LOG",
+    // Every line pages write to their console, for who makes them.
+    "ROMEVI_NUI_CONSOLE",
     "ROMEVI_NUI_STATS",
     // Recordings of the in-game functions, for who makes them.
     "ROMEVI_SCRIPT_PROFILE",

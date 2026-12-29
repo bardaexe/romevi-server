@@ -428,6 +428,7 @@ fn prepare(resource: &str, token: &str, dui: Option<u32>, html: &[u8]) -> Vec<u8
         BRIDGE
             .replace("__RESOURCE__", &quote(resource))
             .replace("__TOKEN__", &quote(token))
+            .replace("__CONSOLE__", &crate::console::everything().to_string())
             .replace(
                 "__DUI__",
                 &dui.map_or_else(|| "null".to_owned(), |n| n.to_string())
@@ -675,6 +676,7 @@ mod tests {
         assert!(text.contains("var resource = \"hud\"") && text.contains(&token));
         assert!(!text.contains("GetParentResourceName") && !text.contains("invokeNative"));
         assert!(text.contains("dui = null") && !text.contains("__DUI__"));
+        assert!(!text.contains("__CONSOLE__"));
         let policy = answer
             .headers
             .iter()

@@ -369,6 +369,21 @@ allowed (nothing of the sandbox was opened for it). A broken or hostile media fi
 worst end that process, never the game. The pages' volume is set on the host's own Windows
 audio session from what the game measures; a page cannot raise it.
 
+**No remote debugging.** Servo can be inspected with Firefox's developer tools over a TCP port. It
+stays off, for everybody (`devtools_server_enabled` in `engine.rs`):
+
+- Its tools list only a view's top document. Every page of a resource is a frame in the holder, so a
+  developer would see the empty holder and none of their pages, unless the protocol's packets were
+  rewritten on the way.
+- The port runs any script in any page for whoever connects. On Windows the AppContainer keeps other
+  programs from it, so a bridge out of the container would be needed that tells the player's own tools
+  from every other program and web page on the PC. Under Wine nothing would keep them away.
+
+What pages write to their console, with resource, file and line, is in `framework.log` instead.
+`ROMEVI_NUI_CONSOLE=1` (every line) and `ROMEVI_SCRIPT_PROFILE=1` (recordings of the in-game functions
+in `profiles` in the framework's home folder) are read from the environment of the PC they are set
+on. No packet turns either on, and what they write is sent nowhere.
+
 **Under Wine or Proton** (Linux, Steam Deck) none of Windows's part is enforced: Wine runs
 every program as the Linux user with all of that user's rights and has no AppContainer,
 restricted token, job limits or mitigations to speak of. The program then runs as a plain
