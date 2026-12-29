@@ -77,8 +77,8 @@ impl Published {
         Arc::clone(&self.figures.read().unwrap_or_else(PoisonError::into_inner))
     }
 
-    pub(super) fn set_figures(&self, figures: Figures) {
-        *self.figures.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(figures);
+    pub(super) fn set_figures(&self, figures: Arc<Figures>) {
+        *self.figures.write().unwrap_or_else(PoisonError::into_inner) = figures;
     }
 
     pub(crate) fn status(&self) -> ProfileStatus {

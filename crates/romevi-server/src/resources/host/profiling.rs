@@ -6,7 +6,10 @@
 use super::Host;
 use crate::app::Hub;
 use crate::resources::profiling::{self, ProfileStatus, Wish};
-use std::time::{Duration, Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 impl Host {
     /// A turn ended: it is counted, and a recording whose time is over ends.
@@ -22,7 +25,8 @@ impl Host {
         if self.meter.due(now)
             && let Some(figures) = self.meter.look(now, self.runtime.figures())
         {
-            server.profiling.set_figures(figures);
+            self.figures = Arc::new(figures);
+            server.profiling.set_figures(Arc::clone(&self.figures));
         }
     }
 

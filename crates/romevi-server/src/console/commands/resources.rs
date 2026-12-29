@@ -102,7 +102,6 @@ pub(super) fn resources(shared: &Hub) {
         );
         return;
     }
-    let figures = shared.resource_figures();
     for r in list {
         let from = if r.from_portal {
             paint(DIM, " · from the portal")
@@ -111,10 +110,9 @@ pub(super) fn resources(shared: &Hub) {
         } else {
             String::new()
         };
-        let busy = figures
-            .of(&r.name)
-            .map(|figures| script_time_text(figures.script_micros_per_second))
-            .map(|text| paint(DIM, &format!("  {text}")))
+        let busy = r
+            .script_time
+            .map(|micros| paint(DIM, &format!("  {}", script_time_text(micros))))
             .unwrap_or_default();
         match r.state {
             State::Running => say(&format!("  {} {}{from}{busy}", paint(GREEN, "●"), r.name)),
