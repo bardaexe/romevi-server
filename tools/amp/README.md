@@ -24,7 +24,8 @@ These files are under the MIT License, as AMP's own collection is.
 
 ## Publishing
 
-Only on the owner's word: each step ends in something public. Owners add
+Only on the owner's word: each step ends in something public. And only once a build newer than 15 is on the
+release channel: build 15 knows no `[rcon]` table, so the install scripts refuse it. Owners add
 `bardaexe/romevi-server:amp-templates`, a branch whose top folder holds exactly these files. It has no
 workflow files, so a push to it starts none.
 

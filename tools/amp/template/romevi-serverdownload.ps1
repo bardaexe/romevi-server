@@ -26,6 +26,8 @@ $Channel = 'release'
 $Program = 'romevi-server.exe'
 $Package = 'romevi-server-package.zip'
 $Unpacked = 'romevi-server-unpacked'
+# The last build that cannot read the files AMP writes: it knows no [rcon] table.
+$LastTooOld = 15
 
 function Stop-Install([string]$Why) {
     Write-Host $Why
@@ -50,6 +52,7 @@ function Install-Build {
         } | Sort-Object { [int]$_.version })
     if ($builds.Count -eq 0) { Stop-Install "No ROME VI server build '$Wanted' for Windows on the release channel." }
     $release = $builds[-1]
+    if ([int]$release.version -le $LastTooOld) { Stop-Install "Build $($release.version) is too old for AMP: it needs a build newer than $LastTooOld. Nothing was installed." }
     if ($release.sha256 -notmatch '^[0-9a-f]{64}$') { Stop-Install 'The portal gave no checksum; nothing was installed.' }
     Write-Host "Installing ROME VI server build $($release.version)"
 
@@ -80,7 +83,7 @@ function Install-Build {
 }
 
 if ($Wanted -notmatch '^(latest|[0-9]{1,9})$') {
-    Write-Host "Server build is `"latest`" or a build number such as 15, not '$Wanted'."
+    Write-Host "Server build is `"latest`" or a build number such as 20, not '$Wanted'."
     exit 1
 }
 New-Item -ItemType Directory -Force -Path $Folder | Out-Null

@@ -20,6 +20,8 @@ CHANNEL="release"
 PROGRAM="romevi-server"
 PACKAGE="romevi-server-package.zip"
 UNPACKED="romevi-server-unpacked"
+# The last build that cannot read the files AMP writes: it knows no [rcon] table.
+LAST_TOO_OLD=15
 
 fail() {
     echo "$1"
@@ -62,6 +64,8 @@ install_build() {
     [ -n "$found" ] || fail "No ROME VI server build '$WANTED' for Linux on the release channel."
     id=$(echo "$found" | cut -d '"' -f 4)
     build=$(echo "$found" | cut -d '"' -f 20)
+    [ "$build" -gt "$LAST_TOO_OLD" ] \
+        || fail "Build $build is too old for AMP: it needs a build newer than $LAST_TOO_OLD. Nothing was installed."
     expected=$(echo "$found" | grep -oE '[0-9a-f]{64}')
     echo "Installing ROME VI server build $build"
 
@@ -91,7 +95,7 @@ install_build() {
 }
 
 [[ "$WANTED" =~ ^(latest|[0-9]{1,9})$ ]] \
-    || fail "Server build is \"latest\" or a build number such as 15, not '$WANTED'."
+    || fail "Server build is \"latest\" or a build number such as 20, not '$WANTED'."
 
 mkdir -p "$FOLDER"
 cd "$FOLDER"

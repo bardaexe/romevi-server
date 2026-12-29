@@ -344,7 +344,7 @@ def check_license_key(meta, settings, stages, app):
         for minds_headings in (True, False):
             after = write_key(before, rule, minds_headings)
             expect(after == wanted, f"secrets, {name}: another line than the license key changed")
-            expect(change is None or tomllib.loads(after)["server"]["license_key"] == INVENTED_KEY,
+            expect(change is None or after != wanted or tomllib.loads(after)["server"]["license_key"] == INVENTED_KEY,
                    f"secrets, {name}: the key is not where the server reads it")
     # A resource's secret of the same name, not indented: only the heading keeps it.
     text = '[server]\nlicense_key = ""\n[variables]\nlicense_key = "a resource\'s"\n'

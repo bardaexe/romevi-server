@@ -122,7 +122,7 @@
         "DisplayName": "Server build",
         "Category": "Updates",
         "Subcategory": "Server Updates:build:-1",
-        "Description": "Which build Update installs: latest, or a build number such as 15. An installed server is not changed by it unless \"Install again at the next update\" is on; it installs newer builds by itself when it starts",
+        "Description": "Which build Update installs: latest, or a build number newer than 15. An installed server is not changed by it unless \"Install again at the next update\" is on; it installs newer builds by itself when it starts",
         "Keywords": "build,version,update,latest",
         "FieldName": "ServerBuild",
         "InputType": "text",

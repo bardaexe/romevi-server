@@ -46,8 +46,8 @@ What it sets:
 Create a **ROME VI Server** instance, open it and press **Update**. AMP downloads the server and shows:
 
 ```text
-Installing ROME VI server build 15
-Done. ROME VI server build 15 is installed.
+Installing ROME VI server build 20
+Done. ROME VI server build 20 is installed.
 ```
 
 A download that does not match the portal's checksum is deleted, and nothing is installed. The first install
@@ -63,7 +63,7 @@ also writes `server.toml`, `permissions.toml`, `secrets.toml` and `mods.toml`, a
 | **License key** | The key from the portal's **Servers** page. A server other people join does not start without it |
 | **Development server** | Off by default. Only for [trying things out on this machine](#a-development-server) without a key |
 | **Open RCON to other machines** | Lets tools on other machines reach the [RCON](rcon.md) port. RCON itself is off until you set its password in `secrets.toml` |
-| **Server build** | What **Update** installs: `latest`, or a build number |
+| **Server build** | What **Update** installs: `latest`, or a build number newer than 15 (older builds cannot read the files AMP writes) |
 | **Install again at the next update** | **Update** puts the program in place again, also when one is installed |
 
 The two ports are in the instance's network settings: the **Game Port** (UDP) and the **RCON Port** (TCP).
@@ -185,6 +185,7 @@ On Linux, AMP can run the instance in a container (Podman or Docker).
 - **`amp.toml` is named with a line and column**: the server's name holds a `"` or a `\`.
 - **`problems in the configuration`**: the console names each file, line and column.
 - **The install says `The portal could not be reached`**: the machine cannot reach `portal.romevi.net` over https.
+- **The install says that a build is `too old for AMP`**: set **Server build** to `latest`.
 - **The install says that `Nothing here can unpack a zip file`** (Linux): install `unzip` and press **Update** again.
 - **Windows says that `MSVCP140.dll` or `VCRUNTIME140.dll` is missing**: install the Visual C++ Redistributable from the
   top of this page, then press **Update** again.
