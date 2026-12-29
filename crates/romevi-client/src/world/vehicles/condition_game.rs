@@ -12,9 +12,11 @@ use romevi_session::entity::{self, FULL_HEALTH, status};
 use serde_json::{Value, json};
 
 use crate::game::local::Reading;
+use crate::game::motion::distance;
 use crate::game::{Game, entity as handle, native};
 
 use super::condition::{BodyShop, Car};
+use super::condition_service::{open, serviced};
 use super::copies::{Vehicles, guid};
 use super::tick::vehicles_of;
 
@@ -43,12 +45,20 @@ pub(super) fn conditions(
     let inside = reading
         .and_then(|reading| reading.vehicle.as_ref())
         .and_then(guid);
+    // The game's own Repair at a gas station: only while a station's thread runs.
+    let service = open(
+        crate::platform::features::current().as_ref(),
+        romevi_game::gas_probe::station_runs(),
+    );
+    let me_at = reading.map(|reading| reading.position).filter(|_| service);
     let cars: Vec<Car> = vehicles_of(entities)
         .filter_map(|shared| {
             let copy = vehicles.copies.get(&shared.id)?;
             let guid = copy.body.live()?;
             let detail = shared.detail.vehicle_detail();
             let simulating = me.is_some() && shared.simulator == me;
+            let driven = inside == Some(guid);
+            let apart = me_at.and_then(|at| away(game, guid, at));
             Some(Car {
                 id: shared.id,
                 guid,
@@ -56,16 +66,23 @@ pub(super) fn conditions(
                 view: detail.condition,
                 simulating,
                 protected: !simulating || detail.invincible,
-                driven: inside == Some(guid),
+                driven,
                 wrecked: copy.wrecked || shared.body.flags & status::DESTROYED != 0,
                 bones: bones(game, guid),
                 doors: copy.doors.known(guid).unwrap_or(0),
+                serviced: serviced(service, driven, apart),
             })
         })
         .collect();
     let mut shop = GameShop { game };
     let told = vehicles.conditions.step(&mut shop, &cars, now);
     vehicles.outgoing.extend(told);
+}
+
+/// How far the copy `car` is from `at`, in metres, when the game says where it is.
+fn away(game: &Game, car: u128, at: [f32; 3]) -> Option<f32> {
+    let position = game.vector(native!("GET_ENTITY_COORDS"), &[handle(car), json!(true)])?;
+    Some(distance(position, at))
 }
 
 /// Whether the copy `car` may have its parts read and broken: not when its model's bone table
@@ -187,5 +204,18 @@ impl BodyShop for GameShop<'_, '_> {
             native!("SET_VEHICLE_BODY_HEALTH"),
             &[vehicle, json!(FULL_HEALTH)],
         );
+    }
+
+    fn health(&mut self, car: u128) -> Option<(f32, f32)> {
+        let vehicle = handle(car);
+        let engine = self.game.float(
+            native!("GET_VEHICLE_ENGINE_HEALTH"),
+            std::slice::from_ref(&vehicle),
+        )?;
+        let body = self.game.float(
+            native!("GET_VEHICLE_BODY_HEALTH"),
+            std::slice::from_ref(&vehicle),
+        )?;
+        Some((engine, body))
     }
 }

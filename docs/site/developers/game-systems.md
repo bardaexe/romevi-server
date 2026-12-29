@@ -161,6 +161,7 @@ marks what has not been checked in the game yet.
 | `personal_vehicles` | The game's own personal vehicles are held back * |
 | `rentals` | The game's scooter rentals stay held: their icons leave the map |
 | `reduced_vehicle_damage` | Off by default: the game's normal vehicle damage. On: the vehicle this player drives takes less * |
+| `vehicle_repair_service` | The Repair row of the game's gas stations is not offered to this player, and no repair they buy there counts ([Repair at the game's gas stations](vehicles.md#repair-at-the-games-gas-stations)). Needs the `gas_stations` place type too. Not yet active |
 
 **Weapons and combat**
 

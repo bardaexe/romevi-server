@@ -682,6 +682,26 @@ game's gas stations; the pumps stay where they are, as props. That is so until y
 fill up there and pay your `money.fuel_price` with the money your server keeps ([Fuel](#fuel)). The game
 does not offer its pumps on a server yet, so turning it on changes nothing so far.
 
+**Repair at gas stations.** A gas station's menu also sells the game's own Repair. With
+`game.vehicle_repair_service = true` (the default) and `places.gas_stations` on, a player buys it there as in
+single player: the game's own price, from the game's own cash and bank, which your server keeps and saves
+like every other change of a player's money. Your server decides whether the repair counts: the car stands
+still at a gas station with the player in it or beside it, and a car is repaired there at most once in 10
+seconds. A repair that counts is your server's own, so every player sees the car whole. Off, the row is not
+offered and no repair there counts; the rest of the menu and the pumps stay. A change on the console reaches
+every game within a few seconds. Not yet active: it works once the game offers its gas stations on a
+server, as the fill-up does.
+
+A few things to know:
+
+- The price is the game's, not yours. The server books what the game takes as a spend of the player's
+  money; a game can only lower its own player's money that way, never raise it.
+- A resource that refuses that spend (`Player.OnMoneyChanging`) gets the money put back, but the car stays
+  repaired. To have no repairs, turn `game.vehicle_repair_service` off, for everyone or for one player from
+  a resource.
+- With `money.enabled = false`, and for a player without a portal account, your server keeps no balance for
+  them: what the repair costs is the game's own business.
+
 **The map works today.** With `world.map_revealed = true` each game uncovers the whole map once the player
 is in the world: it walks the map in the first seconds and lifts the fog wherever it is still
 there, on the radar and the pause map alike. It does so once per session, and again when you turn
@@ -848,6 +868,7 @@ Whether mouths move while players talk is [`voice.talking_faces`](ref:setting/ta
 | [`game.personal_vehicles = true\|false`](ref:setting/personal_vehicles) | `false`: the game's own personal vehicles are held back * | `true` | `set personal_vehicles` |
 | [`game.rentals = true\|false`](ref:setting/rentals) | `false`: the game's scooter rentals are held back, and their icons are off the map | `true` | `set rentals` |
 | [`game.reduced_vehicle_damage = true\|false`](ref:setting/reduced_vehicle_damage) | `true`: the vehicle a player drives takes less damage and deforms less * | `false` | `set reduced_vehicle_damage` |
+| [`game.vehicle_repair_service = true\|false`](ref:setting/vehicle_repair_service) | The game's own Repair at its gas stations, paid with the game's own money. Off: the row is not offered and no repair there counts. Needs `places.gas_stations`. Not yet active | `true` | `set vehicle_repair_service` |
 
 Vehicles your resources give players work whatever `game.personal_vehicles` says. Fuel and repairs
 are under [Vehicles and entities](#vehicles-and-entities).

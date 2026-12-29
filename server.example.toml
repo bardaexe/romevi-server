@@ -349,6 +349,9 @@ rentals = true
 # true: the vehicle a player drives takes less damage. The player's own game setting has no
 # effect.
 reduced_vehicle_damage = false
+# false: the game's own Repair at its gas stations is not offered, and no repair there counts.
+# It needs places.gas_stations too, and is not active yet.
+vehicle_repair_service = true
 
 # Weapons and combat. true: Jump while aiming rolls (a dodge roll the game does not have).
 combat_roll = false

@@ -159,6 +159,9 @@ pub(crate) struct Tank {
     pub since: Option<Instant>,
     /// Since when a fill-up waits for its payment.
     pub filling: Option<Instant>,
+    /// When the game's own Repair at a station last counted for the vehicle
+    /// (`world::rules::vehicles::repair_service`): kept with the pumps' other stop.
+    pub repaired: Option<Instant>,
 }
 
 /// A pickup's own state.

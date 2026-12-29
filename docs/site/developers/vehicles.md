@@ -333,6 +333,36 @@ Timer.Every(1000, function()
 end)
 ```
 
+## Repair at the game's gas stations
+
+> The game does not offer its gas stations on a server yet, so nobody can buy a repair at one so far.
+> The server's side is ready for when it does.
+
+A gas station's menu sells the game's own Repair, and a player buys it there as in single player: at
+the game's own price, from the game's own cash and bank. Those are the money your server keeps: the
+game's payment reaches the server as any other money the game takes, and is booked and saved as a
+`'spend'` ([Money](money.md)). The owner's [`vehicle_repair_service`](ref:setting/vehicle_repair_service)
+(on by default) and [`gas_stations`](ref:setting/gas_stations) must both be on.
+
+The player's game says that the station repaired the car; the server decides whether it counts. It
+does when the car stands still at one of the game's gas stations with that player in it or beside it,
+and was not repaired there in the last 10 seconds. The player's game need not be the one that
+simulates the car. A repair that counts is the server's own, the same as
+[`vehicle:Repair`](ref:method/Vehicle:Repair): every game shows the car whole, its engine and body
+health are full, and [`Vehicle.OnConditionChanged`](ref:hook/Vehicle.OnConditionChanged) hears of the
+parts that came back. One that does not count is undone in the buyer's game a few seconds later.
+
+- Refusing the payment in [`Player.OnMoneyChanging`](ref:hook/Player.OnMoneyChanging) gives the money
+  back, but the car stays repaired: the two come from the game at different moments.
+- To have no repairs at the stations, for a server with mechanics of its own, turn the service off: for
+  everyone with the setting, or for one player or one routing bucket. Off, the game does not offer the
+  row.
+
+```lua
+-- No station repairs in the main world: the mechanics' resource repairs cars there.
+Bucket.Get(0):SetGameSystem('vehicle_repair_service', false)
+```
+
 ## Seats
 
 Seats are the game's numbers: `-1` is the driver's, `0` to `15` the passengers'. A seat is asked

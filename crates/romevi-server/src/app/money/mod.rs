@@ -13,6 +13,8 @@ mod fill_up_tests;
 mod game;
 #[cfg(test)]
 pub(in crate::app) mod game_tests;
+#[cfg(test)]
+mod repair_tests;
 mod store;
 #[cfg(test)]
 mod tests;

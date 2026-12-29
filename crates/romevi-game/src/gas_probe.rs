@@ -8,6 +8,10 @@
 //! One program runs every kind of shop, so free roam keeps the threads started here by their
 //! number, never the program: a shop's thread from before free roam still ends.
 //!
+//! While the stations' Repair row is not to be offered and this build's call could not be
+//! replaced to leave it out (`crate::repair_service::stations_kept_closed`), no station starts
+//! and the ones that run are not kept: the menu that would offer the row does not run.
+//!
 //! What the probe learns is written by the client (`frame/gas_probe.rs`).
 
 use std::sync::{Mutex, MutexGuard};
@@ -94,7 +98,7 @@ fn state() -> MutexGuard<'static, State> {
 /// From the start hook: whether the probe lets the script `hash` start with the boxed argument at
 /// `argument`.
 pub fn may_start(hash: u32, argument: u64) -> bool {
-    if !crate::probe::gas_stations() || hash != SHOP_SERVICE || argument == 0 {
+    if !stations_open() || hash != SHOP_SERVICE || argument == 0 {
         return false;
     }
     let Some(image) = Image::get() else {
@@ -116,9 +120,20 @@ pub(crate) fn started(hash: u32, thread: u32) {
     }
 }
 
+/// Whether a gas station may run in this game: the probe is on and the Repair row is not one
+/// that would be offered against the server's word.
+fn stations_open() -> bool {
+    crate::probe::gas_stations() && !crate::repair_service::stations_kept_closed()
+}
+
 /// Whether free roam leaves the script thread `thread` alone.
 pub fn keeps(thread: u32) -> bool {
-    crate::probe::gas_stations() && state().threads.contains(&thread)
+    stations_open() && state().threads.contains(&thread)
+}
+
+/// Whether a gas station's thread runs in this game, as last pruned by [`running`].
+pub fn station_runs() -> bool {
+    stations_open() && !state().threads.is_empty()
 }
 
 /// The starts looked at since the last call, for the log.
@@ -182,5 +197,6 @@ mod tests {
     fn nothing_starts_or_stays_while_the_probe_is_off() {
         assert!(!may_start(SHOP_SERVICE, 0x2_0000_0000));
         assert!(!keeps(41));
+        assert!(!station_runs());
     }
 }

@@ -516,6 +516,15 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   (`world/sight/loud.rs`). The game's step is `world/vehicles/alarm.rs` (over a `Siren` the tests
   fake) and `alarm_game.rs`, run after the state step: the game's own alarm (its natives:
   `NATIVES-TRACED.md`, "A car's alarm").
+- **The gas stations' Repair.** The game's own service mends the car and the game's
+  own money pays (booked as any `money.moved`). A game that sees a copy at a station mended says
+  `vehicle.repaired`, to a server that names `vehicle_repair_service` in its features (`romevi-client` `world/vehicles/condition_service.rs`, decisions only, asked
+  by the keeping of `condition.rs`); the rule is `world/rules/vehicles/repair_service.rs`
+  (`judge_repair_service`: `gas_stations` and `vehicle_repair_service` on for the player, the car
+  standing at a station beside them, `REPAIR_EVERY`; then the mend of `vehicle:Repair`), called by
+  `Hub::repaired`. `repair_at_station_likely` keeps a health rise there from being said under
+  `vehicle_repair_from_game`. The row is left out by `romevi_game::repair_service`, set from
+  `frame/game_settings.rs`; the place both rules share is `world/rules/vehicles/at_station.rs`.
 - **Vehicle looks.** `romevi_session::VehicleLook` (a preset hash and up to 256 part hashes,
   `check` the one rule). The server keeps them in `World::vehicle_looks`
   (`world/vehicles/looks.rs`), sent to everyone as `vehicleLooks` when one changes and in full
@@ -627,6 +636,7 @@ left out by a side that does not know it:
 | `character_switcher` | `ui.switcher.support` | the character switcher | `romevi_session::gameui::switcher` |
 | `phone_apps` | `phone.apps.support` | resources' apps on the phone | `romevi_session::phone::apps` |
 | `console_sign_in` | `console.support` | the field for the RCON password | `romevi_session::console` |
+| `vehicle_repair_service`, a game system | nothing | `vehicle.repaired`, from the game | `ToServer::Repaired` |
 | `ped_fights` | `ped.support` | the order `pedFights`: falls and fight styles | `romevi_session::entity::fall` |
 
 `romevi_session::lib.rs` lists what each number brought, and below protocol 42 what came since.

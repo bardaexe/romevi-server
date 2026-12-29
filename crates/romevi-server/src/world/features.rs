@@ -210,6 +210,19 @@ impl Default for Features {
 /// [`PLACES`] and [`SYSTEMS`] are kept ([`overridable`]).
 pub(crate) type Overrides = BTreeMap<&'static str, bool>;
 
+/// Place type or game system `name` as `convars` set it, its default when they do not; none when
+/// it is neither. A game system that follows another is read as its own switch here.
+pub(crate) fn switch_in(convars: &BTreeMap<String, String>, name: &str) -> Option<bool> {
+    let (_, default) = PLACES
+        .iter()
+        .chain(SYSTEMS.iter())
+        .find(|(known, _)| *known == name)?;
+    let set = convars
+        .get(name)
+        .and_then(|value| crate::config::switch(value));
+    Some(set.unwrap_or(*default))
+}
+
 /// The setting's own name when `name` is a place type or a game system, the two kinds a
 /// resource may set for one player.
 pub(crate) fn overridable(name: &str) -> Option<&'static str> {
@@ -525,6 +538,8 @@ mod tests {
         assert_eq!(features.switch("robberies"), Some(false));
         assert_eq!(features.switch("combat_roll"), Some(false));
         assert_eq!(features.switch("reduced_vehicle_damage"), Some(false));
+        // The game's own Repair at its stations is not closed by default.
+        assert_eq!(features.switch("vehicle_repair_service"), Some(true));
         let set = Features::from_convars(&convars(&[
             ("phone", "off"),
             ("police", "on"),

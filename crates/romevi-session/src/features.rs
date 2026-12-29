@@ -29,7 +29,7 @@ const MAX_NAME: usize = 64;
 /// the server does not name, and the server's list of settings (`stamina` has none: only a
 /// server's resources change it). A new system is a new entry here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
 /// server while nothing sets them; a game is told each as it is to be.
-pub const SYSTEMS: [(&str, bool); 70] = [
+pub const SYSTEMS: [(&str, bool); 71] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -93,6 +93,7 @@ pub const SYSTEMS: [(&str, bool); 70] = [
     ("unlock_tattoos", true),
     ("unlock_radio", true),
     ("reduced_vehicle_damage", false),
+    ("vehicle_repair_service", true),
     ("game_hud", true),
     ("minimap", true),
     ("death_system", true),

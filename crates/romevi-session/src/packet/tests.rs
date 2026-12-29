@@ -248,6 +248,7 @@ fn packets_round_trip_in_both_directions() {
             entity: 1 << 20,
             level: 1.0,
         },
+        ToServer::Repaired { entity: 1 << 20 },
         ToServer::Fuel {
             entity: 1 << 20,
             level: 0.25,

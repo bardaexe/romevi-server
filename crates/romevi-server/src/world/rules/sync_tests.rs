@@ -14,6 +14,7 @@ use crate::world::entities::lost::MAX_LOST_PER_MINUTE;
 use crate::world::entities::{Lifetimes, MAINTAIN_EVERY, Origin, ReportRules};
 use crate::world::fights::HealthRules;
 use crate::world::roster::{Requester, Seat};
+use crate::world::rules::vehicles::repair_service::StationRepair;
 use crate::world::sight::Settings;
 use crate::world::sync::{SyncRules, Synced};
 use crate::world::views::Viewer;
@@ -31,6 +32,10 @@ const STRICT: SyncRules = SyncRules {
         check: Check::Refuse,
         most: 200,
         regen: 5.0,
+    },
+    stations: StationRepair {
+        stations: false,
+        service: false,
     },
 };
 
@@ -333,4 +338,58 @@ fn how_fast_someone_went_is_judged_by_when_their_syncs_came() {
     assert_eq!(take_late(4, 150.0, ms(2100), ms(2100)), 150.0);
     // And waiting in the server buys nobody a longer way: 100 m in 50 ms stay refused.
     assert_eq!(take_late(5, 250.0, ms(2150), ms(9000)), 150.0);
+}
+
+#[test]
+fn a_health_rise_at_an_open_gas_station_is_not_said_as_a_game_s_own_repair() {
+    use crate::world::vehicles::stations::A_STATION;
+    let start = Instant::now();
+    let station = Transform::new(A_STATION, 0.0).unwrap();
+    let findings = |stations: StationRepair, standing: Transform| {
+        let mut world = world(start);
+        let me = PlayerId::new(1);
+        let seat = world.seats.get_mut(&me).unwrap();
+        seat.motion.authorize_teleport(standing, start);
+        let player = world.players.get_mut(&me).unwrap();
+        player.motion.as_mut().unwrap().transform = Some(standing);
+        let car = car(&mut world);
+        let parked = world.entities.decide_body(car, |body| {
+            body.position = standing.position();
+            body.engine = 200.0;
+        });
+        parked.unwrap();
+        let mended = Body {
+            engine: 1000.0,
+            ..Body::at(standing.position(), 0.0)
+        };
+        let report = Report {
+            id: car,
+            generation: world.entities.get(car).unwrap().generation,
+            body: PackedBody::pack(&mended).unwrap(),
+        };
+        let rules = SyncRules {
+            entities: ReportRules {
+                place: Check::Off,
+                repair: Check::Log,
+            },
+            silence: Check::Off,
+            stations,
+            ..STRICT
+        };
+        let now = start + Duration::from_millis(100);
+        let synced = take(
+            &mut world,
+            &sync(2, Some(standing), vec![report]),
+            now,
+            rules,
+        );
+        synced.decisions.findings.len()
+    };
+    let open = StationRepair {
+        stations: true,
+        service: true,
+    };
+    assert_eq!(findings(open, station), 0, "the station's repair");
+    assert_eq!(findings(STRICT.stations, station), 1, "the service is off");
+    assert_eq!(findings(open, at(0.0)), 1, "no station there");
 }

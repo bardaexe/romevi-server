@@ -166,6 +166,13 @@ pub enum ToServer {
     /// carry the new level, or the order `tank` puts the old one back.
     #[serde(rename = "vehicle.filled")]
     FilledUp { entity: u32, level: f32 },
+    /// The game's own Repair at a gas station mended shared vehicle `entity` in this game: its
+    /// player bought it there. Only to a server that names
+    /// `vehicle_repair_service` in its features. This game need not simulate the vehicle. Whether it
+    /// counts is the server's to say: it mends the vehicle for every game (the views' repair
+    /// count), or says nothing and this game breaks its copy again.
+    #[serde(rename = "vehicle.repaired")]
+    Repaired { entity: u32 },
     /// The task numbered `number` of shared ped `entity`, which this game simulates, ended
     /// (reached its point, finished its animation, lost its target).
     #[serde(rename = "ped.task")]

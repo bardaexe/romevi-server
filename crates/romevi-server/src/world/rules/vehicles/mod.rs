@@ -7,6 +7,7 @@
 mod alarm;
 #[cfg(test)]
 mod alarm_tests;
+mod at_station;
 mod condition;
 #[cfg(test)]
 mod condition_tests;
@@ -21,6 +22,9 @@ pub(crate) mod held;
 pub(crate) mod owners;
 mod proposals;
 mod radio;
+pub(crate) mod repair_service;
+#[cfg(test)]
+mod repair_service_tests;
 mod resources;
 mod state;
 #[cfg(test)]

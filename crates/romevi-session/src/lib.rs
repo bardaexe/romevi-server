@@ -362,6 +362,10 @@ pub mod state;
 /// Protocol 42, since its second release: a game says whether it can make a shared ped fall
 /// (`ped.support`), and only one that said so is told how peds fight and which fall (the order
 /// `pedFights`, [`order::PedFights`]).
+/// Protocol 42, since its second release: a game says that the game's own Repair at a gas station
+/// mended a shared vehicle (`vehicle.repaired`), to a server that names the game system
+/// `vehicle_repair_service`. The server mends it for every game when it counts (the views' repair
+/// count, [`condition::VehicleCondition::repairs`]), or says nothing.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;

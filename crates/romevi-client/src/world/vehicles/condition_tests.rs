@@ -22,10 +22,10 @@ const LACKING: u16 = 0b1100_0000_0000;
 
 /// A game whose copies have the parts the test (or a call) broke.
 #[derive(Default)]
-struct Fake {
+pub(super) struct Fake {
     /// By game entity, the parts broken in it.
-    broken: BTreeMap<u128, VehicleCondition>,
-    calls: Vec<String>,
+    pub(super) broken: BTreeMap<u128, VehicleCondition>,
+    pub(super) calls: Vec<String>,
     /// The cars whose doors were asked for, one entry a reading (door 0).
     read: Vec<u128>,
     /// Breaking changes nothing (a part the copy does not take).
@@ -35,6 +35,8 @@ struct Fake {
     lacks: VehicleCondition,
     /// The cars whose windows were asked about as a whole.
     looked: Vec<u128>,
+    /// By game entity, its engine and body health; none: the game does not say.
+    pub(super) health: BTreeMap<u128, (f32, f32)>,
 }
 
 impl Fake {
@@ -82,9 +84,17 @@ impl BodyShop for Fake {
         self.calls.push(format!("repair {car}"));
         self.broken.remove(&car);
     }
+    fn health(&mut self, car: u128) -> Option<(f32, f32)> {
+        self.health.get(&car).copied()
+    }
 }
 
-fn parts(doors_off: u32, tyres_burst: u8, windows_gone: u16, repairs: u8) -> VehicleCondition {
+pub(super) fn parts(
+    doors_off: u32,
+    tyres_burst: u8,
+    windows_gone: u16,
+    repairs: u8,
+) -> VehicleCondition {
     VehicleCondition {
         doors_off,
         tyres_burst,
@@ -98,7 +108,7 @@ fn id(n: u32) -> EntityId {
 }
 
 /// The copy of the first car, as game entity 1, that another game simulates.
-fn copy(view: VehicleCondition) -> Car {
+pub(super) fn copy(view: VehicleCondition) -> Car {
     Car {
         id: id(1),
         guid: 1,
@@ -111,11 +121,12 @@ fn copy(view: VehicleCondition) -> Car {
         bones: true,
         // Every door: the tests that name doors use those they need.
         doors: u32::MAX,
+        serviced: false,
     }
 }
 
 /// The car this game simulates, with the local player in it.
-fn driven(view: VehicleCondition) -> Car {
+pub(super) fn driven(view: VehicleCondition) -> Car {
     Car {
         simulating: true,
         protected: false,

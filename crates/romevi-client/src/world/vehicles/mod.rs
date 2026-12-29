@@ -57,6 +57,7 @@ mod board;
 mod body;
 mod condition;
 mod condition_game;
+mod condition_service;
 mod controls;
 mod copies;
 mod craft;
@@ -91,6 +92,8 @@ mod ways_game;
 
 #[cfg(test)]
 mod alarm_tests;
+#[cfg(test)]
+mod condition_service_tests;
 #[cfg(test)]
 mod condition_tests;
 #[cfg(test)]

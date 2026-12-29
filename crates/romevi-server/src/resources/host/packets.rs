@@ -182,6 +182,7 @@ impl Host {
             | ToServer::Condition { .. }
             | ToServer::Plate { .. }
             | ToServer::FilledUp { .. }
+            | ToServer::Repaired { .. }
             | ToServer::Fuel { .. }
             | ToServer::Sit { .. }
             | ToServer::TaskEnded { .. }
