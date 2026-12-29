@@ -265,8 +265,16 @@ with `sv_maxclients`; the portal does not lower them.
 
 ## 7. Stop the server
 
-Type `quit` on the console, press **Ctrl+C** twice or **Ctrl+D**, or close the window. The
-server stops its resources and releases its lease, so the portal shows it offline at once.
+Type `quit` on the console, press **Ctrl+C** twice, **Ctrl+Break** or **Ctrl+D**, or close the
+window (its **X**, Alt+F4, or the tab in Windows Terminal). Signing out of Windows and shutting the
+PC down stop the server the same way, and on Linux so does closing its terminal or SSH session. The
+server stops its resources, saves everything and releases its lease, so the portal shows it offline
+at once. The log says why it stopped.
+
+Windows gives a closing window, a sign-out or a shutdown about 5 seconds, then ends the server
+whatever it is doing. That is plenty for a normal stop. If your resources take long to stop, or your
+database is slow, use `quit`, which waits for the saves.
+
 Players' games are told the server is stopping, and try to get back on for 60 seconds: if the
 server is back by then (a quick restart), they join it again by themselves.
 

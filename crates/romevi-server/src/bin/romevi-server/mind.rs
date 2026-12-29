@@ -13,6 +13,8 @@
 //! server sees one program that runs all the time.
 use std::{
     fs::File,
+    io::Write,
+    path::Path,
     process::{Command, exit},
     sync::{
         Arc, Mutex,
@@ -22,10 +24,11 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use romevi_server::update::{self, Start};
 use romevi_server::{info, warn};
 
+use crate::closing;
 use crate::keeper::{Follows, Keeper, Wanted};
 use crate::updates::{Program, RESTART_CODE, put_back};
 
@@ -35,6 +38,9 @@ pub(crate) const STAY_DOWN_CODE: i32 = 76;
 const KEY_IN_USE: i32 = 3;
 /// The exit code of a server whose portal would list the address its relays hide.
 const RELAYS_UNSUPPORTED: i32 = 4;
+/// The exit code of a server that Windows ended with its window or the session
+/// (`STATUS_CONTROL_C_EXIT`).
+const CLOSED_BY_WINDOWS: i32 = 0xC000_013A_u32.cast_signed();
 /// The exit code when a server ended without one.
 const NO_CODE: i32 = 1;
 
@@ -70,7 +76,7 @@ fn next(code: i32, on_trial: bool, asked: bool, kept: bool) -> Next {
     match code {
         RESTART_CODE if !asked => Next::TakeUp,
         STAY_DOWN_CODE if kept && !asked => Next::Wait,
-        0 | KEY_IN_USE | RELAYS_UNSUPPORTED => Next::End(code),
+        0 | KEY_IN_USE | RELAYS_UNSUPPORTED | CLOSED_BY_WINDOWS => Next::End(code),
         RESTART_CODE | STAY_DOWN_CODE => Next::End(0),
         _ if on_trial && !asked => Next::GoBack,
         _ if kept && !asked => Next::Ended(code),
@@ -83,18 +89,24 @@ static ASKED: AtomicBool = AtomicBool::new(false);
 /// Held while this program runs: the server closes itself once it is free ([`watch`]).
 static LOCK: Mutex<Option<File>> = Mutex::new(None);
 
-fn free_lock() {
-    LOCK.lock().unwrap_or_else(|e| e.into_inner()).take();
+/// Frees the lock, with `why` left in its file for the server.
+fn free_lock(why: &str) {
+    if let Some(lock) = LOCK.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        free(lock, why);
+    }
 }
 
-/// Ctrl+C, a closing window or a service's stop. On Windows they reach the server too, which
-/// closes itself. Elsewhere a service may tell this process alone, so the server is told by the
-/// lock.
-fn on_stop() {
+fn free(mut lock: File, why: &str) {
+    let _ = lock.write_all(why.as_bytes());
+    let _ = lock.unlock();
+}
+
+/// This program is asked to stop. The server is told by the lock: a service may tell this process
+/// alone, and Windows tells the processes of a closing window one after the other. This process
+/// ends once the server has.
+fn on_stop(why: &str) {
     ASKED.store(true, Ordering::Release);
-    if cfg!(unix) {
-        free_lock();
-    }
+    free_lock(why);
 }
 
 /// One run of the server: its exit code and how long it ran.
@@ -123,10 +135,14 @@ pub(crate) fn mind(program: &Program, wanted: Option<Wanted>) -> Result<()> {
     let lock = File::create(program.folder.join(&name))?;
     lock.lock()?;
     *LOCK.lock().unwrap_or_else(|e| e.into_inner()) = Some(lock);
-    ctrlc::set_handler(on_stop).context("installing the shutdown handler")?;
+    closing::on_stop(on_stop)?;
     let keeper = wanted.map(Keeper::begin);
     let (mut build, mut again) = (program.this.build, false);
     loop {
+        if ASKED.load(Ordering::Acquire) {
+            // Between two runs: nothing is known of the build that would come now.
+            leave(program, &name, 0);
+        }
         if program.begin(build) == Start::GoBack {
             build = back(program, build, "it did not come up in its last starts");
         }
@@ -190,7 +206,11 @@ fn end(program: &Program, name: &str, build: Option<u64>, code: i32) -> ! {
     {
         update::confirm(&program.folder, build);
     }
-    free_lock();
+    leave(program, name, code)
+}
+
+fn leave(program: &Program, name: &str, code: i32) -> ! {
+    free_lock("");
     let _ = std::fs::remove_file(program.folder.join(name));
     romevi_server::log::flush();
     exit(code)
@@ -223,23 +243,32 @@ fn back(program: &Program, build: Option<u64>, why: &str) -> Option<u64> {
     }
 }
 
-/// Calls `gone` when the process that minds this server is gone (ended from outside): a server
-/// nobody minds could not take up a new build and would hold its port against the next start.
-pub(crate) fn watch(gone: impl FnOnce() + Send + 'static) {
+/// Calls `gone` with the reason when the process that minds this server is asked to stop, or is
+/// gone (ended from outside): a server nobody minds could not take up a new build and would hold
+/// its port against the next start.
+pub(crate) fn watch(gone: impl FnOnce(&str) + Send + 'static) {
     let (Some(name), Ok(program)) = (std::env::var_os(update::MINDED), std::env::current_exe())
     else {
         return;
     };
     let path = update::folder(&program).join(name);
     thread::spawn(move || {
-        // Granted once the other process no longer holds it.
-        let Ok(lock) = File::open(&path) else { return };
-        if lock.lock_shared().is_ok() {
-            drop(lock);
+        if let Some(why) = freed(&path) {
             let _ = std::fs::remove_file(&path);
-            gone();
+            gone(&why);
         }
     });
+}
+
+/// Waits until the other process no longer holds the lock at `path`, and gives the reason it left.
+fn freed(path: &Path) -> Option<String> {
+    let lock = File::open(path).ok()?;
+    lock.lock_shared().ok()?;
+    let why = std::io::read_to_string(&lock).unwrap_or_default();
+    Some(match why.is_empty() {
+        true => "the process that started it is gone".to_owned(),
+        false => why,
+    })
 }
 
 #[cfg(test)]
@@ -257,6 +286,9 @@ mod tests {
             assert_eq!(next(1, true, false, kept), Next::GoBack);
             assert_eq!(next(i32::MIN, true, false, kept), Next::GoBack);
             assert_eq!(next(1, true, true, kept), Next::End(1));
+            // Closed by Windows before this program heard of it.
+            let closed = next(CLOSED_BY_WINDOWS, true, false, kept);
+            assert_eq!(closed, Next::End(CLOSED_BY_WINDOWS));
             let in_use = Next::End(KEY_IN_USE);
             assert_eq!(next(KEY_IN_USE, true, false, kept), in_use);
         }
@@ -270,5 +302,23 @@ mod tests {
         assert_eq!(next(1, false, false, true), Next::Ended(1));
         assert_eq!(next(1, false, false, false), Next::End(1));
         assert_eq!(next(1, false, true, true), Next::End(1));
+    }
+
+    #[test]
+    fn the_server_hears_why_the_process_that_minds_it_stops() {
+        let mut random = [0u8; 8];
+        getrandom::fill(&mut random).unwrap();
+        let name = format!("romevi-mind-{}.lock", u64::from_le_bytes(random));
+        let path = std::env::temp_dir().join(name);
+        for (left, heard) in [
+            ("its window closed", "its window closed"),
+            ("", "the process that started it is gone"),
+        ] {
+            let lock = File::create(&path).unwrap();
+            lock.lock().unwrap();
+            free(lock, left);
+            assert_eq!(freed(&path).as_deref(), Some(heard));
+        }
+        std::fs::remove_file(&path).unwrap();
     }
 }

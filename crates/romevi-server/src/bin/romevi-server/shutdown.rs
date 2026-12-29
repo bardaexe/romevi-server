@@ -1,16 +1,24 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Closing the server: on the console's quit, Ctrl+C, the window closing, or a restart.
+//! Closing the server: on the console's quit, a restart, or what [`crate::closing`] hears.
 use romevi_server::{error, info, update, warn};
-use std::{env, sync::Arc};
+use std::{
+    env,
+    sync::{Arc, mpsc},
+    thread,
+    time::{Duration, Instant},
+};
 
 use crate::mind;
 use crate::serve::Outside;
 use crate::updates::{RESTART_CODE, Updates};
 
 /// How long the resources have to stop when the server closes.
-const STOP_RESOURCES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
+const STOP_RESOURCES_WITHIN: Duration = Duration::from_secs(3);
+/// How long the portal, the server list and the router have to hear of it, from the beginning of
+/// the stop: less than the five seconds Windows gives a closing window.
+const TELL_OUTSIDE_WITHIN: Duration = Duration::from_secs(4);
 /// The exit code when the program could not be started again after `restart_server`: a failure, so a
 /// service manager set to restart on failure starts the server.
 const START_AGAIN_FAILED: i32 = 1;
@@ -84,37 +92,76 @@ impl Shutdown {
     }
 
     /// Stops the resources, releases the license, closes every connection and saves, once: a second
-    /// caller waits for the first to end the process.
+    /// caller waits for the first to end the process. What Windows may cut short comes last.
     fn stop(&self, why: &str) {
         use std::sync::atomic::Ordering;
         if self.started.swap(true, Ordering::AcqRel) {
             // Someone else is closing it; wait for them to exit.
             loop {
-                std::thread::sleep(std::time::Duration::from_secs(1));
+                thread::sleep(Duration::from_secs(1));
             }
         }
         info!("server", "stopping ({why})");
-        // Windows gives a closing console window about five seconds: free the license first,
-        // while the resources stop.
-        let reports = self.outside.reports.clone();
-        let told = std::thread::spawn(move || reports.map(|reports| reports.close()));
-        let license = self.outside.license.clone();
-        let released = std::thread::spawn(move || {
-            if let Some(license) = license {
-                license.release();
-            }
-        });
-        let router = self.outside.router.clone();
-        let unforwarded = std::thread::spawn(move || router.map(|router| router.close()));
+        let told_by = Instant::now() + TELL_OUTSIDE_WITHIN;
+        let told = self.tell_outside();
         if !self.resources.stop_resources(STOP_RESOURCES_WITHIN) {
             warn!("resource", "not every resource stopped in time");
         }
-        let _ = told.join();
-        let _ = released.join();
-        let _ = unforwarded.join();
         self.connections.close();
         self.resources.finish_saves();
+        self.connections.wait();
+        if !all_told(&told, told_by) {
+            warn!(
+                "reach",
+                "the portal, the server list or the router did not answer in time"
+            );
+        }
         info!("server", "stopped");
         romevi_server::console::restore_terminal();
+    }
+
+    /// Frees the license and tells the server list and the router, each on a thread of its own, so
+    /// none waits for another or for the resources. The answer ends once all are told.
+    fn tell_outside(&self) -> mpsc::Receiver<()> {
+        let (telling, told) = mpsc::channel();
+        let tell = |what: Box<dyn FnOnce() + Send>| {
+            let telling = telling.clone();
+            thread::spawn(move || {
+                what();
+                drop(telling);
+            });
+        };
+        if let Some(license) = self.outside.license.clone() {
+            tell(Box::new(move || license.release()));
+        }
+        if let Some(reports) = self.outside.reports.clone() {
+            tell(Box::new(move || reports.close()));
+        }
+        if let Some(router) = self.outside.router.clone() {
+            tell(Box::new(move || router.close()));
+        }
+        told
+    }
+}
+
+/// Waits until everyone behind `told` is done; false when that is not so at `until`.
+fn all_told(told: &mpsc::Receiver<()>, until: Instant) -> bool {
+    let left = until.saturating_duration_since(Instant::now());
+    // Nothing is ever sent: it ends when the last one lets go.
+    told.recv_timeout(left) != Err(mpsc::RecvTimeoutError::Timeout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_who_does_not_answer_holds_nobody_up() {
+        let (telling, told) = mpsc::channel();
+        let slow = telling.clone();
+        drop(telling);
+        assert!(!all_told(&told, Instant::now()));
+        drop(slow);
+        assert!(all_told(&told, Instant::now()));
     }
 }

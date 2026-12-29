@@ -18,6 +18,7 @@ use std::path::Path;
 use std::{env, path::PathBuf, sync::Arc};
 
 use crate::cli::ServeOptions;
+use crate::closing;
 use crate::keeper::Wanted;
 use crate::keys::{open_accounts, server_identity};
 use crate::mind;
@@ -86,6 +87,7 @@ fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
     relays.check(false, listen)?;
     let list = ServerList::read(&settings.convars)?;
     let upnp = upnp_wanted(&reach, &relays);
+    release_when_stopped(&license)?;
     // The lease comes first: a key runs one server at a time.
     let report = portal::Report {
         key: identity.fingerprint().to_string(),
@@ -129,6 +131,18 @@ fn serve_from(program: &Program, options: ServeOptions) -> Result<()> {
         unlisted: list.not_on_the_portal(),
     };
     run_until_stopped(server, outside, newer_mods, &db, Some(updates))
+}
+
+/// From here on the server may hold its key: asked to stop while it still starts, it gives the
+/// key back and ends.
+fn release_when_stopped(license: &Arc<portal::Portal>) -> Result<()> {
+    let license = Arc::clone(license);
+    closing::on_stop(move |why| {
+        info!("server", "stopping ({why})");
+        license.release();
+        romevi_server::log::flush();
+        std::process::exit(0)
+    })
 }
 
 /// The folder `file` is in.
@@ -459,10 +473,9 @@ pub(crate) fn run_until_stopped(
     let on_restart = Arc::clone(&shutdown);
     server.restart_with(Arc::new(move |why: &str| on_restart.start_again(why)));
     let on_signal = Arc::clone(&shutdown);
-    ctrlc::set_handler(move || on_signal.close("the window closed, or Ctrl+C", 0))
-        .context("installing the shutdown handler")?;
+    closing::on_stop(move |why| on_signal.close(why, 0))?;
     let alone = Arc::clone(&shutdown);
-    mind::watch(move || alone.close("the process that started it is gone", 0));
+    mind::watch(move |why| alone.close(why, 0));
     let on_quit = Arc::clone(&shutdown);
     server.console(
         Some(db.join("console_history.txt")),

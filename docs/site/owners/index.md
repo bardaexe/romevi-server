@@ -80,6 +80,8 @@ the disk busy, the console says so once, names the file and how long the save ha
 when it is saved again.
 
 - A server that stops (`quit`, Ctrl+C, an update) saves everything first, however long that takes.
+  So does one whose window you close, or whose Windows signs out or shuts down, but Windows ends it
+  after about 5 seconds.
 - A server that is killed or crashes loses only what was not written yet: usually the last
   fraction of a second, with a disk that stands still everything since it stopped answering. The
   files stay whole.

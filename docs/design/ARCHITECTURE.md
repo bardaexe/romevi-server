@@ -57,7 +57,8 @@ and the page host has no QUIC, rustls or aws-lc in its build.
 src/
   lib.rs              the module list and the public names
   bin/romevi-server/  main.rs, cli.rs, serve.rs, shutdown.rs (closing the server,
-                      once, and starting it again), keys.rs, inspect.rs, updates.rs, development.rs
+                      once, and starting it again), closing.rs (what asks it to stop from
+                      outside: its window, the end of the Windows session, signals), keys.rs, inspect.rs, updates.rs, development.rs
                       (a server started with development_mode), bot.rs (the bot command)
   log.rs, log/        what the server says: heard.rs (what one thread says while a command runs,
                       kept for its answer), kept.rs (the last lines, for who follows the log)

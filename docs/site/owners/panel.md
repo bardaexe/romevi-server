@@ -149,7 +149,7 @@ take back, or a crash:
 - After a crash it waits 5 seconds, then twice as long each time.
 - After more than 5 crashes in 10 minutes it stops trying. The panel then shows the server's last
   lines; correct what is wrong and press **Start**.
-- `quit` on the console, Ctrl+C and stopping the service end both.
+- `quit` on the console, Ctrl+C, closing the window and stopping the service end both.
 
 If the server does not start because of a mistake in a file, the panel still opens the console and the
 settings: correct the file there and start it. A configuration file that is no valid TOML at all is
