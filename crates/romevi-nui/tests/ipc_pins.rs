@@ -94,7 +94,8 @@ fn the_game_and_the_host_s_lines_are_as_pinned() {
             resource: "hud".into(),
             version: "abc123".into(),
             server: "srv1".into(),
-            index: json!({"page": "index.html", "files": []}),
+            // By name: with the browser engine built in, JSON objects keep the order they are written in.
+            index: json!({"files": [], "page": "index.html"}),
         },
         ToHost::File {
             id: 7,
