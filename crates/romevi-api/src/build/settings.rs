@@ -186,7 +186,8 @@ fn aces(facts: &Facts, problems: &mut Problems) -> Vec<model::Ace> {
         id: "ref:ace/command".into(),
         object: "command".into(),
         summary: "Every command: covers `command.<name>` for each one, the server's and the \
-                  resources'."
+                  resources'. A player in the game needs `command.<name>` itself for those of \
+                  the server's that change it."
             .into(),
         allowed_by_default: allowed("command"),
         command: None,
@@ -210,8 +211,11 @@ fn aces(facts: &Facts, problems: &mut Problems) -> Vec<model::Ace> {
             summary: format!(
                 "Run the console command `{}` from a resource's `Command.Run`{}.",
                 command.name,
-                if facts.player_commands.contains(&command.name) {
+                if facts.admin_commands.contains(&command.name) {
                     ", or as a player"
+                } else if facts.player_commands.contains(&command.name) {
+                    ", or as a player, who needs this permission itself: `command` does not \
+                     cover it in the game"
                 } else {
                     ""
                 }

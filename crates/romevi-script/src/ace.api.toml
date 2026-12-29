@@ -24,7 +24,7 @@ summary = "Any group you make up; members join with `add_principal`."
 
 [[principal]]
 name = "group.admin"
-summary = "Admins: the server's owner is always in it, and may run every command on every server."
+summary = "Admins: the server's owner is always in it, and may run every command of the resources and the server's for moderation. What changes the server needs `command.<name>` itself."
 
 [[principal]]
 name = "builtin.everyone"

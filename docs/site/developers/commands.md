@@ -211,7 +211,8 @@ allow = ["command.restart"]
 ### The server's own commands
 
 `player:RunCommand` also runs the server's own commands (`status`, `restart`, `set`...) for a player who is
-allowed `command.<name>` or signed in with the RCON password. Your resource then acts with that player's
+allowed `command.<name>` or signed in with the RCON password. `command` alone, which admins have, is enough only
+for the harmless ones (`players`, `resources`, `kick`...). Your resource then acts with that player's
 rights, so the owner has to allow it first:
 
 ```toml

@@ -90,13 +90,24 @@ members = ["identifier.account:9c41-0b..."]
 allow = ["command.status", "command.restart"]
 ```
 
-Now `/status` and `/restart hud` work for them, and nothing else of the server's does. Admins (`group.admin`)
-are allowed every command, `quit` and `set` too. To take some from them, deny them:
+Now `/status` and `/restart hud` work for them, and nothing else of the server's does. 
+**Admins need it too.** `group.admin` is allowed `command`, which covers only these of the server's commands
+in the game: `help`, `clear`, `players`, `admins`, `resources`, `kick`, `ban`, `unban` and `money`. Every other one, also one a later version
+adds, needs a permission by its own name:
 
 ```toml
 [permissions.group.admin]
-deny = ["command.quit", "command.set", "command.exec"]
+allow = ["command.status", "command.restart"]
 ```
+
+Think before you give these to anyone, since they lead to all the others:
+
+- `command.add_ace`, `command.add_principal` and `command.admin`: they can give themselves and others any permission.
+- `command.exec` and `command.set`: they change the server's settings.
+- `command.start`, `command.restart`, `command.ensure` and `command.refresh`: they run whatever is in the resources' folders.
+- `command.quit`: it stops the server.
+
+`test_ace group.admin command.quit` on the console says whether the permission is enough in the game.
 
 When a resource has a command of the same name, the chat runs the resource's.
 

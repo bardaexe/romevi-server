@@ -3,7 +3,9 @@
 # Who may do what. Each table is a principal: a group, an account, a resource. It says who its
 # members are, what it inherits, and what it is allowed and denied; a deny always wins. The
 # server's owner, the portal account that holds the license, is always in group.admin, and
-# group.admin may run every command.
+# group.admin may run every command of your resources, and the server's kick, ban, unban, money and
+# the lists of players and resources. What changes the server (quit, set, restart...) needs a
+# permission of its own in the game: allow = ["command.restart"].
 
 # Add admins by their portal account id (`players` on the console shows the ids):
 # [permissions.group.admin]

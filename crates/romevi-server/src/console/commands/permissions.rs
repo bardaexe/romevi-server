@@ -3,6 +3,7 @@
 
 //! Commands about permissions: ACEs and principals, until the server restarts.
 use super::super::paint::{DIM, GREEN, RED, done, fail, paint, say};
+use super::{OPEN_TO_ADMINS, builtin};
 use crate::{
     app::Hub,
     config::{self, Command, Param, Runs, Table},
@@ -195,7 +196,16 @@ pub(super) fn test_ace(shared: &Hub, principal: &str, object: &str) {
         .collect::<Vec<_>>()
         .join(", ");
     match permissions.decision(&principals, object) {
-        Some(true) => done(&format!("{principal} is allowed {object} (as {through})")),
+        Some(true) => {
+            done(&format!("{principal} is allowed {object} (as {through})"));
+            let own = object.strip_prefix("command.").and_then(builtin);
+            let open = own.is_none_or(|own| OPEN_TO_ADMINS.contains(&own.name));
+            if !open && !permissions.granted(&principals, object) {
+                say(&format!(
+                    "from the game a player needs {object} itself; `command` does not cover it there"
+                ));
+            }
+        }
         Some(false) => fail(&format!("{principal} is denied {object} (as {through})")),
         None => fail(&format!(
             "{principal} is not allowed {object}: no ACE mentions it (as {through})"

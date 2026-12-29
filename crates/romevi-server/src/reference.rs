@@ -154,6 +154,11 @@ pub fn player_commands() -> Vec<&'static str> {
     commands.map(|command| command.name).collect()
 }
 
+/// Those of them an admin may run by `command` alone; any other needs its own `command.<name>`.
+pub fn admin_commands() -> Vec<&'static str> {
+    crate::console::OPEN_TO_ADMINS.to_vec()
+}
+
 /// The log's levels, lowest first, with what each adds.
 pub fn log_levels() -> Vec<(&'static str, &'static str)> {
     crate::log::Level::ALL

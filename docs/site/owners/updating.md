@@ -380,8 +380,8 @@ What follows from that:
 - **Permissions.** An ACE for one of the old commands names the new one now:
   `command.hostname` is `command.sv_hostname`, `command.maxclients` is `command.sv_maxclients`,
   and changing the voice radius needs `command.set`. Rename them in `permissions.toml` if you
-  gave someone, or a resource, these commands. Admins in `group.admin` may run every command
-  and need nothing.
+  gave someone, or a resource, these commands. Admins in `group.admin` need
+  their own permission for these in the game: see [The console from elsewhere](rcon.md#with-a-permission).
 - **`set hostname` and `set maxclients`** only make variables for resources now, and change
   nothing about the server. Use `sv_hostname` and `sv_maxclients`.
 - **Settings read at start only** (the license key, the world's weather and a few others) are refused on the console, with a note to change them in `server.toml` and

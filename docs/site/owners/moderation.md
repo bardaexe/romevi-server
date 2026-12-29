@@ -56,7 +56,8 @@ A ban's reason stays in the server's log; the banned player gets the short messa
 
 ## Who may use them
 
-Admins may run every command. The owner of the license is always an admin. Add others in
+Admins may run these commands, and every command of your resources. In the game, commands that change the
+server itself, such as `restart` or `quit`, need [a permission of their own](rcon.md#with-a-permission). The owner of the license is always an admin. Add others in
 `permissions.toml` by their portal account id:
 
 ```toml

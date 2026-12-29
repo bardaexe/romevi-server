@@ -53,6 +53,24 @@ pub static REGISTRY: Registry = Registry {
     keys: crate::config::KEYS,
 };
 
+/// The commands a player may run from the game when all they are allowed is `command`, as every
+/// admin is: what they always could, and what only tells about players and resources. **Every
+/// other command, a new one too, needs a permission of its own (`command.<name>`) or the RCON
+/// password**, so an update never hands admins more of the server than they had. Add one here only
+/// when it changes nothing of the server (settings, permissions, secrets, files, what runs) and
+/// shows none of its addresses.
+pub(crate) const OPEN_TO_ADMINS: &[&str] = &[
+    "help",
+    "clear",
+    "players",
+    "admins",
+    "resources",
+    "kick",
+    "ban",
+    "unban",
+    "money",
+];
+
 /// A console command of the server's own, as the console uses it.
 pub(crate) struct Builtin {
     pub name: &'static str,

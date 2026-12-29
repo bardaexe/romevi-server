@@ -22,6 +22,8 @@ pub struct Facts {
     pub base_game: Vec<Global>,
     pub commands: Vec<ConsoleCommand>,
     pub player_commands: Vec<&'static str>,
+    /// Those `command` alone opens to a player.
+    pub admin_commands: Vec<&'static str>,
     /// Every setting and every other key of server.toml.
     pub registry: Registry,
     pub levels: Vec<(&'static str, &'static str)>,
@@ -60,6 +62,7 @@ impl Facts {
             base_game: lua(script_reference::baseline_game())?,
             commands: server_reference::console_commands(),
             player_commands: server_reference::player_commands(),
+            admin_commands: server_reference::admin_commands(),
             registry: REGISTRY,
             levels: server_reference::log_levels(),
             topics: server_reference::log_topics(),

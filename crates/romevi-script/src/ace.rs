@@ -385,6 +385,16 @@ impl Permissions {
         self.decision(principals, object) == Some(true)
     }
 
+    /// `principals` are allowed `object` by its own name, not only by a level above it, and no ACE
+    /// denies it.
+    pub fn granted(&self, principals: &[String], object: &str) -> bool {
+        let object = object.to_ascii_lowercase();
+        let everyone = self.expand(principals);
+        let mut named = self.aces.iter().filter(|ace| ace.object == object);
+        self.allowed(principals, &object)
+            && named.any(|ace| ace.allow && everyone.contains(&ace.principal))
+    }
+
     /// `principals` are in `group`, directly or through their parents.
     pub fn member(&self, principals: &[String], group: &str) -> bool {
         self.expand(principals).contains(group)
@@ -446,6 +456,20 @@ mod tests {
 
     fn who(list: &[&str]) -> Vec<String> {
         list.iter().map(|p| (*p).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_grant_names_the_object_itself() {
+        let mut permissions = Permissions::default();
+        let admin = who(&["identifier.account:a1"]);
+        let mut say = |line: &str| apply(&mut permissions, line).map(|_| permissions.clone());
+        say("add_principal identifier.account:a1 group.admin").unwrap();
+        let wide = say("add_ace group.admin command allow").unwrap();
+        assert!(wide.allowed(&admin, "command.quit") && !wide.granted(&admin, "command.quit"));
+        let own = say("add_ace group.admin command.quit allow").unwrap();
+        assert!(own.granted(&admin, "command.QUIT") && !own.granted(&admin, "command.set"));
+        let denied = say("add_ace group.admin command deny").unwrap();
+        assert!(!denied.granted(&admin, "command.quit"));
     }
 
     #[test]

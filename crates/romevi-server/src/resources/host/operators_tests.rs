@@ -122,7 +122,7 @@ fn a_resource_s_own_command_keeps_its_name_in_the_chat() {
 fn the_resources_commands_are_run_and_answered_here() {
     let mut scene = Scene::new();
     grant(&scene.host, "add_ace resource.chat console.chat allow");
-    grant(&scene.host, "add_ace player.1 command allow");
+    grant(&scene.host, "add_ace player.1 command.start allow");
     let answer = scene.types(1, "start nothing_like_this");
     assert!(answer.join(" ").contains("nothing_like_this"), "{answer:?}");
 }
@@ -154,4 +154,72 @@ fn a_secret_a_resource_sets_is_not_in_the_log() {
     };
     run("refused");
     run("chat ran set api_key");
+}
+
+#[test]
+fn an_admin_needs_a_permission_of_its_own_for_what_changes_the_server() {
+    let mut scene = Scene::new();
+    grant(&scene.host, "add_ace resource.chat console.chat allow");
+    grant(&scene.host, "add_principal player.1 group.admin");
+    grant(&scene.host, "add_ace group.admin command allow");
+    for command in crate::console::REGISTRY.commands() {
+        // The chat has a `status` of its own.
+        if crate::console::OPEN_TO_ADMINS.contains(&command.name) || command.name == "status" {
+            continue;
+        }
+        for name in command.aliases.iter().chain([&command.name]) {
+            let answer = scene.types(1, &format!("{name} x y"));
+            let own = format!("command.{},", command.name);
+            assert!(
+                answer.len() == 1 && answer[0].contains(&own),
+                "{name}: {answer:?}"
+            );
+        }
+    }
+    assert!(!scene.types(1, "resources")[0].contains("permission"));
+    grant(&scene.host, "add_ace group.admin command.sv_hostname allow");
+    scene.types(1, "sv_hostname Granted");
+    assert_eq!(scene.server.shared.name(), "Granted");
+    // A deny wins over the grant.
+    grant(&scene.host, "add_ace player.1 command.sv_hostname deny");
+    assert_eq!(scene.types(1, "sv_hostname No"), [super::NOT_PERMITTED]);
+}
+
+#[test]
+fn what_controls_the_server_is_never_open_to_every_admin() {
+    let open = crate::console::OPEN_TO_ADMINS;
+    for name in open {
+        assert_eq!(
+            crate::console::builtin(name).map(|known| known.name),
+            Some(*name)
+        );
+    }
+    for name in [
+        "quit",
+        "exec",
+        "set",
+        "unset",
+        "verbosity",
+        "sv_hostname",
+        "sv_maxclients",
+        "admin",
+        "add_ace",
+        "remove_ace",
+        "add_principal",
+        "remove_principal",
+        "start",
+        "stop",
+        "restart",
+        "ensure",
+        "refresh",
+        "anticheat",
+        "status",
+        "reach",
+        "relays",
+    ] {
+        assert!(
+            crate::console::builtin(name).is_some() && !open.contains(&name),
+            "{name}"
+        );
+    }
 }

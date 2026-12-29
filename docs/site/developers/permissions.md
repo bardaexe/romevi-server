@@ -89,7 +89,7 @@ end, { restricted = true })
 | [`identifier.romevi:<profile>`](ref:principal/identifier.romevi:<profile>) | A player's ROME VI profile. |
 | [`player.<id>`](ref:principal/player.<id>) | A player, by their server id ([`player.Id`](ref:property/Player.Id)), while they are on. |
 | [`group.<name>`](ref:principal/group.<name>) | A group the owner makes up: `group.mod`, `group.vip`. |
-| [`group.admin`](ref:principal/group.admin) | Admins. The server's owner is always in it, and it is allowed every command. |
+| [`group.admin`](ref:principal/group.admin) | Admins. The server's owner is always in it, and it is allowed `command`. In the game that does not cover the server's own commands that change the server: those need `command.<name>` itself. |
 | [`resource.<name>`](ref:principal/resource.<name>) | A resource: what its [`Command.Run`](ref:function/Command.Run) runs as. |
 | [`builtin.everyone`](ref:principal/builtin.everyone) | Everyone. |
 

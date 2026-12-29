@@ -95,7 +95,7 @@ description = """
 `members` lists who belongs to the principal, `inherits` the principals whose permissions it has
 too, `allow` and `deny` the objects it may and may not use. A deny wins, wherever it comes from. A
 name with `:` is quoted: `[permissions.identifier."account:3f2a-77"]`. The owner's account is
-always in `group.admin`, which may run every command. Usually in `permissions.toml`, which the
+always in `group.admin`, which is allowed `command`. Usually in `permissions.toml`, which the
 starter `server.toml` includes.
 """
 example = """

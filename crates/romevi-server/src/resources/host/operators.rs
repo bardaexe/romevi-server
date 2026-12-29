@@ -3,7 +3,8 @@
 
 //! Players who use the server's console from the chat: with a permission for a command
 //! (`command.<name>`), or signed in with the RCON password (`/rcon`). What it says goes to them
-//! alone, as every command's answer does (`Command.OnReply`).
+//! alone, as every command's answer does (`Command.OnReply`). An admin's `command` is not enough
+//! for what changes the server: `console::OPEN_TO_ADMINS`.
 //!
 //! The line comes from a resource (`player:RunCommand`, a chat's). It acts with the player's
 //! rights there, so only one the owner trusts with that may pass on the server's own commands:
@@ -12,7 +13,10 @@
 use super::{Host, NOT_PERMITTED};
 use crate::{
     app::Hub,
-    console::operate::{self, Answer, Operator, Way},
+    console::{
+        OPEN_TO_ADMINS,
+        operate::{self, Answer, Operator, Way},
+    },
     identity::moderation::PLAYER_COMMANDS,
     resources::thread::run_console,
 };
@@ -101,10 +105,8 @@ impl Host {
         {
             return false;
         }
-        let principals = self.players.get(&player).map(ace::player_principals);
-        let allowed = self.decision(&principals.unwrap_or_default(), &format!("command.{name}"));
-        if !signed && allowed != Some(true) {
-            self.reply(player, NOT_PERMITTED);
+        if let Some(why) = (!signed).then(|| self.not_allowed(player, name)).flatten() {
+            self.reply(player, &why);
             return true;
         }
         if !self.relays_console(resource) {
@@ -129,6 +131,28 @@ impl Host {
             operate::close(&shared);
         }
         true
+    }
+
+    /// Why `player` may not run the server's own command `name`, if they may not: `command` alone,
+    /// which every admin has, is enough for [`OPEN_TO_ADMINS`] only.
+    fn not_allowed(&self, player: u64, name: &str) -> Option<String> {
+        let principals = self.players.get(&player).map(ace::player_principals);
+        let principals = principals.unwrap_or_default();
+        let object = format!("command.{name}");
+        if self.decision(&principals, &object) != Some(true) {
+            return Some(NOT_PERMITTED.to_owned());
+        }
+        let granted = || {
+            let permissions = self.runtime.permissions();
+            let permissions = permissions.read().ok();
+            permissions.is_some_and(|known| known.granted(&principals, &object))
+        };
+        if OPEN_TO_ADMINS.contains(&name) || granted() {
+            return None;
+        }
+        Some(format!(
+            "/{name} needs a permission of its own, {object}, or the RCON password."
+        ))
     }
 
     /// Sends `answer` to `player` alone, line by line.

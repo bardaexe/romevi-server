@@ -28,6 +28,7 @@ mod paint;
 mod tests;
 
 pub use crate::app::catalog::{Catalog, ResourceState, State};
+pub(crate) use commands::OPEN_TO_ADMINS;
 pub use commands::REGISTRY;
 #[cfg(test)]
 use commands::builtins;

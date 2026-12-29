@@ -70,8 +70,9 @@ Commands use `command.<name>`. Everything else is yours to make up for your reso
    allowed it. A command its resource did not restrict runs for anyone, unless an ACE
    denies it.
 4. **Admins** start with every command: `group.admin` is allowed `command` on every server. To take
-   one from them, `deny` it. That holds in the game's chat too, for the server's own commands such as
-   `quit` and `set`.
+   one from them, `deny` it. In the game, `command` does **not** open the server's own commands that
+   change the server or show its addresses, such as `quit`, `set`, `exec`, `add_ace` and `restart`: each needs
+   its own permission (`command.restart`) or the [RCON password](rcon.md).
 5. **The console** may always run everything.
 
 ## Where to write them
@@ -114,7 +115,7 @@ members = [
     # Two moderators.
     "identifier.account:9c41-0b...",
     "identifier.account:5d10-aa...",
-    # Admins get everything mods have, and already have every command.
+    # Admins get everything mods have, and may kick already.
     "group.admin",
 ]
 allow = [
