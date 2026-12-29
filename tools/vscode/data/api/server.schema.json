@@ -747,6 +747,44 @@
     "game": {
       "additionalProperties": false,
       "properties": {
+        "aim_assist": {
+          "default": false,
+          "description": "The game's aim help on your server: locking onto a target, slowing the stick near one, and bending shots that pass close onto it. Off by default: nobody has any of it, and its rows are not in the game's Settings screen. On: help as `aim_assist_preset` and `aim_assist_strength` say.\n\nConsole: `set aim_assist`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/aim_assist"
+            }
+          }
+        },
+        "aim_assist_preset": {
+          "default": "player",
+          "description": "Which of the game's aim presets everyone gets while `aim_assist` is on. `player` (the default): each player's own choices, as in single player.\n\nConsole: `set aim_assist_preset`.",
+          "enum": [
+            "player",
+            "assisted_full",
+            "assisted_free_aim",
+            "free_aim"
+          ],
+          "type": "string",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/aim_assist_preset"
+            }
+          }
+        },
+        "aim_assist_strength": {
+          "default": 100,
+          "description": "How much of the stick's help near a target is left while `aim_assist` is on, in percent. With a preset it is the same for everyone; with `player` it scales what each player chose.\n\nConsole: `set aim_assist_strength`.",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/aim_assist_strength"
+            }
+          }
+        },
         "arrest_release": {
           "default": true,
           "description": "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go.\n\nConsole: `set arrest_release`.",
