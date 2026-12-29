@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::desk::Desk;
 use super::folder::{Folder, fingerprint};
+use super::guard_tests::with;
 use super::order::{By, Order, Outcome, Right, check};
 use super::settings::{Control, Restarts};
 use super::{edit, logs, template};
@@ -196,22 +197,22 @@ fn the_portal_never_changes_what_the_portal_may_do() {
     let scratch = Scratch::new();
     let desk = scratch.desk();
     let before = scratch.text("server.toml");
-    for more in [
-        "\n[portal_control]\naccounts = [\"mallory\"]\n",
-        "\n[portal_control]\nrights = [\"view\"]\n",
-    ] {
+    for (key, value) in [("accounts", "[\"mallory\"]"), ("rights", "[\"view\"]")] {
         let args = json!({
             "path": "server.toml",
-            "text": format!("{before}{more}"),
+            "text": with(&before, "portal_control", key, value),
             "seen": fingerprint(&before),
         });
         assert_eq!(
             code(ask(&desk, "files.write", args)),
             "not_allowed",
-            "{more}"
+            "{key}"
         );
     }
-    // Through a file that server.toml includes, neither.
+    // Through a file that server.toml includes, neither. What server.toml says itself counts
+    // before that, so it is silent about it here.
+    let before = before.replace("\nenabled = true", "\n# enabled = true");
+    fs::write(scratch.0.join("server.toml"), &before).unwrap();
     let permissions = scratch.text("permissions.toml");
     let args = json!({
         "path": "permissions.toml",

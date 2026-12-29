@@ -10,6 +10,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use crate::app::Hub;
+use crate::app::profiling::ProfileStatus;
 use crate::panel::order::{Outcome, Refusal};
 
 /// What a console line answered.
@@ -47,6 +48,32 @@ pub(crate) trait Figures: Send + Sync {
     fn status(&self) -> Outcome;
 }
 
+/// The profiler, for the panel.
+struct Profiler(Arc<Hub>);
+
+impl Figures for Profiler {
+    fn now(&self) -> Value {
+        serde_json::to_value(&*self.0.resource_figures()).unwrap_or_default()
+    }
+
+    fn start(&self, resource: Option<&str>, seconds: Option<u32>) -> Outcome {
+        told(self.0.profile_start(resource.map(str::to_owned), seconds))
+    }
+
+    fn stop(&self) -> Outcome {
+        told(self.0.profile_stop())
+    }
+
+    fn status(&self) -> Outcome {
+        told(Ok(self.0.profile_status()))
+    }
+}
+
+fn told(status: Result<ProfileStatus, String>) -> Outcome {
+    let status = status.map_err(Refusal::failed)?;
+    serde_json::to_value(status).map_err(|why| Refusal::failed(why.to_string()))
+}
+
 /// The parts this server has.
 #[derive(Default)]
 pub(crate) struct Parts {
@@ -62,7 +89,7 @@ impl Parts {
         Self {
             console: Some(console),
             backups: backups.map(|backups| Box::new(backups) as Box<dyn Backups>),
-            ..Self::default()
+            figures: Some(Box::new(Profiler(Arc::clone(hub)))),
         }
     }
 

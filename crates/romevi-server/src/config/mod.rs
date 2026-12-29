@@ -21,6 +21,7 @@ pub mod occluder;
 mod own;
 mod password;
 mod permissions;
+pub(crate) mod private;
 mod problems;
 pub mod registry;
 mod retired;
@@ -41,8 +42,6 @@ pub use keys::{FileKey, KEYS, Shape};
 pub use password::Password;
 pub(crate) use permissions::to_keep;
 pub use problems::Problems;
-pub(crate) use problems::closest;
-pub(crate) use registry::choice;
 pub use registry::{
     Command, MAX_SECONDS, Param, Place, Registry, Runs, Setting, Table, Takes, Value, When, place,
 };
@@ -54,6 +53,7 @@ pub(crate) use values::{
     MAX_VARIABLES, MIN_SLOTS, VOICE_RADIUS, is_category, switch, valid_hostname,
     valid_variable_name, valid_variable_value,
 };
+pub(crate) use {problems::closest, registry::choice};
 
 /// The file a server reads its configuration from.
 pub const CONFIG_FILE: &str = "server.toml";

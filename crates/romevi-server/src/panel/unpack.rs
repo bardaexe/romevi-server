@@ -11,7 +11,7 @@ use std::{
 
 use super::folder::sound;
 use super::order::Refusal;
-use super::private;
+use crate::config::private;
 
 /// The most files, and the most bytes of all of them together, out of the zip.
 const MAX_FILES: usize = 2000;

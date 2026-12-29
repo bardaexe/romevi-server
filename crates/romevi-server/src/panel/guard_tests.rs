@@ -46,6 +46,8 @@ fn an_included_file_anywhere_is_checked_like_server_toml() {
     let include = "include = [\"permissions.toml\"";
     assert!(config.contains(include));
     let config = config.replace(include, &format!("{include}, \"{path}\""));
+    // What server.toml says itself counts before what it includes.
+    let config = config.replace("\nstatistics = true", "\n# statistics = true");
     fs::write(scratch.0.join("server.toml"), config).unwrap();
     assert_eq!(code(write(control, "")), "not_allowed");
     assert_eq!(code(write("[anything]\nx = 1\n", "")), "bad_order");
@@ -182,7 +184,7 @@ fn a_template_waits_alone_and_not_after_it_was_used() {
 fn the_other_way_to_control_the_server_is_not_the_portals() {
     let scratch = Scratch::new();
     let before = scratch.text("secrets.toml");
-    let with = format!("{before}\n[rcon]\npassword = \"seven lazy otters\"\n");
+    let with = with(&before, "rcon", "password", "\"seven lazy otters\"");
     fs::write(scratch.0.join("secrets.toml"), &with).unwrap();
     let desk = scratch.desk();
     let args = json!({ "table": "rcon", "key": "password", "value": "another one here" });
@@ -198,7 +200,7 @@ fn the_other_way_to_control_the_server_is_not_the_portals() {
 }
 
 /// `text` of a configuration with `key` of `table` at `value`: in the place it has there, or added.
-fn with(text: &str, table: &str, key: &str, value: &str) -> String {
+pub(super) fn with(text: &str, table: &str, key: &str, value: &str) -> String {
     let header = format!("[{table}]");
     let line = format!("{key} = {value}");
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
@@ -253,10 +255,9 @@ fn nothing_from_the_portal_changes_a_kept_setting() {
         assert_eq!(scratch.text("server.toml"), before);
         tried.push(setting.name);
     }
-    for name in
-        super::folder::KEPT
-            .iter()
-            .chain(&["rcon_listen", "rcon_players", "portal_control_enabled"])
+    for name in super::folder::KEPT
+        .iter()
+        .chain(&["rcon_listen", "rcon_players", "portal_control"])
     {
         assert!(tried.contains(name), "{name} is no setting of this server");
     }

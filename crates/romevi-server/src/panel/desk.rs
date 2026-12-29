@@ -19,8 +19,9 @@ use super::folder::{Folder, alone, fingerprint};
 use super::history::PANEL;
 use super::logs::{self, Search};
 use super::order::{Order, Outcome, Refusal};
-use super::{history, pieces, private, secrets, template};
+use super::{history, pieces, secrets, template};
 use crate::config::Registry;
+use crate::config::private;
 use crate::log::Level;
 
 /// The longest a reader of the log waits for a new line: shorter than the portal waits.

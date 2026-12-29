@@ -497,8 +497,8 @@ mod tests {
         let mut permissions = Permissions::default();
         let admin = who(&["identifier.account:a1"]);
         let mut say = |line: &str| apply(&mut permissions, line).map(|_| permissions.clone());
-        say("add_principal identifier.account:a1 group.admin").unwrap();
-        let wide = say("add_ace group.admin command allow").unwrap();
+        // The group has `command` as every server starts.
+        let wide = say("add_principal identifier.account:a1 group.admin").unwrap();
         assert!(wide.allowed(&admin, "command.quit") && !wide.granted(&admin, "command.quit"));
         let own = say("add_ace group.admin command.quit allow").unwrap();
         assert!(own.granted(&admin, "command.QUIT") && !own.granted(&admin, "command.set"));

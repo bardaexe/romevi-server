@@ -5,6 +5,7 @@
 
 use super::Host;
 use crate::app::Hub;
+use crate::config::private;
 use crate::resources::profiling::{self, ProfileStatus, Wish};
 use std::{
     sync::Arc,
@@ -94,8 +95,10 @@ impl Host {
         let writing = std::thread::Builder::new()
             .name("romevi-profile".into())
             .spawn(move || {
-                let written =
-                    romevi_script::recording::write(&folder, &profiling::stamp(), &recordings);
+                // The scripts' names and paths are in it: the server's user alone enters the folder.
+                let written = private::folder(&folder).and_then(|()| {
+                    romevi_script::recording::write(&folder, &profiling::stamp(), &recordings)
+                });
                 match &written {
                     Ok(name) => info!(
                         "resource",

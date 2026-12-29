@@ -20,7 +20,7 @@ use std::{
 
 use serde::Serialize;
 
-use super::private;
+use crate::config::private;
 use crate::log::{Copied, Level, copy_to};
 
 /// The folder of the files.

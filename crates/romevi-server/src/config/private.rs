@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The log's files and the panel's own: read by the server's user alone, where files have such
-//! permissions.
+//! The log's files, the panel's own and the profiler's recordings: read by the server's user
+//! alone, where files have such permissions.
 use std::{
     fs::{self, OpenOptions},
     io::Write,

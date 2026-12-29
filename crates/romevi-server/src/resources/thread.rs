@@ -234,7 +234,7 @@ fn start_event(server: &Hub, host: &mut host::Host, asked: EventAsked) {
         .event_named(asked.id)
         .is_some_and(|event| worldevent::starting(&mut host.runtime, &event, asked.player.get()));
     server.settle_event(asked.id, allowed);
-    }
+}
 
 /// A recording started or ended, and what came of it told.
 fn profile(server: &Hub, host: &mut host::Host, wish: Wish, reply: &ProfileReply) {

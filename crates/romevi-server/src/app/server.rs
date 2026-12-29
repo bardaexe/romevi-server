@@ -45,9 +45,11 @@ pub struct Server {
     pub(crate) shared: Arc<Hub>,
 }
 
+/// Where the server is served, and the key it answers with.
+type Bound = (Endpoint, Fingerprint);
+
 /// Everything the server's threads share, before anything is served.
-fn hub_of(options: ServerOptions, account_only: bool, bound: (Endpoint, Fingerprint)) -> Hub {
-    let (endpoint, server_key) = bound;
+fn hub_of(options: ServerOptions, account_only: bool, (endpoint, server_key): Bound) -> Hub {
     let lobby = Lobby::new();
     Hub {
         address: endpoint.local_addr().unwrap_or(options.listen),

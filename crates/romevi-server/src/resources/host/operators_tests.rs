@@ -147,7 +147,7 @@ fn the_password_is_not_taken_from_the_chat() {
 #[test]
 fn a_secret_a_resource_sets_is_not_in_the_log() {
     let mut scene = Scene::new();
-    let mut run = |allowed: &str| {
+    let run = |scene: &mut Scene, allowed: &str| {
         let ((), heard) = crate::log::heard::listen(crate::log::Level::Trace, || {
             scene.host.console("keep").unwrap();
             scene.host.outgoing();
@@ -155,10 +155,10 @@ fn a_secret_a_resource_sets_is_not_in_the_log() {
         let said = format!("{:?}", heard.lines);
         assert!(said.contains(allowed), "{said}");
         assert!(!said.contains("hunter2"), "{said}");
-        grant(&scene.host, "add_ace resource.chat command.set allow");
     };
-    run("refused");
-    run("chat ran set api_key");
+    run(&mut scene, "refused");
+    grant(&scene.host, "add_ace resource.chat command.set allow");
+    run(&mut scene, "chat ran set api_key");
 }
 
 #[test]
@@ -166,7 +166,6 @@ fn an_admin_needs_a_permission_of_its_own_for_what_changes_the_server() {
     let mut scene = Scene::new();
     grant(&scene.host, "add_ace resource.chat console.chat allow");
     grant(&scene.host, "add_principal player.1 group.admin");
-    grant(&scene.host, "add_ace group.admin command allow");
     for command in crate::console::REGISTRY.commands() {
         // The chat has a `status` of its own.
         if crate::console::OPEN_TO_ADMINS.contains(&command.name) || command.name == "status" {
@@ -204,6 +203,7 @@ fn what_controls_the_server_is_never_open_to_every_admin() {
         "restart_server",
         "backup",
         "database",
+        "profiler",
         "exec",
         "set",
         "unset",
@@ -245,6 +245,7 @@ fn a_script_is_told_what_the_chat_would_do() {
     grant(&scene.host, "add_ace resource.chat command allow");
     let may = |scene: &mut Scene, object: &str| {
         scene.host.console(&format!("may {object}")).unwrap();
+        scene.host.outgoing();
         seen(&mut scene.host).remove(0)
     };
     for guarded in ["command.quit", "command.sets", "command.add_ace"] {

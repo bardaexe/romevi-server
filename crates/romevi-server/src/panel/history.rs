@@ -12,7 +12,7 @@ use std::{
 use serde::Serialize;
 
 use super::order::Refusal;
-use super::private;
+use crate::config::private;
 
 /// Where the panel keeps its own files, in the server's folder.
 pub(crate) const PANEL: &str = "panel";

@@ -92,6 +92,35 @@ impl Console for Silent {
     }
 }
 
+#[test]
+fn the_panel_reads_the_profiler_and_hears_why_it_does_not_start() {
+    let server = server();
+    let parts = Parts::of(&server.shared, Box::new(Silent));
+    let ask =
+        |kind: &str, args: Value| resources::answer(&server.shared, &parts, &order(kind, args));
+    let listed = ask("resources.list", json!({})).unwrap();
+    assert_eq!(listed["figures"]["resources"], json!([]));
+    let status = ask("profiler.status", json!({})).unwrap();
+    assert_eq!(status["running"], json!(false));
+    assert_eq!(status["summary"], json!([]));
+    for (kind, args) in [
+        ("profiler.start", json!({ "seconds": 0 })),
+        ("profiler.start", json!({ "seconds": 5 })),
+        ("profiler.stop", json!({})),
+    ] {
+        // No length of a recording, and a server that runs no resources.
+        assert_eq!(ask(kind, args).unwrap_err().code, "failed");
+    }
+}
+
+#[test]
+fn a_recording_is_read_from_the_folder_it_is_written_to() {
+    assert_eq!(
+        crate::panel::pieces::RECORDINGS,
+        crate::app::profiling::FOLDER
+    );
+}
+
 /// How long a backup of an empty server may take to be made or read.
 const SOON: Duration = Duration::from_secs(20);
 
@@ -115,7 +144,7 @@ fn the_panel_makes_a_backup_and_has_the_next_start_put_it_back() {
         .set_backups(folder.join("backups"), places, database)
         .unwrap();
     let parts = Parts::of(&server.shared, Box::new(Silent));
-    assert_eq!(parts.names(), ["console", "backups"]);
+    assert_eq!(parts.names(), ["console", "backups", "figures"]);
     let ask = |kind: &str, args: Value| backups::answer(&parts, &order(kind, args));
     let until = |there: &dyn Fn(&Value) -> bool| {
         let begun = Instant::now();

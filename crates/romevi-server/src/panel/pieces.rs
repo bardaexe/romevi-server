@@ -15,8 +15,9 @@ use super::order::{Outcome, Refusal};
 
 /// The bytes of one piece.
 pub(crate) const PIECE: u64 = 512 * 1024;
-/// The folder of the profiler's recordings, and how their names end.
-const RECORDINGS: &str = "profiles";
+/// The folder of the profiler's recordings (`resources::profiling` writes them), and how their
+/// names end.
+pub(crate) const RECORDINGS: &str = "profiles";
 const RECORDING_ENDING: &str = ".speedscope.json";
 
 /// The piece of the file at `path` from byte `at`.
