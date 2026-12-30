@@ -45,6 +45,7 @@
 - Closing the server's window, pressing Alt+F4, signing out of Windows or shutting the PC down now stops the server as `quit` does: resources stop, everything is saved, players are told, and the license key is free at once. Before, Windows ended it in the middle, and the next start could wait up to 90 seconds for the key: https://docs.romevi.net/owners/install#7-stop-the-server
 - A player who lost the connection while flying no longer comes back in mid-air.
 - A player's cash could be counted twice after joining. It is counted once now, also for players with an older mod.
+- A player's cash is no longer counted twice after joining, also for players with an older mod.
 - On a server where no resource spawns players, the loading screen goes after about 20 seconds instead of a minute, and the server says so at its start.
 - People and other players keep their clothes when a server gives them another skin, and change in one go. Now and then one of them may still lack clothes until the next change. The server puts the pieces of every skin in the order they go on, clothes before small details, so `GetSkin` may give them in another order: https://docs.romevi.net/developers/characters
 - On connections that lose some packets, other players are no longer shown up to a second late.
