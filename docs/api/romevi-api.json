@@ -30283,7 +30283,7 @@
             "server"
           ],
           "summary": "The name and the picture the phone shows as its owner's, at the top of Settings and Fitness.",
-          "description": "Without it they are the player's name on the server and a portrait of their character's look, which\nthe player's game makes itself. Give a name, a picture or both; what is left out stays the player's\nown. Nil takes both back, and so does the end of the resource. Raises when neither is given.",
+          "description": "Without it they are the player's name on the server and a portrait of their character's look, which\nthe player's game makes itself. Give a name (a character's, for example), a picture or both; what is\nleft out stays the player's own. It is the player's until changed, so call it again when they switch to\nanother character. Nil takes both back, and so does the end of the resource. Raises when neither is given.",
           "params": [
             {
               "name": "owner",

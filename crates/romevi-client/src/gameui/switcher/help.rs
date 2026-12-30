@@ -18,10 +18,11 @@ const LONGEST: f32 = 30.0;
 /// The key is held: letting go chooses.
 const HELD: &str = "Press ~INPUT_SWITCH_CHARACTER~ for the next character and let go to choose.";
 /// It stays by itself: a choice and the way out have buttons.
-const STAYS: &str = "~INPUT_SWITCH_CHARACTER~ next character\n~INPUT_GAME_MENU_ACCEPT~ choose\n\
-                     ~INPUT_GAME_MENU_CANCEL~ close";
+const STAYS: &str = "Press ~INPUT_SWITCH_CHARACTER~ for the next character, ~INPUT_GAME_MENU_ACCEPT~ to choose \
+                     and ~INPUT_GAME_MENU_CANCEL~ to close.";
 /// The same with nobody to move to.
-const STAYS_ALONE: &str = "~INPUT_GAME_MENU_ACCEPT~ choose\n~INPUT_GAME_MENU_CANCEL~ close";
+const STAYS_ALONE: &str =
+    "Press ~INPUT_GAME_MENU_ACCEPT~ to choose and ~INPUT_GAME_MENU_CANCEL~ to close.";
 
 /// The words for a switcher with `more` than one character, its key `held` or not.
 pub(super) fn words(more: bool, held: bool) -> Option<&'static str> {
