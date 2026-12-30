@@ -41,6 +41,7 @@ src/game/disarm.rs::put_away: GET_CURRENT_PED_WEAPON/4 _GET_DEFAULT_UNARMED_WEAP
 src/game/dress.rs::dead: IS_ENTITY_DEAD/1
 src/game/dress.rs::model: GET_ENTITY_MODEL/1
 src/game/dress.rs::wearing: IS_META_PED_USING_COMPONENT/2
+src/game/driving.rs::drive_about: TASK_VEHICLE_DRIVE_WANDER/6
 src/game/every_style/mod.rs::in_store: _GET_KIT_CATEGORY/1
 src/game/every_style/mod.rs::release: _RELEASE_OUTFIT_REQUEST/2
 src/game/height.rs::limp: IS_PED_RAGDOLL/1
@@ -332,7 +333,6 @@ src/world/spectate.rs::place: GET_FINAL_RENDERED_CAM_COORD/0 DETACH_CAM/1 SET_CA
 src/world/spectate.rs::release: DESTROY_CAM/2 CLEAR_FOCUS/0
 src/world/spectate.rs::render: RENDER_SCRIPT_CAMS
 src/world/streets/answers.rs::tell: IS_PED_IN_VEHICLE
-src/world/streets/answers.rs::wander: TASK_VEHICLE_DRIVE_WANDER/6
 src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
 src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2

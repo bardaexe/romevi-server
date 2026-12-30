@@ -11,6 +11,7 @@ use romevi_session::entity::{self, EntityId, Kind, status};
 use romevi_session::{DRIVER, PlayerId};
 use serde_json::json;
 
+use crate::game::driving::drive_about;
 use crate::game::local::Reading;
 use crate::game::native;
 use crate::game::{Game, entity as handle};
@@ -29,11 +30,8 @@ use super::tick::LISTED_WITHIN;
 const UNANSWERED_FOR: u32 = 5;
 
 /// `TASK_VEHICLE_DRIVE_WANDER`'s ordinary speed (metres a second: a car that was slow or stood
-/// when this game got it, and one slow for a while since, `super::pace`) and driving style (the
-/// game's ordinary careful driving, 786603).
+/// when this game got it, and one slow for a while since, `super::pace`).
 pub(super) const WANDER_SPEED: f32 = 12.0;
-
-pub(super) const WANDER_STYLE: u32 = 786_603;
 
 /// What the server answered.
 pub(super) fn answered(
@@ -200,7 +198,7 @@ pub(super) fn drive(
         } else if streets.pace.slowed(car.id, car.body.velocity, now)
             && let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
         {
-            wander(game, ped, vehicle, WANDER_SPEED);
+            drive_about(game, ped, vehicle, WANDER_SPEED);
         }
         driving.insert(driver, car.generation);
         driven.insert(car.id);
@@ -231,24 +229,10 @@ fn tell(game: &Game, streets: &mut Streets, driver: EntityId, car: &entity::Shar
         ride_or_walk(game, cyclists, (driver, ped), (car.id, vehicle));
     } else {
         let speed = cruise_at_handover(car.body.velocity);
-        wander(game, ped, vehicle, speed);
+        drive_about(game, ped, vehicle, speed);
         streets.pace.given(car.id, speed);
     }
     true
-}
-
-/// `ped`, at the wheel of `vehicle`, drives about at `speed` (metres a second).
-fn wander(game: &Game, ped: u128, vehicle: u128, speed: f32) {
-    game.run(
-        native!("TASK_VEHICLE_DRIVE_WANDER"),
-        &[
-            handle(ped),
-            handle(vehicle),
-            json!(speed),
-            json!(WANDER_STYLE),
-            json!(false),
-        ],
-    );
 }
 
 /// The player dealing with the streets' own: in a street car (`arg` 1), or having hurt a

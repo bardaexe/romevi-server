@@ -11,6 +11,7 @@ pub(crate) mod calls;
 pub(crate) mod census;
 pub(crate) mod disarm;
 pub(crate) mod dress;
+pub(crate) mod driving;
 pub(crate) mod dropped;
 pub(crate) mod every_style;
 pub(crate) mod height;
