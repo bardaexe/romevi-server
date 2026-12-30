@@ -146,6 +146,11 @@ pub(crate) struct Blip {
     pub bucket: Option<u32>,
     /// Where the games far from its target were last told it was, and when (`now` given).
     pub(super) told: Option<([f32; 3], std::time::Instant)>,
+    /// When the games farther than [`super::MOVE_DISTANT`] from its target were last told.
+    pub(super) told_distant: Option<std::time::Instant>,
+    /// The games farther than [`super::MOVE_DISTANT`] that a move was held back from: each is
+    /// told the place at its next turn, even when the target stopped since.
+    pub(super) distant_behind: BTreeSet<PlayerId>,
     /// The bucket it was last seen in (a following blip's is its target's).
     pub(super) seen_in: Where,
 }

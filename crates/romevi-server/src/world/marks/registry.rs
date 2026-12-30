@@ -147,6 +147,8 @@ impl Marks {
             audience: new.audience,
             bucket: new.bucket,
             told: Some((position, now)),
+            told_distant: None,
+            distant_behind: BTreeSet::new(),
             seen_in: Where::Nowhere,
         };
         self.blips.insert(id, blip);

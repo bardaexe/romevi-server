@@ -552,7 +552,9 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   come off (`_REMOVE_WEAPON_OBJECT_COMPONENT`), and a key still missing after five adds is given
   up for that weapon object.
 - **Blips and markers.** The registry is `world/marks/` (pure: who sees which, who is inside a
-  marker with a hysteresis edge, which hooks fire); the resources host holds it
+  marker with a hysteresis edge, which hooks fire, and how often a far game is told where a
+  following blip is: every second past 150 m, every five seconds past 1 km, once more when it
+  stopped); the resources host holds it
   (`resources/marks.rs`), refreshes players from the hub, sends `blipPut`, `blipMove`,
   `blipDrop`, `markerPut`, `markerDrop`, `marksClear` through the push stream and fires
   `Marker.OnEntered`/`OnLeft`. The game (`world/marks/`) keeps blips (`blips.rs`, at most 16

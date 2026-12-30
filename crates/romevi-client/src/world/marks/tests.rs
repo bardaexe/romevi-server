@@ -13,7 +13,7 @@ use romevi_session::order::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, 
 
 use super::Marks;
 use super::blips::{Map, PER_FRAME};
-use super::glide::JUMP;
+use super::glide::{Glide, JUMP};
 use super::markers::{self as drawn, Draw};
 
 /// The game's blips and markers by hand, and every call made, in order.
@@ -491,4 +491,37 @@ fn a_following_blip_put_again_goes_where_the_server_has_its_target_now() {
     marks.take(&put("race", vec![again]));
     let later = start() + Duration::from_secs(1);
     assert_eq!(placed(&mut marks, &mut game, later, 30), [JUMP * 3.0]);
+}
+
+/// The five seconds between the tells of a blip whose target is more than a kilometre away.
+const DISTANT_TELLS: Duration = Duration::from_secs(5);
+
+/// A glide from 0 told `x` `after` the place it stood at was told.
+fn glide_after(x: f32, after: Duration) -> (Glide, Instant) {
+    let mut glide = Glide::new([0.0; 3], start());
+    let told = start() + after;
+    glide.told([x, 0.0, 0.0], told);
+    (glide, told)
+}
+
+#[test]
+fn a_blip_told_five_seconds_apart_glides_over_five_seconds() {
+    let (glide, told) = glide_after(30.0, DISTANT_TELLS);
+    assert_eq!(glide.at(told + DISTANT_TELLS / 2)[0], 15.0);
+    assert!(!glide.arrived(told + DISTANT_TELLS - FRAME));
+    assert!(glide.arrived(told + DISTANT_TELLS));
+    assert_eq!(glide.at(told + DISTANT_TELLS)[0], 30.0);
+}
+
+#[test]
+fn a_long_step_made_at_a_drive_s_speed_glides() {
+    let (glide, told) = glide_after(JUMP * 2.0, DISTANT_TELLS);
+    assert_eq!(glide.at(told)[0], 0.0);
+    assert_eq!(glide.at(told + DISTANT_TELLS / 2)[0], JUMP);
+}
+
+#[test]
+fn a_long_step_made_faster_than_anything_moves_is_a_jump() {
+    let (glide, told) = glide_after(JUMP * 2.0, Duration::from_secs(1));
+    assert_eq!(glide.at(told)[0], JUMP * 2.0);
 }

@@ -619,3 +619,126 @@ fn a_blip_seen_at_every_zoom_reaches_the_games_and_a_change_is_put_again() {
     assert_eq!(sent(&mut marks), [format!("put 1: {shop}")]);
     assert!(!marks.blip(shop).unwrap().every_zoom);
 }
+
+/// How far a van drives each [`MAINTAIN_EVERY`] in the distance tests, in metres (20 m/s).
+const DRIVE_STEP: f32 = 2.0;
+
+/// A van at the shop with a blip that follows it, and a game whose player is `off` metres west
+/// of it (no place: `None`), given the blip.
+fn van_watched(off: Option<f32>, start: Instant) -> (World, Marks, EntityId, PlayerId) {
+    let (mut world, mut marks) = (World::default(), Marks::default());
+    let watcher = world.join(1, SHOP);
+    let seen = off.map(|off| [SHOP[0] - off, SHOP[1], SHOP[2]]);
+    world.players.get_mut(&watcher).unwrap().position = seen;
+    let van = EntityId::new(u64::from(romevi_session::entity::ENTITY_BASE) + 41).unwrap();
+    world.entities.insert(van, (SHOP, 0));
+    marks.ready(&world, watcher);
+    let mut new = blip_at(SHOP);
+    new.target = Some(Target::Entity(van));
+    marks.add_blip(&world, "radar", new, start).unwrap();
+    marks.take_sends();
+    (world, marks, van, watcher)
+}
+
+/// The maintenance's turns `ticks`, one [`MAINTAIN_EVERY`] apart from `start`, with the van
+/// driving east while `driving` says so: the turns a `blipMove` was sent at, with the place.
+fn turns_told(
+    world: &mut World,
+    marks: &mut Marks,
+    van: EntityId,
+    ticks: std::ops::RangeInclusive<u32>,
+    driving: impl Fn(u32) -> bool,
+    start: Instant,
+) -> Vec<(u32, f32)> {
+    let mut told = Vec::new();
+    for tick in ticks {
+        let (mut at, bucket) = world.entities[&van];
+        if driving(tick) {
+            at[0] += DRIVE_STEP;
+        }
+        world.entities.insert(van, (at, bucket));
+        marks.maintain(world, start + MAINTAIN_EVERY * tick);
+        for (_, order) in marks.take_sends() {
+            if let Order::BlipMove(moved) = order {
+                told.extend(moved.blips.iter().map(|(_, place)| (tick, place[0])));
+            }
+        }
+    }
+    told
+}
+
+/// The maintenance's turns in a second.
+const TICKS_PER_SECOND: u32 = 10;
+
+fn ticks(told: &[(u32, f32)]) -> Vec<u32> {
+    told.iter().map(|(tick, _)| *tick).collect()
+}
+
+#[test]
+fn a_game_far_from_a_blip_s_target_is_told_where_it_is_every_second() {
+    let start = Instant::now();
+    let (mut world, mut marks, van, _) = van_watched(Some(500.0), start);
+    let told = turns_told(&mut world, &mut marks, van, 1..=50, |_| true, start);
+    assert_eq!(ticks(&told), [10, 20, 30, 40, 50]);
+}
+
+#[test]
+fn a_game_whose_place_is_unknown_is_told_every_second() {
+    let start = Instant::now();
+    let (mut world, mut marks, van, _) = van_watched(None, start);
+    let told = turns_told(&mut world, &mut marks, van, 1..=30, |_| true, start);
+    assert_eq!(ticks(&told), [10, 20, 30]);
+}
+
+#[test]
+fn a_game_more_than_a_kilometre_away_is_told_every_five_seconds() {
+    let start = Instant::now();
+    let (mut world, mut marks, van, _) = van_watched(Some(1500.0), start);
+    let told = turns_told(&mut world, &mut marks, van, 1..=110, |_| true, start);
+    let every = (MOVE_DISTANT_EVERY.as_millis() / MAINTAIN_EVERY.as_millis()) as u32;
+    assert_eq!(ticks(&told), [10, 10 + every, 10 + 2 * every]);
+}
+
+#[test]
+fn a_target_that_stops_is_told_to_a_distant_game_at_its_next_turn() {
+    let start = Instant::now();
+    let (mut world, mut marks, van, _) = van_watched(Some(1500.0), start);
+    // It drives for two seconds and stands: the second second's place is held back, then told.
+    let stops = 2 * TICKS_PER_SECOND;
+    let told = turns_told(
+        &mut world,
+        &mut marks,
+        van,
+        1..=100,
+        |tick| tick <= stops,
+        start,
+    );
+    let stood = SHOP[0] + DRIVE_STEP * stops as f32;
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert_eq!(told[0].0, TICKS_PER_SECOND);
+    assert_eq!(told[1], (TICKS_PER_SECOND * 6, stood));
+}
+
+#[test]
+fn a_distant_game_that_comes_within_a_kilometre_is_told_at_the_next_second() {
+    let start = Instant::now();
+    let (mut world, mut marks, van, watcher) = van_watched(Some(1500.0), start);
+    let told = turns_told(&mut world, &mut marks, van, 1..=15, |_| true, start);
+    assert_eq!(ticks(&told), [10]);
+    world.at(watcher, [SHOP[0] - 800.0, SHOP[1], SHOP[2]]);
+    let told = turns_told(&mut world, &mut marks, van, 16..=30, |_| true, start);
+    assert_eq!(ticks(&told), [20, 30]);
+}
+
+#[test]
+fn a_distant_game_held_back_is_told_once_it_comes_close_while_the_target_stands() {
+    let start = Instant::now();
+    let (mut world, mut marks, van, watcher) = van_watched(Some(1500.0), start);
+    let stops = 2 * TICKS_PER_SECOND;
+    let driving = |tick| tick <= stops;
+    let told = turns_told(&mut world, &mut marks, van, 1..=25, driving, start);
+    assert_eq!(ticks(&told), [10]);
+    world.at(watcher, [SHOP[0] - 800.0, SHOP[1], SHOP[2]]);
+    let told = turns_told(&mut world, &mut marks, van, 26..=40, driving, start);
+    assert_eq!(told, [(30, SHOP[0] + DRIVE_STEP * stops as f32)]);
+}
