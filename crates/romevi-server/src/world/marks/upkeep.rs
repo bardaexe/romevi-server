@@ -11,11 +11,77 @@ use romevi_session::order::marks::MAX_MOVES;
 use romevi_session::order::{BlipMove, MarksClear};
 use romevi_session::{Order, PlayerId};
 
-use super::registry::Marks;
+use super::registry::{Marks, Shown};
 use super::{
-    Audience, BELOW, EDGE, Fired, MAINTAIN_EVERY, MOVE_EVERY, MOVE_FAR, MOVE_STEP, Marker, Seen,
-    Target, View, distance,
+    Audience, BELOW, Blip, EDGE, Fired, MAINTAIN_EVERY, MOVE_DISTANT, MOVE_DISTANT_EVERY,
+    MOVE_EVERY, MOVE_FAR, MOVE_STEP, Marker, Seen, Target, View, distance,
 };
+
+/// How far a game's player is from a following blip's target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reach {
+    /// Within [`MOVE_FAR`]: the game moves the blip from its own copy of the target.
+    Near,
+    /// Farther, or its place unknown: told every [`MOVE_EVERY`].
+    Far,
+    /// Farther than [`MOVE_DISTANT`]: told every [`MOVE_DISTANT_EVERY`].
+    Distant,
+}
+
+impl Reach {
+    fn of(view: &dyn View, player: PlayerId, at: [f32; 3]) -> Self {
+        let Some(position) = view.player(player).and_then(|seen| seen.position) else {
+            return Reach::Far;
+        };
+        match distance(position, at) {
+            apart if apart > MOVE_DISTANT => Reach::Distant,
+            apart if apart > MOVE_FAR => Reach::Far,
+            _ => Reach::Near,
+        }
+    }
+}
+
+/// The moves of following blips, by the game they go to.
+type Moves = BTreeMap<PlayerId, Vec<(u32, [f32; 3])>>;
+
+/// Which games that show blip `id` are told where it is now: on a `due` tell those far from its
+/// target, the distant ones only on their own turn (the others held back); otherwise the games
+/// held back whose turn it is.
+fn tell_games(
+    blip: &mut Blip,
+    id: u32,
+    due: bool,
+    now: Instant,
+    view: &dyn View,
+    shown: &BTreeMap<PlayerId, Shown>,
+    moves: &mut Moves,
+) {
+    let at = blip.position;
+    let distant_due = blip
+        .told_distant
+        .is_none_or(|when| now.saturating_duration_since(when) >= MOVE_DISTANT_EVERY);
+    let mut told_distant = false;
+    for (player, shown) in shown {
+        if !shown.blips.contains(&id) {
+            continue;
+        }
+        let reach = Reach::of(view, *player, at);
+        if !(due || blip.distant_behind.contains(player)) || reach == Reach::Near {
+            blip.distant_behind.remove(player);
+            continue;
+        }
+        if reach == Reach::Distant && !distant_due {
+            blip.distant_behind.insert(*player);
+            continue;
+        }
+        told_distant |= reach == Reach::Distant;
+        blip.distant_behind.remove(player);
+        moves.entry(*player).or_default().push((id, at));
+    }
+    if told_distant {
+        blip.told_distant = Some(now);
+    }
+}
 
 /// Whether a player at `at` is inside `marker`; `was` whether they were.
 fn within(marker: &Marker, at: [f32; 3], was: bool) -> bool {
@@ -72,6 +138,7 @@ impl Marks {
             self.refresh_blip(view, id, false);
         }
         for blip in self.blips.values_mut() {
+            blip.distant_behind.remove(&player);
             if let Audience::Players(players) = &mut blip.audience {
                 players.remove(&player);
             }
@@ -137,7 +204,7 @@ impl Marks {
             .iter()
             .filter_map(|(id, blip)| blip.target.map(|target| (*id, target)))
             .collect();
-        let mut moves: BTreeMap<PlayerId, Vec<(u32, [f32; 3])>> = BTreeMap::new();
+        let mut moves = Moves::new();
         for (id, target) in following {
             let Some((at, _)) = Self::target_at(view, target) else {
                 self.blips.remove(&id);
@@ -158,22 +225,12 @@ impl Marks {
             let due = blip.told.is_none_or(|(told, when)| {
                 distance(told, at) > MOVE_STEP && now.saturating_duration_since(when) >= MOVE_EVERY
             });
-            if !due {
+            if due {
+                blip.told = Some((at, now));
+            } else if !Self::behind_turn(blip, now) {
                 continue;
             }
-            blip.told = Some((at, now));
-            for (player, shown) in &self.shown {
-                if !shown.blips.contains(&id) {
-                    continue;
-                }
-                let far = view
-                    .player(*player)
-                    .and_then(|seen| seen.position)
-                    .is_none_or(|position| distance(position, at) > MOVE_FAR);
-                if far {
-                    moves.entry(*player).or_default().push((id, at));
-                }
-            }
+            tell_games(blip, id, due, now, view, &self.shown, &mut moves);
         }
         for (player, moved) in moves {
             for chunk in moved.chunks(MAX_MOVES) {
@@ -183,6 +240,15 @@ impl Marks {
                 self.sends.push((player, order));
             }
         }
+    }
+
+    /// Whether `blip`, not due to be told anywhere, has games a move was held back from that may
+    /// be told now: at most every [`MOVE_EVERY`], like any other tell.
+    fn behind_turn(blip: &Blip, now: Instant) -> bool {
+        !blip.distant_behind.is_empty()
+            && blip
+                .told
+                .is_none_or(|(_, when)| now.saturating_duration_since(when) >= MOVE_EVERY)
     }
 
     /// Who is inside each marker that triggers: those who came in entered, those who went out

@@ -16,7 +16,10 @@
 //! - **Following blips** need no entity natives in the game: it moves the blip from its own
 //!   copy of the target while it has one, and a game whose player is farther than [`MOVE_FAR`]
 //!   from the target is sent where it is (`blipMove`) once it moved [`MOVE_STEP`], at most every
-//!   [`MOVE_EVERY`]. A blip whose target left or was deleted goes with it.
+//!   [`MOVE_EVERY`]; a game farther than [`MOVE_DISTANT`] at most every
+//!   [`MOVE_DISTANT_EVERY`], and once more with where it stopped. A game whose player's place
+//!   the server does not have counts as far, not distant. A blip whose target left or was
+//!   deleted goes with it.
 //! - **Inside a marker** is judged here, from each player's position as the server has it,
 //!   every [`MAINTAIN_EVERY`]: within the radius across, and from [`BELOW`] under the base to
 //!   its top. A player inside stays inside until [`EDGE`] past it, so the edge does not flicker.
@@ -63,6 +66,13 @@ pub(crate) const MOVE_FAR: f32 = 150.0;
 pub(crate) const MOVE_STEP: f32 = 5.0;
 /// ... and at most this often for one blip.
 pub(crate) const MOVE_EVERY: Duration = Duration::from_secs(1);
+/// A game whose player is farther than this from a blip's target, in metres, is told where it
+/// is less often: on the big map a few seconds' move at this distance is a small step, and a
+/// resource that gives every player a blip of every other player would otherwise send each game
+/// every player's place each second.
+pub(crate) const MOVE_DISTANT: f32 = 1000.0;
+/// ... at most this often for one blip.
+pub(crate) const MOVE_DISTANT_EVERY: Duration = Duration::from_secs(5);
 /// A player inside a marker stays inside until this far past its edge, in metres.
 pub(crate) const EDGE: f32 = 0.3;
 /// A marker reaches this far under its base, in metres.
