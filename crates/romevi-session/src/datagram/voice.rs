@@ -31,9 +31,10 @@ use crate::voice_effect::MAX_EFFECTS;
 
 /// What the server puts before the Opus bytes of a frame it hands on.
 pub const RELAYED_HEADER: usize = 27;
-/// The game's voice calls an in-game function makes about another player, through the script
-/// runtime's bridge to the game (its voice operation), by number. Each takes the player's id
-/// first.
+/// The game's voice calls an in-game function makes, through the script runtime's bridge to the
+/// game (its voice operation), by number: how this game hears another player, and who it plays.
+/// Each takes a player's id first (0 where the call says so). Nothing of them goes over the
+/// network.
 pub mod local {
     /// `(player, muted)`: this game no longer plays the player (or again); answers true.
     pub const SET_MUTED: u64 = 1;
@@ -44,6 +45,12 @@ pub mod local {
     pub const SET_VOLUME: u64 = 3;
     /// `(player)`: how loud this game plays the player, in percent.
     pub const VOLUME: u64 = 4;
+    /// `(player)`: whether this game plays the player's voice now; player 0 asks whether the
+    /// local player's own voice goes out now.
+    pub const TALKING: u64 = 5;
+    /// `(0)`: the ids of the other players whose voice this game plays now, ascending, as one
+    /// list.
+    pub const TALKERS: u64 = 6;
 }
 
 /// The loudest a resource may make one speaker for one listener, in percent.

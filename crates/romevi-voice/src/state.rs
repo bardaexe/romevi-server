@@ -443,6 +443,22 @@ impl Voice {
         ids
     }
 
+    /// The other players whose voice this game plays now: a frame of theirs was played within
+    /// [`STILL_TALKING`] of `now`, so a pause between words is no stop. In ascending order. None
+    /// while the player turned everyone's voice off. Who is muted here, out of earshot or turned
+    /// down to nothing is never played, so never listed.
+    pub fn talking_here(&self, now: Instant) -> Vec<u64> {
+        if self.lock().settings.volume_percent == 0 {
+            return Vec::new();
+        }
+        self.heard_recently(now)
+    }
+
+    /// Whether the player's own voice goes out at `now`: the fact the talking sign shows.
+    pub fn talking_self(&self, now: Instant) -> bool {
+        self.sign(now) == Some(Sign::Talking)
+    }
+
     /// The speakers whose speech plays right now ([`SPEAKS_NOW`]), in order, each with whether it goes
     /// into the recording of the game under way; not those who only hold their talk key. None while the
     /// player turned everyone's voice off.

@@ -4,6 +4,7 @@
 //! The game the in-game functions' tests run in.
 use super::gfx_tests;
 use crate::Game;
+use romevi_session::datagram::voice::local::{TALKERS, TALKING};
 use serde_json::json;
 use std::sync::Mutex;
 
@@ -14,6 +15,9 @@ pub(super) struct FakeGame {
     pub(super) calls: Mutex<Vec<(String, Vec<serde_json::Value>)>>,
     /// The game movie calls, as `romevi_session::gfx::calls` numbers them.
     pub(super) movies: Mutex<Vec<(u64, Vec<serde_json::Value>)>>,
+    /// The voice this game plays: the other players heard now and whether the local player
+    /// talks. None: the game has no voice and refuses its calls.
+    pub(super) voice: Mutex<Option<(Vec<u64>, bool)>>,
 }
 
 impl Game for FakeGame {
@@ -58,6 +62,31 @@ impl Game for FakeGame {
             calls.push((format!("screen_text {call}"), args));
         }
         Ok(vec![if call == 4 { json!(0.25) } else { json!(true) }])
+    }
+
+    /// Notes the call as `voice <call>`; answers who talks here from [`FakeGame::voice`].
+    fn voice(
+        &self,
+        _: &str,
+        which: u64,
+        args: Vec<serde_json::Value>,
+    ) -> Result<Vec<serde_json::Value>, String> {
+        let (heard, own) = self
+            .voice
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone()
+            .ok_or("this game has no voice")?;
+        let player = args.first().and_then(|id| id.as_u64());
+        if let Ok(mut calls) = self.calls.lock() {
+            calls.push((format!("voice {which}"), args));
+        }
+        match (which, player) {
+            (TALKING, Some(0)) => Ok(vec![json!(own)]),
+            (TALKING, Some(id)) => Ok(vec![json!(heard.contains(&id))]),
+            (TALKERS, _) => Ok(vec![json!(heard)]),
+            _ => Err("this game has no such voice call".to_owned()),
+        }
     }
 
     fn gfx(

@@ -236,6 +236,42 @@ fn a_muted_or_silenced_voice_is_not_played() {
     );
 }
 
+#[test]
+fn a_voice_muted_here_never_counts_as_talking_here() {
+    let mut encoder = Encoder::new().unwrap();
+    let mut mixer = Mixer::default();
+    let counters = Counters::default();
+    let voice = crate::state::Voice::new();
+    voice.started("talk".into());
+    let now = Instant::now();
+    for speaker in [1, 2] {
+        let arrival = arrival(speaker, packet(&mut encoder, 1));
+        mixer.accept(arrival, now, &counters).unwrap();
+    }
+    voice.set_hearing(
+        1,
+        Hearing {
+            muted: true,
+            volume: FULL,
+        },
+    );
+    let near = scene(&[(1, [2.0, 0.0, 0.0]), (2, [3.0, 0.0, 0.0])]);
+    let mixed = mixer
+        .mix(
+            Some(&near),
+            &voice.hearings(),
+            &Table::default(),
+            &mut Plain,
+            now,
+        )
+        .unwrap();
+    // As the playback worker does: only who was mixed is heard.
+    for spoken in &mixed.speakers {
+        voice.heard(*spoken, now);
+    }
+    assert_eq!(voice.talking_here(now), [2]);
+}
+
 /// One effect of each kind the tests below need, by id.
 const SILENT: VoiceEffect = VoiceEffect {
     volume: 0,

@@ -321,17 +321,45 @@ The server knows who talks: a player is talking while their voice reaches the se
 Talking is what the server hands on: a player without a place in the world yet is not talking,
 and a player muted for everyone still is (they speak, nobody hears them). The game's own "MIC"
 for the local player stays as it is; an indicator for everyone else is yours to draw, on a
-[page](pages.md). A talking list for every player's page:
+[page](pages.md).
+
+### In the player's game
+
+An [in-game function](in-game-functions.md) reads who talks in that player's own game: only the
+voices it plays.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| [`Voice.IsLocalTalking(player?)`](ref:function/Voice.IsLocalTalking@ingame) | `boolean` | With a player's id: their voice plays in this game now. Without one: the local player's own voice goes out now, as the "MIC" sign shows. |
+| [`Voice.GetLocalTalking()`](ref:function/Voice.GetLocalTalking@ingame) | `integer[]` | The ids of the other players whose voice plays here now, in ascending order. |
+
+A player muted in this game, muted for this player by the server, out of earshot, or anyone while
+the player turned their voice volume down to nothing, is not talking here: nothing of theirs is
+played. A player stays talking 400 ms after the last of their voice played, so the pauses between
+words do not count. Without voice in the game both answer false and an empty list.
+
+A talking list belongs here, not on the server: each player's page shows only the voices that
+player hears, so nobody learns of speech they cannot hear, and nothing is sent over the network:
 
 ```lua
-Voice.OnTalkingChanged(function()
-    local names = {}
-    for _, player in ipairs(Voice.GetTalking()) do names[#names + 1] = player.Name end
-    Nui.SendAll({ talking = names })
+local talkingList = InGameFunction(function()
+    while true do
+        Nui.Send({ talking = Voice.GetLocalTalking(), me = Voice.IsLocalTalking() })
+        Thread.Wait(250)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    talkingList:Run(player)
 end)
 ```
 
-And a radio light for the speaker's own page while their voice goes out on a radio:
+The page gets players' ids; names come from your own resource, which knows its players. Not
+checked in the game yet.
+
+### A radio light
+
+On the server, a radio light for the speaker's own page while their voice goes out on a radio:
 
 ```lua
 Voice.OnTalkingChanged(function(player, talking)

@@ -355,3 +355,59 @@ fn who_speaks_right_now_says_whether_it_is_recorded() {
     });
     assert_eq!(voice.speaking(later), [], "the player hears nobody");
 }
+
+#[test]
+fn who_talks_here_is_who_was_played_lately_in_order() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    voice.heard(said(9, false), start);
+    voice.heard(said(2, false), start);
+    let still = start + STILL_TALKING - Duration::from_millis(1);
+    assert_eq!(voice.talking_here(still), [2, 9]);
+    assert!(voice.talking_here(start + STILL_TALKING).is_empty());
+    // A pause between words is no stop: the frames of silence still play.
+    let silent = Spoken {
+        voice: false,
+        ..said(2, false)
+    };
+    voice.heard(silent, still);
+    assert_eq!(voice.talking_here(start + STILL_TALKING), [2]);
+}
+
+#[test]
+fn nobody_talks_here_while_the_player_hears_nobody() {
+    let voice = Voice::new();
+    voice.started("talk".into());
+    let start = Instant::now();
+    voice.heard(said(5, false), start);
+    voice.set_settings(Settings {
+        volume_percent: 0,
+        ..Settings::default()
+    });
+    assert!(voice.talking_here(start).is_empty());
+    voice.set_settings(Settings::default());
+    assert_eq!(voice.talking_here(start), [5]);
+    voice.stopped();
+    assert!(voice.talking_here(start).is_empty(), "voice stopped");
+}
+
+#[test]
+fn the_player_talks_exactly_while_the_sign_says_so() {
+    let voice = Voice::new();
+    let start = Instant::now();
+    assert!(!voice.talking_self(start), "voice is off");
+    let run = voice.started("talk".into());
+    voice.set_settings(Settings {
+        mode: Mode::OpenMicrophone,
+        ..Settings::default()
+    });
+    voice.set_talk(RELEASED, start);
+    assert_eq!(voice.sign(start), Some(Sign::Listening));
+    assert!(!voice.talking_self(start), "listening is not talking");
+    voice.sending(run, 30, true);
+    assert_eq!(voice.sign(start), Some(Sign::Talking));
+    assert!(voice.talking_self(start));
+    voice.sending(run, 30, false);
+    assert!(!voice.talking_self(start));
+}
