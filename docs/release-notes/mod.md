@@ -15,6 +15,8 @@
 - What a server runs in your game costs less.
 - Portraits of characters in the character switcher, on the phone and in Settings are ready about three times as fast.
 - The panels over the game have the look of Home.
+- The character switcher uses the story's own buttons: hold right on the D-pad to show it, press RB to move on, let go to choose. The button that opens it no longer moves the choice, and the game's help box names the buttons.
+- Joining a server from single player looks the same whether the game restarts or not. If it has to wait, for example for a scene to end, a message says why and you can cancel.
 - If you use VIper, you can join servers without moving its files away. ROME VI restarts the game with VIper off, and it is back when you leave.
 
 **Fixed**
@@ -27,7 +29,7 @@
 - After a lost connection you no longer come back in mid-air: you stand on the roof or the ground below, or swim.
 - The game no longer closes when it places the parts of a car that is not fully there yet.
 - If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
-- The character switcher uses the story's own buttons: hold right on the D-pad to show it, press RB to move on, let go to choose. The button that opens it no longer moves the choice, and the game's help box names the buttons.
+- Joining a server while the game loads or a scene plays no longer shows your story in between.
 - Portraits of characters no longer show only hair, a few specks or an empty outline.
 - The game no longer loses the front for a moment when Home or a server's pages start.
 
