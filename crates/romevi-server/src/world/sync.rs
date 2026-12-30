@@ -196,6 +196,7 @@ impl<L> World<L> {
         decisions.extend(self.settle_held(id, moment));
         told(happenings, &mut decisions);
         if let Some(lifetimes) = read {
+            decisions.extend(self.keep_drivers());
             decisions.extend(self.maintain_map_objects(lifetimes.map_objects, moment));
             decisions.extend(self.end_stale_alarms(moment.now));
         }

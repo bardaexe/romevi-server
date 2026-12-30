@@ -96,7 +96,7 @@ end
 local REASONS = {
     gone = true, dead = true, ['not-spawned'] = true, taken = true, locked = true,
     ['too-far'] = true, bucket = true, ['not-yours'] = true, refused = true, destroyed = true,
-    ['engine-locked'] = true, alive = true, ['in-vehicle'] = true,
+    ['engine-locked'] = true, alive = true, ['in-vehicle'] = true, ['not-driving'] = true,
     full = true, ['many-out'] = true, occupied = true, out = true, street = true,
 }
 local MISTAKES = {

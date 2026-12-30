@@ -136,7 +136,8 @@ simulates the ped carries it out. Each order returns `true`, or `false, reason`:
 [`'dead'`](ref:reason/dead) for a dead ped, [`'taken'`](ref:reason/taken) when the seat it was
 told to take is someone else's, [`'bucket'`](ref:reason/bucket) when its target is in another
 routing bucket, [`'in-vehicle'`](ref:reason/in-vehicle) when it sits in a vehicle and the order
-is one on foot.
+is one on foot, [`'not-driving'`](ref:reason/not-driving) when the order is one at the wheel and
+it does not hold a vehicle's driver's seat.
 
 | Order | The ped |
 | --- | --- |
@@ -153,16 +154,19 @@ is one on foot.
 | [`ped:Attack(target)`](ref:method/Ped:Attack) | Fights a player or another ped. |
 | [`ped:Flee(target)`](ref:method/Ped:Flee) | Runs away from a player or another ped, on foot, until another order. [`'gone'`](ref:reason/gone) when nobody by that id is here. |
 | [`ped:Cower()`](ref:method/Ped:Cower) | Crouches where it stands, afraid, until another order. |
+| [`ped:Drive(speed?)`](ref:method/Ped:Drive) | At the wheel of a vehicle, drives about the roads until another order. `speed` is 1 to 60 metres a second, 12 if left out. |
+| [`ped:DriveTo(position, options?)`](ref:method/Ped:DriveTo) | At the wheel, drives there by road and stops. `options = { speed, stopRange }`: 1 to 60 metres a second (12 if left out), and how near the place it stops, 5 to 200 metres (15 if left out). |
 | [`ped:ClearTask()`](ref:method/Ped:ClearTask) | Stops what it does: it stands still. |
 | [`ped:GetTask()`](ref:method/Ped:GetTask) | Returns its task's name, its number, and whether it ended; nil before its first order. |
 
 The task names are `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`,
-`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` and `'cower'`. The
+`'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'`, `'cower'`, `'drive'` and
+`'driveTo'`. The
 number counts the orders the ped was given, so a handler can tell this order from the one before.
 
-Tasks that end (going to a point, getting in or out, an animation, a turn) raise
-[`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding,
-fighting, fleeing and cowering go on until another order.
+Tasks that end (going to a point, getting in or out, an animation, a turn, driving to a place)
+raise [`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded). Standing, wandering, following, riding,
+fighting, fleeing, cowering and driving about go on until another order.
 [`entity:SetPosition`](ref:method/Entity:SetPosition) on a ped that wanders, goes somewhere,
 follows, rides or flees ends that order: the ped stands where it was put, so a resource can place
 it exactly (on a seat for a sitting clip, at a counter).
@@ -181,7 +185,7 @@ high, play the clip `loop` of `gameplay@locomotion@male_type@arrest@handsup@unar
 A riding ped's seat is the server's: the game that simulates the ped finds a free passenger seat
 in the player's vehicle, the server gives it, and every game shows the ped there. A vehicle with
 no free seat leaves the ped outside, following. When another game takes over a ped, it starts the task again unless it
-ended. A speed is 0 to 65; a value out of range is a mistake and raises.
+ended. A speed is 0 to 65 (a drive's 1 to 60); a value out of range is a mistake and raises.
 
 ```lua
 Ped.OnTaskEnded(function(ped, task, number)
@@ -191,6 +195,29 @@ Ped.OnTaskEnded(function(ped, task, number)
     end
 end)
 ```
+
+#### Peds at the wheel
+
+Only a ped in a vehicle's driver's seat drives: make it there with
+[`Ped.CreateInVehicle`](ref:function/Ped.CreateInVehicle) (the driver's seat if you leave the seat
+out), or seat it with [`ped:PutInVehicle`](ref:method/Ped:PutInVehicle) or
+[`ped:EnterVehicle`](ref:method/Ped:EnterVehicle) first. Any other ped answers
+`false, 'not-driving'`. The ped and its vehicle are moved by one player's game, which drives
+carefully, as the streets' own traffic does; when another game takes them over, it drives on.
+
+```lua
+local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)
+local driver = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', car)
+driver:DriveTo(Vector3(-1100.0, -2800.0, 20.0), { speed = 15, stopRange = 10 })
+
+Ped.OnTaskEnded(function(ped, task)
+    if ped == driver and task == 'driveTo' then driver:Drive() end
+end)
+```
+
+A drive ends, and [`Ped.OnTaskEnded`](ref:hook/Ped.OnTaskEnded) hears it, when the ped leaves the
+driver's seat, dies, or the vehicle is wrecked or gone; a drive to a place also ends when it gets
+there. Driving is new and has not been checked in the game yet.
 
 ### Animations
 

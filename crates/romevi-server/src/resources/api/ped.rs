@@ -405,6 +405,10 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                     "combat" | "ride" | "flee" => toward(&name, number(0) as u64),
                     "turn" => Task::turn(number(0) as f32),
                     "cower" => Some(Task::Cower),
+                    "drive" | "driveTo" => match driving::task(&shared, ped, &name, &args) {
+                        Ok(task) => task,
+                        Err(refusal) => return Ok((false, Some(word(refusal)))),
+                    },
                     _ => return Err(mlua::Error::runtime("no such task")),
                 };
                 let Some(task) = task else {
@@ -446,5 +450,6 @@ fn current(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
     Ok(())
 }
 
+mod driving;
 #[cfg(test)]
 mod tests;

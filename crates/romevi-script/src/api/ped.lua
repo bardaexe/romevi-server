@@ -298,6 +298,37 @@ end)
 
 Ped:Method('Cower', function(self) return order(self, 'ped:Cower', 'cower') end)
 
+-- A driving order's speed in metres a second, and a drive to a place's stop range in metres (the
+-- session's MIN_/MAX_DRIVE_SPEED and MIN_/MAX_STOP_RANGE; nil leaves the server's default).
+local MIN_DRIVE_SPEED, MAX_DRIVE_SPEED = 1, 60
+local MIN_STOP_RANGE, MAX_STOP_RANGE = 5, 200
+local DRIVE_OPTIONS = { 'speed', 'stopRange' }
+
+local function driveSpeed(where, index, value)
+    if value == nil then return nil end
+    return api.Number(where, index, value, MIN_DRIVE_SPEED, MAX_DRIVE_SPEED, 'speed')
+end
+
+Ped:Method('Drive', function(self, pace)
+    local where = 'ped:Drive'
+    return order(self, where, 'drive', driveSpeed(where, 1, pace))
+end)
+
+Ped:Method('DriveTo', function(self, position, options)
+    local where = 'ped:DriveTo'
+    local x, y, z = api.Position(where, 1, position)
+    options = api.Arg(where, 2, options, 'table?', 'options') or {}
+    for key in pairs(options) do
+        local known = key == 'speed' or key == 'stopRange'
+        if not known then api.Unknown('ped:DriveTo options', key, DRIVE_OPTIONS) end
+    end
+    local stop = options.stopRange
+    if stop ~= nil then
+        stop = api.Number(where, 2, stop, MIN_STOP_RANGE, MAX_STOP_RANGE, 'options.stopRange')
+    end
+    return order(self, where, 'driveTo', x, y, z, driveSpeed(where, 2, options.speed), stop)
+end)
+
 Ped:Method('GetTask', function(self)
     local found = api.State(self)
     if not found then return nil end

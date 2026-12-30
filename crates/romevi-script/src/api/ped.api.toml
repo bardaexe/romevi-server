@@ -11,7 +11,8 @@ shows it and carries out its orders.
 A ped has one task at a time: a new order replaces the one before. Each order returns `true`, or
 `false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone
 else's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a
-vehicle and the order is one on foot.
+vehicle and the order is one on foot, `'not-driving'` when the order is one at the wheel and it
+does not hold a vehicle's driver's seat.
 """
 
 [[class.function]]
@@ -334,6 +335,36 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "dead", "in-vehicle"]
 
 [[class.method]]
+name = "Drive"
+summary = "Orders it, at the wheel of a vehicle, to drive about the roads until another order."
+description = """
+Only a ped in a vehicle's driver's seat (`Ped.CreateInVehicle` with seat -1, `ped:PutInVehicle` or
+`ped:EnterVehicle`); any other answers `'not-driving'`. The server keeps the order and the game that
+simulates the ped and its vehicle drives it, carefully, as the streets' own traffic does; the order
+goes on when another game takes the ped over. It ends (`Ped.OnTaskEnded`) when the ped leaves the
+driver's seat, dies, or the vehicle is wrecked or gone."""
+params = [
+  { name = "speed", type = "number", optional = true, doc = "Metres a second, 1 to 60: 12 if left out." },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-driving"]
+
+[[class.method]]
+name = "DriveTo"
+summary = "Orders it, at the wheel of a vehicle, to drive to a place and stop there."
+description = """
+Only a ped in a vehicle's driver's seat; any other answers `'not-driving'`. The game that simulates
+the ped finds the way by road and stops within the stop range of the place. The order ends
+(`Ped.OnTaskEnded`) when it gets there, or when the ped leaves the driver's seat, dies, or the
+vehicle is wrecked or gone."""
+params = [
+  { name = "position", type = "Vector3|Vector4|table" },
+  { name = "options", type = "DriveOptions", optional = true },
+]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone", "dead", "not-driving"]
+
+[[class.method]]
 name = "ClearTask"
 summary = "Orders it to stop what it does."
 returns = [{ type = "boolean" }, { type = "reason?" }]
@@ -344,8 +375,8 @@ name = "GetTask"
 summary = "Its task: its name, its number and whether it ended."
 description = """
 The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,
-`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders
-it was given. Nil before its first order.
+`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'`, `'cower'`, `'drive'` or `'driveTo'`; the
+number counts the orders it was given. Nil before its first order.
 """
 returns = [
   { type = "string?", doc = "The task's name." },
@@ -391,6 +422,14 @@ fields = [
   { name = "ikFlags", type = "integer", optional = true, doc = "The game's IK flags for the clip, passed as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags)." },
   { name = "blendInDuration", type = "integer", optional = true, doc = "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most." },
   { name = "blendOutDuration", type = "integer", optional = true, doc = "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out." },
+]
+
+[[shape]]
+name = "DriveOptions"
+summary = "How `ped:DriveTo` drives to a place."
+fields = [
+  { name = "speed", type = "number", optional = true, doc = "Metres a second, 1 to 60: 12 if left out." },
+  { name = "stopRange", type = "number", optional = true, doc = "How near the place it stops, 5 to 200 metres: 15 if left out." },
 ]
 
 [[shape]]

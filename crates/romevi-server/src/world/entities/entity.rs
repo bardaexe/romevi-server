@@ -95,6 +95,8 @@ pub(crate) enum Refusal {
     Model = 18,
     /// The ped sits in a vehicle, and the task is one on foot.
     InVehicle = 19,
+    /// The ped does not hold the driver's seat of the vehicle, and the task is one at the wheel.
+    NotDriving = 20,
 }
 
 /// Why an entity left the world.

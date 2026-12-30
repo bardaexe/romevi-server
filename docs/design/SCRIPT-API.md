@@ -1118,8 +1118,10 @@ who simulates the ped carries it out. Each returns `true`, or `false, reason` (`
 | `ped:LeaveVehicle()` | Gets out. |
 | `ped:PlayAnimation(dictionary, name, options?)` | Plays a clip, by the game's dictionary and clip names. `options = { duration, flags, aiFlags }`: milliseconds, and the game's two flag sets, each passed as it is. |
 | `ped:Attack(target)` | Fights a player or another ped. Its game decides how; the server decides what its hits do. |
+| `ped:Drive(speed?)` | At the wheel of a vehicle, drives about the roads until another order: `speed` 1 to 60 m/s (12 if left out). The server keeps the order and ends it when the ped leaves the driver's seat, dies or the vehicle is wrecked. `not-driving` when it does not hold a driver's seat. **New** (protocol 51). |
+| `ped:DriveTo(position, options?)` | At the wheel, drives there by road and stops: `options = { speed, stopRange }` (1 to 60 m/s, 12; 5 to 200 m, 15). Ends when it gets there, and as `Drive` does. `not-driving`. **New** (protocol 51). |
 | `ped:ClearTask()` | Stops what it does. |
-| `ped:GetTask()` | Returns `name, number, ended`: `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`, `'animation'` or `'combat'`; a count of the orders it was given; and whether this one ended. Nil when it has none. |
+| `ped:GetTask()` | Returns `name, number, ended`: `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`, `'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'`, `'cower'`, `'drive'` or `'driveTo'`; a count of the orders it was given; and whether this one ended. Nil when it has none. |
 
 | Hook | Handler | When |
 | --- | --- | --- |

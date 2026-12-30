@@ -14,6 +14,9 @@ mod carries;
 #[cfg(test)]
 mod condition_tests;
 mod counts;
+mod drivers;
+#[cfg(test)]
+mod drivers_tests;
 pub(crate) mod events;
 #[cfg(test)]
 mod events_share_tests;

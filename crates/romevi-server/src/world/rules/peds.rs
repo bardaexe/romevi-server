@@ -10,7 +10,7 @@ use romevi_session::entity::{
     Body, Detail, EntityId, Kind, PedDetail, Take, Task, ped, ped_flag, take,
 };
 use romevi_session::order::{Damage, Order};
-use romevi_session::{Error, PlayerId, resource::Event};
+use romevi_session::{DRIVER, Error, PlayerId, resource::Event};
 use serde_json::json;
 
 use crate::world::World;
@@ -296,8 +296,8 @@ impl<L> World<L> {
         Ok(happenings)
     }
 
-    /// Why ped `id` may not take `task` as it stands: on foot only, not after or away from
-    /// itself, and whom it is about is there and in its routing bucket.
+    /// Why ped `id` may not take `task` as it stands: on foot only, at the wheel of its vehicle
+    /// only, not after or away from itself, and whom it is about is there and in its routing bucket.
     fn task_refused(&self, id: EntityId, task: &Task) -> Option<Refusal> {
         let target = match task {
             Task::Combat { target }
@@ -309,6 +309,11 @@ impl<L> World<L> {
         let on_foot_only = matches!(task, Task::Flee { .. } | Task::Cower);
         if on_foot_only && self.entities.seat_of(holder(id)).is_some() {
             return Some(Refusal::InVehicle);
+        }
+        if let Task::Drive { vehicle, .. } | Task::DriveTo { vehicle, .. } = task
+            && self.entities.seat_of(holder(id)) != Some((*vehicle, DRIVER))
+        {
+            return Some(Refusal::NotDriving);
         }
         let target = target?;
         if target == u64::from(id.get()) {
@@ -452,28 +457,34 @@ impl<L> World<L> {
         if !held {
             return Err(Error::Key);
         }
-        let current = self.entities.get(id).and_then(|entity| {
-            let ped = entity.ped()?;
-            (entity.simulator == Some(member.id)
-                && ped.task_number == number
-                && ped.flags & ped_flag::TASK_ENDED == 0)
-                .then(|| ped.task.name())
+        let current = self.entities.get(id).is_some_and(|entity| {
+            entity.simulator == Some(member.id)
+                && entity.ped().is_some_and(|ped| ped.task_number == number)
         });
         let mut decisions = Decisions::default();
-        if let Some(name) = current {
-            let _ = self.entities.set_detail(id, |detail| {
-                if let Detail::Ped(ped) = detail {
-                    ped.flags |= ped_flag::TASK_ENDED;
-                }
-            });
-            if let Ok(event) = Event::new(
-                TASK_ENDED,
-                vec![json!({"ped": id.get(), "task": name, "number": number})],
-            ) {
-                decisions.resources.push((0, event));
-            }
+        if current {
+            decisions.resources.extend(self.end_task(id));
         }
         Ok(decisions)
+    }
+
+    /// Ped `id`'s current task ended (once): resources hear `romevi:pedTaskEnded`.
+    pub(super) fn end_task(&mut self, id: EntityId) -> Option<(u64, Event)> {
+        let (name, number) = self
+            .entities
+            .get(id)
+            .and_then(|entity| entity.ped())
+            .filter(|ped| ped.flags & ped_flag::TASK_ENDED == 0)
+            .map(|ped| (ped.task.name(), ped.task_number))?;
+        let _ = self.entities.set_detail(id, |detail| {
+            if let Detail::Ped(ped) = detail {
+                ped.flags |= ped_flag::TASK_ENDED;
+            }
+        });
+        let ended = json!({"ped": id.get(), "task": name, "number": number});
+        Event::new(TASK_ENDED, vec![ended])
+            .ok()
+            .map(|event| (0, event))
     }
 
     // Relationship groups.

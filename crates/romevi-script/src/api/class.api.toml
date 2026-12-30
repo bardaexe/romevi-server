@@ -46,6 +46,10 @@ name = "in-vehicle"
 summary = "The player or ped sits in a vehicle."
 
 [[reason]]
+name = "not-driving"
+summary = "The ped does not hold a vehicle's driver's seat, and the order is one at the wheel."
+
+[[reason]]
 name = "bucket"
 summary = "The two are in different routing buckets."
 

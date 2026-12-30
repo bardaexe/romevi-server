@@ -76,6 +76,7 @@ pub(super) fn word(refusal: Refusal) -> &'static str {
         Refusal::Destroyed => "destroyed",
         Refusal::Attached => "attached",
         Refusal::InVehicle => "in-vehicle",
+        Refusal::NotDriving => "not-driving",
     }
 }
 

@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "42",
+  "protocol": "51",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,13 +28,13 @@
     "convars": 194,
     "globals": 2,
     "manifest": 16,
-    "members": 1110,
+    "members": 1112,
     "natives": 6829,
     "page": 5,
     "principals": 7,
-    "reasons": 38,
+    "reasons": 39,
     "settings": 223,
-    "shapes": 124
+    "shapes": 125
   },
   "classes": [
     {
@@ -16058,7 +16058,7 @@
       "extends": "Entity",
       "global": true,
       "summary": "A shared ped the server keeps: its health, armour, weapon and task.",
-      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot.",
+      "description": "An `Entity`. The server decides what happens to it; the game of the player who simulates it\nshows it and carries out its orders.\n\nA ped has one task at a time: a new order replaces the one before. Each order returns `true`, or\n`false, reason`: `'dead'` for a dead ped, `'taken'` when a seat it was told to take is someone\nelse's, `'bucket'` when its target is in another routing bucket, `'in-vehicle'` when it sits in a\nvehicle and the order is one on foot, `'not-driving'` when the order is one at the wheel and it\ndoes not hold a vehicle's driver's seat.",
       "call": null,
       "operators": [],
       "properties": [],
@@ -17624,6 +17624,99 @@
           "defined_in": "crates/romevi-script/src/api/ped.api.toml"
         },
         {
+          "id": "ref:method/Ped:Drive",
+          "name": "Drive",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it, at the wheel of a vehicle, to drive about the roads until another order.",
+          "description": "Only a ped in a vehicle's driver's seat (`Ped.CreateInVehicle` with seat -1, `ped:PutInVehicle` or\n`ped:EnterVehicle`); any other answers `'not-driving'`. The server keeps the order and the game that\nsimulates the ped and its vehicle drives it, carefully, as the streets' own traffic does; the order\ngoes on when another game takes the ped over. It ends (`Ped.OnTaskEnded`) when the ped leaves the\ndriver's seat, dies, or the vehicle is wrecked or gone.",
+          "params": [
+            {
+              "name": "speed",
+              "type": "number",
+              "optional": true,
+              "variadic": false,
+              "doc": "Metres a second, 1 to 60: 12 if left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "not-driving"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put a driver in a new vehicle and have them drive about",
+              "lua": "Command.Register('cruise', function(player)\n    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local driver = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', car, -1)\n    local ok, why = driver:Drive(15)\n    if not ok then print('No drive:', why) end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
+          "id": "ref:method/Ped:DriveTo",
+          "name": "DriveTo",
+          "sides": [
+            "server"
+          ],
+          "summary": "Orders it, at the wheel of a vehicle, to drive to a place and stop there.",
+          "description": "Only a ped in a vehicle's driver's seat; any other answers `'not-driving'`. The game that simulates\nthe ped finds the way by road and stops within the stop range of the place. The order ends\n(`Ped.OnTaskEnded`) when it gets there, or when the ped leaves the driver's seat, dies, or the\nvehicle is wrecked or gone.",
+          "params": [
+            {
+              "name": "position",
+              "type": "Vector3|Vector4|table",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            },
+            {
+              "name": "options",
+              "type": "DriveOptions",
+              "optional": true,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone",
+            "dead",
+            "not-driving"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Have a driver bring a vehicle to the player and say when it is there",
+              "lua": "Command.Register('fetchcar', function(player)\n    if not player then return end\n    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)\n    local driver = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', car, -1)\n    driver:DriveTo(player:GetPosition(), { speed = 10, stopRange = 8 })\nend)\n\nPed.OnTaskEnded(function(ped, task)\n    if task == 'driveTo' then print('Ped', ped.Id, 'is there') end\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+        },
+        {
           "id": "ref:method/Ped:ClearTask",
           "name": "ClearTask",
           "sides": [
@@ -17664,7 +17757,7 @@
             "server"
           ],
           "summary": "Its task: its name, its number and whether it ended.",
-          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'` or `'cower'`; the number counts the orders\nit was given. Nil before its first order.",
+          "description": "The name is `'stand'`, `'wander'`, `'goTo'`, `'follow'`, `'enterVehicle'`, `'leaveVehicle'`,\n`'animation'`, `'combat'`, `'turn'`, `'ride'`, `'flee'`, `'cower'`, `'drive'` or `'driveTo'`; the\nnumber counts the orders it was given. Nil before its first order.",
           "params": [],
           "returns": [
             {
@@ -42051,6 +42144,29 @@
       "defined_in": "crates/romevi-script/src/api/door.api.toml"
     },
     {
+      "id": "ref:shape/DriveOptions",
+      "name": "DriveOptions",
+      "summary": "How `ped:DriveTo` drives to a place.",
+      "description": "",
+      "fields": [
+        {
+          "name": "speed",
+          "type": "number",
+          "optional": true,
+          "doc": "Metres a second, 1 to 60: 12 if left out."
+        },
+        {
+          "name": "stopRange",
+          "type": "number",
+          "optional": true,
+          "doc": "How near the place it stops, 5 to 200 metres: 15 if left out."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/ped.api.toml"
+    },
+    {
       "id": "ref:shape/EntityDataChange",
       "name": "EntityDataChange",
       "summary": "What `Entity.OnDataChanged` hands over about one key.",
@@ -46188,6 +46304,12 @@
       "id": "ref:reason/no-account",
       "name": "no-account",
       "summary": "The player joined without a portal account, so the server keeps no money and saves no data for them.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/not-driving",
+      "name": "not-driving",
+      "summary": "The ped does not hold a vehicle's driver's seat, and the order is one at the wheel.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

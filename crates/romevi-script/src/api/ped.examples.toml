@@ -364,6 +364,32 @@ Command.Register('cower', function(player)
 end)
 '''
 
+[["ref:method/Ped:Drive"]]
+title = "Put a driver in a new vehicle and have them drive about"
+lua = '''
+Command.Register('cruise', function(player)
+    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    local driver = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', car, -1)
+    local ok, why = driver:Drive(15)
+    if not ok then print('No drive:', why) end
+end)
+'''
+
+[["ref:method/Ped:DriveTo"]]
+title = "Have a driver bring a vehicle to the player and say when it is there"
+lua = '''
+Command.Register('fetchcar', function(player)
+    if not player then return end
+    local car = Vehicle.Create('airbus', Vector3(-990.0, -2700.0, 20.0), 90.0)
+    local driver = Ped.CreateInVehicle('s_m_x_aa_securityguard_00', car, -1)
+    driver:DriveTo(player:GetPosition(), { speed = 10, stopRange = 8 })
+end)
+
+Ped.OnTaskEnded(function(ped, task)
+    if task == 'driveTo' then print('Ped', ped.Id, 'is there') end
+end)
+'''
+
 [["ref:method/Ped:ClearTask"]]
 title = "Order a wandering ped to stop"
 lua = '''

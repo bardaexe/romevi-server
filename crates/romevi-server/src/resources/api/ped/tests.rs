@@ -452,3 +452,98 @@ fn a_ped_flees_from_someone_or_cowers_on_foot() {
     runtime.start(&bundles[0].scripts).unwrap();
     assert!(runtime.errors.is_empty(), "{:?}", runtime.errors);
 }
+
+/// A ped told to drive, from a script: only at the wheel; `GetTask` names the drive; leaving the
+/// seat or dying ends it, and `Ped.OnTaskEnded` hears it.
+#[test]
+fn a_ped_at_the_wheel_drives_until_it_leaves_the_seat_or_dies() {
+    use crate::world::entities::holder;
+    use romevi_session::entity::{Kind, Task, ped_flag};
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "chauffeurs",
+        "scripts = ['server.lua']",
+        r#"
+        local car = Vehicle.Create(0x99, Vector3(10.0, 25.0, 1.0))
+        local driver = Ped.CreateInVehicle(0x1234, car)
+        local rider = Ped.CreateInVehicle(0x1234, car, 0)
+        local walker = Ped.Create(0x1234, Vector3(10.0, 20.0, 1.0))
+        for _, ped in ipairs({ walker, rider }) do
+            local ok, why = ped:Drive()
+            assert(not ok and why == 'not-driving', tostring(why))
+            ok, why = ped:DriveTo(Vector3(100.0, 0.0, 1.0))
+            assert(not ok and why == 'not-driving', tostring(why))
+        end
+        assert(driver:Drive())
+        local task, number, ended = driver:GetTask()
+        assert(task == 'drive' and not ended, tostring(task))
+        assert(driver:Drive(20) and select(2, driver:GetTask()) == number + 1)
+        assert(not pcall(driver.Drive, driver, 61), 'too fast')
+        assert(not pcall(driver.Drive, driver, 'fast'), 'a number')
+        local van = Vehicle.Create(0x99, Vector3(20.0, 25.0, 1.0))
+        local courier = Ped.CreateInVehicle(0x1234, van, -1)
+        assert(courier:DriveTo(Vector3(100.0, 0.0, 1.0), { speed = 20, stopRange = 10 }))
+        assert(courier:GetTask() == 'driveTo')
+        local there = Vector3(100.0, 0.0, 1.0)
+        assert(not pcall(courier.DriveTo, courier, there, { stopRange = 4 }), 'too near')
+        assert(not pcall(courier.DriveTo, courier, there, { speed = 0.5 }), 'too slow')
+        assert(not pcall(courier.DriveTo, courier, there, { stoprange = 10 }), 'no such option')
+        assert(not pcall(courier.DriveTo, courier, 'there'), 'a position')
+        assert(not pcall(courier.DriveTo, courier, Vector3(99999.0, 0.0, 1.0)), 'off the map')
+        assert(courier:GetTask() == 'driveTo')
+        Ped.OnTaskEnded(function(ped, name)
+            if name == 'drive' then ped:SetMaxHealth(77) end
+            if name == 'driveTo' then ped:SetMaxHealth(78) end
+        end)
+        courier:SetHealth(0)
+        "#,
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["chauffeurs".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.failed.is_empty(), "{:?}", host.failed);
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let shared = &server.shared;
+    let task_of = |name: &str| {
+        shared.entities_of(Kind::Ped).into_iter().find(|ped| {
+            shared.with_entity(*ped, |entity| entity.ped().map(|p| p.task.name()))
+                == Some(Some(name))
+        })
+    };
+    let (driver, courier) = (task_of("drive").unwrap(), task_of("driveTo").unwrap());
+    assert!(
+        shared.with_entity(driver, |entity| matches!(
+            entity.ped().map(|p| &p.task),
+            Some(Task::Drive { speed: 2000, .. })
+        )) == Some(true)
+    );
+    shared.world(|world| world.entities.leave(holder(driver)));
+    let decisions = shared.world(|world| world.keep_drivers());
+    let mut hooks = crate::resources::hooks::EntityHooks::default();
+    for (_, event) in &decisions.resources {
+        hooks.told(&mut host.runtime, Some(shared), event, 0);
+    }
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let max = |ped| shared.with_entity(ped, |entity| entity.health().1);
+    assert_eq!((max(driver), max(courier)), (Some(77.0), Some(78.0)));
+    let ended = shared.with_entity(driver, |entity| {
+        entity.ped().unwrap().flags & ped_flag::TASK_ENDED != 0
+    });
+    assert_eq!(ended, Some(true));
+    assert!(
+        shared
+            .world(|world| world.keep_drivers())
+            .resources
+            .is_empty()
+    );
+}
