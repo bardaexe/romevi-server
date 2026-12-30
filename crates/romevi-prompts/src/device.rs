@@ -49,12 +49,6 @@ pub fn look(shown: Shown, last: Device) -> Look {
     }
 }
 
-/// The device at the start, before anything is pressed: a pad when one is connected.
-#[must_use]
-pub fn at_start(pad: Option<Device>) -> Device {
-    pad.unwrap_or(Device::Keys)
-}
-
 /// Sony's USB vendor id: its pads show the PlayStation symbols.
 pub const SONY: u16 = 0x054C;
 /// The DualSense pads (and the Edge); other Sony pads are read as a DualShock 4.
@@ -120,7 +114,7 @@ pub fn xinput_in_use(buttons: u16, triggers: [u8; 2], sticks: [i16; 4]) -> bool 
 
 #[cfg(test)]
 mod tests {
-    use super::{Device, at_start, look, sony_in_use, xinput_in_use};
+    use super::{Device, look, sony_in_use, xinput_in_use};
     use crate::bindings::Shown;
     use crate::choose::Look;
 
@@ -193,8 +187,6 @@ mod tests {
         assert_eq!(look(Shown::Auto, Device::PlayStation), Look::PlayStation);
         assert_eq!(look(Shown::Keys, Device::Xbox), Look::Keys);
         assert_eq!(look(Shown::Xbox, Device::PlayStation), Look::Xbox);
-        assert_eq!(at_start(None), Device::Keys);
-        assert_eq!(at_start(Some(Device::Xbox)), Device::Xbox);
         for device in [Device::Keys, Device::Xbox, Device::PlayStation] {
             assert_eq!(Device::from_u8(device.as_u8()), device);
         }

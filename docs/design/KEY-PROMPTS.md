@@ -29,7 +29,7 @@ length) is then a plain parameter, and no stack slot needs measuring.
 
 ## The design as built
 
-Three points of the title (offsets in `docs/framework/GAME.md`, `crates/romevi-game/src/prompts.rs`):
+Four points of the title (offsets in `docs/framework/GAME.md`, `crates/romevi-game/src/prompts.rs`):
 
 - **The movie address pointer slot** (`+0x62F3388`). The UI runtime builds a movie's address
   through it. The framework's function calls what the slot held first (the game's function, or a
@@ -42,6 +42,12 @@ Three points of the title (offsets in `docs/framework/GAME.md`, `crates/romevi-g
   chained to whatever is at its entry (the title's bytes, a runtime's `E9` or `FF 25` jump; see
   `callhook::chain_detour`). The handler gives up to two names to try in place of the asked one;
   the first that finds a class wins, else the asked name is looked up as it was.
+- **The icons in a line of text** (the call at `+0x2A52FBC` of `+0x59AB40`). A tip, a help text or any
+  other text with `~INPUT_...~` in it gets its icons from the game's own code, which makes an instance by
+  class name and never asks `getDefinition`: without this, those showed the movie's own classes, the
+  Xbox pictures. The call goes to the framework's function, which makes the live class, or the one asked
+  for when that cannot be made. When the call is not the expected one, only the icons in text keep the
+  Xbox pictures.
 - **The string assign** (`+0xEBBA60`), called only to write the answer above.
 
 The player's other entry points (the movie loader that reads these `memory:` addresses, instances,
@@ -68,7 +74,8 @@ Which class the probe answers (`romevi_prompts::choose`): look x situation x tab
 no lock and no allocation on the UI runtime's thread.
 
 - **Look**: the bindings file's `Prompts` line (`auto`, `keys`, `xbox`, `playstation`), else
-  `LARP_PROMPTS`, else automatic; automatic follows the device used last (`romevi_prompts::device`;
+  `LARP_PROMPTS`, else automatic; automatic follows the device used last, the keyboard and mouse until a pad is used: a
+  pad that is only connected can be a virtual one of a keyboard's or mouse's own program (`romevi_prompts::device`;
   the client's `prompts/devices.rs` reads XInput and raw HID game pads, `pages::host::keys_for_functions`
   the keyboard and mouse).
 - **Situation**: menu and map from the host's `native_ui` bits each frame (`attach/tick.rs`); the

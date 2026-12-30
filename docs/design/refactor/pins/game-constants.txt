@@ -7588,6 +7588,8 @@ src/prompts.rs: 0x48
 src/prompts.rs: 0x83
 src/prompts.rs: 0xEC
 src/prompts.rs: 0x60
+src/prompts.rs: 0x2A52FBC
+src/prompts.rs: 0x59AB40
 src/prompts.rs: 0x1F
 src/prompts.rs: 0xC
 src/prompts.rs: b"romevi_"
@@ -7595,6 +7597,8 @@ src/prompts.rs: b"Main_Button_"
 src/prompts.rs: const MOVIE_ADDRESS_SLOT: u64 = 0x62F_3388
 src/prompts.rs: const STRING_ASSIGN: u64 = 0xEB_BA60
 src/prompts.rs: const CLASS_LOOKUP: u64 = 0x58F_2B90
+src/prompts.rs: const MAKE_ICON_CALL: u64 = 0x2A5_2FBC
+src/prompts.rs: const MAKE_INSTANCE: u64 = 0x59_AB40
 src/prompts.rs: const TRACE: &str = "ROMEVI_PROMPTS_TRACE"
 src/prompts.rs: const TEXT_BUFFER_BYTES: usize = 512
 src/prompts.rs: const LARGEST_MOVIE_BYTES: usize = 256 << 10

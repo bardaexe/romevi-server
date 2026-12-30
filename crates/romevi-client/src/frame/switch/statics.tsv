@@ -437,6 +437,7 @@ run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_CO
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_COUNT: Next = Next::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_COUNT: Next = Next::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_EVENT: Next = Next::new()
+run	game knowledge, hooks and the game's own threads	romevi-game: static MAKE: AtomicUsize = AtomicUsize::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_LOOKUP: AtomicUsize = AtomicUsize::new(0)
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_OPEN: Next = Next::new()
 run	game knowledge, hooks and the game's own threads	romevi-game: static NEXT_ROUTE: Next = Next::new()
