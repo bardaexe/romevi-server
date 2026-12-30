@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The title's key prompts: the three points through which the framework hands the title its own
+//! The title's key prompts: the four points through which the framework hands the title its own
 //! copy of the icon movie and answers the title's lookups of icon classes
 //! (`docs/design/KEY-PROMPTS.md`).
 //!
@@ -14,6 +14,9 @@
 //! - **`ApplicationDomain.getDefinition(name)`** (`+0x58F2B90`, code): replaced by
 //!   [`class_lookup`], which asks the handler for names to try in place of the one asked, and
 //!   looks the asked name up as it was when none is found ([`holds_object`]).
+//! - **The icons in a line of text** (the call at `+0x2A52FBC`, code): the title makes these itself,
+//!   by class name and without `getDefinition`. The call goes to [`make_icon`], which makes the class
+//!   the handler names, or the one asked for when that cannot be made.
 //!
 //! The lookup's entry holds the title's first bytes, or the jump a runtime's own prompt hook
 //! wrote there; the framework chains either ([`callhook::chain_detour`]) and stands down on
@@ -28,7 +31,7 @@
 //! GPL-3.0-or-later, as ROME VI (`crates/romevi-client/NOTICE.md`).
 
 use std::collections::HashMap;
-use std::ffi::{CString, c_char, c_void};
+use std::ffi::{CStr, CString, c_char, c_void};
 use std::mem::offset_of;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -45,6 +48,11 @@ pub const STRING_ASSIGN: u64 = 0xEB_BA60;
 pub const CLASS_LOOKUP: u64 = 0x58F_2B90;
 /// Its first instructions: `push rsi; push rdi; push rbx; sub rsp, 0x60`.
 pub const CLASS_LOOKUP_ENTRY: [u8; 7] = [0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x60];
+
+/// Where the title makes the icon of a control for a line of text, from its class name ...
+pub const MAKE_ICON_CALL: u64 = 0x2A5_2FBC;
+/// ... by calling this: an instance of a class of the interface's movies, by name.
+pub const MAKE_INSTANCE: u64 = 0x59_AB40;
 
 /// The switch that logs what the hooks see.
 pub const TRACE: &str = "ROMEVI_PROMPTS_TRACE";
@@ -227,12 +235,18 @@ pub trait Prompts: Sync {
 type BuildAddress = unsafe extern "system" fn(*mut c_void, *mut UiString, *const Location);
 type AssignString = unsafe extern "system" fn(*mut UiString, *const c_char);
 type ClassLookup = unsafe extern "system" fn(usize, usize, *mut u32, *const u8, u32);
+/// The movie, the answer, the class name, its constructor's arguments and their count; the last two are 0.
+/// Whether it was made.
+type MakeInstance =
+    unsafe extern "system" fn(usize, usize, *const c_char, usize, u32, u32, usize) -> bool;
 
 /// What the movie address pointer held: the title's function or a runtime's hook.
 static NEXT_BUILD: AtomicUsize = AtomicUsize::new(0);
 static ASSIGN: AtomicUsize = AtomicUsize::new(0);
 /// What the lookup calls to go on: a trampoline into the title's, or a runtime's hook.
 static NEXT_LOOKUP: AtomicUsize = AtomicUsize::new(0);
+/// The title's function that makes an instance.
+static MAKE: AtomicUsize = AtomicUsize::new(0);
 static HANDLER: OnceLock<&'static dyn Prompts> = OnceLock::new();
 static TRACING: AtomicBool = AtomicBool::new(false);
 
@@ -260,6 +274,8 @@ pub struct Placed {
     pub slot_chained: bool,
     /// What the lookup's entry held.
     pub lookup: Entry,
+    /// The icons in a line of text are live too; the title's own pictures stay in them otherwise.
+    pub in_text: bool,
 }
 
 /// Places both hooks, with `handler` answering them; `trace` logs what they see. Every check
@@ -323,7 +339,24 @@ pub unsafe fn install(
     Ok(Placed {
         slot_chained: !inside(next as usize),
         lookup: kind,
+        in_text: hook_text_icons(image),
     })
+}
+
+/// Sends the title's making of the icons in a line of text through [`make_icon`]. Refused (and nothing
+/// changed) when the call is not the one expected.
+fn hook_text_icons(image: &Image) -> bool {
+    let make = image.at(MAKE_INSTANCE) as usize;
+    MAKE.store(make, Ordering::Release);
+    let ours: MakeInstance = make_icon;
+    // SAFETY: the supported build's call, checked before it is written; `make_icon` has the ABI of what it
+    // called. No title thread runs yet, as `install` was promised.
+    let placed =
+        unsafe { callhook::replace_call(image.at(MAKE_ICON_CALL) as usize, make, ours as usize) };
+    if let Err(error) = &placed {
+        tracing::warn!("prompts: the icons in a line of text keep the game's pictures: {error}");
+    }
+    placed.is_ok()
 }
 
 fn tracing_on() -> bool {
@@ -450,12 +483,7 @@ unsafe extern "system" fn class_lookup(
         // SAFETY: the caller's string data, `len` bytes long, alive for the call.
         .then(|| unsafe { std::slice::from_raw_parts(name, len as usize) });
     if let Some(asked) = asked {
-        let alternates = std::panic::catch_unwind(|| {
-            HANDLER
-                .get()
-                .map_or([None, None], |handler| handler.lookup(asked))
-        })
-        .unwrap_or([None, None]);
+        let alternates = alternates(asked);
         for alternate in alternates.into_iter().flatten() {
             // SAFETY: the title's arguments, with a name of ours that lives as long as the
             // process.
@@ -475,6 +503,51 @@ unsafe extern "system" fn class_lookup(
     }
     // SAFETY: the title's own call.
     unsafe { next(vm, domain, out, name, len) }
+}
+
+/// In place of the title's making of an instance, for the icon of a control in a line of text: the first of
+/// the handler's names that can be made, else the class asked for.
+unsafe extern "system" fn make_icon(
+    movie: usize,
+    out: usize,
+    name: *const c_char,
+    arguments: usize,
+    count: u32,
+    flags: u32,
+    extra: usize,
+) -> bool {
+    // SAFETY: set before the call to this function was written; the function's ABI.
+    let make: MakeInstance = unsafe { std::mem::transmute(MAKE.load(Ordering::Acquire)) };
+    if !name.is_null() {
+        // SAFETY: the caller's class name, NUL-terminated and alive for the call.
+        let asked = unsafe { CStr::from_ptr(name) }.to_bytes();
+        for alternate in alternates(asked).into_iter().flatten() {
+            let Ok(ours) = CString::new(alternate) else {
+                continue;
+            };
+            // SAFETY: the title's own call with a class name of ours, which it copies; one it cannot make
+            // leaves the answer empty, as before the call.
+            let made = unsafe { make(movie, out, ours.as_ptr(), arguments, count, flags, extra) };
+            if tracing_on() {
+                trace_lookup(asked, Some((alternate, made)));
+            }
+            if made {
+                return true;
+            }
+        }
+    }
+    // SAFETY: the title's own call.
+    unsafe { make(movie, out, name, arguments, count, flags, extra) }
+}
+
+/// The handler's names to try in place of `asked`.
+fn alternates(asked: &[u8]) -> [Option<&'static [u8]>; 2] {
+    std::panic::catch_unwind(|| {
+        HANDLER
+            .get()
+            .map_or([None, None], |handler| handler.lookup(asked))
+    })
+    .unwrap_or([None, None])
 }
 
 /// What the trace has counted since its last summary.
@@ -542,9 +615,10 @@ mod tests {
     use std::sync::atomic::{AtomicU8, Ordering};
 
     use super::{
-        ASSIGN, HANDLER, InMemory, LARGEST_SERVED_BYTES, Location, NEXT_BUILD, NEXT_LOOKUP,
+        ASSIGN, HANDLER, InMemory, LARGEST_SERVED_BYTES, Location, MAKE, NEXT_BUILD, NEXT_LOOKUP,
         Prompts, Request, TEXT_BUFFER_BYTES, UiString, UiText, VALUE_OBJECT,
-        VALUE_OBJECT_OFFSET_WORDS, address_text, class_lookup, holds_object, movie_address,
+        VALUE_OBJECT_OFFSET_WORDS, address_text, class_lookup, holds_object, make_icon,
+        movie_address,
     };
 
     /// A UI runtime string block: twelve bytes of header, then the text and its NUL, in words so
@@ -771,7 +845,32 @@ mod tests {
         usize::from_le_bytes(pointer)
     }
 
-    /// One test for both hooks: they share the handler, set once.
+    /// The classes the stand-in for the title's making of an instance was asked for.
+    static MADE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// Makes the one of the handler's classes [`FINDS`] names, and every class of the title's.
+    unsafe extern "system" fn make_instance(
+        _: usize,
+        _: usize,
+        name: *const c_char,
+        arguments: usize,
+        count: u32,
+        _: u32,
+        _: usize,
+    ) -> bool {
+        assert_eq!((arguments, count), (3, 1), "the title's own arguments");
+        // SAFETY: the hook passes NUL-terminated names.
+        let name = unsafe { CStr::from_ptr(name) }.to_str().unwrap().to_owned();
+        let made = match name.as_str() {
+            "ours.First" => FINDS.load(Ordering::Relaxed) == 1,
+            "ours.Second" => FINDS.load(Ordering::Relaxed) == 2,
+            _ => true,
+        };
+        MADE.lock().unwrap().push(name);
+        made
+    }
+
+    /// One test for the hooks: they share the handler, set once.
     #[test]
     fn the_hooks_ask_the_handler_after_what_was_there_and_fall_back_to_the_title() {
         let _ = HANDLER.set(&FAKE);
@@ -826,6 +925,25 @@ mod tests {
         // SAFETY: as above.
         unsafe { class_lookup(0, 0, out.as_mut_ptr(), asked.as_ptr(), asked.len() as u32) };
         assert_eq!(ASKED.lock().unwrap().as_slice(), [asked.to_vec()]);
+
+        // The icons in a line of text: the same names, made instead of looked up.
+        MAKE.store(make_instance as *const () as usize, Ordering::Release);
+        for (finds, name, expected) in [
+            (1, c"asked.Icon", &["ours.First"][..]),
+            (2, c"asked.Icon", &["ours.First", "ours.Second"]),
+            (
+                0,
+                c"asked.Icon",
+                &["ours.First", "ours.Second", "asked.Icon"],
+            ),
+            (1, c"other.Thing", &["other.Thing"]),
+        ] {
+            FINDS.store(finds, Ordering::Relaxed);
+            MADE.lock().unwrap().clear();
+            // SAFETY: the stand-in reads the name only.
+            assert!(unsafe { make_icon(1, 2, name.as_ptr(), 3, 1, 0, 0) });
+            assert_eq!(MADE.lock().unwrap().as_slice(), expected);
+        }
     }
 
     #[test]

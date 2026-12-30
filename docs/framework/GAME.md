@@ -31,6 +31,7 @@ The runtime (`romevi_host.rs` in the runtime repository) loads the DLL named by
 | call replace | `+0x29ED097` → `+0x3DEC110` | the original call | Script scheduler: run framework natives after the game's scripts each frame. |
 | pointer slot | `+0x62F3388` | a pointer to code (the game's or a runtime's hook) | The key prompts: the UI runtime's movie address function. The framework's function calls what it held first, then answers the icon movie with its own copy. |
 | entry (detour) | `+0x58F2B90` | `56 57 53 48 83 EC 60`, or a runtime's `E9` / `FF 25` jump | The key prompts: `ApplicationDomain.getDefinition`; icon classes are looked up as the framework's live classes, which fall back to the asked name. |
+| call replace | `+0x2A52FBC` → `+0x59AB40` | the original call | The key prompts: the icon of a control in a line of text, which the title makes by class name without the lookup above; it is made as the live class, or as asked when that cannot be made. |
 | function | `+0xEBBA60` | code | The key prompts: the UI runtime's string assign, called to write the answer. |
 
 ## Script natives

@@ -58,6 +58,8 @@ static ON: AtomicBool = AtomicBool::new(false);
 static TRACE: AtomicBool = AtomicBool::new(false);
 /// [`Shown`] as `shown_u8` spells it.
 static SHOWN: AtomicU8 = AtomicU8::new(0);
+/// The keyboard and mouse until a pad is used: one that is only connected can be a virtual one, which a
+/// keyboard's or a mouse's own program leaves on the PC.
 static DEVICE: AtomicU8 = AtomicU8::new(0);
 /// The host's `native_ui` bits, and the situation the player's vehicle and seat give.
 static UI: AtomicU32 = AtomicU32::new(0);
@@ -323,11 +325,12 @@ pub fn install(image: &Image) {
     // SAFETY: attach runs before any title thread, on the supported build.
     match unsafe { hooks::install(image, &HANDLER, trace) } {
         Ok(placed) => tracing::info!(
-            "prompts: hook placed ({}){}",
+            "prompts: hook placed ({}{}){}",
             match placed.lookup {
                 Entry::Title => "plain",
                 Entry::NearJump(_) | Entry::AbsoluteJump(_) => "chained",
             },
+            if placed.in_text { ", also in text" } else { "" },
             if on { "" } else { "; tracing only" }
         ),
         Err(refused) => {
@@ -348,8 +351,6 @@ pub fn install(image: &Image) {
         tracing::info!("prompts: no bindings file named ({named}); the runtime's prompts stay");
         return;
     };
-    let at_start = device::at_start(devices::connected());
-    DEVICE.store(at_start.as_u8(), Ordering::Relaxed);
     devices::start(pad_used);
     let spawned = std::thread::Builder::new()
         .name("romevi-prompts-bindings".into())

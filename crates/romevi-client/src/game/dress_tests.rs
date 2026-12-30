@@ -387,10 +387,7 @@ fn a_person_to_be_photographed_is_dressed_at_once_and_not_kept_waiting_for_a_los
         ended.extend(dresser.step(&mut game));
         frames += 1;
     }
-    assert!(
-        (PORTRAIT_QUIET..LANDING_TICKS).contains(&frames),
-        "{frames}"
-    );
+    assert!((QUIET..LANDING_TICKS).contains(&frames), "{frames}");
     let (_, dressed) = ended.iter().find(|(ped, _)| *ped == PED).unwrap();
     assert!(dressed.done);
     assert_eq!(dressed.missing, [last]);
@@ -481,4 +478,47 @@ fn first_pieces_of_which_none_came_on_are_asked_for_once_more() {
     dresser.dress(PED, MODEL, &long_look(), Source::Other);
     run(&mut dresser, &mut game, LANDING_TICKS * 8);
     assert_eq!(game.put.len(), FIRST_PIECES + long_look().len());
+}
+
+/// The frames a look of `pieces` takes when the game never shows `lost`, and what it came to.
+fn dressed_without(lost: &[u32], pieces: &[u32], source: Source) -> (u64, Dressed) {
+    let (mut dresser, mut game) = (Dresser::default(), Fake::new());
+    game.lost.extend(lost);
+    dresser.dress(PED, MODEL, pieces, source);
+    for frame in 1..=LANDING_TICKS * 8 {
+        if let Some((_, dressed)) = dresser.step(&mut game).pop() {
+            return (frame, dressed);
+        }
+    }
+    panic!("never dressed");
+}
+
+#[test]
+fn pieces_past_the_game_s_limit_hold_nobody_up() {
+    let look = long_look();
+    let last = [look.len() as u32 - 1, look.len() as u32];
+    for source in [Source::Other, Source::Preview, Source::Successor] {
+        let (whole, _) = dressed_without(&[], &look, source);
+        let (frames, dressed) = dressed_without(&last, &look, source);
+        assert!(dressed.done);
+        assert_eq!(dressed.missing, last);
+        assert!(
+            frames <= whole + QUIET + CHECK_EVERY,
+            "{source:?}: {frames} frames, {whole} with every piece"
+        );
+    }
+}
+
+#[test]
+fn a_person_made_out_of_sight_takes_the_place_of_one_soon() {
+    let look = long_look();
+    let (frames, _) = dressed_without(&[look.len() as u32], &look, Source::Successor);
+    assert!(frames < LANDING_TICKS, "{frames}");
+}
+
+#[test]
+fn a_missing_piece_of_a_short_look_is_waited_for() {
+    let (frames, dressed) = dressed_without(&[3], &[1, 2, 3], Source::Preview);
+    assert!(frames >= LANDING_TICKS, "{frames}");
+    assert_eq!(dressed.missing, [3]);
 }

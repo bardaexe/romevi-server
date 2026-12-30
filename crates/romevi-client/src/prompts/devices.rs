@@ -19,9 +19,9 @@ use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::Win32::UI::Input::{
-    GetRawInputData, GetRawInputDeviceInfoW, GetRawInputDeviceList, GetRegisteredRawInputDevices,
-    HRAWINPUT, RAWINPUTDEVICE, RAWINPUTDEVICELIST, RAWINPUTHEADER, RID_DEVICE_INFO, RID_INPUT,
-    RIDEV_INPUTSINK, RIDI_DEVICEINFO, RIM_TYPEHID, RegisterRawInputDevices,
+    GetRawInputData, GetRawInputDeviceInfoW, GetRegisteredRawInputDevices, HRAWINPUT,
+    RAWINPUTDEVICE, RAWINPUTHEADER, RID_DEVICE_INFO, RID_INPUT, RIDEV_INPUTSINK, RIDI_DEVICEINFO,
+    RIM_TYPEHID, RegisterRawInputDevices,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DispatchMessageW, GetMessageW, HWND_MESSAGE, MSG, WINDOW_EX_STYLE,
@@ -54,24 +54,6 @@ fn now_ms() -> u64 {
 fn sony_recently() -> bool {
     let at = SONY_AT.load(Ordering::Relaxed);
     at != 0 && now_ms().saturating_sub(at) < SONY_WINS_FOR.as_millis() as u64
-}
-
-/// The pad connected at the start, if any: a Sony pad first, then an XInput pad.
-pub(super) fn connected() -> Option<Device> {
-    if hid_devices()
-        .iter()
-        .any(|&(_, vendor, _)| vendor == u32::from(SONY))
-    {
-        return Some(Device::PlayStation);
-    }
-    let get_state = xinput()?;
-    (0..4)
-        .any(|pad| {
-            let mut state = XInputState::default();
-            // SAFETY: the system's XInputGetState, with a state of its layout.
-            unsafe { get_state(pad, &raw mut state) == 0 }
-        })
-        .then_some(Device::Xbox)
 }
 
 /// Starts both readers; each reports a pad in use through `used`.
@@ -158,30 +140,6 @@ fn poll_xinput(get_state: GetState, used: fn(Device)) {
         }
         std::thread::sleep(XINPUT_EVERY);
     }
-}
-
-/// The HID devices attached now: handle, vendor, product.
-fn hid_devices() -> Vec<(isize, u32, u32)> {
-    let size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
-    let mut count = 0u32;
-    // SAFETY: with no list the call only counts.
-    if unsafe { GetRawInputDeviceList(None, &raw mut count, size) } == u32::MAX || count == 0 {
-        return Vec::new();
-    }
-    let mut list = vec![RAWINPUTDEVICELIST::default(); count as usize];
-    // SAFETY: the list has room for `count` entries.
-    let got = unsafe { GetRawInputDeviceList(Some(list.as_mut_ptr()), &raw mut count, size) };
-    if got == u32::MAX {
-        return Vec::new();
-    }
-    list.truncate(got as usize);
-    list.iter()
-        .filter(|entry| entry.dwType == RIM_TYPEHID)
-        .filter_map(|entry| {
-            let (vendor, product) = device_ids(entry.hDevice)?;
-            Some((entry.hDevice.0 as isize, vendor, product))
-        })
-        .collect()
 }
 
 /// A HID device's vendor and product.
