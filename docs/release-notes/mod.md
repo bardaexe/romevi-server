@@ -14,6 +14,7 @@
 - Screens in the world that you cannot see take far less of your processor and graphics card, and pages cost less when only a small part of them changes.
 - What a server runs in your game costs less.
 - Portraits of characters in the character switcher, on the phone and in Settings are ready about three times as fast.
+- Changing to another character, and appearing on a server in your clothes, takes seconds less.
 - The panels over the game have the look of Home.
 - The character switcher uses the story's own buttons: hold right on the D-pad to show it, press RB to move on, let go to choose. The button that opens it no longer moves the choice, and the game's help box names the buttons.
 - Joining a server from single player looks the same whether the game restarts or not. If it has to wait, for example for a scene to end, a message says why and you can cancel.

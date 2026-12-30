@@ -31,10 +31,11 @@ use crate::game::{Game, entity, native};
 pub(crate) const CHECK_EVERY: u64 = 10;
 /// Pieces put on people made out of sight in one frame, all of them together.
 const UNSEEN_PIECES: usize = 8;
-/// Frames without another piece showing after which a person to be photographed counts as dressed.
-/// Of 125 people, 9 in 10 had every piece they ever got after a quarter of a second. It counts once the
-/// [`FIRST_PIECES`] are on: the picture is kept, so it waits for a face or a shirt that loads slowly.
-const PORTRAIT_QUIET: u64 = 20;
+/// Frames without another piece showing after which a person counts as dressed once the [`FIRST_PIECES`]
+/// are on: what is missing then are pieces past the game's limit, which never come. Of 125 people, 9 in 10
+/// had every piece they ever got after a quarter of a second. A face or a shirt that loads slowly is a
+/// first piece, and is waited for.
+const QUIET: u64 = 20;
 
 /// The pieces of a look that go on ahead of the rest. The game keeps at most 24 pieces on one ped and looks
 /// at that when a piece has been loaded, not when it is asked for: asked for together, small marks of the
@@ -480,8 +481,8 @@ impl Dresser {
 
     /// The peds whose every piece went to the game: read back every [`CHECK_EVERY`] frames;
     /// done when all are on, or [`LANDING_TICKS`] after the last went on or showed, with what is not. One
-    /// nobody sees yet starts over once when first pieces are not on. One to be photographed is done as
-    /// soon as its first pieces are on and nothing more shows ([`PORTRAIT_QUIET`]).
+    /// nobody sees yet starts over once when first pieces are not on. One whose first pieces are on is done
+    /// as soon as nothing more shows ([`QUIET`]).
     fn read_back(&mut self, wardrobe: &mut impl Wardrobe) -> Vec<(Guid, Dressed)> {
         let frame = self.frame;
         let mut ended = Vec::new();
@@ -543,9 +544,8 @@ impl Dresser {
             let lacks_first = first
                 .iter()
                 .any(|piece| missing.contains(piece) && !job.refused.contains(piece));
-            let quiet = job.source == Source::Portrait
-                && !lacks_first
-                && frame.saturating_sub(job.changed.max(since)) >= PORTRAIT_QUIET;
+            let quiet =
+                !lacks_first && !still_on && frame.saturating_sub(job.changed.max(since)) >= QUIET;
             if landed && lacks_first && job.source.unseen() && !job.asked_again {
                 job.start_over(frame);
                 continue;

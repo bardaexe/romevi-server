@@ -255,7 +255,7 @@ fn making(game: &Game, wanted: Wanted, mut body: Body, now: Instant) -> Stage {
         native!("SET_ENTITY_COLLISION"),
         &[value, json!(false), json!(false), json!(false)],
     );
-    super::dress_in(ped, &wanted, Source::Preview);
+    super::dress_in(ped, &wanted, Source::Successor);
     Stage::Dressing(wanted, ped)
 }
 
@@ -266,7 +266,7 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
             return Stage::Dressing(wanted, ped);
         }
         // Dropped without a result (the session was cleared): dressed again.
-        super::dress_in(ped, &wanted, Source::Preview);
+        super::dress_in(ped, &wanted, Source::Successor);
         return Stage::Dressing(wanted, ped);
     };
     let bare = bare(&wanted.pieces, &dressed.missing);
