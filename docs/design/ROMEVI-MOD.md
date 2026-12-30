@@ -444,7 +444,7 @@ The launcher hears `covered`, `left`, `cleared`, `joining`, `done`, and `failed`
 `refused` (the player is in their story and reads why). Before, on each `switch` poll, it hears whether the
 game can (`in_place`) and why not: `off`, `mods`, `mission`, `scene`, `starting`, `saves-folder`, `game`.
 
-Its loading screen (`+0x7453ED0`) and a cutscene (`+0xA9ECAE0`) speak against it too, read from memory: on
+Its loading screen (`+0x7453ED0`) and a cutscene (`+0x8002EDC`) speak against it too, read from memory: on
 2026-12-30 a join began with the player and the story's script there and the loading screen still up, and the
 player watched the opening's scene for 20 seconds before the join went on.
 
