@@ -31,7 +31,6 @@
 - On a server your cash could be counted twice after joining. It is counted once now.
 - The game no longer closes when it places the parts of a car that is not fully there yet.
 - If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
-- Your cash is no longer counted twice after you join a server.
 - Joining a server while the game loads or a scene plays no longer shows your story in between.
 - Tips and other texts of the game show your own keys instead of Xbox buttons when you play with mouse and keyboard.
 - Portraits of characters no longer show only hair, a few specks or an empty outline.
