@@ -789,7 +789,7 @@ romevi-client: SAFETY: with no buffer the call gives the size.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: with no list the call only counts.
 romevi-client: SAFETY: within the samples the caller vouches for.
-romevi-game: blocks 800, unsafe fn 463, unsafe impl 0
+romevi-game: blocks 804, unsafe fn 465, unsafe impl 0
 romevi-game: SAFETY: 32 bytes of committed memory the game may write (checked above), a part's words in the kit store; written on the script thread, under the native lock.
 romevi-game: SAFETY: TARGET is the scheduler's post-step in the supported build; it takes one u32.
 romevi-game: SAFETY: `F` is a function pointer (the caller's promise), the size of a usize.
@@ -1100,6 +1100,7 @@ romevi-game: SAFETY: the amount `Damage::read` just read, in the info `Compute` 
 romevi-game: SAFETY: the args just read, which the game is about to use.
 romevi-game: SAFETY: the block is ours and ends in a NUL.
 romevi-game: SAFETY: the block made above, released whole.
+romevi-game: SAFETY: the body calls only functions that were checked.
 romevi-game: SAFETY: the build-checked query, called with the arguments the model hide passes it; the shape and the list live on this frame through the call.
 romevi-game: SAFETY: the build-checked read, its displacement only, rechecked with every other thread stopped; the cell it then reads is ours for the process and already holds the time.
 romevi-game: SAFETY: the byte of the hook's own page, which stays for the process; the stub only reads it.
@@ -1127,6 +1128,7 @@ romevi-game: SAFETY: the caller's pose data, `bone` below the shared count.
 romevi-game: SAFETY: the caller's promise for `handler` and `argument`; `frame` lives on this stack frame for the whole call, and is unmarked before it goes.
 romevi-game: SAFETY: the caller's promise for the thread and scope; the cells are the native's, none of them an address.
 romevi-game: SAFETY: the caller's promise, passed on.
+romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
 romevi-game: SAFETY: the caller's promise.
@@ -1326,6 +1328,7 @@ romevi-game: SAFETY: the function just checked; it takes a handle and only reads
 romevi-game: SAFETY: the function the game was calling, with the caller's own arguments.
 romevi-game: SAFETY: the function was checked against its bytes; it ignores an id that is not a live interaction, and copies the words (which outlive the call).
 romevi-game: SAFETY: the function was checked against its bytes; it takes nothing and only reads.
+romevi-game: SAFETY: the function was checked, and the caller holds the lock.
 romevi-game: SAFETY: the function was checked, and the element was just reached from the root by the names of the page, on the thread the UI's elements are changed on.
 romevi-game: SAFETY: the function was checked; it takes a handle and gives the object or nothing.
 romevi-game: SAFETY: the function was checked; it takes the field's address.
@@ -1512,6 +1515,7 @@ romevi-game: SAFETY: the writer lives as long as the game, its picture was read 
 romevi-game: SAFETY: the writer's own state: the game leaves it alone until the pixels are taken.
 romevi-game: SAFETY: this process's pseudo-handle, the last handle it gave (still open) and a place of ours.
 romevi-game: SAFETY: two numbers of ours.
+romevi-game: SAFETY: under the scripts' lock, on their thread; the object is not kept.
 romevi-game: SAFETY: what goes on into the game's lookup, which has this signature.
 romevi-game: SAFETY: what the game handed its lookup.
 romevi-game: SAFETY: what the game handed its lookup.

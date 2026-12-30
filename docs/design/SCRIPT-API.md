@@ -2350,7 +2350,8 @@ ROME VI.
   `Phone.DefineApp(options)` is a design for everybody, given with `phone:AddApp(design, changes?)`.
   A page is one of the resource's `dui_pages`, on the phone's screen through the pages' host, with
   `app:Send(data)` and `app:SetFocus(focus, cursor)`.
-- `phone:SetOwner({ name, picture })`: whose phone Settings and Fitness say it is; without it the
+- `phone:SetOwner({ name, picture })`: whose phone Settings and Fitness say it is (a character's name, set
+  by the script at each switch); without it the
   player's name and the portrait of their look, made in their own game (the switcher's portraits).
 - Hooks, to the entry's resource alone: `Phone.OnEntryPicked`, `OnOptionPicked`, `OnEntryButton`,
   `OnCalled`, `OnWritten`, `OnEntryDelete`, each `(player, app, entry, ...)`.

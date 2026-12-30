@@ -22,7 +22,7 @@
 
 pub mod fields;
 pub mod moods;
-mod source;
+pub(crate) mod source;
 pub mod story;
 
 use crate::image::Image;

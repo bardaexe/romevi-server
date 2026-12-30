@@ -48,6 +48,36 @@ pub(super) fn callable(image: &Image) -> bool {
 
 /// The handle of the HUD's object.
 pub(super) fn handle(image: &Image) -> Result<u32, Unusable> {
+    let source = find(image, |name, _| name == HUD)?.ok_or(Unusable::NoSource)?;
+    if image.read_u32(source + SOURCE_CLASS) != Some(HUD_CLASS) {
+        return Err(Unusable::Layout);
+    }
+    handle_of(image, source).ok_or(Unusable::NoSource)
+}
+
+fn handle_of(image: &Image, source: u64) -> Option<u32> {
+    let handle = image.read_u32(source + SOURCE_HANDLE);
+    handle.filter(|handle| *handle != 0)
+}
+
+/// The object of `class` the scripts have given the UI, if there is one now. It may move once the lock is
+/// let go, so it is not kept.
+///
+/// # Safety
+/// Under the script native lock, on a thread of the scripts.
+pub(crate) unsafe fn of_class(image: &Image, class: u32) -> Option<u64> {
+    if !callable(image) {
+        return None;
+    }
+    let is = |source: u64| image.read_u32(source + SOURCE_CLASS) == Some(class);
+    let handle = handle_of(image, find(image, |_, source| is(source)).ok()??)?;
+    // SAFETY: the function was checked, and the caller holds the lock.
+    let object = unsafe { object_of(image, handle) };
+    (object != 0 && is_of(image, object, class)).then_some(object)
+}
+
+/// The first source in the table that is `wanted`, by its name and its address.
+fn find(image: &Image, wanted: impl Fn(u32, u64) -> bool) -> Result<Option<u64>, Unusable> {
     let groups = image
         .read_u32(image.at(GROUPS))
         .filter(|groups| *groups <= MOST_GROUPS)
@@ -55,32 +85,48 @@ pub(super) fn handle(image: &Image) -> Result<u32, Unusable> {
     let first = image
         .read_u64(image.at(FIRST_GROUP))
         .ok_or(Unusable::Layout)?;
-    let mut source = None;
     for group in 0..u64::from(groups) {
         let bytes = image
             .read::<{ GROUP_BYTES as usize }>(first + group * GROUP_BYTES)
             .ok_or(Unusable::Layout)?;
-        source = source.or_else(|| in_group(&bytes, HUD));
+        if let Some(source) = in_group(&bytes, &wanted) {
+            return Ok(Some(source));
+        }
     }
-    let source = source.ok_or(Unusable::NoSource)?;
-    if image.read_u32(source + SOURCE_CLASS) != Some(HUD_CLASS) {
-        return Err(Unusable::Layout);
-    }
-    image
-        .read_u32(source + SOURCE_HANDLE)
-        .filter(|handle| *handle != 0)
-        .ok_or(Unusable::NoSource)
+    Ok(None)
 }
 
-/// The source called `name` in a group of the table.
-fn in_group(group: &[u8; GROUP_BYTES as usize], name: u32) -> Option<u64> {
+/// The first source in a group of the table that is `wanted`, by its name and its address.
+fn in_group(group: &[u8; GROUP_BYTES as usize], wanted: impl Fn(u32, u64) -> bool) -> Option<u64> {
     (0..PLACES)
         .filter(|place| group[*place] & NOBODY == 0)
         .map(|place| &group[PLACES + place * PLACE_BYTES..][..PLACE_BYTES])
-        .find(|place| place[..4] == name.to_le_bytes())
-        .and_then(|place| place[PLACE_SOURCE..PLACE_SOURCE + 8].try_into().ok())
-        .map(u64::from_le_bytes)
-        .filter(|source| *source != 0)
+        .filter_map(|place| {
+            let name = u32::from_le_bytes(place[..4].try_into().ok()?);
+            let source = place[PLACE_SOURCE..PLACE_SOURCE + 8].try_into().ok()?;
+            Some((name, u64::from_le_bytes(source)))
+        })
+        .find(|(name, source)| *source != 0 && wanted(*name, *source))
+        .map(|(_, source)| source)
+}
+
+/// The object behind `handle`, 0 for none.
+///
+/// # Safety
+/// [`callable`], under the script native lock, on a thread of the scripts.
+unsafe fn object_of(image: &Image, handle: u32) -> u64 {
+    // SAFETY: the function was checked; it takes a handle and gives the object or nothing.
+    unsafe {
+        let object_of: unsafe extern "system" fn(u32) -> u64 =
+            std::mem::transmute(image.at(OBJECT_OF.rva) as usize);
+        object_of(handle)
+    }
+}
+
+/// Whether the class of `object` is `class`.
+fn is_of(image: &Image, object: u64, class: u32) -> bool {
+    let of = image.read_u64(object);
+    of.and_then(|of| image.read_u32(of + CLASS_HASH)) == Some(class)
 }
 
 /// The object of the switch's data, behind the HUD's `handle`.
@@ -88,12 +134,8 @@ fn in_group(group: &[u8; GROUP_BYTES as usize], name: u32) -> Option<u64> {
 /// # Safety
 /// [`callable`], under the script native lock, on a thread of the scripts.
 pub(super) unsafe fn part(image: &Image, handle: u32) -> Result<u64, Unusable> {
-    // SAFETY: the function was checked; it takes a handle and gives the object or nothing.
-    let hud = unsafe {
-        let object_of: unsafe extern "system" fn(u32) -> u64 =
-            std::mem::transmute(image.at(OBJECT_OF.rva) as usize);
-        object_of(handle)
-    };
+    // SAFETY: the caller's promise.
+    let hud = unsafe { object_of(image, handle) };
     if hud == 0 {
         return Err(Unusable::NoSource);
     }
@@ -101,11 +143,7 @@ pub(super) unsafe fn part(image: &Image, handle: u32) -> Result<u64, Unusable> {
         .read_u64(hud + OBJECT_FIELDS + PART)
         .filter(|part| *part != 0)
         .ok_or(Unusable::Layout)?;
-    let is = |object: u64, class: u32| {
-        let of = image.read_u64(object);
-        of.and_then(|of| image.read_u32(of + CLASS_HASH)) == Some(class)
-    };
-    if is(hud, HUD_CLASS) && is(part, PART_CLASS) {
+    if is_of(image, hud, HUD_CLASS) && is_of(image, part, PART_CLASS) {
         Ok(part)
     } else {
         Err(Unusable::Layout)
@@ -140,9 +178,12 @@ mod tests {
         };
         put(2, 0x1234_5678, 0x10);
         put(15, HUD, 0x20);
-        assert_eq!(in_group(&group, HUD), None, "what is left of one that went");
+        let named = |name: u32| move |found: u32, _: u64| found == name;
+        let left = in_group(&group, named(HUD));
+        assert_eq!(left, None, "what is left of one that went");
         group[15] = 0x4C;
-        assert_eq!(in_group(&group, HUD), Some(0x20));
-        assert_eq!(in_group(&group, 0x1234_5678), None);
+        assert_eq!(in_group(&group, named(HUD)), Some(0x20));
+        assert_eq!(in_group(&group, named(0x1234_5678)), None);
+        assert_eq!(in_group(&group, |_, source| source == 0x20), Some(0x20));
     }
 }

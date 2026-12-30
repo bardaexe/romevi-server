@@ -13,9 +13,10 @@ local CHARACTERS = {
     { id = 'sam', name = 'Sam', line = 'Police dispatch', model = 's_m_x_vc_policedispatch_00' },
 }
 
--- The skin of a character by its id.
-local skins = {}
+-- The skin and the name of a character by its id.
+local skins, names = {}, {}
 for _, character in ipairs(CHARACTERS) do
+    names[character.id] = character.name
     local outfit = Wardrobe.GetOutfits(character.model)[1]
     skins[character.id] = {
         model = character.model,
@@ -38,7 +39,10 @@ end)
 
 CharacterSwitcher.OnChosen(function(player, id)
     player:SetSkin(skins[id]):Then(function(result)
-        if result.made then player.CharacterSwitcher:SetCurrent(id) end
+        if not result.made then return end
+        player.CharacterSwitcher:SetCurrent(id)
+        -- The phone shows the character's portrait by itself; the name is ours to say.
+        player.Phone:SetOwner({ name = names[id] })
     end, function() end)
 end)
 
