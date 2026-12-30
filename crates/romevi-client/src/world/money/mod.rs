@@ -11,7 +11,10 @@
 mod body;
 mod game;
 mod keep;
+mod late;
 
+#[cfg(test)]
+mod late_tests;
 #[cfg(test)]
 mod tests;
 

@@ -160,7 +160,8 @@ unsafe fn first_item(call: &Call, inventory: u64) -> u64 {
 }
 
 /// The wallet set to `call.total` (within the game's most): its first stack changed, or the
-/// game's own credit when it has no cash item yet; then the HUD told. What it holds then.
+/// game's own credit when it has no cash item yet, which the game books and shows a moment
+/// later; then the HUD told. What it holds then, or will hold once that credit is booked.
 ///
 /// # Safety
 /// As [`first_item`].
@@ -188,7 +189,12 @@ unsafe fn write_cash(call: &Call, inventory: u64) -> Result<Held, Error> {
         }
         // SAFETY: as above.
         _ if after > before.cash && call.credit => unsafe {
-            credit(call, image, inventory, after - before.cash)?
+            credit(call, image, inventory, after - before.cash)?;
+            // Booked a moment later: the answer is what the wallet holds then.
+            return Ok(Held {
+                cash: after,
+                bank: before.bank,
+            });
         },
         _ => return Err(Error::NoCash),
     }
