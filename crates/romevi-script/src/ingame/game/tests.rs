@@ -889,3 +889,5 @@ mod mapprop_tests;
 mod screen_text_tests;
 #[path = "struct_tests.rs"]
 mod struct_tests;
+#[path = "voice_tests.rs"]
+mod voice_tests;

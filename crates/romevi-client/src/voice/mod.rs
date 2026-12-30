@@ -10,7 +10,8 @@
 //!   or stops the engine;
 //! - each input poll says whether the talk key is held ([`keys`]);
 //! - each frame says where everyone is and gets the sign to show ([`frame`], [`badge_shown`]);
-//! - an in-game function changes how this game plays another player ([`local`]);
+//! - an in-game function changes how this game plays another player, and reads who talks here
+//!   ([`local`]);
 //! - a recording of the microphone gets every frame while it runs ([`record_to`]), and one of the game
 //!   the voices that may be in it ([`heard_by`]);
 //! - the server's voice effects go to the engine as they come ([`receive_effects`]).
@@ -26,6 +27,7 @@ mod scene;
 mod settings;
 mod speech;
 mod talk;
+mod talking;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -144,9 +146,18 @@ pub(crate) fn speaking_self(now: Instant) -> Option<bool> {
     VOICE.speaking_self(now)
 }
 
-/// One of the game's voice calls an in-game function makes about another player
+/// One of the game's voice calls an in-game function makes
 /// (`romevi_session::datagram::voice::local`): its answer, or why not.
 pub(crate) fn local(call: u64, args: &[Value]) -> Result<Vec<Value>, String> {
+    match call {
+        calls::TALKING => talking::is_talking(args),
+        calls::TALKERS => Ok(talking::talkers()),
+        _ => hearing(call, args),
+    }
+}
+
+/// A call about how this game hears another player (never the local player, id 0).
+fn hearing(call: u64, args: &[Value]) -> Result<Vec<Value>, String> {
     let player = args
         .first()
         .and_then(Value::as_u64)
@@ -208,5 +219,28 @@ mod tests {
         assert!(local(99, &[json!(player)]).is_err());
         left();
         assert_eq!(local(calls::VOLUME, &[json!(player)]), Ok(vec![json!(100)]));
+    }
+
+    #[test]
+    fn an_in_game_function_reads_who_talks_here() {
+        // Voice does not run in a test: nobody talks, not even the player.
+        assert_eq!(local(calls::TALKING, &[json!(0)]), Ok(vec![json!(false)]));
+        assert_eq!(
+            local(calls::TALKING, &[json!(123_456)]),
+            Ok(vec![json!(false)])
+        );
+        assert_eq!(local(calls::TALKERS, &[json!(0)]), Ok(vec![json!([])]));
+        assert!(local(calls::TALKING, &[json!("someone")]).is_err());
+        assert!(local(calls::TALKING, &[]).is_err());
+        // The calls about hearing a player still refuse the local player.
+        for call in [
+            calls::SET_MUTED,
+            calls::MUTED,
+            calls::SET_VOLUME,
+            calls::VOLUME,
+        ] {
+            assert!(local(call, &[json!(0), json!(true)]).is_err());
+        }
+        assert!(local(99, &[json!(0)]).is_err());
     }
 }

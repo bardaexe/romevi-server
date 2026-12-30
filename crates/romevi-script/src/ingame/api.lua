@@ -439,14 +439,15 @@ Nui:Hook('OnCallback', {
 
 -- Voice (3.38) -----------------------------------------------------------------------------
 -- How this game hears another player: muted here, or louder or quieter. Only this game changes;
--- the server, and every other player, hear as before.
+-- the server, and every other player, hear as before. And who talks here: only the voices this
+-- game plays, so a page learns of no speech its player does not hear.
 
 local Voice = api.Group('Voice')
 
 -- The loudest a player may be made, in percent; 100 is as they come.
 local MAX_VOLUME = 200
 -- The game's voice calls (`romevi_session::datagram::voice::local`).
-local SET_MUTED, MUTED, SET_VOLUME, VOLUME = 1, 2, 3, 4
+local SET_MUTED, MUTED, SET_VOLUME, VOLUME, TALKING, TALKERS = 1, 2, 3, 4, 5, 6
 
 local function speaker(where, player)
     if mathtype(player) ~= 'integer' or player < 1 then
@@ -489,4 +490,14 @@ end)
 
 Voice:Function('GetLocalVolume', function(player)
     return ask(VOLUME, speaker('Voice.GetLocalVolume', player)) or 100
+end)
+
+-- Without a player: whether the local player's own voice goes out now (player 0 for the game).
+Voice:Function('IsLocalTalking', function(player)
+    if player == nil then return ask(TALKING, 0) == true end
+    return ask(TALKING, speaker('Voice.IsLocalTalking', player)) == true
+end)
+
+Voice:Function('GetLocalTalking', function()
+    return ask(TALKERS, 0) or {}
 end)

@@ -486,3 +486,33 @@ name = "GetLocalVolume"
 summary = "How loud this game plays another player, in percent."
 params = [{ name = "player", type = "integer", doc = "The other player's id." }]
 returns = [{ type = "integer", doc = "100 unless a script here changed it." }]
+
+[[class.function]]
+side = "ingame"
+name = "IsLocalTalking"
+summary = "Whether a player talks in this game: their voice plays here now, or, without a player, the local player's own voice goes out."
+description = """
+Only what this game plays counts, not what the server hears (`Voice.IsTalking`): a player muted
+here, muted for this player by the server, out of earshot, or anyone while the player turned the
+voice volume down to nothing, is not talking here, since nothing of theirs is played. A player
+stays talking 400 ms after the last of their voice played, so the pauses between words do not
+count. Without a player, or with the local player's own id, it says whether the local player's
+voice goes out now: what the game's "MIC" sign shows. False while this game has no voice.
+
+Not checked in the game yet.
+"""
+params = [{ name = "player", type = "integer", optional = true, doc = "The other player's id; left out: the local player." }]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+side = "ingame"
+name = "GetLocalTalking"
+summary = "The other players whose voice this game plays now."
+description = """
+By id, in ascending order; never the local player (`Voice.IsLocalTalking()` says whether they
+talk). As `Voice.IsLocalTalking` counts it: only the voices this player hears. Empty while this
+game has no voice.
+
+Not checked in the game yet.
+"""
+returns = [{ type = "integer[]", doc = "Their ids." }]

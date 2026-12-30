@@ -1956,6 +1956,10 @@ datagram lane (protocol 20); the server's relay hands each frame on at once.
   `Voice.IsLocalMuted(speaker)`, `Voice.SetLocalVolume(speaker, percent)`,
   `Voice.GetLocalVolume(speaker)`, kept in that game until it leaves the server; they reach the
   game's voice through the runtime's bridge (operation 2). Server and local volumes multiply.
+  `Voice.IsLocalTalking(player?)` and `Voice.GetLocalTalking()` (calls 5 and 6 of the same
+  operation) read who talks in that game: only the voices it plays (a frame mixed audibly within
+  400 ms), and without a player the local player's own voice going out (the "MIC" sign). They
+  send nothing; a resource's HUD shows each player only the speech they hear.
 - `Voice.IsEnabled()`; without voice every change answers `false, 'unsupported'`. Ranges and
   channels are the server's (they outlive the resource that set them); a player's choices,
   mutes, volumes and channel volumes go when they leave.

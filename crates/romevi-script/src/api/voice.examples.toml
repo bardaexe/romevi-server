@@ -505,3 +505,38 @@ Command.Register('localvolume', function(player, args)
     end)
 end, { params = { { name = 'id', type = 'integer' } } })
 '''
+
+[["ref:function/Voice.IsLocalTalking@ingame"]]
+title = "Light a microphone on the page while the player talks"
+lua = '''
+local micLight = InGameFunction(function()
+    local was = nil
+    while true do
+        local talking = Voice.IsLocalTalking()
+        if talking ~= was then
+            Nui.Send({ mic = talking })
+            was = talking
+        end
+        Thread.Wait(100)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    micLight:Run(player)
+end)
+'''
+
+[["ref:function/Voice.GetLocalTalking@ingame"]]
+title = "Show the page who this player hears talking"
+lua = '''
+local talkingList = InGameFunction(function()
+    while true do
+        Nui.Send({ talking = Voice.GetLocalTalking() })
+        Thread.Wait(250)
+    end
+end)
+
+Player.OnSpawned(function(player)
+    talkingList:Run(player)
+end)
+'''

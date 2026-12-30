@@ -202,9 +202,9 @@ pub trait Game: Send + Sync {
         args: Vec<serde_json::Value>,
     ) -> Result<Vec<serde_json::Value>, String>;
 
-    /// How this game plays one other player's voice (`Voice.SetLocalMuted` and its kin in an
-    /// in-game function of `resource`): call `which` of the game's voice with `args`, its
-    /// results or why not. A game without voice refuses.
+    /// How this game plays one other player's voice, and who it plays now (`Voice.SetLocalMuted`,
+    /// `Voice.IsLocalTalking` and their kin in an in-game function of `resource`): call `which` of
+    /// the game's voice with `args`, its results or why not. A game without voice refuses.
     fn voice(
         &self,
         resource: &str,

@@ -28,7 +28,7 @@
     "convars": 194,
     "globals": 2,
     "manifest": 16,
-    "members": 1110,
+    "members": 1112,
     "natives": 6829,
     "page": 5,
     "principals": 7,
@@ -38960,6 +38960,68 @@
             {
               "title": "Report how loud this game plays a player",
               "lua": "local readVolume = InGameFunction(function(otherId)\n    Server.Report(Voice.GetLocalVolume(otherId))\nend)\n\nCommand.Register('localvolume', function(player, args)\n    if not player then return end\n    readVolume:Run(player, args[1]):OnReport(function(percent)\n        print(player.Name, 'plays them at', percent .. '%')\n    end)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.IsLocalTalking@ingame",
+          "name": "IsLocalTalking",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "Whether a player talks in this game: their voice plays here now, or, without a player, the local player's own voice goes out.",
+          "description": "Only what this game plays counts, not what the server hears (`Voice.IsTalking`): a player muted\nhere, muted for this player by the server, out of earshot, or anyone while the player turned the\nvoice volume down to nothing, is not talking here, since nothing of theirs is played. A player\nstays talking 400 ms after the last of their voice played, so the pauses between words do not\ncount. Without a player, or with the local player's own id, it says whether the local player's\nvoice goes out now: what the game's \"MIC\" sign shows. False while this game has no voice.\n\nNot checked in the game yet.",
+          "params": [
+            {
+              "name": "player",
+              "type": "integer",
+              "optional": true,
+              "variadic": false,
+              "doc": "The other player's id; left out: the local player."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Light a microphone on the page while the player talks",
+              "lua": "local micLight = InGameFunction(function()\n    local was = nil\n    while true do\n        local talking = Voice.IsLocalTalking()\n        if talking ~= was then\n            Nui.Send({ mic = talking })\n            was = talking\n        end\n        Thread.Wait(100)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    micLight:Run(player)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/voice.api.toml"
+        },
+        {
+          "id": "ref:function/Voice.GetLocalTalking@ingame",
+          "name": "GetLocalTalking",
+          "sides": [
+            "ingame"
+          ],
+          "summary": "The other players whose voice this game plays now.",
+          "description": "By id, in ascending order; never the local player (`Voice.IsLocalTalking()` says whether they\ntalk). As `Voice.IsLocalTalking` counts it: only the voices this player hears. Empty while this\ngame has no voice.\n\nNot checked in the game yet.",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer[]",
+              "doc": "Their ids."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Show the page who this player hears talking",
+              "lua": "local talkingList = InGameFunction(function()\n    while true do\n        Nui.Send({ talking = Voice.GetLocalTalking() })\n        Thread.Wait(250)\n    end\nend)\n\nPlayer.OnSpawned(function(player)\n    talkingList:Run(player)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/voice.api.toml"

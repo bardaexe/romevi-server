@@ -2943,3 +2943,60 @@ function Voice.SetLocalVolume(player, percent) end
 ---@return integer # 100 unless a script here changed it.
 function Voice.GetLocalVolume(player) end
 
+---Whether a player talks in this game: their voice plays here now, or, without a player, the local player's own voice goes out.
+---
+---Only what this game plays counts, not what the server hears (`Voice.IsTalking`): a player muted
+---here, muted for this player by the server, out of earshot, or anyone while the player turned the
+---voice volume down to nothing, is not talking here, since nothing of theirs is played. A player
+---stays talking 400 ms after the last of their voice played, so the pauses between words do not
+---count. Without a player, or with the local player's own id, it says whether the local player's
+---voice goes out now: what the game's "MIC" sign shows. False while this game has no voice.
+---
+---Not checked in the game yet.
+---
+---**Light a microphone on the page while the player talks**
+---```lua
+---local micLight = InGameFunction(function()
+---    local was = nil
+---    while true do
+---        local talking = Voice.IsLocalTalking()
+---        if talking ~= was then
+---            Nui.Send({ mic = talking })
+---            was = talking
+---        end
+---        Thread.Wait(100)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    micLight:Run(player)
+---end)
+---```
+---@param player? integer The other player's id; left out: the local player.
+---@return boolean
+function Voice.IsLocalTalking(player) end
+
+---The other players whose voice this game plays now.
+---
+---By id, in ascending order; never the local player (`Voice.IsLocalTalking()` says whether they
+---talk). As `Voice.IsLocalTalking` counts it: only the voices this player hears. Empty while this
+---game has no voice.
+---
+---Not checked in the game yet.
+---
+---**Show the page who this player hears talking**
+---```lua
+---local talkingList = InGameFunction(function()
+---    while true do
+---        Nui.Send({ talking = Voice.GetLocalTalking() })
+---        Thread.Wait(250)
+---    end
+---end)
+---
+---Player.OnSpawned(function(player)
+---    talkingList:Run(player)
+---end)
+---```
+---@return integer[] # Their ids.
+function Voice.GetLocalTalking() end
+
