@@ -86,8 +86,11 @@ impl Fitted {
             self.liveries = [0; LIVERY_LAYERS];
         }
         for part in &change.off {
+            // Given and not read back yet: the games may have fitted it already, so they are told to take it off.
+            let given = self.on.contains(part);
             self.on.retain(|other| other != part);
-            if !self.off.contains(part) && (self.read.is_empty() || self.read.contains(part)) {
+            let there = given || self.read.is_empty() || self.read.contains(part);
+            if there && !self.off.contains(part) {
                 self.off.push(*part);
             }
         }

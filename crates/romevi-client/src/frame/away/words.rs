@@ -21,7 +21,17 @@ fn leaving(as_a_mod: bool) -> &'static str {
 
 fn with_leaving(note: &str) -> String {
     let leaving = leaving(host::other_runtime().is_some());
-    format!("{note} {leaving}").trim_start().to_owned()
+    format!("{} {leaving}", sentence(note))
+        .trim_start()
+        .to_owned()
+}
+
+/// `words` with a full stop, unless they end with a mark of their own: a server owner's reason for a kick
+/// often has none, and another sentence follows it.
+fn sentence(words: &str) -> String {
+    let words = words.trim_end();
+    let ends = words.is_empty() || words.ends_with(['.', '!', '?', '\u{2026}', ':', ')', '"']);
+    format!("{words}{}", if ends { "" } else { "." })
 }
 
 /// The line of a short loss.
@@ -93,7 +103,7 @@ pub(crate) fn waiting(name: &str, why: &str) -> Card {
 /// The same from single player, whose story goes on by itself.
 pub(crate) fn story_goes_on(reason: &str) -> Card {
     Card {
-        note: format!("{reason} Your story goes on."),
+        note: format!("{} Your story goes on.", sentence(reason)),
         answers: Vec::new(),
         ready: false,
         ..not_joined("")
@@ -149,6 +159,15 @@ mod tests {
         );
         let waits = waiting("Vice", "Waiting for the scene to end");
         assert!(waits.answers == [Answer::Cancel] && !waits.ready);
+    }
+
+    #[test]
+    fn a_reason_without_a_full_stop_gets_one_before_the_next_sentence() {
+        let kicked = left("You were removed from this server: be nice", false).note;
+        assert!(kicked.starts_with("You were removed from this server: be nice. L"));
+        assert!(left("Why?", false).note.starts_with("Why? L"));
+        assert!(left("", false).note.starts_with("Leaving"));
+        assert_eq!(story_goes_on("Full").note, "Full. Your story goes on.");
     }
 
     #[test]
