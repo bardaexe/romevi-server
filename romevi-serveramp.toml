@@ -1,0 +1,8 @@
+# Written by AMP before every start, from the instance's settings: change these values in AMP.
+# The server is started with this file. It includes server.toml and has the last word; every other
+# setting is in server.toml. The last file it includes sets the addresses and is AMP's as well.
+include = ["server.toml", "{{StartAs}}"]
+
+[server]
+name = "{{ServerName}}"
+max_players = {{MaxPlayers}}
