@@ -77,13 +77,20 @@ the server's word, not ROME VI's.
 | **Sites on the web** | The server's pages and radio may reach these sites. Open the row to answer for each site |
 
 For each you choose **Don't allow**, **Only this time** (until you leave the server) or **Allow for this
-server**. Every row starts on **Don't allow**, and there is no button that allows everything at once. Your
-email address and your about text have no **Only this time**: what a server got cannot be taken back.
+server**. Every row starts on **Allow for this server**, except your email address, which starts on **Don't
+allow**. Look through the rows before you press the button: what is set to **Allow** then is allowed from there
+on, and the button says so (**Allow and join**). Your email address and your about text have no **Only this
+time**: what a server got cannot be taken back.
 
 - **You can join without allowing anything.** A server may work differently then, and says so itself.
 - **Take your time.** The join waits for you, and connects to the server again afterwards. If the server
   wants something else by then, you are asked about that.
-- **Cancel** ends the join and keeps none of your answers. **Join** keeps them.
+- **Cancel**, or closing the window, ends the join: nothing is allowed, and none of your answers is kept.
+  Nothing counts before you press the button.
+- **A no stays a no.** What you did not allow a server is not asked again at your next join. Change it in
+  [**Settings › General › Privacy**](settings.md).
+- **The button says when the game restarts.** While the window is open it follows your game: once your
+  story has loaded, for example, **Restart and join** becomes **Join**.
 - **From one server to another** it is the same: you stay where you are until you answered. The same goes for
   a game another launcher started ([Other launchers](other-launchers.md)), and for a join from Home,
   where the window is in Home.
@@ -252,7 +259,9 @@ waits up to a minute until you can move again.
 Your story stays as you last saved it: nothing is written to it on a server. What it has not saved is lost,
 so save before you join.
 
-Some joins still restart the game. The question then says **Restart and join**:
+Some joins still restart the game. The question then says **Restart and join**. While it is open it follows your
+game, so it changes to **Join** when a restart is not needed any more. If one becomes necessary after you pressed
+**Join**, you are asked first, as long as your story still runs:
 
 - other mods are in the game: on servers ROME VI is the only one;
 - you are in a mission, or your story is still loading;

@@ -73,7 +73,9 @@ that your game crashed, with the error code.
 A server gets your picture, your username and your nickname when you join. Everything else it has to ask
 for, and the launcher asks you before you join, each thing on its own
 ([Joining a server](joining.md#what-you-are-asked-before-you-join)). You can join without allowing any of it.
-Only your own click answers: nothing a server sends can answer for you.
+All of it is set to **Allow** when the window opens, except your email address, so look through the rows first. Only
+your own press of the button allows anything: closing the window allows nothing, and nothing a server sends can
+answer for you.
 
 **Your answers** are kept on your PC by the launcher, for each server or for one visit, as you choose. Your
 answers about your email address and your about text are kept on the portal, which holds both. A server that
