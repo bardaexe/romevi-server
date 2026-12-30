@@ -12,24 +12,28 @@ use super::keep::{Held, Keeper, LANDING_WAIT, POLL_EVERY, Wallet};
 
 /// A wallet that holds what it is given, and counts the writes.
 #[derive(Default)]
-struct Fake {
-    held: Held,
-    writes: usize,
-    bank_writes: usize,
+pub(super) struct Fake {
+    pub(super) held: Held,
+    pub(super) writes: usize,
+    pub(super) bank_writes: usize,
     /// The most the wallet takes, as the game caps it; 0 for no cap.
     most: i64,
     /// The most the bank holds, as the game's tiers have room; 0 for no cap.
     bank_most: i64,
     /// The most one bank write takes out, as a take of a few stacks; 0 for no cap.
     take_most: i64,
+    /// Whether cash put into an empty wallet shows only once [`Fake::book_cash`] is called, as the
+    /// game's own credit does, and the credits handed over.
+    pub(super) credits_later: bool,
+    pub(super) credits: Vec<i64>,
     /// Whether a bank write shows only once [`Fake::book`] is called, and what it will be then.
-    books_later: bool,
+    pub(super) books_later: bool,
     unbooked: Option<i64>,
     readable: bool,
 }
 
 impl Fake {
-    fn with(cash: i64, bank: i64) -> Self {
+    pub(super) fn with(cash: i64, bank: i64) -> Self {
         Self {
             held: Held { cash, bank },
             readable: true,
@@ -45,6 +49,10 @@ impl Wallet for Fake {
 
     fn set_cash(&mut self, cash: i64) -> Option<Held> {
         self.writes += 1;
+        if self.credits_later && self.held.cash == 0 {
+            self.credits.push(cash);
+            return Some(Held { cash, ..self.held });
+        }
         self.held.cash = if self.most > 0 {
             cash.min(self.most)
         } else {
@@ -79,20 +87,30 @@ impl Wallet for Fake {
 }
 
 impl Fake {
+    /// The game books every credit it was handed.
+    pub(super) fn book_cash(&mut self) {
+        self.held.cash += self.credits.drain(..).sum::<i64>();
+    }
+
     /// The game books the bank write it was handed.
-    fn book(&mut self) {
+    pub(super) fn book(&mut self) {
         if let Some(bank) = self.unbooked.take() {
             self.held.bank = bank;
         }
     }
 }
 
-fn money(cash: i64, bank: i64) -> Money {
+pub(super) fn money(cash: i64, bank: i64) -> Money {
     Money { cash, bank }
 }
 
 /// Frames from `start`, one poll apart: what each reported.
-fn polls(keeper: &mut Keeper, wallet: &mut Fake, start: Instant, count: u32) -> Vec<ToServer> {
+pub(super) fn polls(
+    keeper: &mut Keeper,
+    wallet: &mut Fake,
+    start: Instant,
+    count: u32,
+) -> Vec<ToServer> {
     (1..=count)
         .filter_map(|step| keeper.frame(wallet, true, start + POLL_EVERY * step))
         .collect()
@@ -284,15 +302,10 @@ fn a_bank_write_the_game_never_books_is_left_after_the_wait() {
     keeper.frame(&mut wallet, true, start);
     let after_wait = start + LANDING_WAIT;
     assert_eq!(keeper.frame(&mut wallet, true, after_wait), None);
-    // Booked after all, past the wait: now that is a change of the game's.
+    // Booked after all, past the wait: still the server's own write.
     wallet.book();
-    assert_eq!(
-        polls(&mut keeper, &mut wallet, after_wait, 3),
-        [ToServer::MoneyMoved {
-            cash: 0,
-            bank: -2_000
-        }]
-    );
+    assert!(polls(&mut keeper, &mut wallet, after_wait, 6).is_empty());
+    assert_eq!(wallet.held.bank, 1_000);
     assert_eq!(
         wallet.bank_writes, 1,
         "a write that did not move is not tried again"

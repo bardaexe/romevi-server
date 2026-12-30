@@ -82,6 +82,8 @@ impl<L> World<L> {
         let Some(seat) = self.seats.get_mut(&id) else {
             return false;
         };
+        // Their game gives the body of this spawn the server's money again.
+        seat.money.again(now);
         if seat.spawned {
             return true;
         }

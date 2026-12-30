@@ -122,6 +122,7 @@ impl Hub {
                     self.own_packet(asking, packet).unwrap_or(Ok(()))
                 }
                 Ok(packet) if for_resources(&packet) => {
+                    self.money_of_new_body(asking, &packet);
                     theirs.push(line);
                     continue;
                 }
@@ -252,6 +253,7 @@ impl Hub {
                             );
                         }
                         seat.loaded = Some(epoch);
+                        seat.money.again(Instant::now());
                     }
                     lobby.seat_changed();
                 }

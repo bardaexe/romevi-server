@@ -117,6 +117,8 @@ pub(crate) struct Seat<L> {
     pub(crate) held: Option<Held>,
     /// The player's ammunition.
     pub(crate) pouch: Pouch,
+    /// What their game was told of their money.
+    pub(crate) money: crate::world::money::Written,
     /// When a sync of this seat was last read.
     pub(crate) heard: Option<Instant>,
     /// The profile a sign-in ticket proved.
@@ -157,6 +159,7 @@ impl<L> Seat<L> {
             aim: None,
             held: None,
             pouch: Pouch::default(),
+            money: Default::default(),
             heard: None,
             profile: None,
             account: None,

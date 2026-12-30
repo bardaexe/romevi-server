@@ -78,7 +78,9 @@ impl Hub {
     ) -> Result<(Balances, Balances), Refusal> {
         let made = self.money().change(account, start, change, cause);
         if made.is_ok() {
-            self.show_money(account);
+            // The game made the change itself: it holds what it is told.
+            let holds = matches!(cause, Cause::Gain | Cause::Spend | Cause::Transfer);
+            self.tell_money(account, holds);
         }
         made
     }

@@ -44,6 +44,8 @@ What this page says about transfers at a cash machine counts once the game serve
   stacks of money at a time, so a large difference can take a few rounds. The game never has
   its bank written by hand: that would make it refuse its own bank transactions until the game
   is loaded again.
+- **The game books cash a moment later too** when the player's wallet was empty: it is waited for in
+  the same way, and never reported as money the game handed out.
 - **The game books its bank a moment later.** A write the game has not shown yet is waited for
   for up to 3 seconds, and nothing is reported while it lands. A change to the game's bank in
   that wait is not reported (a change to its cash is, once the wait is over); the server's

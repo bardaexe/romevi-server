@@ -7,7 +7,7 @@ use crate::resources::push_queue::{PushReceiver, channel};
 use romevi_session::Order;
 use romevi_session::PlayerId;
 use romevi_session::order::Money;
-use romevi_session::packet::ToClient;
+use romevi_session::packet::{ToClient, ToServer};
 
 use super::command;
 use crate::app::{Hub, Requester};
@@ -119,6 +119,43 @@ fn a_game_s_own_money_is_made_and_the_game_told_the_result() {
         causes,
         [Cause::Gain, Cause::Transfer, Cause::Transfer, Cause::Spend]
     );
+}
+
+#[test]
+fn the_server_s_own_money_is_not_booked_again_when_a_game_reports_it() {
+    let (server, asking, pushed) = with_player(Some("acc1"));
+    let shared = &server.shared;
+    let id = asking.id.get().to_string();
+    command(shared, &[&id, "cash", "set", "5000"], "a test").unwrap();
+    let has = |cash| assert_eq!(balances(shared, "acc1"), Balances { cash, bank: 0 });
+    // An empty wallet: the game books the server's cash later, and an older mod reports it.
+    shared.game_money(&asking, 5_000, 0);
+    has(5_000);
+    assert_eq!(told(&pushed), [(5_000, 0), (5_000, 0)]);
+    // The same after each spawn and for a new body, which write it again.
+    let again = |now| {
+        shared.world(|world| world.seats.get_mut(&asking.id).unwrap().money.again(now));
+    };
+    for _ in 0..3 {
+        again(std::time::Instant::now());
+        shared.game_money(&asking, 5_000, 0);
+        has(5_000);
+    }
+    let body = ToServer::LookMade {
+        token: 1,
+        made: true,
+        missing: Vec::new(),
+        heightless: false,
+    };
+    let _ = shared.take_packets(&asking, &body.encode().unwrap());
+    shared.game_money(&asking, 5_000, 0);
+    has(5_000);
+    // Money the game really handed out counts, whatever was written just before.
+    again(std::time::Instant::now());
+    shared.game_money(&asking, 120, 0);
+    has(5_120);
+    shared.game_money(&asking, 120, 0);
+    has(5_240);
 }
 
 #[test]

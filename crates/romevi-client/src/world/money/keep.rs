@@ -12,6 +12,10 @@
 //!   [`LANDING_WAIT`] at most, nothing is told; then what the bank holds is taken as known. A
 //!   bank that came closer to the server's but not all the way (the game's room, or a take of
 //!   only a few stacks at once) is written again; one that did not move is left.
+//! - **The cash may land later too.** A wallet without cash gets it through the game's own credit,
+//!   which is booked as late as a bank write. It is waited for in the same way, before the bank is
+//!   written, and nothing is told meanwhile. What the game was handed and did not show in time is
+//!   remembered ([`Late`]), so it is never told as money of the game's own when it comes after all.
 //! - **What the game did.** While watching, the game's money is read every [`POLL_EVERY`]. A
 //!   change from what the game last held is told once it has settled (read the same twice), so
 //!   cash and bank booked in two steps (an ATM) are told as one move. The server answers each
@@ -24,6 +28,8 @@ use std::time::{Duration, Instant};
 
 use romevi_session::order::Money;
 use romevi_session::packet::ToServer;
+
+use super::late::{Landing, Late};
 
 /// How often the game's money is read while watching.
 pub(super) const POLL_EVERY: Duration = Duration::from_millis(250);
@@ -43,7 +49,8 @@ pub(super) struct Held {
 pub(super) trait Wallet {
     /// What it holds now; none when it cannot be read.
     fn read(&mut self) -> Option<Held>;
-    /// Set the wallet's cash to `cash`: what it holds then, or none when it was not set.
+    /// Set the wallet's cash to `cash`: what it will hold once the game has booked it (at once,
+    /// or a moment later for a wallet without cash), or none when it was not set.
     fn set_cash(&mut self, cash: i64) -> Option<Held>;
     /// Set the bank to `bank`: what it will hold once the game has booked it (short of `bank`
     /// when the game took only a part), or none when nothing was handed to the game.
@@ -63,17 +70,10 @@ pub(super) struct Keeper {
     next_read: Option<Instant>,
     /// A bank write the game has not shown yet.
     landing: Option<Landing>,
-}
-
-/// A bank write waiting to show in the game's money.
-#[derive(Clone, Copy, Debug)]
-struct Landing {
-    /// What the game's bank will hold once it has booked the write.
-    expected: i64,
-    /// The game's bank before the write.
-    from: i64,
-    /// When it is no longer waited for.
-    until: Instant,
+    /// The same for the server's cash.
+    cash_landing: Option<Landing>,
+    /// What was waited for in vain and may still come.
+    late: Late,
 }
 
 impl Keeper {
@@ -92,9 +92,7 @@ impl Keeper {
         now: Instant,
     ) -> Option<ToServer> {
         let Some(server) = self.server.filter(|_| watching) else {
-            self.known = None;
-            self.seen = None;
-            self.landing = None;
+            self.stop(now);
             return None;
         };
         let due =
@@ -104,11 +102,21 @@ impl Keeper {
         }
         self.next_read = Some(now + POLL_EVERY);
         let held = wallet.read()?;
+        if self.late.ran_out(now) {
+            // It never came: the server's balances are written once more.
+            self.fresh = true;
+        }
+        if let Some(landing) = self.cash_landing {
+            if held.cash == landing.expected || now >= landing.until {
+                self.cash_landed(landing, held, now);
+            }
+            return None;
+        }
         if let Some(landing) = self.landing {
             if held.bank != landing.expected && now < landing.until {
                 return None;
             }
-            self.landed(landing, held, server);
+            self.landed(landing, held, server, now);
         }
         let Some(known) = self.known else {
             self.write(wallet, server, held, now);
@@ -120,6 +128,11 @@ impl Keeper {
         }
         if held != known {
             self.known = Some(held);
+            if self.late.arrived(known, held, now) {
+                // The server's own money, booked late: its balances are written again.
+                self.fresh = true;
+                return None;
+            }
             // The server answers this with its balances: what it said before is out of date.
             self.fresh = false;
             return Some(ToServer::MoneyMoved {
@@ -133,11 +146,38 @@ impl Keeper {
         None
     }
 
+    /// The money is not watched now: what the game was handed may still come.
+    fn stop(&mut self, now: Instant) {
+        let known = self.known.take();
+        self.seen = None;
+        if let (Some(landing), Some(known)) = (self.cash_landing.take(), known) {
+            self.late.cash(landing, known.cash, now);
+        }
+        if let (Some(landing), Some(known)) = (self.landing.take(), known) {
+            self.late.bank(landing, known.bank, now);
+        }
+    }
+
+    /// The server's cash shown in the wallet, or waited for long enough: what the game holds is
+    /// known, nothing is told, and what is still missing (the bank first of all) is written.
+    fn cash_landed(&mut self, landing: Landing, held: Held, now: Instant) {
+        self.cash_landing = None;
+        if held.cash != landing.expected {
+            self.late.cash(landing, held.cash, now);
+        }
+        self.known = Some(held);
+        self.seen = Some(held);
+        self.fresh = true;
+    }
+
     /// A bank write shown, or waited for long enough: what the game's bank holds is known (its
     /// cash is told as ever), and the bank written again when the write brought it closer to the
     /// server's but not all the way.
-    fn landed(&mut self, landing: Landing, held: Held, server: Money) {
+    fn landed(&mut self, landing: Landing, held: Held, server: Money, now: Instant) {
         self.landing = None;
+        if held.bank != landing.expected {
+            self.late.bank(landing, held.bank, now);
+        }
         let known = self.known.unwrap_or(held);
         self.known = Some(Held {
             bank: held.bank,
@@ -153,23 +193,25 @@ impl Keeper {
     /// The server's cash and bank into the game's when it holds other: what the game holds then
     /// is what is known, and a bank write waits to land.
     fn write(&mut self, wallet: &mut impl Wallet, server: Money, held: Held, now: Instant) {
-        let after = if held.cash == server.cash {
-            Some(held)
+        // Cash on its way into an empty wallet is not handed over a second time.
+        let coming = held.cash == 0 && self.late.has_cash(now);
+        let set = if held.cash == server.cash || coming {
+            None
         } else {
             wallet.set_cash(server.cash)
         };
-        let after = after.or_else(|| wallet.read()).unwrap_or(held);
-        if after.bank != server.bank
-            && let Some(expected) = wallet.set_bank(server.bank)
-        {
-            self.landing = Some(Landing {
-                expected: expected.bank,
-                from: after.bank,
-                until: now + LANDING_WAIT,
-            });
-        }
+        let after = wallet.read().unwrap_or(held);
         self.known = Some(after);
         self.seen = Some(after);
         self.fresh = false;
+        if let Some(set) = set.filter(|set| set.cash != after.cash) {
+            self.cash_landing = Some(Landing::new(after.cash, set.cash, now));
+            return;
+        }
+        if after.bank != server.bank
+            && let Some(expected) = wallet.set_bank(server.bank)
+        {
+            self.landing = Some(Landing::new(after.bank, expected.bank, now));
+        }
     }
 }

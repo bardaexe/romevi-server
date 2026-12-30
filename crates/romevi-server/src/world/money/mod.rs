@@ -27,18 +27,20 @@
 //!
 //! Here: the balances and their changes (`balances`), the game's reports read as changes
 //! (`from_game`), what a fill-up at a gas station costs (`fill_up`), the owner's
-//! settings (`settings`), and how accounts and amounts are written;
+//! settings (`settings`), the server's money on its way into a game (`written`), and how accounts and amounts are written;
 //! the store in the server's database and the console's `money` are the hub's side,
 //! `app/money/`.
 mod balances;
 mod fill_up;
 mod from_game;
 mod settings;
+mod written;
 
 pub(crate) use balances::{Balances, Cause, Change, Changed, Purse, Refusal};
 pub(crate) use fill_up::{FillUp, cost};
 pub(crate) use from_game::game_changes;
 pub(crate) use settings::{FROM_GAME, FromGame, SETTINGS, Settings};
+pub(crate) use written::Written;
 
 /// The most either balance holds: the game's own counter (a signed 32-bit number).
 pub(crate) const MAX: i64 = i32::MAX as i64;

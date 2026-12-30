@@ -27,6 +27,7 @@
 - A car left with its engine running keeps its headlights on for other players.
 - Another player's car that stopped and sets off again no longer hangs behind or jumps forward.
 - After a lost connection you no longer come back in mid-air: you stand on the roof or the ground below, or swim.
+- On a server your cash could be counted twice after joining. It is counted once now.
 - The game no longer closes when it places the parts of a car that is not fully there yet.
 - If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
 - Joining a server while the game loads or a scene plays no longer shows your story in between.

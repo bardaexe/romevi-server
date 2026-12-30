@@ -8,12 +8,14 @@
 use romevi_session::Order;
 use romevi_session::PlayerId;
 use romevi_session::order::Money;
+use romevi_session::packet::ToServer;
 
 use std::sync::atomic::Ordering;
+use std::time::Instant;
 
 use crate::app::{Hub, Requester};
 use crate::world::decisions::Decisions;
-use crate::world::money::{Balances, Proposal, account_key, game_changes};
+use crate::world::money::{Balances, Change, Proposal, account_key, dollars, game_changes};
 
 impl Hub {
     /// The order `money` for the player `id`: their balances (their start amounts the first
@@ -27,6 +29,11 @@ impl Hub {
         let account = self.world(|world| world.seats.get(&id)?.account.clone())?;
         let key = account_key(&account)?;
         let balances = self.money().seen(key, settings.start).ok()?;
+        let now = Instant::now();
+        self.world(|world| {
+            let seat = world.seats.get_mut(&id);
+            seat.map(|seat| seat.money.write(balances, now))
+        });
         Some(money_order(balances))
     }
 
@@ -53,21 +60,34 @@ impl Hub {
     /// Tell the games of every player of `account` (without `account:`) its balances now;
     /// nothing while the server keeps no money.
     pub(crate) fn show_money(&self, account: &str) {
+        self.tell_money(account, false);
+    }
+
+    /// The same; `holds`: the games made the change themselves and hold these balances already.
+    pub(super) fn tell_money(&self, account: &str, holds: bool) {
         if !self.money_settings().enabled {
             return;
         }
         let Ok(Some(balances)) = self.money().balances(account) else {
             return;
         };
+        let now = Instant::now();
         let players: Vec<PlayerId> = self.world(|world| {
             world
                 .seats
-                .iter()
+                .iter_mut()
                 .filter(|(_, seat)| {
                     seat.left.is_none()
                         && seat.account.as_deref().and_then(account_key) == Some(account)
                 })
-                .map(|(id, _)| *id)
+                .map(|(id, seat)| {
+                    if holds {
+                        seat.money.agree(balances);
+                    } else {
+                        seat.money.write(balances, now);
+                    }
+                    *id
+                })
                 .collect()
         });
         if players.is_empty() {
@@ -92,6 +112,10 @@ impl Hub {
             return;
         };
         for (change, cause) in game_changes(cash, bank) {
+            if self.own_money_arrived(asking.id, change) {
+                self.tell_money(key, true);
+                continue;
+            }
             self.money_proposed(Proposal {
                 player: asking.id.get(),
                 account: key.to_owned(),
@@ -101,6 +125,41 @@ impl Hub {
                 fill_up: None,
             });
         }
+    }
+}
+
+impl Hub {
+    /// `asking`'s game made a new body (`packet` says so): it gives it the server's money again.
+    pub(crate) fn money_of_new_body(&self, asking: &Requester, packet: &ToServer) {
+        if matches!(packet, ToServer::LookMade { .. }) {
+            self.world(|world| {
+                let seat = world.seats.get_mut(&asking.id);
+                seat.map(|seat| seat.money.again(Instant::now()))
+            });
+        }
+    }
+
+    /// Whether `change`, reported by player `id`'s game, is the server's own money arriving there
+    /// ([`crate::world::money::Written`]): said in the log, and not to be booked again.
+    fn own_money_arrived(&self, id: PlayerId, change: Change) -> bool {
+        let Change::Add(purse, amount) = change else {
+            return false;
+        };
+        let now = Instant::now();
+        let arrived = self.world(|world| {
+            let seat = world.seats.get_mut(&id);
+            seat.is_some_and(|seat| seat.money.arrived(purse, amount, now))
+        });
+        if arrived {
+            info!(
+                "money",
+                "#{}'s game reported {} ({}) that the server had just given it: not booked again",
+                id.get(),
+                dollars(amount),
+                purse.name()
+            );
+        }
+        arrived
     }
 }
 
