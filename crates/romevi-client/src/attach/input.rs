@@ -10,6 +10,7 @@ use crate::pages::capture::sight;
 use crate::pages::card;
 use crate::pages::host::{self, Input, KEYBOARD, POINTER};
 use crate::pages::social::{self, Share};
+use romevi_nui::social::ipc::Cursor;
 
 /// [`Input::flags`]: the game's window is not in front.
 const NOT_IN_FRONT: u32 = 2;
@@ -31,7 +32,19 @@ pub(super) unsafe fn poll(input: *const Input) -> u32 {
         let share = social::poll(input);
         let mine = matches!(share, Share::Rest { .. });
         let answering = card::poll(input, mine).map(Share::Overlay);
-        shared(input, answering.unwrap_or(share))
+        let share = answering.unwrap_or(share);
+        shared(
+            input,
+            behind(crate::platform::join::hides_the_game(), share),
+        )
+    }
+}
+
+/// What is left of `share` while the join's cover hides the whole picture: nobody plays blind.
+fn behind(hidden: bool, share: Share) -> Share {
+    match share {
+        Share::Rest { .. } if hidden => Share::Overlay(Cursor::Arrow),
+        share => share,
     }
 }
 
@@ -100,7 +113,6 @@ unsafe fn rest(input: *const Input) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use romevi_nui::social::ipc::Cursor;
 
     /// Home, and W.
     const HOME: u32 = 0x24;
@@ -159,6 +171,19 @@ mod tests {
         assert_eq!((answer, held), (KEYBOARD, vec![FORWARD]));
         let (answer, held, _) = functions_hear(&[], none());
         assert_eq!((answer, held), (0, Vec::new()));
+    }
+
+    #[test]
+    fn behind_the_whole_cover_the_game_hears_nothing() {
+        let walking = || Share::Rest {
+            keys: Some(vec![FORWARD]),
+            withheld: false,
+        };
+        assert_eq!(behind(false, walking()), walking());
+        assert_eq!(behind(true, walking()), Share::Overlay(Cursor::Arrow));
+        // The overlay and a card keep what is theirs.
+        let hand = || Share::Overlay(Cursor::Hand);
+        assert_eq!(behind(true, hand()), hand());
     }
 
     #[test]

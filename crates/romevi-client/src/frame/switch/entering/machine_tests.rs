@@ -77,7 +77,11 @@ fn the_story_ends_only_after_the_server_let_the_player_in() {
 #[test]
 fn a_failure_before_the_story_gives_it_back_and_a_later_one_does_not() {
     for stage in Stage::ALL {
-        for why in [Why::Player("no".into()), Why::Game("no".into())] {
+        for why in [
+            Why::Player("no".into()),
+            Why::Game("no".into()),
+            Why::Cancelled,
+        ] {
             let mut fake = Fake::default();
             fake.facts.insert(stage, Fact::Failed(why.clone()));
             let ended = run(&mut fake, 100);
@@ -86,7 +90,12 @@ fn a_failure_before_the_story_gives_it_back_and_a_later_one_does_not() {
                 assert_eq!(ended, Progress::Back(why));
                 assert!(!fake.begun.contains(&Stage::Story));
             } else {
-                assert_eq!(ended, Progress::Lost(format!("{}: no", stage.name())));
+                let word = if why == Why::Cancelled {
+                    "cancelled"
+                } else {
+                    "no"
+                };
+                assert_eq!(ended, Progress::Lost(format!("{}: {word}", stage.name())));
             }
         }
     }

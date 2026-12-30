@@ -110,7 +110,7 @@ pub struct Store {
 
 /// The memory the database itself keeps read pages and unwritten ones in: small, its file is in
 /// memory already.
-const CACHE_BYTES: usize = 4 * 1024 * 1024;
+pub(super) const CACHE_BYTES: usize = 4 * 1024 * 1024;
 
 /// The bytes of the store at `path` when no server has it open, which is an error; none when
 /// there is no such file.

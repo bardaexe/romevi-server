@@ -100,6 +100,8 @@ pub(crate) enum Why {
     Player(String),
     /// The running game cannot do it: a restart can. Words for the log.
     Game(String),
+    /// The player gave the join up.
+    Cancelled,
 }
 
 /// What a stage's fact says this frame.
@@ -228,6 +230,7 @@ impl Walk {
             Why::Player(why) | Why::Game(why) => {
                 Progress::Lost(format!("{}: {why}", self.stage.name()))
             }
+            Why::Cancelled => Progress::Lost(format!("{}: cancelled", self.stage.name())),
         }
     }
 }

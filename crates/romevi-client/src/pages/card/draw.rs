@@ -158,7 +158,7 @@ pub(in crate::pages) fn lay_out(
     for (index, (rect, answer)) in room.buttons.iter().zip(&view.card.answers).enumerate() {
         let fill = match answer {
             Answer::TryAgain => ACCENT,
-            Answer::Leave => FILL_2,
+            Answer::Leave | Answer::Cancel => FILL_2,
         };
         button(
             scale,

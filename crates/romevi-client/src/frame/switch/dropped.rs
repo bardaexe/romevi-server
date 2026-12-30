@@ -104,7 +104,9 @@ impl Step {
 /// screen the game started with, that one's hold goes on; else the cover comes down as after a switch.
 fn join_again(game: &Game) {
     card::hide();
-    if !join::loading() {
+    if join::loading() {
+        cover::text(cover::again());
+    } else {
         cover::raise(game, cover::again());
         crate::frame::join_hold::arm_for_switch(Instant::now());
     }
@@ -147,7 +149,10 @@ fn off(game: &Game, session: &Session, reason: &str) -> Dropped {
     tracing::error!("not on the server any more: {reason}");
     recorder::write_in_background(Reason::SessionEnd);
     session.leave();
-    if !join::loading() {
+    if join::loading() {
+        // The card says it all.
+        crate::pages::notice::uncover();
+    } else {
         cover::for_a_card(game);
     }
     let goes_home = crate::platform::host::other_runtime().is_some();

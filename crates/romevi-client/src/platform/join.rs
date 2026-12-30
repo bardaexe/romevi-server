@@ -24,7 +24,8 @@ static KEPT: AtomicBool = AtomicBool::new(false);
 pub(crate) enum Cover {
     /// Its words, as a small line over the game's own loading screen.
     Line = 0,
-    /// Its words on a plain dark cover: the game's loading screen did not come.
+    /// Its words on a plain cover over the whole picture: the game's loading screen is not up yet, or did
+    /// not come.
     Plain = 1,
     /// Nothing any more: the camera is on its way down.
     Gone = 2,
@@ -43,6 +44,12 @@ pub(crate) fn cover() -> Cover {
         2 => Cover::Gone,
         _ => Cover::Line,
     }
+}
+
+/// Whether the plain cover hides the whole picture: the player sees nothing of the game, so it hears no key
+/// of theirs.
+pub(crate) fn hides_the_game() -> bool {
+    covered() && cover() == Cover::Plain
 }
 
 /// At attach: the join hold runs, and the UI is hidden until the loading screen comes down.

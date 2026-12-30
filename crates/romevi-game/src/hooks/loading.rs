@@ -37,6 +37,15 @@ pub const NATIVE_CALL: [u8; 5] = [0xE8, 0x31, 0x3D, 0x5D, 0x01];
 /// The bytes at [`FADE_SITE`]: `call rel32` to [`WORKER`].
 pub const FADE_CALL: [u8; 5] = [0xE8, 0xA9, 0xA3, 0x1B, 0xFF];
 
+/// Not 0 while the loading screen is up: all `GET_IS_LOADING_SCREEN_ACTIVE` reads (`+0x4F862D0`).
+const ACTIVE: u64 = 0x745_3ED0;
+
+/// Whether the game's loading screen is up, read from its memory; also when that cannot be read. From any
+/// thread, without a native.
+pub fn is_up(image: &Image) -> bool {
+    image.read::<4>(image.at(ACTIVE)) != Some([0; 4])
+}
+
 /// The calls' targets: four argument registers in, `rax` out, passed on as they came.
 type Down = unsafe extern "C" fn(u64, u64, u64, u64) -> u64;
 

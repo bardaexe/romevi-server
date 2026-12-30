@@ -1,8 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The room on the disk of the backups: a full disk stops the server's own databases, so some of
-//! it always stays free.
+//! The room for a backup. On its disk: a full one stops the server's own databases, so some of it always
+//! stays free. In memory: a program the system refuses memory in the middle of its work ends, the server with
+//! all its players for a copy that can wait.
 
 use super::size;
 use crate::config::shown;
@@ -11,6 +12,28 @@ use std::path::Path;
 
 /// What stays free on a disk: enough for the server's databases and logs to go on.
 pub(super) const RESERVE: u64 = 1024 * 1024 * 1024;
+
+/// What reading, checking and packing the files of a backup takes, with room to spare for the server beside
+/// it.
+pub(super) const WORKING_MEMORY: u64 = 64 * 1024 * 1024;
+
+/// The system has too little memory for a backup now.
+#[derive(Clone, Copy, Debug, thiserror::Error)]
+#[error(
+    "this computer has too little free memory for it now. Close other programs, or wait: a scheduled backup is tried again in a few minutes"
+)]
+pub struct LittleMemory;
+
+/// Whether the system gives the server `needed` bytes now; they are given back at once. Where a system
+/// promises more than it has, it says yes.
+pub(super) fn memory(needed: u64) -> Result<(), LittleMemory> {
+    let mut tried: Vec<u8> = Vec::new();
+    let needed = usize::try_from(needed).map_err(|_| LittleMemory)?;
+    tried.try_reserve_exact(needed).map_err(|_| LittleMemory)?;
+    // Seen from outside, so that the compiler does not leave the question out.
+    std::hint::black_box(&tried);
+    Ok(())
+}
 
 /// An error when `needed` more bytes in `folder` would leave less than `reserve` free there. A
 /// disk that does not say how much is free is not held against anyone.
@@ -68,6 +91,13 @@ fn free(folder: &Path) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_backup_there_is_no_memory_for_is_refused_and_does_not_end_the_server() {
+        assert!(memory(1).is_ok());
+        assert!(memory(u64::MAX).is_err());
+        assert!(memory(1 << 60).is_err(), "more than any system has");
+    }
 
     #[test]
     fn a_backup_that_would_fill_the_disk_is_refused() {

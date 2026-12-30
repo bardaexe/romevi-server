@@ -91,8 +91,9 @@ end)
    gets the loading screen taken down for its own screen instead, as soon as a page of it has the focus or a camera
    of it shows (15 seconds later at the latest).
 
-A player who comes from single player or from another server without a restart sees the camera pull out
-into the sky, the game's loading screen, and the camera come down at the spawn. Until your server places
+A player who comes from another server without a restart sees the camera pull out into the sky, the game's
+loading screen, and the camera come down at the spawn. One who comes from single player sees a cover that
+hides their story at once, then the same loading screen and the same way down. Until your server places
 them they are nowhere for it: `player:GetPosition()` gives no place of the world they came from.
 Your resources can take over the loading screen and the camera:
 [The loading screen and the sky camera](join-camera.md).

@@ -46,7 +46,7 @@ use machine::{Progress, Stage, Under};
 use poll::Order;
 use stages::Live;
 
-pub(crate) use cover::{for_a_card as cover_for_a_card, lower, open};
+pub(crate) use cover::{for_a_card as cover_for_a_card, lower, open, starting};
 pub(crate) use dropped::{drop_from_server, leave_server};
 pub(crate) use entering::{close_menus, menu_open};
 pub(in crate::frame) use still::Still;

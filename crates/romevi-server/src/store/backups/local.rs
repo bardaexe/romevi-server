@@ -60,6 +60,12 @@ impl Places {
         sizes.into_iter().max().unwrap_or_default()
     }
 
+    /// The memory a backup takes at least: the profiles at one moment, and what reading and writing takes.
+    pub(super) fn memory(&self) -> u64 {
+        let profiles = std::fs::metadata(&self.profiles).map_or(0, |meta| meta.len());
+        profiles.saturating_add(room::WORKING_MEMORY)
+    }
+
     /// The folder of the databases.
     pub(super) fn folder(&self) -> &Path {
         self.profiles.parent().unwrap_or(Path::new("."))
@@ -133,9 +139,11 @@ pub(super) fn save(
 }
 
 /// Whether a copy of the profiles can be read. Opening it finishes the change that may have been
-/// under way.
+/// under way. It is read in small pieces: with the database's own idea of a cache it could take 1 GiB.
 fn sound(copy: &Path) -> anyhow::Result<()> {
-    let whole = redb::Database::open(copy)
+    let whole = redb::Database::builder()
+        .set_cache_size(crate::store::accounts::CACHE_BYTES)
+        .open(copy)
         .map_err(anyhow::Error::from)
         .and_then(|mut opened| Ok(opened.check_integrity()?));
     whole.map(drop).context("the copy of the profiles")

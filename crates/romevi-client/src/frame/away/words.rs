@@ -5,8 +5,24 @@
 
 use crate::net::reconnect::Over;
 use crate::pages::card::{Answer, Card, Place};
+use crate::platform::host;
 
 const LOST: &str = "Connection lost";
+
+/// What leaving does, said before the player chooses it: as a mod in the player's own game the launcher
+/// starts that again, a game of ROME VI's own closes.
+fn leaving(as_a_mod: bool) -> &'static str {
+    if as_a_mod {
+        "Leaving restarts the game into single player."
+    } else {
+        "Leaving closes the game."
+    }
+}
+
+fn with_leaving(note: &str) -> String {
+    let leaving = leaving(host::other_runtime().is_some());
+    format!("{note} {leaving}").trim_start().to_owned()
+}
 
 /// The line of a short loss.
 pub(super) fn line() -> Card {
@@ -22,11 +38,11 @@ pub(super) fn line() -> Card {
 /// While it is tried, `seconds` more; `held`: what a resource that holds the way back says.
 pub(super) fn trying(seconds: u64, held: Option<[String; 2]>) -> Card {
     let (heading, note) = match held {
-        Some([heading, note]) => (heading, note),
+        Some([heading, note]) => (heading, with_leaving(&note)),
         None => {
             let unit = if seconds == 1 { "second" } else { "seconds" };
             let note = format!("Trying to get back on the server. {seconds} {unit} left.");
-            (LOST.to_owned(), note)
+            (LOST.to_owned(), with_leaving(&note))
         }
     };
     Card {
@@ -49,7 +65,7 @@ pub(crate) fn left(reason: &str, again: bool) -> Card {
     Card {
         place: Place::Middle,
         heading: "You are not on the server any more".to_owned(),
-        note: reason.to_owned(),
+        note: with_leaving(reason),
         answers: answers(again),
         ready: true,
     }
@@ -63,13 +79,24 @@ pub(crate) fn not_joined(reason: &str) -> Card {
     }
 }
 
+/// A join from single player waits behind its cover, for `why`: the player can give it up.
+pub(crate) fn waiting(name: &str, why: &str) -> Card {
+    Card {
+        place: Place::Middle,
+        heading: format!("Joining {name}"),
+        note: format!("{why}\u{2026}"),
+        answers: vec![Answer::Cancel],
+        ready: false,
+    }
+}
+
 /// The same from single player, whose story goes on by itself.
 pub(crate) fn story_goes_on(reason: &str) -> Card {
     Card {
         note: format!("{reason} Your story goes on."),
         answers: Vec::new(),
         ready: false,
-        ..not_joined(reason)
+        ..not_joined("")
     }
 }
 
@@ -106,9 +133,28 @@ mod tests {
     }
 
     #[test]
+    fn a_card_with_leave_says_what_leaving_does_and_one_without_does_not() {
+        for card in [
+            trying(41, None),
+            left("Kicked.", false),
+            not_joined("Full."),
+        ] {
+            assert!(card.note.ends_with(leaving(false)), "{}", card.note);
+        }
+        assert!(leaving(true).contains("restarts"));
+        assert_eq!(
+            story_goes_on("Full.").note,
+            "Full. Your story goes on.",
+            "nothing is left there"
+        );
+        let waits = waiting("Vice", "Waiting for the scene to end");
+        assert!(waits.answers == [Answer::Cancel] && !waits.ready);
+    }
+
+    #[test]
     fn the_seconds_are_counted_and_a_queue_s_words_come_first() {
-        assert!(trying(41, None).note.ends_with("41 seconds left."));
-        assert!(trying(1, None).note.ends_with("1 second left."));
+        assert!(trying(41, None).note.contains(" 41 seconds left."));
+        assert!(trying(1, None).note.contains(" 1 second left."));
         let queue = ["Position 3 of 12".to_owned(), "25%".to_owned()];
         assert_eq!(trying(41, Some(queue)).heading, "Position 3 of 12");
     }

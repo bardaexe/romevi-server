@@ -145,6 +145,9 @@ Each is one `.zip` file. It holds:
 A backup is refused when it would leave less than 1 GiB free on its disk. Remove old ones you made
 yourself with `backup remove`, or name a folder on another disk.
 
+A backup also waits when the computer has too little free memory for it: about 64 MiB more than the
+players' profiles take. The server's log says so, and a backup by the clock is tried again after 5 minutes.
+
 **Keep copies somewhere else.** A backup on the same disk does not survive that disk. Copy the folder to
 another PC now and then, somewhere private: it has your players' data and the server's key in it.
 

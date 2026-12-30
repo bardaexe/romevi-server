@@ -242,6 +242,7 @@ impl Backups {
         let last = self.list()?.first().map_or(0, |backup| backup.bytes);
         let needed = last.saturating_add(self.places.largest());
         room::ensure(&self.folder, needed, self.reserve())?;
+        room::memory(self.places.memory())?;
         private::folder(&self.folder).with_context(|| format!("making {}", shown(&self.folder)))?;
         let made = now();
         let name = self.free_name(kind);

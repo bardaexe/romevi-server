@@ -131,6 +131,18 @@ pub fn on_a_mission(image: &Image) -> bool {
     image.read::<1>(image.at(MISSION_FLAG)) != Some([0])
 }
 
+/// The number of the scene that plays, 0 without one: `_IS_CUTSCENE_PLAYING` takes it (`+0x4DA3590`) and then
+/// looks, under a lock of the game's, whether that scene is there. Seen on 2026-12-30: 0 while a story loads,
+/// 5 from the moment the loading screen gives way to the opening's scene. (`+0xA9ECAE0`, which the native looks
+/// at first, stays set for the whole story and says nothing.)
+const CUTSCENE: u64 = 0x800_2EDC;
+
+/// Whether a cutscene plays, read from the game's memory; also when that cannot be read. From any
+/// thread, without a native.
+pub fn scene_plays(image: &Image) -> bool {
+    image.read::<4>(image.at(CUTSCENE)) != Some([0; 4])
+}
+
 /// Whether the game may start the script `hash` by name: everything before free roam has
 /// `begun`, afterwards only the story's own script (which also covers the framework's thread, a
 /// copy of it), Photo Mode, a street event this game may host at `entry`

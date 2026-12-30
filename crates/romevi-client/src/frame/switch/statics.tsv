@@ -631,6 +631,7 @@ run	the game's saves, held back for the game run	romevi-game: static NEXT: Atomi
 run	the game's saves, held back for the game run	romevi-game: static SCRIPT_SAVE_WORKER_AT: AtomicU64 = AtomicU64::new(0)
 run	when patches may be placed, set around it	romevi-game: static WHEN: AtomicU8 = AtomicU8::new(CLOSED)
 run	the way from single player to a server, once a game run	romevi-client: static OFFER: Mutex<Offer> = Mutex::new(Offer::new())
+run	the way from single player to a server, once a game run	romevi-client: static RESTARTS: Mutex<Option<Instant>> = Mutex::new(None)
 server	street events	romevi-client: static SHARING: Mutex<Sharing> = Mutex::new(Sharing { event: None, shares: None, looked: None, things: Vec::new(), })
 server	street events	romevi-client: static STATE: Mutex<State> = Mutex::new(State::new())
 server	street events	romevi-game: static POLICY: Mutex<Policy> = Mutex::new(Policy::new())

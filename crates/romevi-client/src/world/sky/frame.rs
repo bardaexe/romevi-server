@@ -49,6 +49,13 @@ pub(crate) fn tick(game: &Game) {
     mail::is_now(told);
 }
 
+/// Whether what hides the world is the game's own loading screen, not the plain cover in its place.
+pub(crate) fn shows_the_loading_screen(game: &Game) -> bool {
+    let sky = sky();
+    let facts = facts(game);
+    sky.rule.covers(&facts) && facts.loading
+}
+
 impl Sky {
     /// What the server wished since the last frame.
     fn hear(&mut self, game: &Game, now: Instant) {

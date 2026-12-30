@@ -362,6 +362,10 @@ fn covered() -> Option<Shown> {
         Cover::Plain => Place::Whole,
         Cover::Gone => return None,
     };
+    // Under the loading screen of a game that starts on a server a hold has its panel.
+    if crate::platform::join::loading() && holding() {
+        return None;
+    }
     if let Some(line) = crate::platform::sky::line() {
         // The framework's own words come before a resource's line.
         let warned = held();
