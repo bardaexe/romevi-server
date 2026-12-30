@@ -647,7 +647,17 @@ count and no name in either. (The game has the same tile as a component of its o
 So a server's characters are on the game's own tiles (`romevi-game/src/ui/switch_tiles/`, used by
 `gameui/switcher/tiles.rs`), on the story's key (`INPUT_SHOW_SWITCH_CHARACTER`, right on the D-pad), as long as one or two are
 to be seen at once. A longer row is drawn by us, in the same corner, measures and colours, and moves with
-the highlight when there are more characters than room (`gameui/switcher/layout.rs`):
+the highlight when there are more characters than room (`gameui/switcher/layout.rs`).
+
+**The buttons are the story's two.** Its switch is an interaction on the player (`0x044558E2`), whose
+definition names the action `INPUT_SHOW_SWITCH_CHARACTER`. The game's control table has that one on right of the
+D-pad with a hold, and `INPUT_SWITCH_CHARACTER` (`0x970EED9E`) on RB; its layout for the left hand has the
+second on LB. The story's own help says "Hold `INPUT_SHOW_SWITCH_CHARACTER` and press `INPUT_SWITCH_CHARACTER`
+to switch characters" (label `9A6EF5ED`), so the switch itself is an option on RB beside the tiles. The switcher
+takes both from the game's actions and nothing from the D-pad beyond the first. Read from the game's files, scripts and memory on
+2026-12-30.
+
+What the tiles need:
 
 - The object is found by its name in the UI's table of sources, and followed with the game's own
   function, since the scripts' memory may move it. Each field written is told to the UI, as the

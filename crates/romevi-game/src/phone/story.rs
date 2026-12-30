@@ -91,7 +91,7 @@ pub enum OwnerPicture {
 }
 
 /// The name and the picture of the phone's owner while the story is hidden; none: the game's own for
-/// a phone without one. The apps show them the next time they open.
+/// a phone without one. An app that is open shows them at once. On the framework's script thread.
 pub fn set_owner(name: Option<&str>, picture: Option<OwnerPicture>) -> Result<(), String> {
     let (key, made) = match picture {
         Some(OwnerPicture::Sent(key)) => (key, None),
@@ -105,6 +105,7 @@ pub fn set_owner(name: Option<&str>, picture: Option<OwnerPicture>) -> Result<()
         label.as_ref().ok().copied().flatten().unwrap_or(0),
         Ordering::Release,
     );
+    show_owner_now();
     label.map(|_| ())
 }
 
@@ -189,18 +190,58 @@ pub(super) fn field_notified(field: usize) {
         let object = field.checked_sub(OBJECT_FIELDS + offset)?;
         instead(class_of(object)?, offset, word(field)? as u64, owner())
     });
-    let changed = match found {
-        Some(Instead::Label(label)) if word32(field) != Some(label) => {
-            put32(field, label);
-            true
-        }
-        Some(Instead::Picture(key)) if word(field) != Some(key as usize) => {
-            put64(field, key as usize);
-            true
-        }
-        _ => false,
+    if let Some(instead) = found {
+        put(field, instead);
+    }
+}
+
+/// `field` shows `instead` from now, and the UI is told when that is something else than before.
+fn put(field: usize, instead: Instead) {
+    match instead {
+        Instead::Label(label) if word32(field) != Some(label) => put32(field, label),
+        Instead::Picture(key) if word(field) != Some(key as usize) => put64(field, key as usize),
+        _ => return,
+    }
+    notify_field(field);
+}
+
+/// The scripts gave the UI the data object `object`: in one of [`OWNERS`], what its script wrote before
+/// the UI knew it is replaced too. On the script's thread.
+pub(super) fn registered(object: usize) {
+    if let Some(class) = class_of(object) {
+        show_owner(object, class);
+    }
+}
+
+/// The apps of [`OWNERS`] the UI has now show the owner as they are now. On the framework's script thread.
+fn show_owner_now() {
+    let Some(image) = crate::image::Image::get() else {
+        return;
     };
-    if changed {
-        notify_field(field);
+    for (class, ..) in OWNERS {
+        let mut body = || {
+            // SAFETY: under the scripts' lock, on their thread; the object is not kept.
+            if let Some(object) = unsafe { crate::ui::switch_tiles::source::of_class(image, class) }
+            {
+                show_owner(object as usize, class);
+            }
+        };
+        // SAFETY: the body calls only functions that were checked.
+        unsafe { crate::ui::under_native_lock(image, "the phone owner's fields", &mut body) };
+    }
+}
+
+/// The owner as they are now in the app whose data object is `object`, of class `class`.
+fn show_owner(object: usize, class: u32) {
+    if !hidden() {
+        return;
+    }
+    let Some((_, name, face)) = OWNERS.into_iter().find(|(owner, ..)| *owner == class) else {
+        return;
+    };
+    for offset in [name, face] {
+        if let Some(instead) = instead(class, offset, 0, owner()) {
+            put(object + OBJECT_FIELDS + offset, instead);
+        }
     }
 }

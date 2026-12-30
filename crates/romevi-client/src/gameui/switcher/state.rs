@@ -16,6 +16,7 @@ use romevi_session::packet::{ToClient, ToServer};
 use serde_json::json;
 
 use super::art::Art;
+use super::help::{self, Help};
 use super::layout::{self, Block, Shown, Shows};
 use super::portraits::{Picture, Portraits};
 use super::tiles::{Tiles, first_shown};
@@ -25,10 +26,16 @@ use crate::game::{Game, native};
 
 /// The control group the player's own actions are read in.
 const PLAYER_CONTROLS: u32 = 0;
-/// `INPUT_GAME_MENU_LEFT` and `_RIGHT`, and `INPUT_FRONTEND_LEFT` and `_RIGHT`: outside a menu a
-/// pad's left and right raise only the second pair.
-const PREVIOUS: [u32; 2] = [0xAD7F_CC5B, 0xA65E_BAB4];
-const NEXT: [u32; 2] = [0x65F9_EC5B, 0xDEB3_4313];
+/// `INPUT_SWITCH_CHARACTER`: what the story has the player press while the switch is up ("Hold
+/// `INPUT_SHOW_SWITCH_CHARACTER` and press `INPUT_SWITCH_CHARACTER` to switch characters"). On a pad it
+/// is RB (R1), and LB (L1) in the game's layout for the left hand. It moves the highlight on.
+const NEXT: u32 = 0x970E_ED9E;
+/// `INPUT_FRONTEND_LB` and `_RB`: the shoulder button that is not [`NEXT`] moves the highlight back.
+/// Nothing on the D-pad does: its right is the key that opens the switcher.
+const SHOULDERS: [u32; 2] = [0xE885_EF16, 0x17BE_C168];
+/// What else the shoulder buttons do: `INPUT_COVER`, `INPUT_COVER_AIM`, `INPUT_OPEN_EMOTE_WHEEL` and
+/// `INPUT_OPEN_WHEEL_MENU`. Held back while the switcher is up.
+const SHOULDERS_DO: [u32; 4] = [0xDE79_4E3E, 0x16F0_C00F, 0xE2B5_57A3, 0xAC4B_D4F1];
 /// `INPUT_GAME_MENU_ACCEPT` and `_CANCEL`: the game's menus' own buttons, on the keyboard and on a
 /// pad.
 const ACCEPT: u32 = 0x43DB_F61F;
@@ -69,6 +76,8 @@ pub(in crate::gameui) struct Switcher {
     owner: Option<Look>,
     /// The look they have only just taken on: shown at once if its portrait is kept, made later.
     passing: Option<Look>,
+    /// The game's help box while it is up.
+    help: Help,
     /// The server was told what this game can show.
     told: bool,
 }
@@ -124,6 +133,7 @@ impl Switcher {
         self.wheel = Wheel::default();
         self.portraits.clear(game);
         self.tiles.clear(game);
+        self.help.show(game, None, Instant::now());
         self.coming.clear();
         self.options = Options::default();
         self.first = 0;
@@ -186,6 +196,12 @@ impl Switcher {
             }
             None => {}
         }
+        let more = self.wheel.entries().len() > 1;
+        let words = match self.wheel.highlighted() {
+            Some(_) => help::words(more, self.wheel.held()),
+            None => None,
+        };
+        self.help.show(game, words, now);
         if let Some(highlight) = self.wheel.highlighted() {
             self.portraits.check(game);
             self.draw(game, highlight, now);
@@ -268,16 +284,22 @@ impl Switcher {
             };
         }
         crate::gameui::hold_controls(game);
+        for action in SHOULDERS_DO {
+            // Only the action itself: the ones on the same button are read below.
+            let held = [json!(PLAYER_CONTROLS), json!(action), json!(false)];
+            game.run(native!("DISABLE_CONTROL_ACTION"), &held);
+        }
         let pressed = |action: u32| {
             game.bool(
                 native!("IS_CONTROL_JUST_PRESSED"),
                 &[json!(PLAYER_CONTROLS), json!(action)],
             )
         };
+        let next = pressed(NEXT);
         Buttons {
             key,
-            previous: PREVIOUS.into_iter().any(pressed),
-            next: NEXT.into_iter().any(pressed),
+            previous: !next && SHOULDERS.into_iter().any(pressed),
+            next,
             accept: pressed(ACCEPT),
             back: pressed(BACK),
         }

@@ -27,6 +27,7 @@
 - After a lost connection you no longer come back in mid-air: you stand on the roof or the ground below, or swim.
 - The game no longer closes when it places the parts of a car that is not fully there yet.
 - If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
+- The character switcher uses the story's own buttons: hold right on the D-pad to show it, press RB to move on, let go to choose. The button that opens it no longer moves the choice, and the game's help box names the buttons.
 - Portraits of characters no longer show only hair, a few specks or an empty outline.
 - The game no longer loses the front for a moment when Home or a server's pages start.
 

@@ -94,6 +94,15 @@ impl PhoneOwner {
             .filter(|name| !name.is_empty());
         if self.shown != (name.clone(), picture) {
             give(name.as_deref(), picture);
+            tracing::info!(
+                "phone: its owner has {}{}",
+                match picture {
+                    Some(OwnerPicture::Sent(_)) => "a picture of the server's",
+                    Some(OwnerPicture::Made(..)) => "the portrait of the player's look",
+                    None => "no picture yet",
+                },
+                if name.is_some() { " and a name" } else { "" }
+            );
             self.shown = (name, picture);
         }
     }

@@ -299,8 +299,13 @@ At the top of Settings and Fitness the phone shows its owner: the player's name 
 portrait of their character as it looks now, which the player's own game makes. After a change of
 clothes or face the portrait follows once the look has stayed the same for a few seconds, or at once
 if their game made one of that look on your server before. Until there is one, and when none can be
-made, the phone shows a neutral picture. [`phone:SetOwner`](ref:method/PlayerPhone:SetOwner) sets
-another name, picture or both, and without an argument takes them back:
+made, the phone shows a neutral picture. A phone that is open changes at once.
+
+**To show the character's name** instead of the player's, use
+[`phone:SetOwner`](ref:method/PlayerPhone:SetOwner). It sets another name, picture or both, and without an
+argument takes them back. The server keeps it while the player is there and your resource runs, not for each
+character: call it again when the player switches to another one, as [the character
+switcher](character-switcher.md#choosing) shows.
 
 ```lua
 Player.OnSpawned(function(player)

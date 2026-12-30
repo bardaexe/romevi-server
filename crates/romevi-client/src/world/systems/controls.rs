@@ -26,9 +26,9 @@ pub(super) const PHONE: u32 = 0x4CF8_71D0;
 pub(super) const PHONE_CAMERA: u32 = 0x360F_061B;
 /// `INPUT_OPEN_WHEEL_MENU`: the weapon wheel.
 pub(super) const WEAPON_WHEEL: u32 = 0xAC4B_D4F1;
-/// `INPUT_SHOW_SWITCH_CHARACTER`: shows the story's character switch, the one action its script
-/// reads for it (right on the D-pad). `INPUT_CHARACTER_WHEEL` is in the game's table too, but
-/// no button raises it and no script reads it.
+/// `INPUT_SHOW_SWITCH_CHARACTER`: shows the story's character switch (right on the D-pad, held).
+/// Moving in it is another action, `INPUT_SWITCH_CHARACTER`. `INPUT_CHARACTER_WHEEL` is in the game's
+/// table too, but no button raises it and no script reads it.
 pub(super) const CHARACTER_SWITCH: u32 = 0xF72F_6DE8;
 /// `INPUT_OPEN_EMOTE_WHEEL`: the emote wheel.
 pub(super) const EMOTE_WHEEL: u32 = 0xE2B5_57A3;

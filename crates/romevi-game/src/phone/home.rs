@@ -503,6 +503,7 @@ fn after(which: usize, cell: usize) {
                 return;
             };
             let (name, object) = (name as u32, object as usize);
+            story::registered(object);
             if object != 0 && name == HOME_NAME && class_of(object) == Some(HOME_CLASS) {
                 HOME.store(object + OBJECT_FIELDS, Ordering::Release);
             }
