@@ -76,6 +76,21 @@ fn what_the_vehicle_has_already_is_no_change_and_the_last_word_counts() {
 }
 
 #[test]
+fn a_part_taken_back_before_a_game_read_it_is_taken_off_there_too() {
+    let mut parts = Parts::default();
+    parts.read(car(), reading(0, &[1, 2]));
+    parts.change(car(), &change(&[3], &[]));
+    parts.change(car(), &change(&[], &[3]));
+    let told = parts.told(car()).unwrap();
+    assert_eq!((told.on, told.off), (vec![], vec![3]));
+    assert_eq!(parts.everything(car()), Some(vec![1, 2]));
+    // Given again: it stays on.
+    parts.change(car(), &change(&[3], &[]));
+    let told = parts.told(car()).unwrap();
+    assert_eq!((told.on, told.off), (vec![3], vec![]));
+}
+
+#[test]
 fn another_version_of_the_model_drops_what_was_read() {
     let mut parts = Parts::default();
     parts.read(car(), reading(0, &[1, 2]));
