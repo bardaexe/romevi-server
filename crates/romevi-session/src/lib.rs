@@ -345,7 +345,9 @@ pub mod state;
 /// game that simulates the vehicle says its level and what its tank takes (`vehicle.fuel`), and that
 /// it was filled up at a gas station (`vehicle.filled`), never a price; the order `tank`
 /// ([`order::Tank`]) puts the server's level back.
-/// Only a game and a server that are both 42 talk.
+/// Protocol 51: a ped's task may be to drive about at the wheel of a vehicle
+/// ([`entity::Task::Drive`]) or to drive it to a place and stop there ([`entity::Task::DriveTo`]).
+/// Only a game and a server that are both 51 talk.
 /// Protocol 42: the picture of a recording of the game may be Motion JPEG in the same file (sample entry
 /// `jpeg`, [`mp4::Codec`]), made when the player's PC has no H.264 encoder that works; the server reads
 /// the codec from its first part.
@@ -356,7 +358,7 @@ pub mod state;
 /// ([`photo::Camera`]), and a photo's parts say that it was taken from there; `nui.focus` with
 /// `focus: false, cursor: true` gives the resource's page the mouse alone
 /// ([`packet::ToClient::NuiFocus`]), where before it gave the page nothing.
-pub const VERSION: &str = "42";
+pub const VERSION: &str = "51";
 pub mod capture;
 pub mod condition;
 pub mod datagram;

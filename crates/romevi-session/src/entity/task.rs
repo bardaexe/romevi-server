@@ -62,7 +62,29 @@ pub enum Task {
     Flee { target: u64 },
     /// Crouch where it stands, afraid, until another task.
     Cower,
+    /// Drive about the roads at the wheel of `vehicle` (the server fills it from the ped's seat),
+    /// at `speed`, until another task.
+    Drive { vehicle: EntityId, speed: u16 },
+    /// Drive `vehicle` to `to` at `speed` and stop within `stop` (centimetres) of it.
+    DriveTo {
+        vehicle: EntityId,
+        to: [u32; 3],
+        speed: u16,
+        stop: u16,
+    },
 }
+
+/// The slowest and fastest a driving task may go, in metres a second, and how fast it goes when
+/// the resource does not say.
+pub const MIN_DRIVE_SPEED: f32 = 1.0;
+pub const MAX_DRIVE_SPEED: f32 = 60.0;
+pub const DEFAULT_DRIVE_SPEED: f32 = 12.0;
+
+/// How near its point a drive to a place stops, in metres: at least, at most, and when the
+/// resource does not say.
+pub const MIN_STOP_RANGE: f32 = 5.0;
+pub const MAX_STOP_RANGE: f32 = 200.0;
+pub const DEFAULT_STOP_RANGE: f32 = 15.0;
 
 impl Task {
     pub const fn code(&self) -> u8 {
@@ -79,6 +101,8 @@ impl Task {
             Self::Ride { .. } => 9,
             Self::Flee { .. } => 10,
             Self::Cower => 11,
+            Self::Drive { .. } => 12,
+            Self::DriveTo { .. } => 13,
         }
     }
 
@@ -97,6 +121,8 @@ impl Task {
             Self::Ride { .. } => "ride",
             Self::Flee { .. } => "flee",
             Self::Cower => "cower",
+            Self::Drive { .. } => "drive",
+            Self::DriveTo { .. } => "driveTo",
         }
     }
 
@@ -124,8 +150,38 @@ impl Task {
         })
     }
 
+    /// Drive `vehicle` about at `speed` metres a second ([`DEFAULT_DRIVE_SPEED`] when none);
+    /// `None` for a speed outside [`MIN_DRIVE_SPEED`] to [`MAX_DRIVE_SPEED`].
+    pub fn drive(vehicle: EntityId, speed: Option<f32>) -> Option<Self> {
+        Some(Self::Drive {
+            vehicle,
+            speed: drive_speed(speed)?,
+        })
+    }
+
+    /// Drive `vehicle` to `to` at `speed` metres a second, stopping within `stop` metres of it
+    /// (defaults [`DEFAULT_DRIVE_SPEED`] and [`DEFAULT_STOP_RANGE`]); `None` for a point off the
+    /// map, a speed outside its bounds or a stop range outside [`MIN_STOP_RANGE`] to
+    /// [`MAX_STOP_RANGE`].
+    pub fn drive_to(
+        vehicle: EntityId,
+        to: [f32; 3],
+        speed: Option<f32>,
+        stop: Option<f32>,
+    ) -> Option<Self> {
+        let stop = stop.unwrap_or(DEFAULT_STOP_RANGE);
+        let stop_fits = (MIN_STOP_RANGE..=MAX_STOP_RANGE).contains(&stop);
+        (on_map(to) && stop_fits).then_some(())?;
+        Some(Self::DriveTo {
+            vehicle,
+            to: to.map(f32::to_bits),
+            speed: drive_speed(speed)?,
+            stop: speed_code(stop),
+        })
+    }
+
     /// Whether the task moves the ped about on its own: walking somewhere, after someone, away
-    /// from someone or about. A place a resource gives it ends such a task.
+    /// from someone, about, or driving. A place a resource gives it ends such a task.
     pub const fn moves(&self) -> bool {
         matches!(
             self,
@@ -134,6 +190,8 @@ impl Task {
                 | Self::Follow { .. }
                 | Self::Ride { .. }
                 | Self::Flee { .. }
+                | Self::Drive { .. }
+                | Self::DriveTo { .. }
         )
     }
 
@@ -159,6 +217,15 @@ impl Task {
                     && animation_text(name)
                     && (*blend_in_ms).max(*blend_out_ms) <= crate::clip::MAX_BLEND_MS
             }
+            Self::Drive { speed, .. } => drive_speed_fits(*speed),
+            Self::DriveTo {
+                to, speed, stop, ..
+            } => {
+                let stop = f32::from(*stop) / HUNDREDTHS;
+                on_map(to.map(f32::from_bits))
+                    && drive_speed_fits(*speed)
+                    && (MIN_STOP_RANGE..=MAX_STOP_RANGE).contains(&stop)
+            }
             Self::Stand | Self::Wander | Self::Cower | Self::LeaveVehicle { .. } => true,
         }
     }
@@ -166,6 +233,19 @@ impl Task {
 
 fn on_map(at: [f32; 3]) -> bool {
     at.iter().all(|v| v.is_finite() && v.abs() <= MAP_LIMIT)
+}
+
+/// A driving speed's code: the default when none, `None` outside its bounds or not a number.
+fn drive_speed(speed: Option<f32>) -> Option<u16> {
+    let speed = speed.unwrap_or(DEFAULT_DRIVE_SPEED);
+    (MIN_DRIVE_SPEED..=MAX_DRIVE_SPEED)
+        .contains(&speed)
+        .then(|| speed_code(speed))
+}
+
+/// Whether a speed code is a driving speed within its bounds.
+fn drive_speed_fits(code: u16) -> bool {
+    (MIN_DRIVE_SPEED..=MAX_DRIVE_SPEED).contains(&(f32::from(code) / HUNDREDTHS))
 }
 
 /// The speed code of a speed that is not a number: 1 m/s.
@@ -179,3 +259,7 @@ fn speed_code(speed: f32) -> u16 {
         DEFAULT_SPEED_CODE
     }
 }
+
+#[cfg(test)]
+#[path = "task_tests.rs"]
+mod tests;

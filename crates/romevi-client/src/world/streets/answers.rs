@@ -198,7 +198,7 @@ pub(super) fn drive(
         } else if streets.pace.slowed(car.id, car.body.velocity, now)
             && let (Some(ped), Some(vehicle)) = (registry::ped(driver), registry::vehicle(car.id))
         {
-            drive_about(game, ped, vehicle, WANDER_SPEED);
+            let _ = drive_about(game, ped, vehicle, WANDER_SPEED);
         }
         driving.insert(driver, car.generation);
         driven.insert(car.id);
@@ -229,7 +229,7 @@ fn tell(game: &Game, streets: &mut Streets, driver: EntityId, car: &entity::Shar
         ride_or_walk(game, cyclists, (driver, ped), (car.id, vehicle));
     } else {
         let speed = cruise_at_handover(car.body.velocity);
-        drive_about(game, ped, vehicle, speed);
+        let _ = drive_about(game, ped, vehicle, speed);
         streets.pace.given(car.id, speed);
     }
     true

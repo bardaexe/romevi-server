@@ -667,6 +667,23 @@ fn pin_state(pins: &mut Pins) -> Vec<u8> {
     let tasks_bytes = tasks.encode(None);
     assert_eq!(View::decode(&tasks_bytes, |_| None).unwrap(), tasks);
     pins.bytes("state.view.flee_cower", &tasks_bytes);
+    // Two drivers, one driving about and one to a place (protocol 51).
+    let drivers = View {
+        number: 5,
+        entities: vec![
+            (id(8), Some(afraid(Task::drive(id(1), None).unwrap()))),
+            (
+                id(9),
+                Some(afraid(
+                    Task::drive_to(id(5), [10.0, 20.0, 1.0], Some(30.0), None).unwrap(),
+                )),
+            ),
+        ],
+        ..tasks.clone()
+    };
+    let drivers_bytes = drivers.encode(None);
+    assert_eq!(View::decode(&drivers_bytes, |_| None).unwrap(), drivers);
+    pins.bytes("state.view.drive", &drivers_bytes);
     full_bytes
 }
 

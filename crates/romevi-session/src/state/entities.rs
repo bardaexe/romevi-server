@@ -229,6 +229,21 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
         Task::Combat { target } => out.varint(*target),
         Task::Turn { heading } => out.u32(*heading),
         Task::Ride { player } => out.varint(*player),
+        Task::Drive { vehicle, speed } => {
+            out.varint(u64::from(vehicle.get()));
+            out.u16(*speed);
+        }
+        Task::DriveTo {
+            vehicle,
+            to,
+            speed,
+            stop,
+        } => {
+            out.varint(u64::from(vehicle.get()));
+            out.three_u32(*to);
+            out.u16(*speed);
+            out.u16(*stop);
+        }
         Task::Flee { target } => out.varint(*target),
     }
 }
@@ -346,6 +361,16 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
             target: input.varint()?,
         },
         11 => Task::Cower,
+        12 => Task::Drive {
+            vehicle: entity_id(input.varint()?)?,
+            speed: input.u16()?,
+        },
+        13 => Task::DriveTo {
+            vehicle: entity_id(input.varint()?)?,
+            to: input.three_u32()?,
+            speed: input.u16()?,
+            stop: input.u16()?,
+        },
         _ => return Err(Error::BadFrame),
     })
 }

@@ -11,6 +11,7 @@ use romevi_session::clip::blend_seconds;
 use romevi_session::entity::{EntityId, Task};
 use serde_json::{Value, json};
 
+use crate::game::driving::{drive_about, drive_to};
 use crate::game::native;
 use crate::game::{Game, entity as handle, motion};
 use crate::world::registry;
@@ -59,6 +60,11 @@ const FLEE_FLAGS: i64 = 0;
 const COWER_UNTIL_ANOTHER: i32 = -1;
 /// `TASK_COWER`'s `emotionalPreset`: none.
 const COWER_PRESET: u32 = 0;
+
+/// A drive to a place has ended within this many metres more than its stop range: the driver
+/// sits off the car's middle, and the car brakes to a stop about the range away (needs checking
+/// in the game).
+pub(super) const DRIVE_ARRIVAL_SLACK: f32 = 2.5;
 
 /// The game's entity for a task's target: a player (the local one or a stand-in), a shared ped
 /// or a shared vehicle.
@@ -137,7 +143,49 @@ pub(super) fn start(game: &Game, me: Option<PlayerId>, guid: u128, task: &Task) 
             )
         }
         Task::Flee { .. } | Task::Cower => afraid(game, me, ped, task),
+        Task::Drive { .. } | Task::DriveTo { .. } => drive(game, guid, task),
     }
+}
+
+/// Start a drive, about or to a place: only once the ped sits in its car (until then it waits,
+/// tried again).
+fn drive(game: &Game, guid: u128, task: &Task) -> bool {
+    let (Task::Drive { vehicle, .. } | Task::DriveTo { vehicle, .. }) = task else {
+        return false;
+    };
+    let Some(car) = registry::vehicle(*vehicle) else {
+        return false;
+    };
+    if !in_car(game, &handle(guid), car) {
+        return false;
+    }
+    match task {
+        Task::Drive { speed, .. } => drive_about(game, guid, car, f32::from(*speed) / HUNDREDTHS),
+        Task::DriveTo {
+            to, speed, stop, ..
+        } => drive_to(
+            game,
+            car,
+            to.map(f32::from_bits),
+            f32::from(*speed) / HUNDREDTHS,
+            f32::from(*stop) / HUNDREDTHS,
+        ),
+        _ => false,
+    }
+}
+
+/// Whether `ped` sits in `car` (`IS_PED_IN_VEHICLE`, not counting getting in).
+fn in_car(game: &Game, ped: &Value, car: u128) -> bool {
+    game.bool(
+        native!("IS_PED_IN_VEHICLE"),
+        &[
+            ped.clone(),
+            handle(car),
+            json!(false),
+            json!(false),
+            json!(false),
+        ],
+    )
 }
 
 /// Start fleeing from someone (false while they are not in this game: tried again) or cowering.
@@ -295,7 +343,8 @@ pub(super) fn animate(game: &Game, guid: u128, dictionary: &str, block: &Scripte
 }
 
 /// Whether `task`, started `since`, has ended on `ped`. Standing, wandering, following,
-/// fighting, fleeing and cowering go on until another task.
+/// fighting, fleeing, cowering and driving about go on until another task (the server ends a
+/// drive when the ped leaves the driver's seat, dies or the car is wrecked).
 pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [f32; 3]) -> bool {
     match task {
         Task::Animation { duration, .. } => {
@@ -326,27 +375,24 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
         }
         _ if since.elapsed() < SETTLE => false,
         Task::GoTo { to, .. } => {
-            let to = to.map(f32::from_bits);
-            let distance: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
             // Or the game no longer runs it (given up, or taken over).
-            distance <= ARRIVED
+            within(*to, at, ARRIVED)
                 || game.int(
                     native!("GET_SCRIPT_TASK_STATUS"),
                     &[ped.clone(), json!(GO_TO_TASK)],
                 ) == Some(NO_TASK)
         }
-        Task::EnterVehicle { vehicle, .. } => registry::vehicle(*vehicle).is_some_and(|car| {
-            game.bool(
-                native!("IS_PED_IN_VEHICLE"),
-                &[
-                    ped.clone(),
-                    handle(car),
-                    json!(false),
-                    json!(false),
-                    json!(false),
-                ],
-            )
-        }),
+        Task::EnterVehicle { vehicle, .. } => {
+            registry::vehicle(*vehicle).is_some_and(|car| in_car(game, ped, car))
+        }
+        // There within its range, or out of its car.
+        Task::DriveTo {
+            vehicle, to, stop, ..
+        } => {
+            let reach = f32::from(*stop) / HUNDREDTHS + DRIVE_ARRIVAL_SLACK;
+            within(*to, at, reach)
+                || !registry::vehicle(*vehicle).is_some_and(|car| in_car(game, ped, car))
+        }
         Task::LeaveVehicle { .. } => !game.bool(
             native!("IS_PED_IN_ANY_VEHICLE"),
             &[ped.clone(), json!(false), json!(false), json!(false)],
@@ -363,8 +409,16 @@ pub(super) fn ended(game: &Game, ped: &Value, task: &Task, since: Instant, at: [
         | Task::Combat { .. }
         | Task::Ride { .. }
         | Task::Flee { .. }
-        | Task::Cower => false,
+        | Task::Cower
+        | Task::Drive { .. } => false,
     }
+}
+
+/// Whether `at` is within `reach` metres of `to` (f32 bits).
+fn within(to: [u32; 3], at: [f32; 3], reach: f32) -> bool {
+    let to = to.map(f32::from_bits);
+    let distance: f32 = (0..3).map(|i| (to[i] - at[i]).powi(2)).sum::<f32>().sqrt();
+    distance <= reach
 }
 
 /// The arguments of `TASK_ACHIEVE_HEADING` that turn `ped` to `heading` (degrees).
