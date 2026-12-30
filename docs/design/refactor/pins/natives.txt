@@ -103,7 +103,7 @@ src/gameui/switcher/portraits.rs::step: _STREAMING_PRESET_REQUEST/1
 src/gameui/switcher/portraits.rs::photograph: _STREAMING_PRESET_ARE_ASSETS_READY/0 _STREAMING_PRESET_RENDER_CHARACTER
 src/gameui/switcher/portraits.rs::texture: _STREAMING_PRESET_GET_CHARACTER_TEXTURE/1
 src/gameui/switcher/state.rs::step: IS_ENTITY_DEAD/1
-src/gameui/switcher/state.rs::buttons: IS_CONTROL_JUST_PRESSED/2
+src/gameui/switcher/state.rs::buttons: DISABLE_CONTROL_ACTION IS_CONTROL_JUST_PRESSED/2
 src/gameui/switcher/state.rs::aspect: _GET_ASPECT_RATIO/0
 src/gameui/switcher/tiles.rs::around: _ANIMPOSTFX_PLAY_TAG FORCE_EXPOSURE_READBACK
 src/ingame/screen_text/draw.rs::draw_sprite: _DRAW_SCRIPT_SPRITE_WITH_UV

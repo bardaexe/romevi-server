@@ -15,7 +15,7 @@
 //!
 //! [`state`] is the packets and the frame, [`wheel`] is what the buttons do, [`tiles`] who is on the
 //! game's tiles, [`layout`] where our own things are, [`portraits`] who is seen, [`art`] the few textures
-//! of our own.
+//! of our own, [`help`] the help box that names its buttons.
 //!
 //! A camera for the switch (the story's goes up to the sky and down again) has its place where a
 //! choice is told, in [`Switcher`]'s `step`: the server's resource answers the choice, and is the one
@@ -23,6 +23,7 @@
 
 mod album;
 mod art;
+mod help;
 mod layout;
 mod portraits;
 mod state;

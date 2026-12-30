@@ -35,14 +35,23 @@ you add it is there, and with the last one you take away it closes and is gone.
 ## What the player sees
 
 The game's own switch, in the bottom right corner of the screen: the portraits side by side, the
-highlighted one with a light frame. There is nothing else, as in the story, unless you
+highlighted one with a light frame. There is nothing else but the game's help box at the top left, which names the buttons, unless you
 [turn it on](#what-it-shows). A player may have as many characters as you like. Every one is shown that
 the screen has room for (about sixteen on a usual one), and with more the row moves along as the player does.
 
-The player holds the key and lets go to choose: held, it goes on to the next character who is not
-locked, and the menu's left and right move it further. Or the player presses it once, moves with the
-menu's left and right, and chooses with the menu's accept button. On a pad the key is right on the
-D-pad, so pressed again it moves on. The back button closes it, as the key does on the keyboard.
+It works with the story's own two buttons. The player **holds** the key that shows the switch,
+**presses** the button that switches, once for each character further, and lets go of the key to choose. Let go without a
+move, it only closes. Or the player lets go of the key as soon as the switcher is there: then it stays, the same button
+moves on, the menu's accept button chooses, and the back button or the key closes it.
+
+| What | The game's action | On a pad | On a keyboard, as VODKA sets it |
+| --- | --- | --- | --- |
+| Show the switcher | `INPUT_SHOW_SWITCH_CHARACTER` | Right on the D-pad | E or the right arrow |
+| Next character | `INPUT_SWITCH_CHARACTER` | RB (R1) | Q |
+| The one before | the other shoulder button | LB (L1) | Tab |
+
+These are the game's actions, so whoever set other keys or buttons for them uses those here too, and the help box
+shows them. The key that shows the switcher never moves the highlight.
 
 As in the story, the key has to be down for a moment (about a quarter of a second) before the switch
 comes up: a quick tap does nothing.
@@ -129,6 +138,18 @@ character it is, and **nothing else happens**: you change the skin, the place, t
 inventory, whatever a character is on your server. Then mark it with
 [`player.CharacterSwitcher:SetCurrent`](ref:method/PlayerCharacterSwitcher:SetCurrent). The server checks
 every choice against what it offered: a locked, current or removed character is never told to you.
+
+The player's phone shows the portrait of the character they are now by itself, at the top of Settings and
+Fitness. The name there is the player's until you give it the character's with
+[`player.Phone:SetOwner`](ref:method/PlayerPhone:SetOwner), each time they switch:
+
+```lua
+local NAMES = { maya = 'Maya', leo = 'Leo' }
+
+CharacterSwitcher.OnChosen(function(player, id)
+    player.Phone:SetOwner({ name = NAMES[id] })
+end)
+```
 
 [`CharacterSwitcher.OnClosed`](ref:hook/CharacterSwitcher.OnClosed) says each time it closed, and
 why.
