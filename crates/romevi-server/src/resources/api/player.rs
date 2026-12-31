@@ -361,7 +361,7 @@ fn primitives(
     round_trip(lua, &primitives, world.as_ref())?;
     motion::primitives(lua, &primitives, world.as_ref())?;
     carry::primitives(name, lua, &primitives, world.as_ref())?;
-    condition::primitives(lua, &primitives, world.as_ref())?;
+    condition::primitives(name, lua, &primitives, world.as_ref())?;
     fastening::primitives(lua, &primitives, world.as_ref())?;
     aim::primitives(lua, &primitives, world.as_ref())?;
     held::primitives(lua, &primitives, world.as_ref())?;

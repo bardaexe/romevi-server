@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use romevi_session::entity::player_flag::{FROZEN, INVINCIBLE, KNOWN};
+use romevi_session::entity::player_flag::{CUFFED, FROZEN, INVINCIBLE, KNOWN};
 
 /// How often the condition is applied again: what the game undid on its own (a spawn's travel,
 /// a cutscene) is back within this.
@@ -18,13 +18,19 @@ pub(super) trait Body {
     fn invincible(&mut self, ped: u128, on: bool);
     /// Hold `entity` where it is, or let it go.
     fn freeze(&mut self, entity: u128, on: bool);
+    /// Whether the game has `ped` in handcuffs; `None` when it does not say.
+    fn cuffed(&mut self, ped: u128) -> Option<bool>;
+    /// Put `ped` in the game's own handcuffs, or take them off.
+    fn cuff(&mut self, ped: u128, on: bool);
 }
 
-/// What the frame read of the local player: their ped, and the vehicle they drive.
+/// What the frame read of the local player: their ped, the vehicle they drive, and whether they
+/// are dead.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Here {
     pub(super) ped: Option<u128>,
     pub(super) driven: Option<u128>,
+    pub(super) dead: bool,
 }
 
 /// The condition the server told, and what this game applied of it.
@@ -38,6 +44,8 @@ pub(crate) struct Kept {
     applied: Option<(u128, u8)>,
     /// The vehicle this game froze: let go once it is no longer wanted, never left frozen.
     frozen_vehicle: Option<u128>,
+    /// The ped this game put in cuffs: they come off it once they are no longer wanted.
+    cuffed_ped: Option<u128>,
     last_check: Option<Instant>,
 }
 
@@ -53,6 +61,12 @@ impl Kept {
         self.wanted != 0
             || self.applied.is_some_and(|(_, bits)| bits != 0)
             || self.frozen_vehicle.is_some()
+            || self.cuffed_ped.is_some()
+    }
+
+    /// Whether the server said resources keep the player cuffed.
+    pub(super) fn cuffs(&self) -> bool {
+        self.wanted & CUFFED != 0
     }
 
     /// At `now`, with `here` read this frame: every [`CHECK_EVERY`], when told, and at once on a
@@ -70,6 +84,7 @@ impl Kept {
         self.last_check = Some(now);
         self.changed = false;
         if let Some(ped) = here.ped {
+            self.handcuffs(body, ped, here.dead);
             self.person(body, ped);
         }
         self.vehicle(body, here.driven);
@@ -92,6 +107,26 @@ impl Kept {
             body.freeze(ped, wanted & FROZEN != 0);
         }
         self.applied = Some((ped, wanted));
+    }
+
+    /// The cuffs on `ped` while they are wanted: put on a new ped at once (a dead one once it is
+    /// up), and again when the game says they came off. When they are no longer wanted they come
+    /// off once, and only the ped this game cuffed.
+    fn handcuffs(&mut self, body: &mut impl Body, ped: u128, dead: bool) {
+        if !self.cuffs() {
+            if self.cuffed_ped.take() == Some(ped) {
+                body.cuff(ped, false);
+            }
+            return;
+        }
+        if dead {
+            return;
+        }
+        let again = self.cuffed_ped != Some(ped) || body.cuffed(ped) == Some(false);
+        if again {
+            body.cuff(ped, true);
+            self.cuffed_ped = Some(ped);
+        }
     }
 
     /// The vehicle `driven` frozen while the player is; the one frozen before let go when it is

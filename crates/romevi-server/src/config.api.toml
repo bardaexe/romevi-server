@@ -1095,7 +1095,7 @@ example = "off"
 [[setting]]
 name = "arrest_release"
 summary = "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go."
-description = "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on. Turn it off when a resource decides what comes after an arrest, such as a jail."
+description = "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on, and so do the cuffs resources keep with `player:SetCuffed`. Turn it off when a resource decides what comes after an arrest, such as a jail."
 example = "off"
 see = ["ref:setting/police"]
 

@@ -284,7 +284,8 @@ src/
                 models: `follow.rs` plain state, `used.rs` a visit to a used screen, `game.rs`
                 the game behind a trait),
                 roll/ (GPL: the combat roll),
-                condition/ (the local player's invincible and frozen state),
+                condition/ (the local player's invincible, frozen and cuffed state; an arrest's
+                release in spawn/ is told whether resources keep the cuffs on),
                 occlusion_bake/ (a developer switch: the occlusion map baked from the game's
                 rays, `bake.rs` and `store.rs` plain code, `probe.rs` the game's rays)
   combat/       fight, hits, aim (what the local player aims at, for the server), blasts/

@@ -609,6 +609,34 @@ summary = "Whether a resource froze them."
 returns = [{ type = "boolean", doc = "False once they left." }]
 
 [[class.method]]
+name = "SetCuffed"
+summary = "Puts them in the game's own handcuffs, or takes this resource's cuffs off."
+description = """
+The server keeps each resource's ask with the player, and they are cuffed while any running
+resource asks: a second resource's cuffs keep them cuffed when the first takes its own off. A
+resource that stops, or fails to start, takes its cuffs off. The cuffs stay on through a death, a
+respawn, a new look and a reconnect; their game puts them on again at once on a new body, and
+within a moment when the game itself took them off. Every other game shows them cuffed as their
+own game does. Asking again what was asked changes nothing and costs nothing.
+
+The cuffs are the game's stance alone: they can still walk, run and get into and drive a vehicle.
+Hold them with `player:SetFrozen`, or keep controls off with `player:DisableControls`. A
+weapon in their hands stays, and aiming it breaks the stance: take it first
+(`player:RemoveWeapon`).
+
+Under the server's `arrest_release` the release after an arrest leaves on the cuffs a resource
+keeps.
+"""
+params = [{ name = "on", type = "boolean", doc = "True to cuff them, false to take this resource's cuffs off." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+
+[[class.method]]
+name = "IsCuffed"
+summary = "Whether any running resource keeps them cuffed."
+returns = [{ type = "boolean", doc = "False once they left." }]
+
+[[class.method]]
 name = "AttachTo"
 summary = "Fastens them to a player, a ped, a vehicle or an object, as every game shows it."
 description = """

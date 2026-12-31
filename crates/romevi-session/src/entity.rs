@@ -135,7 +135,10 @@ pub mod player_flag {
     pub const INVINCIBLE: u8 = super::ped_flag::INVINCIBLE;
     /// Their game holds them where they are, and the vehicle they drive.
     pub const FROZEN: u8 = super::ped_flag::FROZEN;
-    pub const KNOWN: u8 = INVINCIBLE | FROZEN;
+    /// Resources keep them in the game's own handcuffs (protocol 43). Players have no
+    /// [`super::ped_flag::TASK_ENDED`], and its bit stays free here.
+    pub const CUFFED: u8 = 1 << 3;
+    pub const KNOWN: u8 = INVINCIBLE | FROZEN | CUFFED;
 }
 
 /// A ped as the server decided it: what views carry beside its body.

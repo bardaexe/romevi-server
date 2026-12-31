@@ -122,7 +122,8 @@ impl<L> World<L> {
 
     /// A resource makes player `id` invincible or frozen (`flag`, a
     /// [`player_flag`] bit), or not: one value per player, the last call wins. Their game alone is
-    /// ordered, and only when the value changed. Refused for a player not seated.
+    /// ordered, and only when the value changed. Refused for a player not seated. The cuff bit is
+    /// not this one's: the resources' asks decide it (`set_player_cuffed`).
     pub(crate) fn set_player_condition(
         &mut self,
         id: PlayerId,
@@ -132,6 +133,7 @@ impl<L> World<L> {
         let mut decisions = Decisions::default();
         // A seat in its grace keeps it too: the game hears it when its push stream opens again.
         let seat = self.seats.get_mut(&id).ok_or("no such player")?;
+        let flag = flag & (player_flag::INVINCIBLE | player_flag::FROZEN);
         let flags = if on {
             seat.condition | flag
         } else {

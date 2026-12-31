@@ -13,6 +13,7 @@ use romevi_session::{
     PlayerId,
     entity::{EntityId, PedSupport},
 };
+use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 /// How long a seat whose connection ended stays, for its game to take it back (`RESUME`). It is
@@ -109,6 +110,9 @@ pub(crate) struct Seat<L> {
     /// (`romevi_session::entity::player_flag` bits): kept with the seat, through spawns and a
     /// `RESUME`.
     pub(crate) condition: u8,
+    /// The resources that keep the player cuffed (`crate::world::rules::cuffs`): the
+    /// condition's cuff bit is on while any does. Kept with the seat like `condition`.
+    pub(crate) cuffed_by: BTreeSet<String>,
     /// The shared thing (a player's id or an entity's) their game last said they aim at, as the
     /// server took it (`crate::world::fights::aim`).
     pub(crate) aim: Option<u64>,
@@ -156,6 +160,7 @@ impl<L> Seat<L> {
             returned: None,
             resumed: false,
             condition: 0,
+            cuffed_by: Default::default(),
             aim: None,
             held: None,
             pouch: Pouch::default(),
@@ -186,7 +191,7 @@ impl<L> Seat<L> {
 
     /// The seat starts over on `connection` with a new `link`, as at `JOIN` save for what stays
     /// with the player (profile, account, health and a dead
-    /// one's wait, condition, model, the weapon in hand, when they joined). The
+    /// one's wait, condition and who cuffed them, model, the weapon in hand, when they joined). The
     /// connection that held it until now (0 for none) comes back.
     pub(crate) fn restart(&mut self, link: L, connection: u64, now: Instant) -> u64 {
         let mut fresh = Seat::new(link, connection, now);
@@ -206,6 +211,7 @@ impl<L> Seat<L> {
         fresh.trail = std::mem::take(&mut self.trail);
         fresh.died_at = self.died_at;
         fresh.condition = self.condition;
+        fresh.cuffed_by = std::mem::take(&mut self.cuffed_by);
         fresh.held = self.held;
         fresh.pouch = std::mem::take(&mut self.pouch);
         // The checker keeps what it learned of the player, only starting its watch again.

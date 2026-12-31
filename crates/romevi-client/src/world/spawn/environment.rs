@@ -87,7 +87,8 @@ fn world_and_fuel() -> Option<romevi_session::shared_world::Environment> {
 }
 
 /// Carry the server's world settings out; once a frame. Nothing before the server sent them.
-pub(crate) fn environment(game: &crate::game::Game) {
+/// `kept_cuffed`: resources keep the player cuffed, and an arrest's release leaves the cuffs on.
+pub(crate) fn environment(game: &crate::game::Game, kept_cuffed: bool) {
     let Some(world) = world_and_fuel() else {
         if let Ok(mut received) = RECEIVED.lock() {
             *received = None;
@@ -154,7 +155,7 @@ pub(crate) fn environment(game: &crate::game::Game) {
         due
     });
     if due {
-        weather_and_wanted(game, weather);
+        weather_and_wanted(game, weather, kept_cuffed);
     }
 }
 
@@ -205,8 +206,13 @@ fn received(now: &Reading) -> Option<(std::time::Duration, bool)> {
 
 /// The server's weather ([`weather_state`]: none for the game's own) and the wanted level as the
 /// `police` switch says ([`super::police`]), with an arrest let go ([`super::arrest`]), set again
-/// every [`SET_EVERY`], or every [`BLEND_EVERY`] while the weather changes.
-fn weather_and_wanted(game: &crate::game::Game, weather: Option<(u32, u32, f32)>) {
+/// every [`SET_EVERY`], or every [`BLEND_EVERY`] while the weather changes; the cuffs resources
+/// keep (`kept_cuffed`) stay on.
+fn weather_and_wanted(
+    game: &crate::game::Game,
+    weather: Option<(u32, u32, f32)>,
+    kept_cuffed: bool,
+) {
     super::weather::show(game, weather);
     // The server's `police` switch: off (also before the features arrive) holds the wanted
     // level at 0.
@@ -214,5 +220,5 @@ fn weather_and_wanted(game: &crate::game::Game, weather: Option<(u32, u32, f32)>
     let on = |system| features.as_ref().is_some_and(|f| f.system(system));
     super::police::wanted(game, on("police"));
     let release = on(super::arrest::SYSTEM);
-    super::arrest::tick(game, release, std::time::Instant::now());
+    super::arrest::tick(game, release, kept_cuffed, std::time::Instant::now());
 }

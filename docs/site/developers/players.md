@@ -609,6 +609,50 @@ For a cutscene, freeze them and make them invincible before it, and undo both af
 
 This is built on the server and in the game client, and **not tried in the game yet**.
 
+## Handcuffs
+
+| Method | Returns |
+| --- | --- |
+| [`player:SetCuffed(on)`](ref:method/Player:SetCuffed) | `true`, or `false` and [`'gone'`](ref:reason/gone). Puts them in the game's own handcuffs, or takes your resource's cuffs off. |
+| [`player:IsCuffed()`](ref:method/Player:IsCuffed) | Whether any running resource keeps them cuffed; false once they left. |
+
+- **Each resource's own cuffs.** A player is cuffed while any running resource asks for it. When
+  a police resource and a jail resource both cuff someone, the police taking theirs off leaves the
+  jail's on. A resource that stops, or fails to start, takes its own cuffs off.
+- **Kept with the seat:** through a death, a respawn, a new skin, a bucket change and a reconnect
+  within the 60 seconds; gone when they leave. Their game puts the cuffs on again at once on a new
+  body (a dead player once they are up), and within a moment when the game itself took them off.
+  Every other game shows them as their own game does. Asking again what you asked costs nothing.
+- **The stance alone.** Cuffed players can still walk, run, get into a vehicle and drive it. Hold
+  them with [`player:SetFrozen`](ref:method/Player:SetFrozen), or keep the controls you choose off
+  with [`player:DisableControls`](ref:method/Player:DisableControls). A weapon in their hands
+  stays, and aiming it breaks the stance: take it first with
+  [`player:RemoveWeapon`](ref:method/Player:RemoveWeapon).
+- **After an arrest:** with `arrest_release` on, the release after an arrest takes off only the
+  cuffs the arrest put on. Cuffs a resource keeps stay on.
+
+The escort below cuffs the suspect before walking them away:
+
+```lua
+Command.Register('arrest', function(officer, args)
+    local suspect = Player.Get(args[1])
+    if not officer or not suspect then return end
+    suspect:RemoveWeapon()
+    local ok, why = suspect:SetCuffed(true)
+    if not ok then print('Could not cuff: ' .. why) return end
+    suspect:AttachTo(officer, { offset = Vector3(0.0, 0.5, 0.0) })
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+
+Command.Register('release', function(officer, args)
+    local suspect = Player.Get(args[1])
+    if not suspect then return end
+    suspect:Detach()
+    suspect:SetCuffed(false)
+end, { params = { { name = 'id', type = 'integer' } }, restricted = true })
+```
+
+This is built on the server and in the game client, and **not tried in the game yet**.
+
 ## Attaching a player
 
 | Method | Returns |
@@ -667,7 +711,7 @@ What ends it, and what `Player.OnDetached` hears:
   shoulder). This page names no clip, as none has been checked in this game yet.
 
 An escort: the arrested player walks half a metre in front of the officer, and is let go when
-the officer goes down:
+the officer goes down (put them in [handcuffs](#handcuffs) too with `player:SetCuffed`):
 
 ```lua
 Command.Register('cuff', function(officer, args)

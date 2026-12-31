@@ -825,6 +825,8 @@ A player connected to the server. Server scripts only.
 | `player:IsInvincible()` | `boolean` | False once they left. **New.** |
 | `player:SetFrozen(on)` | `boolean, reason?` | Their game holds them in place, and the vehicle they drive. Kept like `SetInvincible`; the server does not police the motion. `gone`. **New (protocol 28).** |
 | `player:IsFrozen()` | `boolean` | False once they left. **New.** |
+| `player:SetCuffed(on)` | `boolean, reason?` | Puts them in the game's own handcuffs, or takes this resource's cuffs off. Each resource's ask; cuffed while any running resource asks; a resource that stops or fails to start takes its cuffs off. Kept with the seat (deaths, respawns, skins, `RESUME`), gone on leave; their game puts them on again on a new body. The stance alone: walking and vehicles still work, a weapon in hand stays and aiming it breaks the stance. `arrest_release` leaves them on. `gone`. **New (protocol 43).** |
+| `player:IsCuffed()` | `boolean` | Whether any running resource keeps them cuffed; false once they left. **New.** |
 | `player:AttachTo(target, options?)` | `boolean, reason?` | Fastens them to a `Player`, `Ped`, `Vehicle` or `Object` (or its id); every game shows it; replaces what they had. `options`: `bone` (a name or a 32-bit tag; nil the origin), `offset`, `rotation` (`Vector3`), `collision` (false). `gone`, `not-spawned`, `dead`, `bucket`, `too-far` (50 m), `invalid` (themselves, a ring). **New (protocol 36).** |
 | `player:Detach()` | `boolean` | Lets them go where they are; false when fastened to nothing. **New.** |
 | `player:GetAttachedTo()` | `Player\|Entity?, AttachOptions?` | What they are fastened to and how. **New.** |

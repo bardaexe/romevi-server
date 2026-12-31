@@ -150,3 +150,109 @@ fn a_player_not_seated_is_gone_and_reads_as_neither_and_a_wrong_argument_raises(
         ]
     );
 }
+
+#[test]
+fn cuffs_are_each_resource_s_ask_and_a_stop_takes_its_own_off() {
+    let fixture = Fixture::new();
+    let server = server();
+    let shared = &server.shared;
+    let (member, _) = shared
+        .join(&format!("JOIN {} guest p1 -", romevi_session::VERSION))
+        .unwrap();
+    let id = member.id;
+    let (stream, orders) = crate::resources::push_queue::channel();
+    shared
+        .streams
+        .lock()
+        .unwrap()
+        .insert(id, (member.connection, stream));
+    let cuffing = "Command.Register('cuff', function(_, args)
+            local target = Player.Get(tonumber(args[1]))
+            seen('cuff', target:SetCuffed(args[2] == 'on'))
+            seen('read', target:IsCuffed())
+        end)";
+    fixture.resource("police", "scripts = ['server.lua']", cuffing);
+    fixture.resource(
+        "jail",
+        "scripts = ['server.lua']",
+        &cuffing.replacen("'cuff'", "'lock'", 1),
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["police".into(), "jail".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    host.players(vec![player(id.get())]);
+    let player_id = id.get();
+    host.console(&format!("cuff {player_id} on")).unwrap();
+    host.console(&format!("lock {player_id} on")).unwrap();
+    host.console(&format!("cuff {player_id} off")).unwrap();
+    host.outgoing();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    // Every call answered, and the jail's cuffs keep them cuffed after the police's come off.
+    let cuffed_line = vec![json!("cuff"), json!(true), Value::Null];
+    let read_line = vec![json!("read"), json!(true)];
+    let lines = seen(&mut host);
+    assert_eq!(lines.len(), 6);
+    for pair in lines.chunks(2) {
+        assert_eq!(pair, [cuffed_line.clone(), read_line.clone()]);
+    }
+    let cuffed = u64::from(romevi_session::entity::player_flag::CUFFED);
+    assert_eq!(conditions(&orders), [cuffed]);
+    // The jail stops: its cuffs come off.
+    host.console("stop jail").unwrap();
+    assert!(!shared.world(|world| world.player_cuffed(id)));
+    assert_eq!(conditions(&orders), [0]);
+    // A resource that cuffs them while it starts and then fails takes its cuffs off too.
+    fixture.resource(
+        "broken",
+        "scripts = ['server.lua']",
+        &format!("Player.Get({player_id}):SetCuffed(true) error('broken on purpose')"),
+    );
+    let _ = host.console("start broken");
+    assert!(!host.running_names().iter().any(|name| name == "broken"));
+    assert!(!shared.world(|world| world.player_cuffed(id)));
+    assert_eq!(conditions(&orders), [cuffed, 0]);
+}
+
+#[test]
+fn cuffs_on_a_player_who_left_are_gone_and_a_wrong_argument_raises() {
+    let fixture = Fixture::new();
+    let server = server();
+    fixture.resource(
+        "police",
+        "scripts = ['server.lua']",
+        "local kept
+        Command.Register('keep', function(_, args) kept = Player.Get(tonumber(args[1])) end)
+        Command.Register('try', function()
+            local ok, why = kept:SetCuffed(true)
+            seen('try', ok, why, kept:IsCuffed())
+        end)
+        Command.Register('wrong', function() kept:SetCuffed('yes') end)
+        Command.Register('none', function() kept:SetCuffed() end)",
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["police".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    host.players(vec![player(7)]);
+    host.console("keep 7").unwrap();
+    host.console("try").unwrap();
+    host.players(Vec::new());
+    host.console("try").unwrap();
+    assert!(host.console("wrong").is_err());
+    assert!(host.console("none").is_err());
+    host.outgoing();
+    assert_eq!(
+        seen(&mut host),
+        [
+            vec![json!("try"), json!(false), json!("gone"), json!(false)],
+            vec![json!("try"), json!(false), json!("gone"), json!(false)],
+        ]
+    );
+}

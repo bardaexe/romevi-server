@@ -1004,6 +1004,20 @@ end)
 
 Player:Method('IsFrozen', function(self) return condition(self, 'frozen') end)
 
+-- Cuffs: each resource's ask, kept by the server; cuffed while any running resource asks
+-- (P.setPlayerCuffed(id, on), P.playerCuffed(id)).
+Player:Method('SetCuffed', function(self, on)
+    api.Arg('player:SetCuffed', 1, on, 'boolean', 'on')
+    local id, found = now(self)
+    if not found or not P.setPlayerCuffed then return false, 'gone' end
+    return P.setPlayerCuffed(id, on)
+end)
+
+Player:Method('IsCuffed', function(self)
+    local id, found = now(self)
+    return found ~= nil and P.playerCuffed ~= nil and P.playerCuffed(id) == true
+end)
+
 -- Attaching: the server keeps who is fastened to what and tells every game
 -- (P.attachPlayer(id, target, bone, ox, oy, oz, rx, ry, rz, collision) -> ok, why;
 -- P.detachPlayer(id) -> boolean; P.playerAttachedTo(id) -> target, bone, ox, oy, oz, rx, ry, rz,

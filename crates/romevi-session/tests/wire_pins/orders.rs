@@ -422,7 +422,9 @@ pub(crate) fn orders() -> Vec<Order> {
             players: vec![(3, romevi_session::phone::MODELS[0]), (4, 0)],
         }),
         Order::Condition(order::Condition {
-            flags: entity::player_flag::INVINCIBLE | entity::player_flag::FROZEN,
+            flags: entity::player_flag::INVINCIBLE
+                | entity::player_flag::FROZEN
+                | entity::player_flag::CUFFED,
         }),
         Order::Tank(order::Tank {
             entity: 1_048_577,
