@@ -32,12 +32,14 @@ const BAD_SPEED: &str = "a clock's speed is above 0 and at most 1440";
 pub(crate) type Stamp = (u32, u64);
 
 impl<L> World<L> {
-    /// What `player`'s game is sent of their bucket, and what tells it apart from before.
+    /// What `player`'s game is sent of their bucket (with the sky a resource holds for them),
+    /// and what tells it apart from before. A change of a hold sends their world itself
+    /// (`World::set_sky_hold`).
     pub(crate) fn place_of(&self, player: PlayerId, (zero, now): (Sky, Instant)) -> (Place, Stamp) {
         let routing = &self.entities.routing;
         let bucket = routing.bucket_of(player);
         (
-            routing.place(bucket, zero, now),
+            routing.place_for(player, zero, now),
             (bucket, routing.revision(bucket)),
         )
     }

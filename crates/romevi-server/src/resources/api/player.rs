@@ -99,6 +99,9 @@ mod scenery;
 mod scenery_tests;
 pub(in crate::resources) mod screens;
 pub(in crate::resources) mod sky;
+mod sky_hold;
+#[cfg(test)]
+mod sky_hold_tests;
 #[cfg(test)]
 mod sky_tests;
 use health::{set_armour, set_health};
@@ -374,6 +377,7 @@ fn primitives(
     spectate::primitives(name, lua, &primitives, world.as_ref())?;
     look::looks(name, lua, &primitives, players)?;
     sky::primitives(name, lua, &primitives, players, world.as_ref())?;
+    sky_hold::primitives(name, lua, &primitives, world.as_ref())?;
     let server = world.clone();
     primitives.set(
         "setPlayerHealth",

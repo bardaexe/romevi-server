@@ -314,6 +314,54 @@ Player:Method('SetBucket', function(self, bucket)
     return true
 end)
 
+-- Sky holds: this resource's time of day and weather for one player, laid over their bucket's.
+-- The server gives P.setSkyHold(id, hour, minute, weather?), P.clearSkyHold(id) and P.skyHold(id)
+-- (hour, minute and weather, or nothing); without them a player holds nothing and is gone.
+local SKY_HOLD_KEYS = { 'hour', 'minute', 'weather' }
+
+-- A hold's hour, minute and weather key (nil: the bucket's), with bucket:SetTime's limits.
+local function skyHold(where, hold)
+    if type(hold) ~= 'table' then
+        api.Fail('%s: argument 1 (hold) is a table { hour = ..., minute = ..., weather = ... } or nil, not %s',
+            where, type(hold))
+    end
+    for key in pairs(hold) do
+        if key ~= 'hour' and key ~= 'minute' and key ~= 'weather' then
+            api.Unknown('A sky hold', key, SKY_HOLD_KEYS)
+        end
+    end
+    local hour = api.Arg(where, 1, hold.hour, 'integer', 'hold.hour')
+    local minute = api.Arg(where, 1, hold.minute, 'integer?', 'hold.minute') or 0
+    if hour < 0 or hour > 23 then api.Fail('%s: argument 1 (hold.hour) is 0 to 23, not %d', where, hour) end
+    if minute < 0 or minute > 59 then api.Fail('%s: argument 1 (hold.minute) is 0 to 59, not %d', where, minute) end
+    local weather = hold.weather ~= nil and api.WeatherKey(where, 1, hold.weather, 'hold.weather') or nil
+    return hour, minute, weather
+end
+
+Player:Method('SetSkyHold', function(self, hold)
+    local where = 'player:SetSkyHold'
+    local hour, minute, weather
+    if hold ~= nil then hour, minute, weather = skyHold(where, hold) end
+    local id, found = now(self)
+    if not found or not P.setSkyHold then return false, 'gone' end
+    local ok, why
+    if hold == nil then
+        ok, why = P.clearSkyHold(id)
+    else
+        ok, why = P.setSkyHold(id, hour, minute, weather)
+    end
+    if not ok and why ~= 'gone' then api.Fail('%s: %s', where, why) end
+    return ok, why
+end)
+
+Player:Method('GetSkyHold', function(self)
+    local id, found = now(self)
+    if not found or not P.skyHold then return nil end
+    local hour, minute, weather = P.skyHold(id)
+    if hour == nil then return nil end
+    return { hour = hour, minute = minute, weather = weather }
+end)
+
 -- Vehicles: the server's own seats. The entity files give api.EntityArg, api.Seat, api.State,
 -- api.EntityOf and api.Answer; the server gives P.playerSeat(id) (a vehicle's id and the seat),
 -- P.putPlayerIn(id, vehicle, seat) and P.takePlayerOut(id). Without the server a player sits in

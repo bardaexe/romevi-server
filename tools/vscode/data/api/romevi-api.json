@@ -28,13 +28,13 @@
     "convars": 202,
     "globals": 2,
     "manifest": 16,
-    "members": 1126,
+    "members": 1128,
     "natives": 6829,
     "page": 5,
     "principals": 7,
     "reasons": 39,
     "settings": 250,
-    "shapes": 128
+    "shapes": 129
   },
   "classes": [
     {
@@ -24698,6 +24698,81 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetSkyHold",
+          "name": "SetSkyHold",
+          "sides": [
+            "server"
+          ],
+          "summary": "Holds the time of day and the weather this player sees, for them alone; nil lets go.",
+          "description": "Their clock stands still at `hold.hour` and `hold.minute`, and they see `hold.weather` (a name or a\n32-bit hash, as `bucket:SetWeather` takes it) at once; without a weather they see their bucket's.\nEvery other player, their bucket included, goes on seeing the bucket's sky, and the bucket's time and\nweather (`bucket:GetTime`, `bucket:GetWeather`) do not change. The traffic, the pedestrians and the\ntraffic lights stay the bucket's: the streets are shared. To empty the streets, give the player a\nbucket of their own and call `bucket:SetPopulationEnabled(false)`.\n\nEach resource has one hold per player, and the newest resource's shows. Asking again changes this\nresource's hold and keeps its place; nil lets go of it, and the hold of the resource before shows, or\nthe bucket's sky. A hold needs no leave of the owner's, in bucket 0 too: it changes no bucket's sky.\n\nThe hold is kept while they reconnect and when they change buckets. It goes when the resource stops\n(or does not start) and when they leave. Wrong values are a Lua error with the limits of\n`bucket:SetTime`; so is a player whose sky 16 resources hold already.",
+          "params": [
+            {
+              "name": "hold",
+              "type": "SkyHold?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The time and weather they see; nil lets go of this resource's hold."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:shape/SkyHold",
+            "ref:method/Player:GetSkyHold",
+            "ref:method/Bucket:SetTime",
+            "ref:method/Bucket:SetWeather"
+          ],
+          "examples": [
+            {
+              "title": "A photo spot at sunset, for the player who stands in it",
+              "lua": "Command.Register('sunset', function(player)\n    if not player then return end\n    player:SetSkyHold({ hour = 19, minute = 30, weather = 'CLEAR' })\n    Timer.After(60 * 1000, function()\n        player:SetSkyHold(nil)\n    end)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:GetSkyHold",
+          "name": "GetSkyHold",
+          "sides": [
+            "server"
+          ],
+          "summary": "This resource's hold of the player's time and weather.",
+          "description": "Only this resource's own hold, whether it shows or another resource's newer one does. A weather given by name reads as its hash.",
+          "params": [],
+          "returns": [
+            {
+              "type": "SkyHold?",
+              "doc": "Nil when this resource holds nothing for them, and once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [
+            "ref:method/Player:SetSkyHold"
+          ],
+          "examples": [
+            {
+              "title": "Print the time this resource holds for the player",
+              "lua": "Command.Register('held', function(player)\n    if not player then return end\n    local held = player:GetSkyHold()\n    if not held then return 'their bucket\\'s sky' end\n    return ('%02d:%02d'):format(held.hour, held.minute)\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:GetVehicle",
           "name": "GetVehicle",
           "sides": [
@@ -45894,6 +45969,35 @@
           "type": "reason?",
           "optional": false,
           "doc": "`'unsupported'` when the person was made but their game cannot give the skin's `height`: they stand as tall as the game made them. Nil otherwise."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/player.api.toml"
+    },
+    {
+      "id": "ref:shape/SkyHold",
+      "name": "SkyHold",
+      "summary": "The time of day and the weather `player:SetSkyHold` holds for one player.",
+      "description": "",
+      "fields": [
+        {
+          "name": "hour",
+          "type": "integer",
+          "optional": false,
+          "doc": "0 to 23."
+        },
+        {
+          "name": "minute",
+          "type": "integer",
+          "optional": true,
+          "doc": "0 to 59; 0 if left out."
+        },
+        {
+          "name": "weather",
+          "type": "string|integer",
+          "optional": true,
+          "doc": "A weather by name or 32-bit hash; the bucket's if left out. `GetSkyHold` gives it as the hash."
         }
       ],
       "since": null,

@@ -226,6 +226,37 @@ returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 
 [[class.method]]
+name = "SetSkyHold"
+summary = "Holds the time of day and the weather this player sees, for them alone; nil lets go."
+description = """
+Their clock stands still at `hold.hour` and `hold.minute`, and they see `hold.weather` (a name or a
+32-bit hash, as `bucket:SetWeather` takes it) at once; without a weather they see their bucket's.
+Every other player, their bucket included, goes on seeing the bucket's sky, and the bucket's time and
+weather (`bucket:GetTime`, `bucket:GetWeather`) do not change. The traffic, the pedestrians and the
+traffic lights stay the bucket's: the streets are shared. To empty the streets, give the player a
+bucket of their own and call `bucket:SetPopulationEnabled(false)`.
+
+Each resource has one hold per player, and the newest resource's shows. Asking again changes this
+resource's hold and keeps its place; nil lets go of it, and the hold of the resource before shows, or
+the bucket's sky. A hold needs no leave of the owner's, in bucket 0 too: it changes no bucket's sky.
+
+The hold is kept while they reconnect and when they change buckets. It goes when the resource stops
+(or does not start) and when they leave. Wrong values are a Lua error with the limits of
+`bucket:SetTime`; so is a player whose sky 16 resources hold already.
+"""
+params = [{ name = "hold", type = "SkyHold?", doc = "The time and weather they see; nil lets go of this resource's hold." }]
+returns = [{ type = "boolean" }, { type = "reason?" }]
+reasons = ["gone"]
+see = ["ref:shape/SkyHold", "ref:method/Player:GetSkyHold", "ref:method/Bucket:SetTime", "ref:method/Bucket:SetWeather"]
+
+[[class.method]]
+name = "GetSkyHold"
+summary = "This resource's hold of the player's time and weather."
+description = "Only this resource's own hold, whether it shows or another resource's newer one does. A weather given by name reads as its hash."
+returns = [{ type = "SkyHold?", doc = "Nil when this resource holds nothing for them, and once they left." }]
+see = ["ref:method/Player:SetSkyHold"]
+
+[[class.method]]
 name = "GetVehicle"
 summary = "The shared vehicle they sit in."
 returns = [{ type = "Vehicle?", doc = "Nil when they sit in none, and once they left." }]
@@ -1027,6 +1058,15 @@ args = [
   { name = "player", type = "Player" },
   { name = "target", type = "Player|Ped|Vehicle|Object?", doc = "What they were fastened to; nil when it is gone." },
   { name = "reason", type = "'detached'|'target-gone'|'target-died'|'bucket'|'spawned'|'moved'", doc = "`'detached'`: a resource let them go. `'target-gone'`: it was deleted, or that player left. `'target-died'`: that player or ped died. `'bucket'`: they are no longer in one routing bucket. `'spawned'`: a resource spawned them. `'moved'`: a resource moved them or put them in a vehicle." },
+]
+
+[[shape]]
+name = "SkyHold"
+summary = "The time of day and the weather `player:SetSkyHold` holds for one player."
+fields = [
+  { name = "hour", type = "integer", doc = "0 to 23." },
+  { name = "minute", type = "integer", optional = true, doc = "0 to 59; 0 if left out." },
+  { name = "weather", type = "string|integer", optional = true, doc = "A weather by name or 32-bit hash; the bucket's if left out. `GetSkyHold` gives it as the hash." },
 ]
 
 [[shape]]

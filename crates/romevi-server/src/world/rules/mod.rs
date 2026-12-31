@@ -56,6 +56,9 @@ mod shots;
 mod shots_tests;
 pub(crate) mod sight;
 mod sits;
+mod sky_holds;
+#[cfg(test)]
+mod sky_holds_tests;
 mod spared;
 mod spectators;
 #[cfg(test)]

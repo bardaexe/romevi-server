@@ -261,6 +261,29 @@ Command.Register('private', function(player)
 end)
 '''
 
+[["ref:method/Player:SetSkyHold"]]
+title = "A photo spot at sunset, for the player who stands in it"
+lua = '''
+Command.Register('sunset', function(player)
+    if not player then return end
+    player:SetSkyHold({ hour = 19, minute = 30, weather = 'CLEAR' })
+    Timer.After(60 * 1000, function()
+        player:SetSkyHold(nil)
+    end)
+end)
+'''
+
+[["ref:method/Player:GetSkyHold"]]
+title = "Print the time this resource holds for the player"
+lua = '''
+Command.Register('held', function(player)
+    if not player then return end
+    local held = player:GetSkyHold()
+    if not held then return 'their bucket\'s sky' end
+    return ('%02d:%02d'):format(held.hour, held.minute)
+end)
+'''
+
 [["ref:method/Player:GetVehicle"]]
 title = "Print whether the player sits in a shared vehicle"
 lua = '''
