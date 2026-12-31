@@ -35,7 +35,7 @@ const MAX_NAME: usize = 64;
 /// the server does not name, and the server's list of settings (`stamina` has none: only a
 /// server's resources change it). A new system is a new entry here, not a change of the wire. The five `..._loot` systems after `world_loot` follow it on the
 /// server while nothing sets them; a game is told each as it is to be.
-pub const SYSTEMS: [(&str, bool); 72] = [
+pub const SYSTEMS: [(&str, bool); 73] = [
     ("phone", true),
     ("phone_camera", true),
     ("weapon_wheel", true),
@@ -52,6 +52,7 @@ pub const SYSTEMS: [(&str, bool); 72] = [
     ("world_events_ambient", true),
     ("money_hud", true),
     ("health_hud", true),
+    ("vehicle_name_hud", true),
     ("stamina", true),
     ("rentals", true),
     ("trunk_loot", true),
@@ -284,6 +285,19 @@ mod tests {
         }
         // Talking faces are on unless the server turns them off.
         assert!(bare.system("talking_faces"));
+    }
+
+    #[test]
+    fn the_vehicle_name_card_is_shown_unless_the_server_hides_it() {
+        let bare = Features::parse(&json!({
+            "schema": 2, "revision": 1, "mapRevealed": false,
+            "places": {}, "activities": false, "worldEvents": false, "systems": {}
+        }))
+        .unwrap();
+        assert!(bare.system("vehicle_name_hud"));
+        let mut hidden = good();
+        hidden["systems"]["vehicle_name_hud"] = json!(false);
+        assert!(!Features::parse(&hidden).unwrap().system("vehicle_name_hud"));
     }
 
     #[test]

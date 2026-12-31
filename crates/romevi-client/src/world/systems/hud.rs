@@ -3,13 +3,16 @@
 
 //! The parts of the game's own HUD that follow a game system: `money_hud` off takes the cash and
 //! the bank off the HUD, `health_hud` off the health bar, `stamina` off the stamina bar; the focus bar is always hidden on a
-//! server, where focus is always off ([`romevi_game::hud`]). Checked every [`HUD_EVERY`]: the game may make its HUD again (after a
+//! server, where focus is always off ([`romevi_game::hud`]); `vehicle_name_hud` off the card with a car's make and name
+//! ([`romevi_game::hud::vehicle_name`], whose count is learnt from the game the first time it is
+//! read). Checked every [`HUD_EVERY`]: the game may make its HUD again (after a
 //! load), and the check reads a few pointers. An element whose switch was never off is never
 //! touched; each element's outcome is logged when it changes.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use romevi_game::hud::vehicle_name::Card;
 use romevi_game::hud::{Applied, Element, Missing, State};
 use romevi_session::features::Features;
 
@@ -65,11 +68,34 @@ pub(super) fn due(want: State, last: Option<Outcome>) -> bool {
     want == State::Hidden || last.is_some()
 }
 
+/// The game system of the card with a car's make and name.
+pub(super) const VEHICLE_NAME_SYSTEM: &str = "vehicle_name_hud";
+/// The card's name, for the log.
+const VEHICLE_NAME: &str = "vehicle name card";
+
+/// What the card should be: hidden while its system is off.
+pub(super) fn vehicle_name_wanted(features: &Features) -> State {
+    if features.system(VEHICLE_NAME_SYSTEM) {
+        State::Shown
+    } else {
+        State::Hidden
+    }
+}
+
 /// The log's line for `element`'s outcome.
 pub(super) fn line(element: Element, outcome: Outcome) -> String {
-    let name = element.name();
+    part_line(element.name(), system(element), outcome)
+}
+
+/// The log's line for the card's outcome.
+pub(super) fn vehicle_name_line(outcome: Outcome) -> String {
+    part_line(VEHICLE_NAME, Some(VEHICLE_NAME_SYSTEM), outcome)
+}
+
+/// The log's line for the outcome of the part called `name`, which follows `system`.
+fn part_line(name: &str, system: Option<&str>, outcome: Outcome) -> String {
     let why = |state: &str| {
-        system(element).map_or_else(
+        system.map_or_else(
             || "on a server".to_owned(),
             |system| format!("{system} {state}"),
         )
@@ -89,15 +115,20 @@ pub(super) fn line(element: Element, outcome: Outcome) -> String {
     }
 }
 
-/// When the HUD was last checked, and each element's last outcome (in [`Element::ALL`]'s order).
+/// When the HUD was last checked, each element's last outcome (in [`Element::ALL`]'s order), and
+/// the card's last outcome and its count as learnt from the game (kept when leaving a server).
 struct Checked {
     at: Option<Instant>,
     outcomes: [Option<Outcome>; Element::ALL.len()],
+    vehicle_name: Option<Outcome>,
+    card: Card,
 }
 
 static CHECKED: Mutex<Checked> = Mutex::new(Checked {
     at: None,
     outcomes: [None; Element::ALL.len()],
+    vehicle_name: None,
+    card: Card::new(),
 });
 
 /// Once a frame in free roam: every [`HUD_EVERY`], each element as its system says.
@@ -127,6 +158,26 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
         }
         checked.outcomes[index] = Some(outcome);
     }
+    vehicle_name_tick(game, features, &mut checked);
+}
+
+/// The card with a car's make and name, as its system says, under the elements' own rule: touched
+/// only while it should be hidden or once this game has touched it.
+fn vehicle_name_tick(game: &Game, features: &Features, checked: &mut Checked) {
+    let want = vehicle_name_wanted(features);
+    let last = checked.vehicle_name;
+    if !due(want, last) {
+        return;
+    }
+    // SAFETY: the systems' step runs once a frame on the game's main thread, inside the
+    // framework's script scope (`frame/schedule.rs`).
+    let applied =
+        unsafe { romevi_game::hud::vehicle_name::apply(game.image(), &mut checked.card, want) };
+    let outcome = Outcome::from(applied);
+    if last != Some(outcome) {
+        tracing::info!("{}", vehicle_name_line(outcome));
+    }
+    checked.vehicle_name = Some(outcome);
 }
 
 /// Leaving the server for another (a switch): each part of the HUD this game hid is given
@@ -144,14 +195,21 @@ pub(super) fn leave(game: &Game) {
         }
         checked.outcomes[index] = None;
     }
+    if checked.vehicle_name == Some(Outcome::Done(State::Hidden)) {
+        // SAFETY: as above.
+        let applied = unsafe {
+            romevi_game::hud::vehicle_name::apply(game.image(), &mut checked.card, State::Shown)
+        };
+        tracing::info!("{}", vehicle_name_line(Outcome::from(applied)));
+    }
+    checked.vehicle_name = None;
     checked.at = None;
 }
 
 /// Whether a part of the HUD is hidden for a server.
 pub(super) fn holds() -> bool {
-    CHECKED.lock().is_ok_and(|checked| {
-        checked
-            .outcomes
-            .contains(&Some(Outcome::Done(State::Hidden)))
-    })
+    let hidden = Some(Outcome::Done(State::Hidden));
+    CHECKED
+        .lock()
+        .is_ok_and(|checked| checked.outcomes.contains(&hidden) || checked.vehicle_name == hidden)
 }

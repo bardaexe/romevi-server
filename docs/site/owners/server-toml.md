@@ -837,6 +837,7 @@ realestate = false
 | [`hud.minimap = true\|false`](ref:setting/minimap) | `false`: the minimap is off the screen | `true` | `set minimap` |
 | [`hud.minimap_auto_hide = true\|false`](ref:setting/minimap_auto_hide) | `true`: the player's own game setting says whether the minimap hides while they stand still. `false`: it stays | `true` | `set minimap_auto_hide` |
 | [`hud.health = true\|false`](ref:setting/health_hud) | `false`: the health bar is off the HUD | `true` | `set health_hud` |
+| [`hud.vehicle_name = true\|false`](ref:setting/vehicle_name_hud) | `false`: the card with a car's make and name no longer shows over the minimap when a player gets into a car. Needs a game that supports it; others keep showing it | `true` | `set vehicle_name_hud` |
 | [`hud.money = true\|false`](ref:setting/money_hud) | `false`: the cash and the bank are off the HUD. Always off with `money.enabled = false` | `true` | `set money_hud` |
 
 The map's fog is [`world.map_revealed`](#map-and-places). The game no longer draws other players' names

@@ -228,6 +228,39 @@ fn each_hud_element_follows_its_own_system() {
 }
 
 #[test]
+fn the_vehicle_name_card_follows_its_own_system() {
+    use super::hud::{self, Outcome};
+    use romevi_game::hud::{Missing, State};
+    assert!(
+        SYSTEMS
+            .iter()
+            .any(|(known, on)| *known == hud::VEHICLE_NAME_SYSTEM && *on)
+    );
+    assert_eq!(hud::vehicle_name_wanted(&features(&[])), State::Shown);
+    let off = features(&[(hud::VEHICLE_NAME_SYSTEM, false)]);
+    assert_eq!(hud::vehicle_name_wanted(&off), State::Hidden);
+    // Another HUD switch leaves it alone.
+    let money_off = features(&[("money_hud", false), ("health_hud", false)]);
+    assert_eq!(hud::vehicle_name_wanted(&money_off), State::Shown);
+    // Never touched and to be shown: not even read; hidden: checked.
+    assert!(!hud::due(hud::vehicle_name_wanted(&features(&[])), None));
+    assert!(hud::due(hud::vehicle_name_wanted(&off), None));
+    assert_eq!(
+        hud::vehicle_name_line(Outcome::Done(State::Hidden)),
+        "systems: hud: vehicle name card hidden (vehicle_name_hud off)"
+    );
+    assert_eq!(
+        hud::vehicle_name_line(Outcome::Done(State::Shown)),
+        "systems: hud: vehicle name card given back to the game (vehicle_name_hud on)"
+    );
+    assert!(
+        hud::vehicle_name_line(Outcome::Missing(Missing::Rule))
+            .starts_with("systems: hud: vehicle name card not reached yet: ")
+    );
+    assert!(hud::vehicle_name_line(Outcome::Unexpected(0)).contains("count is 0"));
+}
+
+#[test]
 fn stamina_is_refilled_only_when_spent_and_readings_make_sense() {
     use super::body::refill;
     assert_eq!(refill(100.0, 40.0), Some(60.0));

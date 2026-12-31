@@ -25,7 +25,7 @@
     "aces": 46,
     "classes": 86,
     "commands": 44,
-    "convars": 202,
+    "convars": 203,
     "globals": 2,
     "manifest": 16,
     "members": 1126,
@@ -33,7 +33,7 @@
     "page": 5,
     "principals": 7,
     "reasons": 39,
-    "settings": 250,
+    "settings": 251,
     "shapes": 128
   },
   "classes": [
@@ -26304,7 +26304,7 @@
             "server"
           ],
           "summary": "Turns one game system or place type on or off in this player's game only.",
-          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `aim_assist`, `reduced_vehicle_damage`, `vehicle_repair_service`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
+          "description": "`name` is the server setting's name: a game system (`phone`, `phone_camera`, `weapon_wheel`,\n`emote_wheel`, `stunt_jumps`, `collectibles`, `photo_ops`, `police_incidents`,\n`police`, `robberies`, `world_events_crimes`, `world_events_encounters`, `world_events_police`,\n`world_events_ambient`, `money_hud`, `health_hud`, `vehicle_name_hud`, `stamina`, `rentals`, `trunk_loot`,\n`body_loot`, `weapon_drops`, `world_loot`,\n`gun_shop_loot`, `jewelry_store_loot`, `shop_loot`, `register_loot`, `safe_loot`, `personal_vehicles`, `combat_roll`, `aim_assist`, `reduced_vehicle_damage`, `vehicle_repair_service`,\n`game_hud`, `minimap`, `death_system`, `death_filter`, `minimap_auto_hide`, `talking_faces`, `arrest_release`, the unlocks such as\n`unlock_vehicle_liveries`, the prompts such as `trunk_prompt`) or a place type\n(`atms`, `gun_shops`, `banks`, ...). What you set here wins over what the owner set in server.toml\nand over their bucket's (`bucket:SetGameSystem`), for this player alone; `nil` takes this\nresource's rule back. Their game is told at once.\n\nA name that is neither is a mistake in the script: the call raises an error that names the\nclosest one. A system the game cannot turn on yet (`robberies`, the street events' kinds, the place types whose places\nare not open yet) takes the value and changes nothing in the game until it can.\n\nThe rule is this resource's: when another resource sets the same name for this player, the later\ncall wins, and when one takes its rule back or stops, the other's counts again. It keeps while\ntheir game reconnects and goes when they leave or the resource stops.",
           "params": [
             {
               "name": "name",
@@ -53827,6 +53827,26 @@
       "defined_in": "crates/romevi-server/src/config.api.toml"
     },
     {
+      "id": "ref:setting/vehicle_name_hud",
+      "name": "vehicle_name_hud",
+      "table": "hud",
+      "key": "vehicle_name",
+      "summary": "The game's own card with a car's make and name, shown over the minimap when a player gets into a car. Off: it no longer shows, for a server whose resources show vehicles their own way.",
+      "description": "Nothing else on the HUD and nothing about the car changes. Each game hides the card itself, so a player who joins sees the switch at once. It needs a game that supports it: one that cannot find the card leaves it as the game shows it and says so in its log. Not checked in the game yet.",
+      "type": "switch",
+      "file_type": "boolean",
+      "takes": "`true` or `false` (on the console `on` or `off`)",
+      "range": null,
+      "default": "true",
+      "live": true,
+      "secret": false,
+      "convar": true,
+      "example": "[hud]\nvehicle_name = false",
+      "console_example": "set vehicle_name_hud off",
+      "see": [],
+      "defined_in": "crates/romevi-server/src/config.api.toml"
+    },
+    {
       "id": "ref:setting/vehicle_repair_from_game",
       "name": "vehicle_repair_from_game",
       "table": "world",
@@ -55984,6 +56004,14 @@
       "type": "number",
       "default": "1",
       "setting": "ref:setting/vehicle_fuel_use"
+    },
+    {
+      "id": "ref:convar/vehicle_name_hud",
+      "name": "vehicle_name_hud",
+      "summary": "The game's own card with a car's make and name, shown over the minimap when a player gets into a car. Off: it no longer shows, for a server whose resources show vehicles their own way.",
+      "type": "switch",
+      "default": "on",
+      "setting": "ref:setting/vehicle_name_hud"
     },
     {
       "id": "ref:convar/vehicle_repair_from_game",

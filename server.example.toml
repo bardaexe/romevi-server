@@ -315,6 +315,8 @@ game = true
 minimap = true
 health = true
 money = true
+# false: no card with a car's make and name over the minimap when a player gets into a car.
+vehicle_name = true
 # true: whether the minimap hides when a player stands still is their own choice. false: always
 # shown.
 minimap_auto_hide = true
