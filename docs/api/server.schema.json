@@ -1065,6 +1065,16 @@
               "key": "https://docs.romevi.net/reference/setting/money_hud"
             }
           }
+        },
+        "vehicle_name": {
+          "default": true,
+          "description": "The game's own card with a car's make and name, shown over the minimap when a player gets into a car. Off: it no longer shows, for a server whose resources show vehicles their own way.\n\nConsole: `set vehicle_name_hud`.",
+          "type": "boolean",
+          "x-taplo": {
+            "links": {
+              "key": "https://docs.romevi.net/reference/setting/vehicle_name_hud"
+            }
+          }
         }
       },
       "type": "object"

@@ -81,6 +81,7 @@ hud.health = health_hud: Switch, Live
 hud.minimap = minimap: Switch, Live
 hud.minimap_auto_hide = minimap_auto_hide: Switch, Live
 hud.money = money_hud: Switch, Live
+hud.vehicle_name = vehicle_name_hud: Switch, Live
 include = exec: Files, Start
 money.enabled = money_enabled: Switch, Live
 money.from_game = money_from_game: Choice(["on", "log", "spend", "off"]), Live

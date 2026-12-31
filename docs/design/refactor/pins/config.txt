@@ -351,6 +351,10 @@ Settings {
             "on",
         ),
         (
+            "vehicle_name_hud",
+            "on",
+        ),
+        (
             "minimap_auto_hide",
             "on",
         ),

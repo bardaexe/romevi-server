@@ -1041,6 +1041,12 @@ description = "Health itself is not changed: players are still hurt, healed and 
 example = "off"
 
 [[setting]]
+name = "vehicle_name_hud"
+summary = "The game's own card with a car's make and name, shown over the minimap when a player gets into a car. Off: it no longer shows, for a server whose resources show vehicles their own way."
+description = "Nothing else on the HUD and nothing about the car changes. Each game hides the card itself, so a player who joins sees the switch at once. It needs a game that supports it: one that cannot find the card leaves it as the game shows it and says so in its log. Not checked in the game yet."
+example = "off"
+
+[[setting]]
 name = "money_hud"
 summary = "The game's own cash and bank on every player's HUD. Off: both leave the HUD, for a server whose money is shown by its resources."
 description = "The cash and bank on the pause map's own pages are not changed. Each game hides them itself, so a player who joins sees the switch at once."

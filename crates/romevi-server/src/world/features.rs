@@ -596,6 +596,24 @@ mod tests {
     }
 
     #[test]
+    fn the_vehicle_name_card_is_a_live_hud_switch_sent_to_every_game() {
+        let setting = crate::world::setting("vehicle_name_hud").unwrap();
+        assert_eq!(setting.place, place("hud", "vehicle_name"));
+        assert_eq!(setting.when, crate::config::registry::When::Live);
+        assert_eq!(setting.default, Value::Switch(true));
+        let sent = |features: &Features| match features.order(1) {
+            Order::Features(order) => order.systems.get("vehicle_name_hud").copied(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(sent(&Features::default()), Some(true));
+        let off = Features::from_convars(&convars(&[("vehicle_name_hud", "off")]));
+        assert_eq!(sent(&off), Some(false));
+        // A resource may hide it for one player.
+        let theirs = Features::default().with(&Overrides::from([("vehicle_name_hud", false)]));
+        assert_eq!(sent(&theirs), Some(false));
+    }
+
+    #[test]
     fn a_player_s_overrides_win_over_the_owner_s_switches() {
         let owner = Features::from_convars(&convars(&[("atms", "off")]));
         let mut overrides = Overrides::new();

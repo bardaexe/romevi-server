@@ -129,6 +129,7 @@ star (*) marks what has not been checked in the game yet.
 | `minimap_auto_hide` | The minimap stays on when the player stands still. On: as the player chose in the game's settings |
 | `health_hud` | The health bar leaves the HUD. Health itself works as before |
 | `money_hud` | The cash and the bank leave the HUD. Always off while the server keeps no money |
+| `vehicle_name_hud` | The card with a car's make and name no longer shows over the minimap when the player gets into a car. Needs a game that supports it; others keep showing it |
 
 **Player**
 
