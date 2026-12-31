@@ -23,7 +23,9 @@ The same commands work from the game's chat and from tools, once you allow it: s
 
 A line is the time, the topic, then the message. Errors start with `error:`, warnings with
 `warning:`. A resource's own [`print`](ref:global/print) shows under the `script` topic as
-`<resource> · <text>`.
+`<resource> · <text>`. No line can move the cursor, clear the screen or change the window's
+title: control characters in a message show as text, such as `\x1b`, and only the colours a
+resource prints show, in a terminal that shows colours.
 
 The log is kept in files too, one for each day, in the `logs` folder beside `server.toml`: the last 30 days, at
 most 128 MiB. You can read and search it, and run commands, in the [server panel](panel.md).

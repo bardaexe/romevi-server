@@ -12,6 +12,7 @@
 //! 14:02:40  player    Ana joined · #1 @ana
 //! ```
 use std::{
+    borrow::Cow,
     fmt,
     io::{IsTerminal, Write},
     sync::{
@@ -24,7 +25,9 @@ use std::{
 
 pub(crate) mod heard;
 mod kept;
+mod terminal;
 pub use kept::{Batch, Entry, Follower, MOST_KEPT, follow};
+use terminal::{Colours, safe};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -379,26 +382,68 @@ fn clock() -> String {
     chrono::Local::now().format("%H:%M:%S").to_string()
 }
 
+/// A message as the log keeps it (the kept lines, copies, an answer heard elsewhere) and as the
+/// terminal shows it.
+struct Said<'a> {
+    kept: Cow<'a, str>,
+    shown: Cow<'a, str>,
+}
+
+/// An ordinary message: every control character in it is written out, colour codes too.
+fn ordinary(message: &str) -> Said<'_> {
+    let safe = safe(message, Colours::WrittenOut);
+    Said {
+        kept: safe.clone(),
+        shown: safe,
+    }
+}
+
+/// What a resource printed: its colours show in a terminal that shows colours and are left out
+/// everywhere else; every other control character is written out.
+fn printed(message: &str, color: bool) -> Said<'_> {
+    let kept = safe(message, Colours::Removed);
+    let shown = if color {
+        safe(message, Colours::Shown)
+    } else {
+        kept.clone()
+    };
+    Said { kept, shown }
+}
+
 pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
     let message = args.to_string();
+    pass(level, topic, ordinary(&message));
+}
+
+/// A line a resource printed, under `script` at `info`: its colours show only in a terminal.
+pub fn print(resource: &str, message: &str) {
+    const SCRIPT: Option<usize> = topic_slot("script");
+    if enabled_in(Level::Info, SCRIPT) {
+        let line = format!("{resource} · {message}");
+        pass(Level::Info, "script", printed(&line, color()));
+    }
+}
+
+/// Hands `said` to who listens, keeps it, copies it and prints it.
+fn pass(level: Level, topic: &str, said: Said<'_>) {
     if heard::wants(level) {
-        heard::say(&message);
+        heard::say(&said.kept);
         // It may have come here for that alone.
         if !shows(level, topic_slot(topic)) {
             return;
         }
     }
-    kept::add(level, topic, &message);
-    let line = format_line(level, topic, &message, color(), &clock());
+    kept::add(level, topic, &said.kept);
+    let line = format_line(level, topic, &said.shown, color(), &clock());
     if let Some(copies) = COPY.get() {
         let _ = copies.try_send(Copied {
             level,
             topic: topic.to_owned(),
-            message,
+            message: said.kept.into_owned(),
         });
     }
     let Some(lines) = LINES.get() else {
-        return print(line);
+        return print_now(line);
     };
     match lines.try_send(Passed::Line(line)) {
         Ok(()) => {}
@@ -407,7 +452,7 @@ pub fn write(level: Level, topic: &str, args: fmt::Arguments<'_>) {
         }
         Err(TrySendError::Disconnected(passed)) => {
             if let Passed::Line(line) = passed {
-                print(line);
+                print_now(line);
             }
         }
     }
@@ -431,10 +476,10 @@ fn print_all(lines: &Receiver<Passed>) {
         let left_out = LEFT_OUT.swap(0, Ordering::Relaxed);
         if left_out > 0 {
             let said = format!("{left_out} lines were left out: the console stood still");
-            print(format_line(Level::Warn, "server", &said, color(), &clock()));
+            print_now(format_line(Level::Warn, "server", &said, color(), &clock()));
         }
         match passed {
-            Passed::Line(line) => print(line),
+            Passed::Line(line) => print_now(line),
             Passed::Flush(answer) => {
                 let _ = answer.try_send(());
             }
@@ -468,7 +513,7 @@ fn flushed(lines: &SyncSender<Passed>, within: Duration) -> bool {
 }
 
 /// Prints one line now, on this thread.
-fn print(line: String) {
+fn print_now(line: String) {
     if let Ok(slot) = SINK.lock()
         && let Some(sink) = slot.as_ref()
     {
@@ -530,6 +575,9 @@ pub fn restore_terminal() {
     flush();
     let _ = crossterm::terminal::disable_raw_mode();
 }
+
+#[cfg(test)]
+mod print_tests;
 
 #[cfg(test)]
 mod tests {
