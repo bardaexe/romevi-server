@@ -12,7 +12,8 @@
 use std::arch::asm;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
-use super::{entity_parts, handles, job_waits, loading, part_layers, ped_parts, streams};
+use super::streams;
+use super::{entity_parts, handles, job_waits, loading, part_layers, ped_parts, prop_holder};
 use super::{timed_values, timed_values::COLOUR_BYTES, timed_values::VALUE_BYTES};
 
 /// The test's memory, and where in it are the ways, a third way, the stub and a stand-in
@@ -673,6 +674,49 @@ fn a_drawn_part_whose_layers_were_freed_has_nothing_to_draw() {
     ];
     for (count, (vtable, room, held, listed)) in freed.into_iter().enumerate() {
         assert_eq!(run(vtable, room, held, listed), (WENT_OUT, 0), "{count}");
+        assert_eq!(counted(&COUNT), count as u64 + 1);
+    }
+}
+
+#[test]
+fn a_prop_whose_holder_is_gone_is_not_let_go() {
+    /// The sign flag, as a bit of the flags register: `test rax,rax` sets it from `rax`.
+    const SIGN_FLAG: u64 = 1 << 7;
+    /// A holder and a value of `rax` with its top bit set, which the stub keeps.
+    const HOLDER: u64 = 0x2_0000_0010;
+    const DATA: u64 = 0x8000_0000_0000_0040;
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let counter = COUNT.as_ptr() as usize;
+    let code = Code::new(|back, exit, fault| prop_holder::holder(back, fault, exit, counter));
+    let run = |rdi: u64, rax: u64| {
+        let before = Registers {
+            rax,
+            rcx: 0x11,
+            rdx: 0x22,
+            rsi: 0x33,
+            rdi,
+            r8: 0x44,
+            r14: 0x55,
+            ..Registers::default()
+        };
+        let left = code.run(before);
+        let kept = Registers {
+            r10: before.r10,
+            r11: before.r11,
+            ..left
+        };
+        assert_eq!(kept, before, "every register kept");
+        (left.r11, left.r10 & (ZERO_FLAG | SIGN_FLAG | CARRY_FLAG))
+    };
+    assert_eq!(run(HOLDER, DATA), (WENT_BACK, SIGN_FLAG), "as test rax,rax");
+    assert_eq!(
+        run(HOLDER, 0),
+        (WENT_OTHER, ZERO_FLAG),
+        "on to the fault's read"
+    );
+    assert_eq!(counted(&COUNT), 0);
+    for (count, rax) in [DATA, 0].into_iter().enumerate() {
+        assert_eq!(run(0, rax).0, WENT_OUT, "{rax}");
         assert_eq!(counted(&COUNT), count as u64 + 1);
     }
 }

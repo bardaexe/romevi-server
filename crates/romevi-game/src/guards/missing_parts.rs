@@ -9,8 +9,9 @@
 //! what it caught in the engine's counter memory (`engine`), one u64 per guard after the
 //! engine's own, so the framework's log can say when a guard acted ([`caught`]).
 //!
-//! Each place was read in this build's own image: the bytes, that nothing branches into the replaced
-//! ones, and that each way out leaves the stack and the registers right. The bytes are checked again at
+//! Each place but `prop_holder`'s was read in this build's own image: the bytes, that nothing
+//! branches into the replaced ones, and that each way out leaves the stack and the registers right.
+//! `prop_holder`'s file says what is still to read there. The bytes are checked again at
 //! every site, after it and at every way out, and a mismatch leaves the guard out.
 
 use super::near_jumps::{self, Around};
@@ -18,8 +19,8 @@ use super::patch::Read;
 use super::place::Outcome;
 use super::sites::Site;
 use super::{
-    engine, entity_parts, handles, job_waits, loading, part_layers, ped_parts, streams,
-    timed_values,
+    engine, entity_parts, handles, job_waits, loading, part_layers, ped_parts, prop_holder,
+    streams, timed_values,
 };
 
 pub(crate) const ENTITY_UPDATE: &str = "entity-update-no-object";
@@ -39,11 +40,12 @@ pub(crate) const JOB_WAIT: &str = "job-wait-slots-full";
 pub(crate) const LOADING: &str = "loading-screen-before-buffers";
 pub(crate) const LAYERS: &str = "freed-part-layers";
 pub(crate) const BONES: &str = "car-bone-matrices-missing";
+pub(crate) const HOLDER: &str = "prop-holder-gone";
 
 /// Every guard of this list, in the order they are put in and their counters kept: its name and
 /// the offset from the image base where the game faulted (or stopped) before it, for the crash
 /// catalogue.
-pub const CRASHES: [(&str, u64); 17] = [
+pub const CRASHES: [(&str, u64); 18] = [
     (ENTITY_UPDATE, entity_parts::UPDATE_FAULT as u64),
     (WHEEL, entity_parts::WHEEL_AT as u64),
     (SIREN, entity_parts::SIREN_FAULT as u64),
@@ -61,6 +63,7 @@ pub const CRASHES: [(&str, u64); 17] = [
     (LOADING, loading::STOP as u64),
     (LAYERS, part_layers::LAYERS_FAULT as u64),
     (BONES, entity_parts::BONES_FAULT as u64),
+    (HOLDER, prop_holder::HOLDER_FAULT as u64),
 ];
 
 /// How many counters the list keeps: one per guard.
@@ -99,6 +102,7 @@ pub(crate) fn sites(base: usize, size: usize, counters: usize, sleep: usize) -> 
     sites.push(loading_site(base, count(LOADING)));
     sites.push(layers_site(base, size, count(LAYERS)));
     sites.push(bones_site(base, count(BONES)));
+    sites.push(prop_holder::site(HOLDER, base, count(HOLDER)));
     sites
 }
 

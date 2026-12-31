@@ -998,11 +998,17 @@ and the frame logs a guard's count at the first look and when it grew
 | `job-wait-slots-full` | the job wait slots' search (`+0xC69488`, an `int3`) | sleeps a millisecond and searches again; a pool with no slots still stops the game |
 | `loading-screen-before-buffers` | the loading screen's first drawing step (`+0x4FD1C32`) | while the second frame buffer (`+0x77AE318`) has no address, the picture is left out and the draw ends as after a finished one |
 | `car-bone-matrices-missing` | the placing of a car's bones (`+0x2F045`) | a car without its bones' matrices takes the function's own way out; its bones keep their place for that frame |
+| `prop-holder-gone` | the letting go of a prop held in a scenario (`+0x197B3E1`) | a prop whose holder is gone takes the function's own way out (`+0x197B56D`) and is not let go that once |
 
-Each place was read in this build's own image: the bytes, that nothing branches into the replaced
-ones, and that each way out leaves the stack and the saved registers right (for the stream reference's
-add, the registers its empty way reads; for the loading screen, that `+0x77AE318` is the second
-buffer's address). Still to see in the game: every one says `the guard is in`, a session with two
+Each place but `prop-holder-gone` was read in this build's own image: the bytes, that nothing
+branches into the replaced ones, and that each way out leaves the stack and the saved registers
+right (for the stream reference's add, the registers its empty way reads; for the loading screen,
+that `+0x77AE318` is the second buffer's address). `prop-holder-gone`'s bytes come from a public
+crash report of this build and were not read in its own image yet: someone with the game reads the
+function around `+0x197B340` (the bytes of every row the guard checks; that no branch lands inside
+the five replaced bytes; that `+0x197B56D` is the function's own exit for the stack and the saved
+registers as they are at the site; what the `jne` at `+0x197B401` does with an empty holder; that
+leaving early leaks nothing). Until then it stays in only over exactly those bytes. Still to see in the game: every one says `the guard is in`, a session with two
 games, shared streets, far teleports, fastenings and sirens runs as before, cold starts show the
 loading screen as before, and any count that rises is noted with what was going on.
 
