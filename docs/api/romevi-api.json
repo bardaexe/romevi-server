@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "42",
+  "protocol": "43",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -24594,14 +24594,14 @@
             "server"
           ],
           "summary": "Moves them: their game is ordered to.",
-          "description": "A place within 150 metres is reached at once. A farther one is reached in stages, so the player\nnever lands where their game has not loaded the ground yet: they rise above where they are, cross\nto above the place while their game loads it, go down onto it and are let go once the ground\nunder them is loaded. The trip takes a few seconds (at most about 20, then they are set down\nall the same); a player who drives takes the car and everyone in it along. Give the position on\nthe ground (or a floor): that is where they land.",
+          "description": "A place within 150 metres is reached at once. A farther one is reached in stages, so the player\nnever lands where their game has not loaded the ground yet: they rise above where they are, cross\nto above the place while their game loads it, go down onto it and are let go once the ground\nunder them is loaded. The trip takes a few seconds (at most about 20, then they are set down\nall the same); a player who drives takes the car and everyone in it along. Give the position on\nthe ground (or a floor): that is where they land.\n\nA `Vector4` turns them to its `w`, a heading in degrees like `player:Spawn`'s, once they are\nthere (on a far trip, as they are set down; the car, when they drive it). A `Vector3` or a table\nleaves the way they face. A `w` that is no number of degrees (`nan`, `math.huge`) raises.",
           "params": [
             {
               "name": "position",
               "type": "Vector3|Vector4|table",
               "optional": false,
               "variadic": false,
-              "doc": "A place on the map."
+              "doc": "A place on the map; a Vector4's w is the heading to face there, in degrees."
             }
           ],
           "returns": [
@@ -24623,8 +24623,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Move the player who runs a command to a fixed place",
-              "lua": "Command.Register('home', function(player)\n    if not player then return end\n    player:SetPosition(Vector3(-990.0, -2700.0, 20.0))\nend)\n"
+              "title": "Move the player who runs a command to a fixed place, facing a fixed way",
+              "lua": "-- The w is the heading to face there, in degrees; a Vector3 would keep the way they face.\nlocal HOME = Vector4(-990.0, -2700.0, 20.0, 90.0)\n\nCommand.Register('home', function(player)\n    if not player then return end\n    player:SetPosition(HOME)\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/player.api.toml"

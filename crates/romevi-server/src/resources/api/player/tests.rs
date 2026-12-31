@@ -426,7 +426,7 @@ fn players_are_spawned_moved_armed_and_heard_spawning() {
     assert!(
         actions
             .iter()
-            .any(|action| matches!(action, WorldAction::Teleport(2, [4.0, 5.0, 6.0])))
+            .any(|action| matches!(action, WorldAction::Teleport(2, [4.0, 5.0, 6.0], None)))
     );
     assert!(
         actions

@@ -124,6 +124,8 @@ mod systems;
 #[cfg(test)]
 mod systems_tests;
 #[cfg(test)]
+mod teleport_tests;
+#[cfg(test)]
 mod tests;
 mod unlocks;
 #[cfg(test)]

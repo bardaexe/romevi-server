@@ -164,11 +164,13 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     }
     let teleport = romevi_session::Order::Teleport(Teleport {
         position: [4.0, 5.0, 6.0],
+        heading: None,
     });
     assert_eq!(
         read(&teleport),
         Some(Order::Teleport {
-            position: [4.0, 5.0, 6.0]
+            position: [4.0, 5.0, 6.0],
+            heading: None,
         })
     );
     // A weapon and armour for this game's player: SET_PED_ARMOUR, and the weapon in hand
@@ -195,6 +197,7 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
     assert_eq!(guid(&ped), Some(0xA1));
     let not_a_number = romevi_session::Order::Teleport(Teleport {
         position: [f32::NAN, 2.0, 3.0],
+        heading: None,
     });
     for bad in [
         romevi_session::Order::GiveWeapon(GiveWeapon { weapon: 0 }),
@@ -209,6 +212,7 @@ fn the_server_s_events_become_orders_and_anything_else_is_ignored() {
 fn orders_that_wait_keep_their_order_before_any_that_came_meanwhile() {
     let teleport = |x: f64| Order::Teleport {
         position: [x, 0.0, 0.0],
+        heading: None,
     };
     clear();
     // A frame took two orders and could carry neither out (not in free roam yet); a third
@@ -216,6 +220,7 @@ fn orders_that_wait_keep_their_order_before_any_that_came_meanwhile() {
     orders(&[romevi_session::Order::Teleport(
         romevi_session::order::Teleport {
             position: [3.0, 0.0, 0.0],
+            heading: None,
         },
     )]);
     keep([teleport(1.0), teleport(2.0)].into_iter());
@@ -280,7 +285,7 @@ mod trips {
     #[test]
     fn a_trip_goes_up_across_down_and_lets_go_on_loaded_ground() {
         let mut now = Instant::now();
-        let (mut trip, steps) = Trip::start(FROM, TO, now);
+        let (mut trip, steps) = Trip::start(FROM, TO, None, now);
         let height = TO[2] + ABOVE;
         assert_eq!(trip.height, height);
         // Held, put up above where it was, the target loading.
@@ -319,7 +324,7 @@ mod trips {
     #[test]
     fn a_flickering_reading_is_not_believed() {
         let mut now = Instant::now();
-        let (mut trip, _) = Trip::start(FROM, TO, now);
+        let (mut trip, _) = Trip::start(FROM, TO, None, now);
         now += RISE;
         trip.step(now, false);
         now += CROSS_MIN;
@@ -334,7 +339,7 @@ mod trips {
     #[test]
     fn every_wait_has_a_limit() {
         let mut now = Instant::now();
-        let (mut trip, _) = Trip::start(FROM, TO, now);
+        let (mut trip, _) = Trip::start(FROM, TO, None, now);
         now += RISE;
         trip.step(now, false);
         // Never loaded: down after LOAD_LIMIT all the same.

@@ -71,8 +71,13 @@ pub enum Outbound {
     Debug { resource: String, message: String },
     /// Remove the player from the server.
     Drop { player: u64, reason: String },
-    /// Move the player.
-    Teleport { player: u64, coords: [f32; 3] },
+    /// Move the player; turned `heading` (radians) when given, else as they face.
+    Teleport {
+        player: u64,
+        coords: [f32; 3],
+        #[serde(default)]
+        heading: Option<f32>,
+    },
     /// Put the player in the world; the server shows them once their game confirms.
     Spawn {
         player: u64,

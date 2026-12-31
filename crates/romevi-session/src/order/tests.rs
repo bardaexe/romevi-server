@@ -105,12 +105,7 @@ fn samples() -> Vec<(Order, Event)> {
             }),
             old(SPAWN_TAKEN, vec![Value::String("cd".repeat(16))]),
         ),
-        (
-            Order::Teleport(Teleport {
-                position: [x, y, z],
-            }),
-            old(TELEPORT, vec![json!([x, y, z])]),
-        ),
+        super::teleport_tests::sample([x, y, z]),
         (
             Order::GiveWeapon(GiveWeapon { weapon: PISTOL }),
             old(GIVE_WEAPON, vec![json!(PISTOL)]),

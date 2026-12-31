@@ -156,7 +156,8 @@ impl Pilot {
                 })];
             }
             Order::Teleport(teleport) => {
-                self.put(Place::standing(teleport.position, self.place.heading), now);
+                let heading = teleport.heading.unwrap_or(self.place.heading);
+                self.put(Place::standing(teleport.position, heading), now);
                 self.notes
                     .push(format!("moved to {}", shown(teleport.position)));
             }

@@ -43,6 +43,8 @@ pub(super) enum Step {
     Focus(Option<[f32; 3]>),
     /// Load the ground's collision there.
     Collision([f32; 3]),
+    /// Turn the body to this heading, in radians.
+    Turn(f32),
 }
 
 /// Where a trip is.
@@ -84,6 +86,8 @@ pub(super) enum Progress {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Trip {
     pub to: [f32; 3],
+    /// Which way the body faces once set down on the target, in radians; none keeps its way.
+    pub heading: Option<f32>,
     /// How high the trip goes across.
     pub height: f32,
     pub stage: Stage,
@@ -105,6 +109,13 @@ pub(super) fn far(from: [f32; 3], to: [f32; 3]) -> bool {
     distance.is_nan() || distance >= NEAR
 }
 
+/// A near teleport, at once: the body put at `to`, then turned to `heading` when there is one.
+pub(super) fn near(to: [f32; 3], heading: Option<f32>) -> Vec<Step> {
+    std::iter::once(Step::Place(to))
+        .chain(heading.map(Step::Turn))
+        .collect()
+}
+
 /// What lets the body go wherever the trip is: let go and load around the player again.
 pub(super) fn release() -> Vec<Step> {
     vec![Step::Freeze(false), Step::Focus(None)]
@@ -112,11 +123,17 @@ pub(super) fn release() -> Vec<Step> {
 
 impl Trip {
     /// Start a trip from `from` to `to`: the body held and put up above where it is, the world
-    /// around the target loading.
-    pub(super) fn start(from: [f32; 3], to: [f32; 3], now: Instant) -> (Self, Vec<Step>) {
+    /// around the target loading. It is turned to `heading` when it is set down on the target.
+    pub(super) fn start(
+        from: [f32; 3],
+        to: [f32; 3],
+        heading: Option<f32>,
+        now: Instant,
+    ) -> (Self, Vec<Step>) {
         let height = from[2].max(to[2]) + ABOVE;
         let trip = Self {
             to,
+            heading,
             height,
             stage: Stage::Rising,
             since: now,
@@ -135,6 +152,7 @@ impl Trip {
     pub(super) fn arrive(to: [f32; 3], now: Instant) -> (Self, Vec<Step>) {
         let trip = Self {
             to,
+            heading: None,
             height: to[2],
             stage: Stage::Landing,
             since: now,
@@ -187,7 +205,10 @@ impl Trip {
                 let steady = self.steady(loaded, now);
                 if (steady && waited >= CROSS_MIN) || waited >= LOAD_LIMIT {
                     self.next(Stage::Landing, now);
-                    let steps = vec![Step::Place(self.to), Step::Collision(self.to)];
+                    let steps = near(self.to, self.heading)
+                        .into_iter()
+                        .chain([Step::Collision(self.to)])
+                        .collect();
                     return (steps, Progress::Down { loaded: steady });
                 }
                 (vec![Step::Collision(self.to)], Progress::Going)

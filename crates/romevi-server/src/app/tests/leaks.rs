@@ -577,6 +577,7 @@ fn an_order_naming_a_player_reveals_them() {
     assert_eq!(reveals(&damage), Reveal::Ids(vec![7, 0]));
     let teleport = Order::Teleport(romevi_session::order::Teleport {
         position: [1.0, 2.0, 3.0],
+        heading: None,
     });
     assert_eq!(
         reveals(&teleport),

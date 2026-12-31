@@ -193,6 +193,7 @@ pub(crate) fn orders() -> Vec<Order> {
         }),
         Order::Teleport(order::Teleport {
             position: [4.0, 5.5, 6.0],
+            heading: None,
         }),
         Order::GiveWeapon(order::GiveWeapon {
             weapon: 0x1B06_D571,

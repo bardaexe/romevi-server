@@ -767,7 +767,7 @@ A player connected to the server. Server scripts only.
 | `player:GetHeading()` | `number?` | Which way they face, in degrees (0 to under 360); nil before their game reported. |
 | `player:GetVelocity()` | `Vector3?` | How they move, in metres per second: their vehicle's while they ride one. |
 | `player:GetSpeed()` | `number?` | How fast they move, in metres per second. |
-| `player:SetPosition(position)` | `boolean, reason?` | Moves them: their game is ordered to. `not-spawned`. |
+| `player:SetPosition(position)` | `boolean, reason?` | Moves them: their game is ordered to. A `Vector4` turns them to its `w` (degrees); anything else keeps the way they face. `not-spawned`. **Protocol 43** for the heading. |
 | `player:GetHealth()` | `number?` | Their health. |
 | `player:SetHealth(health)` | `boolean, reason?` | Sets it, at most their maximum. 0 kills them (nobody's kill). `dead`, `not-spawned`. |
 | `player:IsDead()` | `boolean` | Whether they are dead; false before their game reported. |

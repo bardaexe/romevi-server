@@ -214,18 +214,24 @@ local function place(where, index, value)
     return position
 end
 
+-- A heading in degrees as the server and the game keep it, in radians; one that is no number of
+-- degrees raises, naming argument `index` (`what`) of `where`.
+local function radians(where, index, what, degrees)
+    if degrees ~= degrees or degrees == math.huge or degrees == -math.huge then
+        api.Fail('%s: argument %d (%s) must be a number of degrees', where, index, what)
+    end
+    return (degrees % 360.0) * pi / 180.0
+end
+
 Player:Method('Spawn', function(self, position, heading)
     local h = 0.0
     if api.Is(position, 'Vector4') then h = position.w end
     position = place('player:Spawn', 1, position)
     if heading ~= nil then h = api.Arg('player:Spawn', 2, heading, 'number', 'heading') end
-    if h ~= h or h == math.huge or h == -math.huge then
-        api.Fail('player:Spawn: argument 2 (heading) must be a number of degrees')
-    end
+    local turned = radians('player:Spawn', 2, 'heading', h)
     local id, found = now(self)
     if not found then return false end
-    local radians = (h % 360.0) * pi / 180.0
-    local ok = out('player:Spawn', P.spawnPlayer(id, position.x, position.y, position.z, radians))
+    local ok = out('player:Spawn', P.spawnPlayer(id, position.x, position.y, position.z, turned))
     if ok and P.playerOut then P.playerOut(id, true) end
     return ok
 end)
@@ -256,12 +262,15 @@ Player:Method('GetPosition', function(self)
     return api.Vector(3, at[1], at[2], at[3])
 end)
 
+-- A Vector4 turns them to its w (degrees); anything else leaves the way they face.
 Player:Method('SetPosition', function(self, position)
+    local turned = nil
+    if api.Is(position, 'Vector4') then turned = radians('player:SetPosition', 1, 'heading', position.w) end
     position = place('player:SetPosition', 1, position)
     local id, found = now(self)
     if not found then return false, 'gone' end
     if not spawned(id) then return false, 'not-spawned' end
-    return out('player:SetPosition', P.teleportPlayer(id, position.x, position.y, position.z))
+    return out('player:SetPosition', P.teleportPlayer(id, position.x, position.y, position.z, turned))
 end)
 
 -- Which way they face and how they move, by the pose the server last accepted from their game

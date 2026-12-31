@@ -235,11 +235,14 @@ end)
 '''
 
 [["ref:method/Player:SetPosition"]]
-title = "Move the player who runs a command to a fixed place"
+title = "Move the player who runs a command to a fixed place, facing a fixed way"
 lua = '''
+-- The w is the heading to face there, in degrees; a Vector3 would keep the way they face.
+local HOME = Vector4(-990.0, -2700.0, 20.0, 90.0)
+
 Command.Register('home', function(player)
     if not player then return end
-    player:SetPosition(Vector3(-990.0, -2700.0, 20.0))
+    player:SetPosition(HOME)
 end)
 '''
 
