@@ -406,6 +406,12 @@ places' step):
   element are KeepMyHUD v1.0.1's (cash 5/1/0/14, bank 7/2/1/13, health 62/2/1/10, stamina
   63/3/2/11, focus 60/3/2/9). Every pointer, kind, slot, count and the vtable are checked first, and only the
   game's count or 0 is ever changed. The pause map's cash and bank are not touched.
+  `vehicle_name_hud` off hides the card with a car's make and name over the minimap
+  (`romevi-game/src/hud/vehicle_name.rs`). Only its slot is a lead (31, from the numbering of the
+  known slots), not read in the game: its node must be a visibility node that says it is in slot
+  31 with 1 to 8 rules, exactly one of them "any of" with the vtable above and an array on the
+  heap. Its count is learnt the first time it is seen (1 to 64); hiding writes 0, showing that
+  count. Anything else is left alone and logged. Not checked in the game yet.
 - **The game's screens** (`screens.rs`, once a second, with `romevi-game/src/screens.rs`):
   `game_hud` off takes the movies named `hud` out of the game's UI draw list, `minimap` off those
   named `minimap`. The list is `{u32 capacity, u32 count, u64 items}` at `+0x74F76A8`; its

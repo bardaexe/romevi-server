@@ -6392,6 +6392,9 @@ src/hooks/weapon_drops.rs: const REQUEST: u64 = 0x14F_D3BE
 src/hooks/weapon_drops.rs: const DROP: u64 = 0x1A4_BFDC
 src/hooks/weapon_drops.rs: const CARRY_OUT: u64 = 0x43C_185E
 src/hooks/weapon_drops.rs: const KNOCKED_FROM_HAND: u64 = 0x252_36E1
+src/hud/vehicle_name.rs: const VEHICLE_NAME_SLOT: u32 = 31
+src/hud/vehicle_name.rs: const MAX_RULES: u16 = 8
+src/hud/vehicle_name.rs: const MAX_CONDITIONS: u16 = 64
 src/hud.rs: 0x78AEED0
 src/hud.rs: 0x61B0E60
 src/hud.rs: 0x20

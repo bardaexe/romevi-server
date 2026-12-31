@@ -15,7 +15,9 @@
 //! - **The character** ([`body`]): `stamina` off keeps stamina from running out (on again, the
 //!   game's drain is given back); focus, the special ability, is always disabled on a server.
 //! - **The HUD** ([`hud`]): `money_hud` off takes the cash and the bank off the HUD, `health_hud`
-//!   off the health bar, `stamina` off the stamina bar; the focus bar is always hidden.
+//!   off the health bar, `stamina` off the stamina bar, `vehicle_name_hud` off the card with a
+//!   car's make and name over the minimap (where the game's HUD is laid out as expected); the
+//!   focus bar is always hidden.
 //! - **Trunks** ([`trunks`]): `trunk_loot` off empties the stock items of every car's trunk in
 //!   the game, a census of its vehicles at a time ([`census`]).
 //! - **Bodies** ([`bodies`]): `body_loot` off closes everyone who is dead or knocked out to a

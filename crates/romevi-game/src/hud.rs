@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
 //! Parts of the game's own HUD taken off the screen: the cash, the bank, the health bar, the stamina
-//! bar and the focus bar ([`Element`]).
+//! bar and the focus bar ([`Element`]), and the card with a car's make and name
+//! ([`vehicle_name`]), whose layout is learnt from the game rather than known.
 //!
 //! The game's HUD manager keeps, per HUD element, a node of visibility rules. One rule of each
 //! node is an "any of" condition: the element shows while one of its conditions holds. The
@@ -25,6 +26,8 @@
 // of conditions (the `Element`s' layouts) are from KeepMyHUD v1.0.1
 // (https://github.com/neocromicon/KeepMyHUD). MIT, Copyright (c) 2026 neocromicon; the notice is
 // in `NOTICE.md`.
+
+pub mod vehicle_name;
 
 use crate::image::{HEAP, Image};
 
