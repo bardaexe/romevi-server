@@ -321,7 +321,7 @@ impl Host {
 
     /// A resource's line for the log.
     fn log(&mut self, resource: String, message: String) {
-        info!("script", "{resource} · {message}");
+        crate::log::print(&resource, &message);
         #[cfg(test)]
         self.printed.push((resource, message));
     }

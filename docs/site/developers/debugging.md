@@ -25,6 +25,11 @@ The console prints each line with the time, a topic and the message:
 - [`print`](ref:global/print) in a script writes a `script` line: `<resource> · <text>`. An object
   reads well in a log: `Player 3 (Ana)`, `Vehicle 1048590`, `Bucket 3`. Print a table as JSON
   with [`Json.Encode`](ref:function/Json.Encode).
+- Colour codes in what you print (`\27[31m` turns the text red) show in a terminal that shows
+  colours. In the server panel, over RCON, in the log's files and when the server's output goes
+  to a file they are left out. Every other control character (a code that moves the cursor,
+  clears the screen or sets the window's title, the bell, a backspace) is written out as text,
+  such as `\x1b[2J`, and a carriage return is left out, so no line can change the terminal.
 - Errors start with `error:`, warnings with `warning:`.
 - A resource that cannot start says why, and the others start anyway.
   [`resources`](ref:command/resources) on the console lists every resource with its state, or why
