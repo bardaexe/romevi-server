@@ -14,7 +14,7 @@ use romevi_session::entity::EntityId;
 use crate::app::Hub;
 use crate::world::buckets::MainSky;
 use crate::world::entities::Refusal;
-use crate::world::routing::{Lockdown, Outlook, Place, Sky, Step};
+use crate::world::routing::{Held, HoldRefused, Lockdown, Outlook, Place, Sky, Step};
 
 impl Hub {
     /// The server's own sky now, its clock and weather: bucket 0's while it follows them.
@@ -51,6 +51,22 @@ impl Hub {
             self.observe_effects(player, effect::MOVES | effect::VISIBLE, None);
         }
         moved
+    }
+
+    /// `player:SetSkyHold`: `resource`'s hold of `player`'s sky, or none to let go of it. Their
+    /// game is sent its world again when what it shows changed.
+    pub(crate) fn set_sky_hold(
+        &self,
+        player: PlayerId,
+        resource: &str,
+        held: Option<Held>,
+    ) -> Result<(), HoldRefused> {
+        self.decide(|world| world.set_sky_hold(player, resource, held))
+    }
+
+    /// `player:GetSkyHold`: `resource`'s own hold of `player`'s sky.
+    pub(crate) fn sky_hold(&self, player: PlayerId, resource: &str) -> Option<Held> {
+        self.world(|world| world.sky_hold(player, resource))
     }
 
     /// The bucket entity `id` is in.

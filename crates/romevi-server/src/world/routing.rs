@@ -10,9 +10,11 @@ use romevi_session::PlayerId;
 use romevi_session::shared_world::{Blend, DEFAULT_CLOCK_SPEED};
 
 mod clock;
+mod holds;
 mod plan;
 mod weather;
 use clock::{Clock, DAY};
+pub(crate) use holds::{Held, HoldRefused, SkyHolds};
 #[cfg(test)]
 pub(crate) use plan::MAX_PLAN_STEPS;
 pub(crate) use plan::{Outlook, Plan, Step};
@@ -149,6 +151,8 @@ pub(crate) struct Routing {
     /// The open buckets, bucket 0 always.
     buckets: BTreeMap<u32, Bucket>,
     revisions: u64,
+    /// The skies resources hold for one player each, laid over their bucket's.
+    holds: SkyHolds,
 }
 
 impl Default for Routing {
@@ -167,6 +171,7 @@ impl Default for Routing {
                 },
             )]),
             revisions: 0,
+            holds: SkyHolds::default(),
         }
     }
 }
@@ -207,9 +212,19 @@ impl Routing {
         before.unwrap_or(0)
     }
 
-    /// `player` left the server.
+    /// `player` left the server: their bucket and the skies held for them are forgotten.
     pub(crate) fn forget(&mut self, player: PlayerId) {
         self.players.remove(&player);
+        self.holds.forget(player);
+    }
+
+    /// The skies resources hold for one player.
+    pub(crate) fn holds(&self) -> &SkyHolds {
+        &self.holds
+    }
+
+    pub(crate) fn holds_mut(&mut self) -> &mut SkyHolds {
+        &mut self.holds
     }
 
     pub(crate) fn is_open(&self, bucket: u32) -> bool {
@@ -433,6 +448,16 @@ impl Routing {
             sky: self.sky(bucket, zero, now),
             population: self.populated(bucket),
         }
+    }
+
+    /// What `player`'s game is sent: their bucket's, with the sky a resource holds for them laid
+    /// over its own.
+    pub(crate) fn place_for(&self, player: PlayerId, zero: Sky, now: Instant) -> Place {
+        let mut place = self.place(self.bucket_of(player), zero, now);
+        if let Some(held) = self.holds.top(player) {
+            place.sky = held.over(place.sky);
+        }
+        place
     }
 
     /// Forget `bucket` (never 0): whether it was open. Its players, if any are left, are in

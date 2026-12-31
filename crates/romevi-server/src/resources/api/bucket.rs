@@ -18,8 +18,8 @@ use crate::world::routing::Lockdown;
 use super::entity::{entity, server};
 
 /// Seconds in an hour and in a minute, for a bucket's clock.
-const SECONDS_PER_HOUR: u32 = 3600;
-const SECONDS_PER_MINUTE: u32 = 60;
+pub(in crate::resources) const SECONDS_PER_HOUR: u32 = 3600;
+pub(in crate::resources) const SECONDS_PER_MINUTE: u32 = 60;
 
 /// The primitives of the `Bucket` class (`romevi-script/src/api/bucket.lua`): what it needs of
 /// the routing buckets, by number. The class checks its arguments; these trust them.

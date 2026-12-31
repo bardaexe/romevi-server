@@ -121,8 +121,9 @@ Bucket:Method('GetWeather', function(self)
     return weather
 end)
 
--- A weather by name or 32-bit hash (`what` names the argument in a failure): its key.
-local function weatherKey(where, index, weather, what)
+-- A weather by name or 32-bit hash (`what` names the argument in a failure): its key. For the
+-- other files too (`player:SetSkyHold`).
+function api.WeatherKey(where, index, weather, what)
     if type(weather) == 'string' then
         if weather == '' then api.Fail('%s: argument %d (%s) must not be empty', where, index, what) end
         return P.hashOf(weather)
@@ -141,7 +142,7 @@ Bucket:Method('SetWeather', function(self, weather, seconds)
     if seconds ~= nil and not (seconds >= 0 and seconds <= MAX_WEATHER_CHANGE) then
         api.Fail('%s: argument 2 (seconds) is 0 to %d, not %g', where, MAX_WEATHER_CHANGE, seconds)
     end
-    local key = weatherKey(where, 1, weather, 'weather')
+    local key = api.WeatherKey(where, 1, weather, 'weather')
     server(where)
     return asked(where, P.bucketSetWeather(id(self), key, seconds))
 end)
@@ -152,7 +153,7 @@ local function planStep(where, index, step)
     if type(step) ~= 'table' then
         api.Fail('%s: argument 1 (%s) is a table { weather = ..., hours = ... }, not %s', where, what, type(step))
     end
-    local key = weatherKey(where, 1, step.weather, what .. '.weather')
+    local key = api.WeatherKey(where, 1, step.weather, what .. '.weather')
     if key == 0 then api.Fail("%s: argument 1 (%s.weather) is a weather, not 0", where, what) end
     local hours = api.Arg(where, 1, step.hours, 'number', what .. '.hours')
     if not (hours > 0) then api.Fail('%s: argument 1 (%s.hours) is above 0, not %g', where, what, hours) end

@@ -825,6 +825,12 @@
 ---@field missing integer[] The pieces the game refused (the person is made without them), and the pieces it put on in their normal colour because it has not the colour the skin asked for.
 ---@field reason reason? `'unsupported'` when the person was made but their game cannot give the skin's `height`: they stand as tall as the game made them. Nil otherwise.
 
+---The time of day and the weather `player:SetSkyHold` holds for one player.
+---@class SkyHold
+---@field hour integer 0 to 23.
+---@field minute? integer 0 to 59; 0 if left out.
+---@field weather? string|integer A weather by name or 32-bit hash; the bucket's if left out. `GetSkyHold` gives it as the hash.
+
 ---What `Streets.OnProposed` hands over about one proposal.
 ---@class StreetProposal
 ---@field model integer The model's 64-bit key.
@@ -11871,6 +11877,58 @@ function Player_methods:GetBucket() end
 ---@return boolean
 ---@return reason?
 function Player_methods:SetBucket(bucket) end
+
+---Holds the time of day and the weather this player sees, for them alone; nil lets go.
+---
+---Their clock stands still at `hold.hour` and `hold.minute`, and they see `hold.weather` (a name or a
+---32-bit hash, as `bucket:SetWeather` takes it) at once; without a weather they see their bucket's.
+---Every other player, their bucket included, goes on seeing the bucket's sky, and the bucket's time and
+---weather (`bucket:GetTime`, `bucket:GetWeather`) do not change. The traffic, the pedestrians and the
+---traffic lights stay the bucket's: the streets are shared. To empty the streets, give the player a
+---bucket of their own and call `bucket:SetPopulationEnabled(false)`.
+---
+---Each resource has one hold per player, and the newest resource's shows. Asking again changes this
+---resource's hold and keeps its place; nil lets go of it, and the hold of the resource before shows, or
+---the bucket's sky. A hold needs no leave of the owner's, in bucket 0 too: it changes no bucket's sky.
+---
+---The hold is kept while they reconnect and when they change buckets. It goes when the resource stops
+---(or does not start) and when they leave. Wrong values are a Lua error with the limits of
+---`bucket:SetTime`; so is a player whose sky 16 resources hold already.
+---
+---**A photo spot at sunset, for the player who stands in it**
+---```lua
+---Command.Register('sunset', function(player)
+---    if not player then return end
+---    player:SetSkyHold({ hour = 19, minute = 30, weather = 'CLEAR' })
+---    Timer.After(60 * 1000, function()
+---        player:SetSkyHold(nil)
+---    end)
+---end)
+---```
+---
+---See: ref:shape/SkyHold, ref:method/Player:GetSkyHold, ref:method/Bucket:SetTime, ref:method/Bucket:SetWeather
+---@param hold SkyHold? The time and weather they see; nil lets go of this resource's hold.
+---@return boolean
+---@return reason?
+function Player_methods:SetSkyHold(hold) end
+
+---This resource's hold of the player's time and weather.
+---
+---Only this resource's own hold, whether it shows or another resource's newer one does. A weather given by name reads as its hash.
+---
+---**Print the time this resource holds for the player**
+---```lua
+---Command.Register('held', function(player)
+---    if not player then return end
+---    local held = player:GetSkyHold()
+---    if not held then return 'their bucket\'s sky' end
+---    return ('%02d:%02d'):format(held.hour, held.minute)
+---end)
+---```
+---
+---See: ref:method/Player:SetSkyHold
+---@return SkyHold? # Nil when this resource holds nothing for them, and once they left.
+function Player_methods:GetSkyHold() end
 
 ---The shared vehicle they sit in.
 ---

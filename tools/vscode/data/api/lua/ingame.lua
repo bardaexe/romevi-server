@@ -825,6 +825,12 @@
 ---@field missing integer[] The pieces the game refused (the person is made without them), and the pieces it put on in their normal colour because it has not the colour the skin asked for.
 ---@field reason reason? `'unsupported'` when the person was made but their game cannot give the skin's `height`: they stand as tall as the game made them. Nil otherwise.
 
+---The time of day and the weather `player:SetSkyHold` holds for one player.
+---@class SkyHold
+---@field hour integer 0 to 23.
+---@field minute? integer 0 to 59; 0 if left out.
+---@field weather? string|integer A weather by name or 32-bit hash; the bucket's if left out. `GetSkyHold` gives it as the hash.
+
 ---What `Streets.OnProposed` hands over about one proposal.
 ---@class StreetProposal
 ---@field model integer The model's 64-bit key.

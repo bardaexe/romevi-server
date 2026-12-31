@@ -242,7 +242,7 @@ and a stopped clock.
   the new weather.
 - A player who joins, reconnects or comes back to bucket 0 is sent its weather and time of that
   moment, and a change of weather under way from where it has got to: every game shows the same
-  sky.
+  sky, but for a player whose sky a resource holds ([below](#one-players-sky)).
 - A script that calls a weather or clock native itself in one player's game is overridden there:
   the weather within a second (while the bucket has a weather of its own), the clock the next
   frame.
@@ -282,6 +282,49 @@ Command.Register('noon', function()
     if not allowed() then return end
     main:SetTime(12, 0)
     main:SetTimeFrozen(true)
+end)
+```
+
+## One player's sky
+
+[`player:SetSkyHold(hold)`](ref:method/Player:SetSkyHold) gives one player a time of day and a
+weather of their own, while everyone else in their bucket goes on seeing the bucket's. Their clock
+stands still at `hour` and `minute` (0 if left out); `weather`, a name or a hash as
+`bucket:SetWeather` takes it, comes in at once, and without it they see their bucket's weather.
+`player:SetSkyHold(nil)` lets go, and their game shows the bucket's sky again at once.
+[`player:GetSkyHold()`](ref:method/Player:GetSkyHold) reads this resource's hold back.
+
+- It changes no bucket: `bucket:GetTime` and `bucket:GetWeather` read the bucket's, and so it
+  needs no `resources_set_weather_time`, in bucket 0 too.
+- Each resource has one hold per player, and the newest resource's shows. A resource that asks
+  again changes its hold and keeps its place; when it lets go, the hold of the resource before
+  shows. At most 16 resources hold one player's sky; one more is a Lua error.
+- The hold is kept while the player reconnects and when they change buckets (they see the new
+  bucket's weather when the hold names none). It goes when the resource stops or does not start,
+  and when the player leaves.
+- Wrong values raise with `bucket:SetTime`'s limits: the hour is 0 to 23, the minute 0 to 59.
+- **The streets stay shared.** The traffic, the pedestrians and the traffic lights are the
+  bucket's: the player sees the same cars as everyone near them. A scene with empty streets gives
+  the player a bucket of their own and calls
+  [`bucket:SetPopulationEnabled(false)`](ref:method/Bucket:SetPopulationEnabled) on it.
+
+```lua
+-- A photo spot: whoever stands in it sees a still sunset.
+local SPOT = Vector3(100.0, -200.0, 30.0)
+local RADIUS = 15.0
+local held = {}
+
+Timer.Every(1000, function()
+    for _, player in ipairs(Player.All()) do
+        local at = player:GetPosition()
+        local inside = at ~= nil and at:Distance(SPOT) < RADIUS
+        if inside and not held[player.Id] then
+            player:SetSkyHold({ hour = 19, minute = 30, weather = 'CLEAR' })
+        elseif not inside and held[player.Id] then
+            player:SetSkyHold(nil)
+        end
+        held[player.Id] = inside or nil
+    end
 end)
 ```
 
@@ -325,7 +368,7 @@ print('An empty bucket closes after', idle, 'seconds')
 | Voice | Players hear only those near them in their bucket; a [voice channel](voice.md#channels) reaches every bucket |
 | Vehicles, peds, objects, pickups | Seen, simulated, sat in and taken only by the bucket's players |
 | Street population | Each bucket's own pedestrians and traffic, on unless turned off |
-| Time and weather | Each bucket's own: its time, clock speed, stopped clock and weather (bucket 0's are the server's unless the owner lets resources set them); the server sends each game its bucket's |
+| Time and weather | Each bucket's own: its time, clock speed, stopped clock and weather (bucket 0's are the server's unless the owner lets resources set them); the server sends each game its bucket's, or the sky a resource holds for that player |
 | Game systems | The owner's, with the bucket's own rules laid over them, and each player's over those |
 | Hits, explosions, fire, projectiles | Reach only the bucket they happen in |
 | Peds' targets | A ped fights or follows only someone of its bucket |

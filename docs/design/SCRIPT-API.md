@@ -814,6 +814,8 @@ A player connected to the server. Server scripts only.
 | `player:GetUnlocks()` | `table?` | The rules in force, item hash to boolean; nil once they left. **New (protocol 42).** |
 | `player:GetBucket()` | `Bucket` | The routing bucket they are in. |
 | `player:SetBucket(bucket)` | `boolean` | Moves them to another bucket. |
+| `player:SetSkyHold(hold?)` | `boolean, reason?` | This resource's hold of the time and weather this player alone sees: `{ hour, minute?, weather? }`, the clock standing still, the bucket's weather when none is named; nil lets go. The newest resource's hold shows; asking again keeps its place. The bucket's sky and its streets do not change, so it needs no `resources_set_weather_time`, in bucket 0 too. Kept through a reconnect and a bucket change, gone when the resource stops and when they leave. Wrong values raise as `bucket:SetTime`'s; at most 16 resources per player (more raises). `gone`. **New.** |
+| `player:GetSkyHold()` | `SkyHold?` | This resource's own hold; nil when none, and once they left. **New.** |
 | `player:GetVehicle()` | `Vehicle?` | The vehicle they sit in. |
 | `player:GetSeat()` | `integer?` | The seat they sit in. |
 | `player:PutInVehicle(vehicle, seat?)` | `boolean, reason?` | Seats them at once (the driver's seat if left out); whoever had the seat is put out. `bucket`, `too-far`. |
