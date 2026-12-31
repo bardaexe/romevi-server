@@ -202,4 +202,17 @@ pub const CRASHES: &[Crash] = &[
         check: Check::Stub,
         state: State::Guarded,
     },
+    Crash {
+        id: "prop-holder-gone",
+        offsets: &[0x197_B407],
+        what: "A prop a person held in a scenario is let go after the person was removed.",
+        cause: "The letting go reads the person who held the prop without a look; the guard \
+                takes the function's own way out when the holder is gone, and the prop is not \
+                let go that once.",
+        reproduce: "not reproduced on demand; reported once, right after a person in a scenario \
+                    was removed",
+        guard: Some("prop-holder-gone"),
+        check: Check::Stub,
+        state: State::Guarded,
+    },
 ];

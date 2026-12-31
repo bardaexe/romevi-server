@@ -639,6 +639,7 @@ src/crashes/parts.rs: 0xC69488
 src/crashes/parts.rs: 0x31F50
 src/crashes/parts.rs: 0x11622F
 src/crashes/parts.rs: 0x2F049
+src/crashes/parts.rs: 0x197B407
 src/crashes/parts.rs: const MANY_ABOUT: &str = "many cars and people made and removed, not on demand (seen once)"
 src/crashes/parts.rs: const FAR_MOVE: &str = "seconds after a far move of the player, not on demand (seen once)"
 src/crashes/parts.rs: const READ_ONLY: &str = "not seen
@@ -2905,6 +2906,7 @@ src/guards/missing_parts.rs: const JOB_WAIT: &str = "job-wait-slots-full"
 src/guards/missing_parts.rs: const LOADING: &str = "loading-screen-before-buffers"
 src/guards/missing_parts.rs: const LAYERS: &str = "freed-part-layers"
 src/guards/missing_parts.rs: const BONES: &str = "car-bone-matrices-missing"
+src/guards/missing_parts.rs: const HOLDER: &str = "prop-holder-gone"
 src/guards/missing_parts.rs: const COUNTED: usize = CRASHES.len()
 src/guards/missing_parts.rs: const NO_SLEEP: &str = "no sleep to wait with"
 src/guards/mod.rs: const NO_LOCKS: &str = "no memory for its locks"
@@ -3840,6 +3842,67 @@ src/guards/plausible.rs: const BELOW: u8 = 0x82
 src/guards/plausible.rs: const ABOVE_OR_EQUAL: u8 = 0x83
 src/guards/plausible.rs: const EQUAL: u8 = 0x84
 src/guards/plausible.rs: const NOT_EQUAL: u8 = 0x85
+src/guards/prop_holder.rs: 0x197B3E1
+src/guards/prop_holder.rs: 0x48
+src/guards/prop_holder.rs: 0x85
+src/guards/prop_holder.rs: 0xC0
+src/guards/prop_holder.rs: 0x74
+src/guards/prop_holder.rs: 0x21
+src/guards/prop_holder.rs: 0x197B3E6
+src/guards/prop_holder.rs: 0x8B
+src/guards/prop_holder.rs: 0x48
+src/guards/prop_holder.rs: 0x10
+src/guards/prop_holder.rs: 0x8B
+src/guards/prop_holder.rs: 0x90
+src/guards/prop_holder.rs: 0x08
+src/guards/prop_holder.rs: 0x01
+src/guards/prop_holder.rs: 0x00
+src/guards/prop_holder.rs: 0x00
+src/guards/prop_holder.rs: 0x197B3EF
+src/guards/prop_holder.rs: 0x48
+src/guards/prop_holder.rs: 0x8D
+src/guards/prop_holder.rs: 0x5C
+src/guards/prop_holder.rs: 0x24
+src/guards/prop_holder.rs: 0x3C
+src/guards/prop_holder.rs: 0x49
+src/guards/prop_holder.rs: 0x89
+src/guards/prop_holder.rs: 0xD8
+src/guards/prop_holder.rs: 0x197B3FC
+src/guards/prop_holder.rs: 0x31
+src/guards/prop_holder.rs: 0xC0
+src/guards/prop_holder.rs: 0xF6
+src/guards/prop_holder.rs: 0x03
+src/guards/prop_holder.rs: 0x04
+src/guards/prop_holder.rs: 0x0F
+src/guards/prop_holder.rs: 0x85
+src/guards/prop_holder.rs: 0x197B407
+src/guards/prop_holder.rs: 0x0F
+src/guards/prop_holder.rs: 0xB6
+src/guards/prop_holder.rs: 0x5F
+src/guards/prop_holder.rs: 0x30
+src/guards/prop_holder.rs: 0x197B56D
+src/guards/prop_holder.rs: 0x31
+src/guards/prop_holder.rs: 0xC0
+src/guards/prop_holder.rs: 0x48
+src/guards/prop_holder.rs: 0x83
+src/guards/prop_holder.rs: 0xC4
+src/guards/prop_holder.rs: 0x40
+src/guards/prop_holder.rs: 0x5B
+src/guards/prop_holder.rs: 0x5D
+src/guards/prop_holder.rs: 0x5F
+src/guards/prop_holder.rs: 0x5E
+src/guards/prop_holder.rs: 0x41
+src/guards/prop_holder.rs: 0x5E
+src/guards/prop_holder.rs: 0xC3
+src/guards/prop_holder.rs: 0x48
+src/guards/prop_holder.rs: 0x85
+src/guards/prop_holder.rs: 0xFF
+src/guards/prop_holder.rs: const HOLDER_AT: usize = 0x197_B3E1
+src/guards/prop_holder.rs: const HOLDER_NEXT_AT: usize = 0x197_B3E6
+src/guards/prop_holder.rs: const HOLDER_ARGUMENTS_AT: usize = 0x197_B3EF
+src/guards/prop_holder.rs: const HOLDER_ANSWER_AT: usize = 0x197_B3FC
+src/guards/prop_holder.rs: const HOLDER_FAULT: usize = 0x197_B407
+src/guards/prop_holder.rs: const HOLDER_OUT: usize = 0x197_B56D
 src/guards/reread.rs: 0x4E2864F
 src/guards/reread.rs: 0x48
 src/guards/reread.rs: 0x8B

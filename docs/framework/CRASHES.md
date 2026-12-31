@@ -69,6 +69,7 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 | `loading-screen-before-buffers` | `+0x31F50` | The loading screen is drawn before the frame buffers it builds in exist. | `loading-screen-before-buffers` | stub test | guarded |
 | `freed-part-layers` | `+0x11622F` | A drawn part of a car is asked whether it has anything to draw after its list of layers was freed. | `freed-part-layers` | stub test | guarded |
 | `car-bone-matrices-missing` | `+0x2F049` | A car's bones are placed while the car has no matrices for them. | `car-bone-matrices-missing` | stub test | guarded |
+| `prop-holder-gone` | `+0x197B407` | A prop a person held in a scenario is let go after the person was removed. | `prop-holder-gone` | stub test | guarded |
 | `list walk` | `+0x1EC8C2F` | A list walk reaches an entry that is gone. | `list walk` | stub test | guarded |
 | `part update` | `+0x506E0A0` | A part's update reads a part that is gone. | `part update` | stub test | guarded |
 | `empty getter` | `+0x4E3FA80` | A getter reads through an object that is empty. | `empty getter` | stub test | guarded |
@@ -244,6 +245,8 @@ Written by `romevi-game`'s crash catalogue (`src/crashes/`): do not edit by hand
 **`freed-part-layers`.** The drawn part keeps the list's address without a reference, and the list goes when the part is taken off; the guard answers nothing to draw when the list has no vtable of the game's before it or holds more than its room. Reached: not reproduced on demand; seen once about a minute and a half after many parts of a street car in view were changed.
 
 **`car-bone-matrices-missing`.** The placing clears a mark in each bone's matrix without a look; the guard takes the function's own way out, and the car's bones keep their place for that frame. Reached: many cars about, not on demand (seen once).
+
+**`prop-holder-gone`.** The letting go reads the person who held the prop without a look; the guard takes the function's own way out when the holder is gone, and the prop is not let go that once. Reached: not reproduced on demand; reported once, right after a person in a scenario was removed.
 
 **`list walk`.** The game reads through a pointer it does not check; the guard checks it and takes the function's own way out. Reached: playing with other players near (crash reports).
 

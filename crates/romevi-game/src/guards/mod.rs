@@ -75,6 +75,7 @@ mod ped_parts;
 mod peers;
 pub mod place;
 mod plausible;
+mod prop_holder;
 mod reread;
 mod scan_list;
 mod sites;
