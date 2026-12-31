@@ -207,8 +207,12 @@ to above the place while their game loads it, go down onto it and are let go onc
 under them is loaded. The trip takes a few seconds (at most about 20, then they are set down
 all the same); a player who drives takes the car and everyone in it along. Give the position on
 the ground (or a floor): that is where they land.
+
+A `Vector4` turns them to its `w`, a heading in degrees like `player:Spawn`'s, once they are
+there (on a far trip, as they are set down; the car, when they drive it). A `Vector3` or a table
+leaves the way they face. A `w` that is no number of degrees (`nan`, `math.huge`) raises.
 """
-params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A place on the map." }]
+params = [{ name = "position", type = "Vector3|Vector4|table", doc = "A place on the map; a Vector4's w is the heading to face there, in degrees." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone", "not-spawned"]
 

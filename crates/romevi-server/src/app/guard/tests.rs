@@ -190,7 +190,13 @@ fn what_the_server_does_to_a_player_is_told_with_what_it_explains() {
     hub.guard.feed.open();
     let position = [1.0, 2.0, 3.0];
     let mut decisions = Decisions::default();
-    decisions.order([id], &Order::Teleport(Teleport { position }));
+    decisions.order(
+        [id],
+        &Order::Teleport(Teleport {
+            position,
+            heading: None,
+        }),
+    );
     decisions.order([id], &Order::Refused(Refused { target: 5, code: 4 }));
     let invincible = romevi_session::entity::player_flag::INVINCIBLE;
     decisions.order([id], &Order::Condition(Condition { flags: invincible }));

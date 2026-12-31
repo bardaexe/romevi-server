@@ -35,6 +35,8 @@ mod trip;
 mod weather;
 
 #[cfg(test)]
+mod heading_tests;
+#[cfg(test)]
 mod tests;
 
 pub(crate) use arrival::{came_back, landed, placed};

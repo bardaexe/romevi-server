@@ -275,7 +275,10 @@ mod tests {
     #[test]
     fn a_teleport_says_where_and_damage_only_whom_it_hurts() {
         let position = [1.0, 2.0, 3.0];
-        let order = Order::Teleport(Teleport { position });
+        let order = Order::Teleport(Teleport {
+            position,
+            heading: None,
+        });
         assert_eq!(
             meaning(1, &order),
             [Meaning::Fact(expected(effect::MOVES, Some(position)))]

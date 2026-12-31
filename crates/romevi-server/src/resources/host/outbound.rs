@@ -89,7 +89,11 @@ impl Host {
     pub(super) fn carry(&mut self, item: Outbound) {
         match item {
             Outbound::Drop { player, reason } => self.drop_player(player, &reason),
-            Outbound::Teleport { player, coords } => self.teleport(player, coords),
+            Outbound::Teleport {
+                player,
+                coords,
+                heading,
+            } => self.teleport(player, coords, heading),
             Outbound::Spawn {
                 player,
                 position,
@@ -138,9 +142,7 @@ impl Host {
             } => self.typed_in_page(&resource, player, &line),
             Outbound::Reply { player, text, .. } => self.reply_to(player, &text),
             Outbound::Log { resource, message } => self.log(resource, message),
-            Outbound::Debug { resource, message } => {
-                debug!("script", "{resource} · {message}")
-            }
+            Outbound::Debug { resource, message } => debug!("script", "{resource} · {message}"),
             Outbound::Define {
                 target,
                 resource,
@@ -228,11 +230,16 @@ impl Host {
         }
     }
 
-    /// A player moved by a script: their game told, and the world.
-    fn teleport(&mut self, player: u64, coords: [f32; 3]) {
-        let order = Order::Teleport(Teleport { position: coords });
+    /// A player moved by a script, turned `heading` (radians) when it gave one: their game told,
+    /// and the world.
+    fn teleport(&mut self, player: u64, coords: [f32; 3], heading: Option<f32>) {
+        let order = Order::Teleport(Teleport {
+            position: coords,
+            heading,
+        });
         if self.enqueue(player, order) {
-            self.actions.push(WorldAction::Teleport(player, coords));
+            self.actions
+                .push(WorldAction::Teleport(player, coords, heading));
         } else {
             warn!(
                 "script",

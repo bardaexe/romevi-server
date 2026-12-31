@@ -29,6 +29,8 @@ pub(super) enum Order {
     },
     Teleport {
         position: [f64; 3],
+        /// Radians: which way the player faces there; none keeps the way they face.
+        heading: Option<f64>,
     },
     /// A `WEAPONSPEC_` key: given, then put in hand.
     Weapon {
@@ -78,8 +80,13 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
         }),
         romevi_session::Order::Teleport(teleport) => {
             let [x, y, z] = teleport.position.map(f64::from);
+            let heading = match teleport.heading {
+                Some(heading) => Some(number(f64::from(heading))?),
+                None => None,
+            };
             Some(Order::Teleport {
                 position: [number(x)?, number(y)?, number(z)?],
+                heading,
             })
         }
         romevi_session::Order::GiveWeapon(give) => Some(Order::Weapon {

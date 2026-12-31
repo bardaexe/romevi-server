@@ -4,7 +4,7 @@
 //! The resource service's step against the world's lock: what scripts ask for is carried out
 //! without the lock held, so a call that takes it itself never waits on its own thread.
 
-use super::exchange::{PlayerList, Seen, apply, respawn};
+use super::exchange::{PlayerList, Seen, apply, respawn, teleport};
 use super::host::Host;
 use super::tests::Fixture;
 use crate::{Server, ServerOptions};
@@ -102,4 +102,52 @@ fn a_dead_player_is_spawned_once_by_a_turn() {
         assert_eq!(spawns(&host, id.get()), before + 1, "dead, once");
         apply(hub, &mut host);
     }
+}
+
+/// Which way player `id` faces in the pose the server keeps, in radians.
+fn kept_heading(server: &Server, id: romevi_session::PlayerId) -> Option<f32> {
+    server.shared.world(|lobby| {
+        let motion = lobby.players.get(&id)?.motion.as_ref()?;
+        Some(motion.transform?.heading())
+    })
+}
+
+/// A resource's move keeps the heading it gave in the pose the server keeps, and one without a
+/// heading leaves the way the player faced: it once turned them north.
+#[test]
+fn a_move_keeps_the_heading_it_gave_or_the_one_the_player_had() {
+    /// The way the game said its player faced, in radians.
+    const FACED: f32 = 1.25;
+    /// The way a resource turns them, in radians.
+    const TURNED: f32 = 2.5;
+    /// How far a heading the game sends may be from the one it meant, in radians: more than one
+    /// step of the wire's packed heading.
+    const WIRE_STEP: f32 = 1e-3;
+    let server = server();
+    server.serve_in_background();
+    let mut game =
+        romevi_link::Connection::join(server.local_addr().unwrap(), "first", "").unwrap();
+    game.report_loaded(0).unwrap();
+    let pose = romevi_session::Transform::new([0.0, 0.0, 10.0], FACED).unwrap();
+    let wait = std::time::Duration::from_secs(5);
+    game.synchronize_waiting(0, 1, Some(pose), &[], wait)
+        .unwrap();
+    let id = game.player_id;
+    // The wire carries a heading in steps: the one kept is within a step of what the game said.
+    let faced = kept_heading(&server, id).expect("a pose");
+    assert!((faced - FACED).abs() < WIRE_STEP, "{faced}");
+    let mut decisions = crate::world::decisions::Decisions::default();
+    server.shared.world(|lobby| {
+        teleport(lobby, id.get(), ([5.0, 5.0, 10.0], None), &mut decisions);
+    });
+    assert_eq!(kept_heading(&server, id), Some(faced));
+    server.shared.world(|lobby| {
+        teleport(
+            lobby,
+            id.get(),
+            ([9.0, 9.0, 10.0], Some(TURNED)),
+            &mut decisions,
+        );
+    });
+    assert_eq!(kept_heading(&server, id), Some(TURNED));
 }

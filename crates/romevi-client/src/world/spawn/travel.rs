@@ -3,9 +3,11 @@
 
 //! The server's teleport carried out: a near one at once, a far one in stages ([`super::trip`]),
 //! one stage a frame. The body moved is the player, or the car they drive (its riders go with
-//! it); a passenger is moved alone. A trip under way ends (the body let go where it is) when
-//! another teleport or a spawn is ordered, when the player leaves the server's world, or when the
-//! body is gone.
+//! it); a passenger is moved alone. When the server gives a heading the body is turned to it
+//! once it is placed: at once on a near teleport, as it is set down on the target on a far one.
+//! A trip under way ends (the body let go where it is, its heading never given) when another
+//! teleport or a spawn is ordered, when the player leaves the server's world, or when the body is
+//! gone.
 //!
 //! `FREEZE_ENTITY_POSITION`, `SET_FOCUS_POS_AND_VEL`, `REQUEST_COLLISION_AT_COORD` and the two
 //! `HAS_COLLISION_LOADED_AROUND_*` reads are the game's own, but how they behave together on a
@@ -52,6 +54,11 @@ pub(super) fn call(step: Step, body: &Value) -> (&'static NamedNative, Vec<Value
         ),
         Step::Focus(None) => (native!("CLEAR_FOCUS"), Vec::new()),
         Step::Collision(at) => (native!("REQUEST_COLLISION_AT_COORD"), vec![vector(at)]),
+        // The game's headings are radians.
+        Step::Turn(heading) => (
+            native!("SET_ENTITY_HEADING"),
+            vec![body.clone(), json!(heading)],
+        ),
     }
 }
 
@@ -125,22 +132,33 @@ fn heading(game: &Game, ped: &Value) -> f32 {
         .unwrap_or(0.0)
 }
 
-/// Carry out a teleport of `ped` to `position`: at once when it is near, else the trip starts.
-pub(super) fn start(game: &Game, ped: &Value, position: [f64; 3]) -> Result<(), String> {
+/// Carry out a teleport of `ped` to `position`, turned to `turned` (radians) when the server gave
+/// a heading: at once when it is near, else the trip starts and turns it as it sets it down.
+pub(super) fn start(
+    game: &Game,
+    ped: &Value,
+    position: [f64; 3],
+    turned: Option<f64>,
+) -> Result<(), String> {
     end(game, "another teleport");
     super::parked::let_go(game);
-    crate::world::sky::aim(position.map(|value| value as f32), heading(game, ped));
+    let turned = turned.map(|heading| heading as f32);
+    let facing = turned.unwrap_or_else(|| heading(game, ped));
+    crate::world::sky::aim(position.map(|value| value as f32), facing);
     let body = body(game, ped);
     let to = position.map(|value| value as f32);
     let Some(from) = whereabouts(game, &body).filter(|from| trip::far(*from, to)) else {
-        let (native, args) = place(&body, &position);
         crate::world::sky::landed();
-        return game
-            .run(native, &args)
+        // Turned only once it is placed.
+        let placed = trip::near(to, turned).into_iter().all(|step| {
+            let (native, args) = call(step, &body);
+            game.run(native, &args)
+        });
+        return placed
             .then_some(())
             .ok_or_else(|| "the player could not be placed".to_owned());
     };
-    let (trip, steps) = Trip::start(from, to, Instant::now());
+    let (trip, steps) = Trip::start(from, to, turned, Instant::now());
     run(game, &steps, &body);
     tracing::info!(
         "teleport: a far trip, up to {:.0} m and across to the target",

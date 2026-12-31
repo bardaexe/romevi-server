@@ -142,7 +142,8 @@ pub(super) enum WorldAction {
     },
     /// Hide the player until spawned again.
     Despawn(u64),
-    Teleport(u64, [f32; 3]),
+    /// Move the player there, turned the way given (radians) or as they face.
+    Teleport(u64, [f32; 3], Option<f32>),
     /// A fight rule, and the resource that set it.
     Fight(String, romevi_script::FightRule),
     /// An explosion, projectile or fire rule or order, and the resource that gave it.

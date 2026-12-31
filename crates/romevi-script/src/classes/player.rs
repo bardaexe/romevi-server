@@ -195,18 +195,21 @@ fn movement(resource: &Resource, primitives: &Table) -> mlua::Result<()> {
     let state = Arc::clone(&resource.state);
     primitives.set(
         "teleportPlayer",
-        lua.create_function(move |_, (player, x, y, z): (i64, f32, f32, f32)| {
-            let Some(player) = id(player) else {
-                return Ok((false, None));
-            };
-            push(
-                &state,
-                Outbound::Teleport {
-                    player,
-                    coords: [x, y, z],
-                },
-            )
-        })?,
+        lua.create_function(
+            move |_, (player, x, y, z, heading): (i64, f32, f32, f32, Option<f32>)| {
+                let Some(player) = id(player) else {
+                    return Ok((false, None));
+                };
+                push(
+                    &state,
+                    Outbound::Teleport {
+                        player,
+                        coords: [x, y, z],
+                        heading,
+                    },
+                )
+            },
+        )?,
     )?;
     Ok(())
 }

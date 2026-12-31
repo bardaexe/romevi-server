@@ -102,8 +102,8 @@ pub(super) fn apply(server: &Hub, host: &mut host::Host) {
                 WorldAction::Blast(resource, blast) => {
                     decisions.extend(lobby.blast_order(&resource, blast, timing));
                 }
-                WorldAction::Teleport(player, coords) => {
-                    teleport(&mut lobby, player, coords, &mut decisions);
+                WorldAction::Teleport(player, coords, heading) => {
+                    teleport(&mut lobby, player, (coords, heading), &mut decisions);
                 }
                 WorldAction::RestartServer(resource) => restarts.push(resource),
             }
@@ -171,18 +171,20 @@ fn let_go(lobby: &mut crate::app::Lobby, player: u64, ended: Ended) -> Decisions
         .unwrap_or_default()
 }
 
-/// A resource's `player:Teleport`, when the movement check allows the place: a carry they are
-/// in ends, and what they were fastened to lets them go.
-fn teleport(
+/// A resource's `player:SetPosition`, when the movement check allows the place: a carry they are
+/// in ends, and what they were fastened to lets them go. They face `heading` (radians) when the
+/// resource gave one, else the way the server last saw them face.
+pub(super) fn teleport(
     lobby: &mut crate::app::Lobby,
     player: u64,
-    coords: [f32; 3],
+    (coords, heading): ([f32; 3], Option<f32>),
     decisions: &mut Decisions,
 ) {
-    let Ok(pose) = romevi_session::Transform::new(coords, 0.0) else {
+    let id = PlayerId::new(player);
+    let heading = heading.unwrap_or_else(|| last_heading(lobby, id));
+    let Ok(pose) = romevi_session::Transform::new(coords, heading) else {
         return;
     };
-    let id = PlayerId::new(player);
     let allowed = lobby
         .seats
         .get_mut(&id)
@@ -201,6 +203,17 @@ fn teleport(
     // Moved away: whoever carried them, or whom they carried, is let go.
     lobby.end_carry(id, crate::world::carries::Ended::Teleported, decisions);
     decisions.extend(let_go(lobby, player, Ended::Moved));
+}
+
+/// Which way player `id` faced in the pose the server last accepted, in radians; north before
+/// it has one.
+fn last_heading(lobby: &crate::app::Lobby, id: PlayerId) -> f32 {
+    lobby
+        .players
+        .get(&id)
+        .and_then(|listed| listed.motion.as_ref())
+        .and_then(|motion| motion.transform)
+        .map_or(0.0, |pose| pose.heading())
 }
 
 /// A game confirmed player `player`'s spawn on `connection`: whether the world takes it. A

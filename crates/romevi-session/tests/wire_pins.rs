@@ -309,6 +309,15 @@ fn pin_packets(pins: &mut Pins) {
     assert_eq!(ToClient::decode(&bytes).unwrap(), aimed);
     let text = String::from_utf8(bytes).unwrap();
     pins.text("packet.to_client.order.features.aimed", text);
+    // The teleport above is what servers before protocol 43 sent; this one turns the player too.
+    let turned = ToClient::Order(Order::Teleport(order::Teleport {
+        position: [4.0, 5.5, 6.0],
+        heading: Some(1.5),
+    }));
+    let bytes = turned.encode().unwrap();
+    assert_eq!(ToClient::decode(&bytes).unwrap(), turned);
+    let text = String::from_utf8(bytes).unwrap();
+    pins.text("packet.to_client.order.teleport.turned", text);
     for packet in to_server() {
         let bytes = packet.encode().unwrap();
         assert_eq!(ToServer::decode(&bytes).unwrap(), packet);

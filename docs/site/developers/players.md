@@ -185,7 +185,7 @@ end)
 | Method | Returns |
 | --- | --- |
 | [`player:GetPosition()`](ref:method/Player:GetPosition) | Where they are, a [`Vector3`](ref:class/Vector3); nil before their game reported, and once they left. |
-| [`player:SetPosition(position)`](ref:method/Player:SetPosition) | Moves them: their game is ordered to. `true`, or `false` and [`'not-spawned'`](ref:reason/not-spawned) or [`'gone'`](ref:reason/gone). |
+| [`player:SetPosition(position)`](ref:method/Player:SetPosition) | Moves them: their game is ordered to. A [`Vector4`](ref:class/Vector4) turns them to its `w`, in degrees; a `Vector3` keeps the way they face. `true`, or `false` and [`'not-spawned'`](ref:reason/not-spawned) or [`'gone'`](ref:reason/gone). |
 | [`player:GetHeading()`](ref:method/Player:GetHeading) | Which way they face, in degrees (at least 0, less than 360); nil before their game reported, and once they left. |
 | [`player:GetVelocity()`](ref:method/Player:GetVelocity) | How they move, a [`Vector3`](ref:class/Vector3) in metres per second: their vehicle's while they ride one. Nil as for the heading. |
 | [`player:GetSpeed()`](ref:method/Player:GetSpeed) | How fast they move, in metres per second: the length of their velocity. Nil as for the heading. |

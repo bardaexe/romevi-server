@@ -47,7 +47,17 @@ pub(super) fn steps(order: &Order, ped: &Value) -> Vec<(&'static NamedNative, Ve
                 vec![ped.clone(), json!(heading)],
             ),
         ],
-        Order::Teleport { position } => vec![place(position)],
+        Order::Teleport { position, heading } => {
+            let mut steps = vec![place(position)];
+            // Turned after it is placed, in radians.
+            steps.extend(heading.map(|heading| {
+                (
+                    native!("SET_ENTITY_HEADING"),
+                    vec![ped.clone(), json!(heading)],
+                )
+            }));
+            steps
+        }
         Order::Armour { amount } => {
             vec![(native!("SET_PED_ARMOUR"), vec![ped.clone(), json!(amount)])]
         }
@@ -289,7 +299,9 @@ unsafe fn carry_out(image: &Image, game: &Game, order: &Order, how: How) -> Resu
             unsafe { give(image, &ped, *weapon) }
         }
         Order::TakeWeapon { weapon } => take(&ped, *weapon),
-        Order::Teleport { position } => super::travel::start(game, &ped, *position),
+        Order::Teleport { position, heading } => {
+            super::travel::start(game, &ped, *position, *heading)
+        }
         // SAFETY: as above.
         Order::Spawn { .. } if how != How::Plain => unsafe {
             arrive(image, game, &ped, order, how)

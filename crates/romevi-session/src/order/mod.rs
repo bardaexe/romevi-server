@@ -34,6 +34,8 @@ mod ped_fights_tests;
 #[cfg(test)]
 mod tank_tests;
 #[cfg(test)]
+mod teleport_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod texture_tests;

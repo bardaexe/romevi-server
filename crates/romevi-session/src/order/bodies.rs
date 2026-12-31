@@ -79,10 +79,14 @@ pub struct Money {
     pub bank: i64,
 }
 
-/// A resource moved the player to `position`.
+/// A resource moved the player to `position`, turned to `heading` when it gave one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Teleport {
     pub position: [f32; 3],
+    /// Which way the player faces there, in radians, as a spawn's heading (protocol 43). Without
+    /// it they keep the way they face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<f32>,
 }
 
 /// Give the player this weapon (a `WEAPONSPEC_` key) and put it in hand.

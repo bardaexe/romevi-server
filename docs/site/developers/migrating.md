@@ -1,15 +1,21 @@
 ---
-title: Moving to protocol 42
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 43
+description: What changed for resource authors in protocols 39 to 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 42
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 43 adds
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetPosition`](ref:method/Player:SetPosition) with a [`Vector4`](ref:class/Vector4) | Turns the player to its `w`, in degrees; its `w` used to be left out. A `Vector3` or a table keeps the way they face, and a `w` that is no number of degrees is an error | Nothing, unless you gave a `Vector4` whose `w` is not a heading: give `v:ToVector3()` |
 
 ## New since protocol 42 came out
 
