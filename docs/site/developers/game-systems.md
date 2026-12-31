@@ -353,6 +353,11 @@ end)
 
 `RESET_PLAYER_ARREST_STATE` ends the arrest. The cuffs are a thing of their own: leave `UNCUFF_PED`
 out and the player goes to the cell in cuffs.
+
+To keep them cuffed in the cell, through deaths and reconnects, call
+[`player:SetCuffed(true)`](ref:method/Player:SetCuffed) instead of leaving the arrest's cuffs on,
+and `player:SetCuffed(false)` when they are let out. Cuffs a resource keeps this way stay on also
+while `arrest_release` is on: the release takes off only the cuffs the arrest put on.
 ## One item for one player
 
 A server that sells single items opens them one by one with

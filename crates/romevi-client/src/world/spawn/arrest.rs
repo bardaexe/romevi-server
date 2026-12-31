@@ -6,8 +6,10 @@
 //! stay under the game's "Busted" screen until they leave. While the server's `arrest_release` is
 //! on, a player the game reads as arrested for [`HELD_FOR`] is let go: the arrest state reset, the
 //! cuffs the arrest put on taken off, and the wanted level cleared. Cuffs a resource put on before
-//! the arrest stay. One `UNCUFF_PED` does not always take the arrest's cuffs off, so they are looked
-//! at afterwards and it is called again until they are off. A dead player is left to the respawn.
+//! the arrest stay, and so do the cuffs resources keep on the player (`player:SetCuffed`): while
+//! the server says so, no cuffs are taken off at all. One `UNCUFF_PED` does not always take the
+//! arrest's cuffs off, so they are looked at afterwards and it is called again until they are
+//! off. A dead player is left to the respawn.
 //!
 //! [`Arrest::step`] is the rule alone, with the clock passed in; [`tick`] reads the game and
 //! carries the rule's step out with the game's natives. What the game says of an arrest and what
@@ -42,6 +44,8 @@ pub(super) struct Look {
     pub(super) arrested: bool,
     pub(super) cuffed: bool,
     pub(super) dead: bool,
+    /// The server says resources keep the player cuffed: the cuffs are theirs, not the arrest's.
+    pub(super) kept_cuffed: bool,
 }
 
 /// What to do this time.
@@ -91,7 +95,7 @@ impl Arrest {
     /// The step for this time: `on` is the server's `arrest_release`
     /// switch, `look` what the game says.
     pub(super) fn step(&mut self, on: bool, look: Look, now: Instant) -> Step {
-        if !on || !look.cuffed {
+        if !on || !look.cuffed || look.kept_cuffed {
             self.uncuffs = None;
         }
         if !on || !look.arrested {
@@ -130,7 +134,7 @@ impl Arrest {
         if self.tries > MAX_TRIES {
             return Step::GiveUp;
         }
-        let uncuff = look.cuffed && !self.cuffed_before;
+        let uncuff = look.cuffed && !self.cuffed_before && !look.kept_cuffed;
         if uncuff {
             self.uncuffs = Some(0);
         }
@@ -178,8 +182,8 @@ pub(super) fn calls(step: Step, ped: &Value) -> Vec<(&'static NamedNative, Vec<V
 }
 
 /// What the game says of the player's `ped`: fully arrested (not while the arrest is under
-/// way), cuffed, dead.
-fn look(game: &Game, ped: &Value) -> Look {
+/// way), cuffed, dead; `kept_cuffed` as the server said.
+fn look(game: &Game, ped: &Value, kept_cuffed: bool) -> Look {
     Look {
         arrested: game.bool(
             native!("IS_PLAYER_BEING_ARRESTED"),
@@ -187,17 +191,21 @@ fn look(game: &Game, ped: &Value) -> Look {
         ),
         cuffed: game.bool(native!("IS_PED_CUFFED"), std::slice::from_ref(ped)),
         dead: game.bool(native!("IS_ENTITY_DEAD"), std::slice::from_ref(ped)),
+        kept_cuffed,
     }
 }
 
 /// Every second with the world's settings: an arrest let go, while `on` (the server's
-/// `arrest_release` switch).
-pub(super) fn tick(game: &Game, on: bool, now: Instant) {
+/// `arrest_release` switch), leaving on the cuffs resources keep (`kept_cuffed`).
+pub(super) fn tick(game: &Game, on: bool, kept_cuffed: bool, now: Instant) {
     let Ok(mut arrest) = ARREST.lock() else {
         return;
     };
     let ped = if on { game.ped() } else { None };
-    let seen = ped.as_ref().map(|ped| look(game, ped)).unwrap_or_default();
+    let seen = ped
+        .as_ref()
+        .map(|ped| look(game, ped, kept_cuffed))
+        .unwrap_or_default();
     let step = arrest.step(on, seen, now);
     match step {
         Step::Leave => return,
@@ -243,11 +251,13 @@ mod tests {
         arrested: true,
         cuffed: true,
         dead: false,
+        kept_cuffed: false,
     };
     const FREE: Look = Look {
         arrested: false,
         cuffed: false,
         dead: false,
+        kept_cuffed: false,
     };
 
     /// Step `arrest` with `look` from `start` to `start + until`, a [`FRAME`] apart; every step
@@ -396,6 +406,36 @@ mod tests {
         let_go(&mut arrest);
         arrest.step(false, Look::default(), free);
         assert_eq!(arrest.step(true, CUFFED, free + second), Step::Leave);
+    }
+
+    #[test]
+    fn the_cuffs_resources_keep_stay_on_through_the_release() {
+        let kept = Look {
+            kept_cuffed: true,
+            ..ARRESTED
+        };
+        let start = Instant::now();
+        // Cuffed by a resource as the arrest happens: let go, cuffs on.
+        let mut arrest = Arrest::NEW;
+        arrest.step(true, kept, start);
+        assert_eq!(
+            arrest.step(true, kept, start + HELD_FOR),
+            Step::LetGo { uncuff: false }
+        );
+        // Free and still cuffed: nothing taken off, no warning, however long.
+        let free = Look {
+            arrested: false,
+            ..kept
+        };
+        let after = start + HELD_FOR + AGAIN;
+        assert!(run(&mut arrest, free, after, AGAIN * (MAX_UNCUFFS + 2)).is_empty());
+        // A resource cuffs them after an arrest's let-go that took the arrest's cuffs off: those
+        // tries stop at once.
+        let mut arrest = Arrest::NEW;
+        arrest.step(true, ARRESTED, start);
+        let step = arrest.step(true, ARRESTED, start + HELD_FOR);
+        assert_eq!(step, Step::LetGo { uncuff: true });
+        assert!(run(&mut arrest, free, after, AGAIN * (MAX_UNCUFFS + 2)).is_empty());
     }
 
     #[test]

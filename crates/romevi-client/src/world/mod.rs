@@ -51,8 +51,12 @@ pub(crate) mod vehicles;
 
 pub(crate) use received::{features, orders};
 pub(crate) use requests::{reports, requests};
-// The frame's steps keep their names (`frame/schedule.rs`, pinned).
-pub(crate) use spawn::environment;
+
+/// The server's world settings carried out, once a frame (`frame/schedule.rs` keeps this step's
+/// name, pinned): an arrest's release leaves the cuffs resources keep on ([`condition::cuffs`]).
+pub(crate) fn environment(game: &crate::game::Game) {
+    spawn::environment(game, condition::cuffs());
+}
 
 /// Once a frame, each feature's step in the order below: the server's orders for the local player
 /// first, then what resources gave the players and the shared world, the money, the ammunition

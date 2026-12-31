@@ -147,6 +147,8 @@ src/world/body_poses/show.rs::play: REQUEST_ANIM_DICT HAS_ANIM_DICT_LOADED/1 PLA
 src/world/body_poses/show.rs::stop_clip: STOP_ANIM_TASK/5
 src/world/condition/game.rs::invincible: SET_ENTITY_INVINCIBLE/2 PLAYER_ID/0 SET_PLAYER_INVINCIBLE/2
 src/world/condition/game.rs::freeze: FREEZE_ENTITY_POSITION/2
+src/world/condition/game.rs::cuffed: IS_PED_CUFFED/1
+src/world/condition/game.rs::cuff: CUFF_PED UNCUFF_PED
 src/world/events/share.rs::owned: GET_ENTITY_SCRIPT/1
 src/world/events/share.rs::proposals: GET_ENTITY_MODEL/1
 src/world/events/share.rs::seat_of: IS_PED_IN_ANY_VEHICLE/4 GET_VEHICLE_PED_IS_USING/2 GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS GET_PED_IN_VEHICLE_SEAT/2

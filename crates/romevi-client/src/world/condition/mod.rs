@@ -1,10 +1,11 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Whether resources made the local player invincible or frozen (`Order::Condition`): kept from
-//! the server's orders ([`orders`]) and applied to the local ped, and to the vehicle the player
-//! drives while frozen, every [`keep::CHECK_EVERY`] and at once on a new ped (a respawn, a new
-//! look's ped) ([`keep`]). The game's natives are behind [`keep::Body`] ([`game`]).
+//! Whether resources made the local player invincible, frozen or cuffed (`Order::Condition`):
+//! kept from the server's orders ([`orders`]) and applied to the local ped, and to the vehicle
+//! the player drives while frozen, every [`keep::CHECK_EVERY`] and at once on a new ped (a
+//! respawn, a new look's ped) ([`keep`]). The game's natives are behind [`keep::Body`]
+//! ([`game`]).
 
 mod game;
 mod keep;
@@ -54,4 +55,10 @@ pub(crate) fn leave(game: &Game) {
 /// Whether a server's condition is still on the player or on a vehicle.
 pub(crate) fn holds() -> bool {
     with(|kept| kept.holds())
+}
+
+/// Whether the server said resources keep the player cuffed: an arrest's release leaves the
+/// cuffs on.
+pub(crate) fn cuffs() -> bool {
+    with(|kept| kept.cuffs())
 }

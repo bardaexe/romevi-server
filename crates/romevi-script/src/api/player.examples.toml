@@ -590,6 +590,31 @@ Command.Register('countdown', function(player)
 end)
 '''
 
+[["ref:method/Player:SetCuffed"]]
+title = "An officer cuffs a player and walks them away"
+lua = '''
+Command.Register('cuff', function(officer, args)
+    local target = Player.Get(args[1])
+    if not officer or not target then return end
+    target:RemoveWeapon()
+    local ok, why = target:SetCuffed(true)
+    if not ok then print('Could not cuff: ' .. why) return end
+    target:AttachTo(officer, { offset = Vector3(0.0, 0.5, 0.0) })
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
+[["ref:method/Player:IsCuffed"]]
+title = "Take the cuffs off, or say there are none"
+lua = '''
+Command.Register('uncuff', function(officer, args)
+    local target = Player.Get(args[1])
+    if not target then return end
+    if not target:IsCuffed() then print(target.Name .. ' is not cuffed') return end
+    target:Detach()
+    target:SetCuffed(false)
+end, { params = { { name = 'id', type = 'integer' } } })
+'''
+
 [["ref:method/Player:AttachTo"]]
 title = "Escort a player: they walk half a metre in front of you"
 lua = '''

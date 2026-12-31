@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "generated_by": "cargo run -p romevi-api",
-  "protocol": "42",
+  "protocol": "43",
   "game_build": "1.0.2.1",
   "id_kinds": {
     "ace": "An ACE object the server checks: ref:ace/command.kick",
@@ -28,7 +28,7 @@
     "convars": 202,
     "globals": 2,
     "manifest": 16,
-    "members": 1126,
+    "members": 1128,
     "natives": 6829,
     "page": 5,
     "principals": 7,
@@ -26052,6 +26052,74 @@
           "defined_in": "crates/romevi-script/src/api/player.api.toml"
         },
         {
+          "id": "ref:method/Player:SetCuffed",
+          "name": "SetCuffed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Puts them in the game's own handcuffs, or takes this resource's cuffs off.",
+          "description": "The server keeps each resource's ask with the player, and they are cuffed while any running\nresource asks: a second resource's cuffs keep them cuffed when the first takes its own off. A\nresource that stops, or fails to start, takes its cuffs off. The cuffs stay on through a death, a\nrespawn, a new look and a reconnect; their game puts them on again at once on a new body, and\nwithin a moment when the game itself took them off. Every other game shows them cuffed as their\nown game does. Asking again what was asked changes nothing and costs nothing.\n\nThe cuffs are the game's stance alone: they can still walk, run and get into and drive a vehicle.\nHold them with `player:SetFrozen`, or keep controls off with `player:DisableControls`. A\nweapon in their hands stays, and aiming it breaks the stance: take it first\n(`player:RemoveWeapon`).\n\nUnder the server's `arrest_release` the release after an arrest leaves on the cuffs a resource\nkeeps.",
+          "params": [
+            {
+              "name": "on",
+              "type": "boolean",
+              "optional": false,
+              "variadic": false,
+              "doc": "True to cuff them, false to take this resource's cuffs off."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            }
+          ],
+          "reasons": [
+            "gone"
+          ],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "An officer cuffs a player and walks them away",
+              "lua": "Command.Register('cuff', function(officer, args)\n    local target = Player.Get(args[1])\n    if not officer or not target then return end\n    target:RemoveWeapon()\n    local ok, why = target:SetCuffed(true)\n    if not ok then print('Could not cuff: ' .. why) return end\n    target:AttachTo(officer, { offset = Vector3(0.0, 0.5, 0.0) })\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
+          "id": "ref:method/Player:IsCuffed",
+          "name": "IsCuffed",
+          "sides": [
+            "server"
+          ],
+          "summary": "Whether any running resource keeps them cuffed.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "False once they left."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Take the cuffs off, or say there are none",
+              "lua": "Command.Register('uncuff', function(officer, args)\n    local target = Player.Get(args[1])\n    if not target then return end\n    if not target:IsCuffed() then print(target.Name .. ' is not cuffed') return end\n    target:Detach()\n    target:SetCuffed(false)\nend, { params = { { name = 'id', type = 'integer' } } })\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/player.api.toml"
+        },
+        {
           "id": "ref:method/Player:AttachTo",
           "name": "AttachTo",
           "sides": [
@@ -49222,7 +49290,7 @@
       "table": "game",
       "key": "arrest_release",
       "summary": "Whether an arrested player is let go. On (the default): 5 seconds after the arrest they can move again, without stars. Off: they stay arrested until a resource lets them go.",
-      "description": "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on. Turn it off when a resource decides what comes after an arrest, such as a jail.",
+      "description": "It counts for an arrest by the game's own police (`police`) and by a ped a resource told to arrest someone. Cuffs a resource put on before the arrest stay on, and so do the cuffs resources keep with `player:SetCuffed`. Turn it off when a resource decides what comes after an arrest, such as a jail.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",

@@ -182,7 +182,8 @@ impl<L> World<L> {
 
     /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
     /// it set for fights, explosions, projectiles, fire and game systems go, its texture
-    /// replacements go, the carries it started end, its lasting fires go out, and what it made
+    /// replacements go, the carries it started end, its lasting fires go out, the players it
+    /// cuffed are let go unless another resource keeps them cuffed, and what it made
     /// (vehicles, peds, objects) leaves the world, but what it keeps by its orphan mode (2,
     /// `SetEntityOrphanMode`). Its spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
@@ -206,6 +207,7 @@ impl<L> World<L> {
         self.event_zones.stopped(name);
         self.stop_carries_of(name, &mut decisions);
         self.lasting_fires_stopped(name, &mut decisions);
+        self.cuffs_stopped(name, &mut decisions);
         decisions
     }
 

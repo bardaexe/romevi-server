@@ -5,6 +5,10 @@
 //! `SetFrozen` and `IsFrozen`: one value per player in their seat (the world's
 //! `set_player_condition`), the last call wins whichever resource made it. Their game is ordered
 //! (`Order::Condition`) when it changes and again when its push stream opens.
+//!
+//! `playerCuffed` and `setPlayerCuffed`, for `player:SetCuffed` and `IsCuffed`: this resource's
+//! ask (the world's `set_player_cuffed`); the player is cuffed while any resource asks, and the
+//! asks of a resource that stops go.
 use romevi_script::mlua;
 use romevi_session::PlayerId;
 use romevi_session::entity::player_flag;
@@ -29,6 +33,7 @@ fn player(id: i64) -> Option<PlayerId> {
 
 /// Add the primitives of this file to `primitives`; nothing without a world (the tests' hosts).
 pub(super) fn primitives(
+    resource: &str,
     lua: &mlua::Lua,
     primitives: &mlua::Table,
     world: Option<&Weak<crate::app::Hub>>,
@@ -60,6 +65,43 @@ pub(super) fn primitives(
             };
             Ok(
                 match shared.decide(|world| world.set_player_condition(id, bit, on)) {
+                    Ok(()) => (true, None),
+                    Err(_) => gone,
+                },
+            )
+        })?,
+    )?;
+    cuffs(resource, lua, primitives, world)
+}
+
+/// The cuff primitives: `P.setPlayerCuffed(id, on)` -> `true` or `false, 'gone'`, and
+/// `P.playerCuffed(id)`.
+fn cuffs(
+    resource: &str,
+    lua: &mlua::Lua,
+    primitives: &mlua::Table,
+    world: &Weak<crate::app::Hub>,
+) -> mlua::Result<()> {
+    let hub = world.clone();
+    primitives.set(
+        "playerCuffed",
+        lua.create_function(move |_, id: i64| {
+            let Some((id, shared)) = player(id).zip(hub.upgrade()) else {
+                return Ok(false);
+            };
+            Ok(shared.world(|world| world.player_cuffed(id)))
+        })?,
+    )?;
+    let (hub, resource) = (world.clone(), resource.to_owned());
+    primitives.set(
+        "setPlayerCuffed",
+        lua.create_function(move |_, (id, on): (i64, bool)| {
+            let gone = (false, Some("gone"));
+            let Some((id, shared)) = player(id).zip(hub.upgrade()) else {
+                return Ok(gone);
+            };
+            Ok(
+                match shared.decide(|world| world.set_player_cuffed(id, &resource, on)) {
                     Ok(()) => (true, None),
                     Err(_) => gone,
                 },

@@ -1,15 +1,21 @@
 ---
-title: Moving to protocol 42
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 43
+description: What changed for resource authors in protocols 39 to 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 42
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 43 adds
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:SetCuffed`](ref:method/Player:SetCuffed), [`player:IsCuffed`](ref:method/Player:IsCuffed) | New: a resource keeps a player in the game's own handcuffs, kept through deaths, respawns and reconnects, and taken off when the resource stops; the release after an arrest leaves them on | A resource that ran `player.Native.Task.CUFF_PED` on each spawn calls `player:SetCuffed(true)` once instead, and `player:SetCuffed(false)` where it ran `UNCUFF_PED` ([Handcuffs](players.md#handcuffs)) |
 
 ## New since protocol 42 came out
 
