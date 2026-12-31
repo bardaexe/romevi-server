@@ -4,7 +4,8 @@
 -- Map: placements from the resource's map files (manifest `maps`). A map file returns a list of
 -- placements; each becomes an object of this resource, frozen unless it says otherwise, and every
 -- game near it shows it. The maps the manifest lists load before the resource's scripts run; the
--- objects go with the resource, or with `Map.Unload`.
+-- objects go with the resource, or with `Map.Unload`. Each map keeps its checked placements beside
+-- its objects, by placement, so `Map.GetObject` and `Map.Restore` find one by its index.
 --
 -- Map parts and scenery: the game's own world. A resource shows or hides one of the game's map
 -- parts (`Map.SetPartShown`) or hides one of its scenery objects (`Map.HideObject`); the server
@@ -17,7 +18,7 @@
 -- the box goes when the resource stops (`P.setMapBounds` and the rest: the server's
 -- `player/map_bounds.rs`).
 local api, P = ...
-local type, ipairs, pairs, tostring, mathtype = type, ipairs, pairs, tostring, math.type
+local type, ipairs, pairs, tostring, mathtype, abs = type, ipairs, pairs, tostring, math.type, math.abs
 
 local Map = api.Group('Map')
 
@@ -29,8 +30,16 @@ local MAP_EXTENT = 30000
 local KEYS = { 'model', 'position', 'heading', 'frozen' }
 -- The longest map part name, in bytes.
 local MAX_PART_NAME = 128
+-- How far an object may be from its placement and still be in place, in metres: the server keeps
+-- places as 32-bit numbers, a few millimetres apart at the map's edge.
+local PLACE_TOLERANCE = 0.01
+-- How far an object may be turned from its placement and still be in place, in degrees.
+local TURN_TOLERANCE = 0.1
+-- Half and whole turns, in degrees: an angle's difference is brought into -180 to 180.
+local HALF_TURN, FULL_TURN = 180, 360
 
--- The loaded maps: their path, and the objects made for them.
+-- The loaded maps by path: `{ objects = <Object[]>, placements = <placement[]> }`, both by
+-- placement, in the file's order. An object that is gone stays in its place until it is restored.
 local loaded = {}
 
 -- The manifest's map file for `name`: its path, or its file name without its extension.
@@ -57,7 +66,7 @@ local function position(where, value)
     return v
 end
 
--- One placement checked: its model's key, place, heading and whether it is frozen.
+-- One placement checked: `{ model = <key>, at = <Vector3>, heading = <degrees>, frozen = <boolean> }`.
 local function placement(where, entry)
     if type(entry) ~= 'table' then
         api.Fail('%s: a placement is a table, not %s', where, type(entry))
@@ -78,7 +87,16 @@ local function placement(where, entry)
     if type(frozen) ~= 'boolean' then
         api.Fail('%s: frozen must be true or false, not %s', where, tostring(frozen))
     end
-    return model, at, heading + 0.0, frozen
+    return { model = model, at = at, heading = heading + 0.0, frozen = frozen }
+end
+
+-- The object of one checked placement, made as the map has it; or nil and why not.
+local function make(where, spot)
+    local at = spot.at
+    local ok, made = pcall(api.CreateEntity, where, 'object', spot.model, at.x, at.y, at.z, spot.heading)
+    if not ok then return nil, made end
+    if spot.frozen then made:SetFrozen(true) end
+    return made
 end
 
 -- Remove the objects of a map that is going.
@@ -87,7 +105,7 @@ local function clear(objects)
 end
 
 local function load(where, path)
-    if loaded[path] then return #loaded[path] end
+    if loaded[path] then return #loaded[path].objects end
     local list, why = P.mapPlacements(path)
     if not list then api.Fail('%s: %s: %s', where, path, why) end
     api.WholeList(where, path, list)
@@ -96,20 +114,18 @@ local function load(where, path)
     end
     local checked = {}
     for index, entry in ipairs(list) do
-        checked[index] = { placement(('%s: %s: placement %d'):format(where, path, index), entry) }
+        checked[index] = placement(('%s: %s: placement %d'):format(where, path, index), entry)
     end
     local objects = {}
-    for index, entry in ipairs(checked) do
-        local model, at, heading, frozen = entry[1], entry[2], entry[3], entry[4]
-        local ok, made = pcall(api.CreateEntity, where, 'object', model, at.x, at.y, at.z, heading)
-        if not ok then
+    for index, spot in ipairs(checked) do
+        local made, why = make(where, spot)
+        if not made then
             clear(objects)
-            api.Fail('%s: %s: placement %d: %s', where, path, index, tostring(made))
+            api.Fail('%s: %s: placement %d: %s', where, path, index, tostring(why))
         end
-        if frozen then made:SetFrozen(true) end
         objects[#objects + 1] = made
     end
-    loaded[path] = objects
+    loaded[path] = { objects = objects, placements = checked }
     return #objects
 end
 
@@ -125,10 +141,10 @@ end)
 
 Map:Function('Unload', function(name)
     local path = pathOf('Map.Unload', name)
-    local objects = loaded[path]
-    if not objects then return false end
+    local map = loaded[path]
+    if not map then return false end
     loaded[path] = nil
-    clear(objects)
+    clear(map.objects)
     return true
 end)
 
@@ -143,13 +159,88 @@ Map:Function('List', function()
 end)
 
 Map:Function('GetObjects', function(name)
-    local objects = loaded[pathOf('Map.GetObjects', name)]
-    if not objects then return {} end
+    local map = loaded[pathOf('Map.GetObjects', name)]
+    if not map then return {} end
     local list = {}
-    for _, object in ipairs(objects) do
+    for _, object in ipairs(map.objects) do
         if object:Exists() then list[#list + 1] = object end
     end
     return list
+end)
+
+-- A loaded map's entry and its path; raises when the map is not loaded.
+local function loadedMap(where, name)
+    local path = pathOf(where, name)
+    local map = loaded[path]
+    if not map then api.Fail("%s: '%s' is not loaded (`Map.Load`)", where, name) end
+    return map, path
+end
+
+-- A placement's index (argument 2), checked against the map's placements.
+local function placementIndex(where, map, path, index)
+    if index < 1 or index > #map.placements then
+        api.Fail('%s: argument 2 (index) must be one of the placements of %s, 1 to %d, not %d', where,
+            path, #map.placements, index)
+    end
+    return index
+end
+
+Map:Function('GetObject', function(name, index)
+    local where = 'Map.GetObject'
+    index = api.Arg(where, 2, index, 'integer', 'index')
+    local map, path = loadedMap(where, name)
+    local object = map.objects[placementIndex(where, map, path, index)]
+    if object:Exists() then return object end
+    return nil
+end)
+
+-- How far apart two angles are, in degrees (0 to 180).
+local function turnedBy(degrees, from)
+    return abs((degrees - from + HALF_TURN) % FULL_TURN - HALF_TURN)
+end
+
+-- Whether an object stands as its placement put it: place, upright turn, frozen and solid.
+local function inPlace(object, spot)
+    local at, turn = object:GetPosition(), object:GetRotation()
+    for _, axis in ipairs({ 'x', 'y', 'z' }) do
+        if abs(at[axis] - spot.at[axis]) > PLACE_TOLERANCE then return false end
+    end
+    if turnedBy(turn.x, 0) > TURN_TOLERANCE or turnedBy(turn.y, 0) > TURN_TOLERANCE
+        or turnedBy(turn.z, spot.heading) > TURN_TOLERANCE then
+        return false
+    end
+    return object:IsFrozen() == spot.frozen and object:HasCollision()
+end
+
+-- Bring one placement back as the map has it: made again when gone, else put back. Whether
+-- anything changed.
+local function restoreOne(where, map, path, index)
+    local spot, object = map.placements[index], map.objects[index]
+    if not object:Exists() then
+        local made, why = make(where, spot)
+        if not made then api.Fail('%s: %s: placement %d: %s', where, path, index, tostring(why)) end
+        map.objects[index] = made
+        return true
+    end
+    if inPlace(object, spot) then return false end
+    object:SetPosition(spot.at)
+    object:SetRotation(api.Vector(3, 0.0, 0.0, spot.heading))
+    object:SetFrozen(spot.frozen)
+    object:SetCollision(true)
+    return true
+end
+
+Map:Function('Restore', function(name, index)
+    local where = 'Map.Restore'
+    index = api.Arg(where, 2, index, 'integer?', 'index')
+    local map, path = loadedMap(where, name)
+    local first, last = 1, #map.placements
+    if index then first, last = placementIndex(where, map, path, index), index end
+    local changed = 0
+    for each = first, last do
+        if restoreOne(where, map, path, each) then changed = changed + 1 end
+    end
+    return changed
 end)
 
 -- The game's world needs the server: it keeps what resources hold.

@@ -331,6 +331,27 @@ which one.
 | [`Map.IsLoaded(name)`](ref:function/Map.IsLoaded) | Whether they are in the world. |
 | [`Map.List()`](ref:function/Map.List) | The manifest's map files. |
 | [`Map.GetObjects(name)`](ref:function/Map.GetObjects) | The map's objects still there. |
+| [`Map.GetObject(name, index)`](ref:function/Map.GetObject) | The object of one placement (from 1, in the file's order); nil when it is gone. |
+| [`Map.Restore(name, index?)`](ref:function/Map.Restore) | Brings one placement, or all of them, back as the map has it; how many changed. |
+
+A placement keeps its index when another is deleted, so a script can change one prop and later put
+it back without unloading the map. `Map.Restore` makes a prop that is gone again (it counts toward
+the entity limit as loading does), and puts one that moved back at its placement, upright, frozen as
+placed and solid; a prop already in place is left alone.
+
+```lua
+-- A floor that falls and comes back: one tile of `maps/floor.lua` drops, and returns later.
+local BACK_AFTER_MS = 5000
+
+local function drop(index)
+    local tile = Map.GetObject('floor', index)
+    if not tile then return end
+    tile:SetFrozen(false)
+    Timer.After(BACK_AFTER_MS, function()
+        Map.Restore('floor', index)
+    end)
+end
+```
 
 `name` is the path in the manifest (`maps/garage.lua`) or the file's name without its extension
 (`garage`). A map file may end in `.lua` too. The game's own map files (`.zmap`) are not placed this

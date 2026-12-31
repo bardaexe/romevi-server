@@ -80,6 +80,40 @@ fn the_manifests_maps_are_placed_before_the_scripts_and_come_and_go_by_name() {
 }
 
 #[test]
+fn a_placement_keeps_its_index_and_comes_back_as_the_map_has_it() {
+    let script = r#"
+        assert(Map.Restore('garage') == 0, 'nothing differs right after loading')
+        local first = Map.GetObject('garage', 1)
+        local second = Map.GetObject('garage', 2.0)
+        assert(first:Delete())
+        assert(Map.GetObject('garage', 1) == nil, 'a deleted placement is nil')
+        assert(Map.GetObject('garage', 2) == second, 'the others keep their index')
+        assert(Map.Restore('garage', 1) == 1, 'the deleted one is made again')
+        local again = Map.GetObject('garage', 1)
+        assert(again and again:Exists() and again:IsFrozen(), 'made as the map has it')
+        assert(#Map.GetObjects('garage') == 2)
+        again:SetPosition(Vector3(125.0, -40.0, 31.0))
+        again:SetFrozen(false)
+        again:SetCollision(false)
+        assert(Map.Restore('garage') == 1, 'only the moved one changes')
+        local at = again:GetPosition()
+        assert(math.abs(at.x - 120.0) < 0.01 and math.abs(at.y + 45.5) < 0.01, 'put back')
+        assert(math.abs(again:GetHeading() - 90.0) < 0.1, 'facing as placed')
+        assert(again:IsFrozen() and again:HasCollision(), 'frozen and solid as placed')
+        assert(Map.Restore('garage') == 0, 'a second restore changes nothing')
+        assert(Map.Restore('garage', 2) == 0, 'nor one placement in place')
+        assert(not pcall(Map.GetObject, 'garage', 3), 'past the last placement')
+        assert(not pcall(Map.GetObject, 'garage', 0), 'indexes start at 1')
+        assert(not pcall(Map.GetObject, 'garage', 1.5), 'a whole index')
+        assert(not pcall(Map.Restore, 'garage', 3), 'past the last placement')
+        assert(Map.Unload('garage'))
+        assert(not pcall(Map.GetObject, 'garage', 1), 'not loaded')
+        assert(not pcall(Map.Restore, 'garage'), 'not loaded')
+    "#;
+    start(GARAGE, script).unwrap();
+}
+
+#[test]
 fn a_broken_map_stops_the_resource_from_starting() {
     let fails = |map: &str, wanted: &str| {
         let error = start(map, "").unwrap_err();
