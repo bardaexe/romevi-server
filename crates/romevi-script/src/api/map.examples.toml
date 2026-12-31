@@ -62,6 +62,31 @@ for _, name in ipairs(Map.List()) do
 end
 '''
 
+[["ref:function/Map.GetObject"]]
+title = "Say whether the first prop of each loaded map is still there"
+lua = '''
+for _, name in ipairs(Map.List()) do
+    if Map.IsLoaded(name) then
+        local object = Map.GetObject(name, 1)
+        print(name .. ': the first prop is ' .. (object and 'there' or 'gone'))
+    end
+end
+'''
+
+[["ref:function/Map.Restore"]]
+title = "Put every prop of the loaded maps back with a command"
+lua = '''
+Command.Register('map_restore', function()
+    local changed = 0
+    for _, name in ipairs(Map.List()) do
+        if Map.IsLoaded(name) then
+            changed = changed + Map.Restore(name)
+        end
+    end
+    return changed .. ' props put back'
+end, { restricted = true })
+'''
+
 [["ref:function/Map.SetPartShown"]]
 title = "Show a map part with a command (placeholder name)"
 lua = '''

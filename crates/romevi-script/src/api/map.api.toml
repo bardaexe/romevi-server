@@ -69,8 +69,43 @@ returns = [{ type = "string[]" }]
 [[class.function]]
 name = "GetObjects"
 summary = "The objects of a loaded map that are still there; an empty list when it is not loaded."
+description = """
+A deleted object is left out, so the list's indexes are not the placements' once one is gone:
+`Map.GetObject` finds the object of one placement.
+"""
 params = [{ name = "name", type = "string", doc = "The map file's path or name." }]
 returns = [{ type = "Object[]" }]
+
+[[class.function]]
+name = "GetObject"
+summary = "The object of one placement of a loaded map; nil when it is gone."
+description = """
+Placements are counted from 1 in the map file's order, and keep their index when another is
+deleted. Raises when the map is not loaded, or the index is not a whole number from 1 to the
+map's number of placements.
+"""
+params = [
+  { name = "name", type = "string", doc = "The map file's path or name." },
+  { name = "index", type = "integer", doc = "The placement's place in the map file, from 1." },
+]
+returns = [{ type = "Object?" }]
+
+[[class.function]]
+name = "Restore"
+summary = "Brings one placement of a loaded map, or all of them, back as the map has it: how many changed."
+description = """
+An object that is gone is made again, as loading makes it: it counts toward the resource's entity
+limit, and it raises when the resource is at it (the placements before it stay restored). One that
+is still there is put back at its placement's position, upright and facing its heading, frozen as
+the placement says and solid again. One already in place is left alone, so a second restore gives
+0. Raises when the map is not loaded, or the index is not one of its placements (as
+`Map.GetObject`).
+"""
+params = [
+  { name = "name", type = "string", doc = "The map file's path or name." },
+  { name = "index", type = "integer?", doc = "The placement's place in the map file, from 1; every placement when left out." },
+]
+returns = [{ type = "integer" }]
 
 [[class.function]]
 name = "SetPartShown"

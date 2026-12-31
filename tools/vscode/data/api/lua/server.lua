@@ -5524,6 +5524,9 @@ function Map.List() end
 
 ---The objects of a loaded map that are still there; an empty list when it is not loaded.
 ---
+---A deleted object is left out, so the list's indexes are not the placements' once one is gone:
+---`Map.GetObject` finds the object of one placement.
+---
 ---**Unfreeze every prop of the resource's maps**
 ---```lua
 ---for _, name in ipairs(Map.List()) do
@@ -5535,6 +5538,52 @@ function Map.List() end
 ---@param name string The map file's path or name.
 ---@return Object[]
 function Map.GetObjects(name) end
+
+---The object of one placement of a loaded map; nil when it is gone.
+---
+---Placements are counted from 1 in the map file's order, and keep their index when another is
+---deleted. Raises when the map is not loaded, or the index is not a whole number from 1 to the
+---map's number of placements.
+---
+---**Say whether the first prop of each loaded map is still there**
+---```lua
+---for _, name in ipairs(Map.List()) do
+---    if Map.IsLoaded(name) then
+---        local object = Map.GetObject(name, 1)
+---        print(name .. ': the first prop is ' .. (object and 'there' or 'gone'))
+---    end
+---end
+---```
+---@param name string The map file's path or name.
+---@param index integer The placement's place in the map file, from 1.
+---@return Object?
+function Map.GetObject(name, index) end
+
+---Brings one placement of a loaded map, or all of them, back as the map has it: how many changed.
+---
+---An object that is gone is made again, as loading makes it: it counts toward the resource's entity
+---limit, and it raises when the resource is at it (the placements before it stay restored). One that
+---is still there is put back at its placement's position, upright and facing its heading, frozen as
+---the placement says and solid again. One already in place is left alone, so a second restore gives
+---0. Raises when the map is not loaded, or the index is not one of its placements (as
+---`Map.GetObject`).
+---
+---**Put every prop of the loaded maps back with a command**
+---```lua
+---Command.Register('map_restore', function()
+---    local changed = 0
+---    for _, name in ipairs(Map.List()) do
+---        if Map.IsLoaded(name) then
+---            changed = changed + Map.Restore(name)
+---        end
+---    end
+---    return changed .. ' props put back'
+---end, { restricted = true })
+---```
+---@param name string The map file's path or name.
+---@param index integer? The placement's place in the map file, from 1; every placement when left out.
+---@return integer
+function Map.Restore(name, index) end
 
 ---Shows or hides one of the game's map parts for every player.
 ---

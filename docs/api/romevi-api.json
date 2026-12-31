@@ -28,7 +28,7 @@
     "convars": 202,
     "globals": 2,
     "manifest": 16,
-    "members": 1126,
+    "members": 1128,
     "natives": 6829,
     "page": 5,
     "principals": 7,
@@ -10247,7 +10247,7 @@
             "server"
           ],
           "summary": "The objects of a loaded map that are still there; an empty list when it is not loaded.",
-          "description": "",
+          "description": "A deleted object is left out, so the list's indexes are not the placements' once one is gone:\n`Map.GetObject` finds the object of one placement.",
           "params": [
             {
               "name": "name",
@@ -10271,6 +10271,90 @@
             {
               "title": "Unfreeze every prop of the resource's maps",
               "lua": "for _, name in ipairs(Map.List()) do\n    for _, object in ipairs(Map.GetObjects(name)) do\n        object:SetFrozen(false)\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.GetObject",
+          "name": "GetObject",
+          "sides": [
+            "server"
+          ],
+          "summary": "The object of one placement of a loaded map; nil when it is gone.",
+          "description": "Placements are counted from 1 in the map file's order, and keep their index when another is\ndeleted. Raises when the map is not loaded, or the index is not a whole number from 1 to the\nmap's number of placements.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The map file's path or name."
+            },
+            {
+              "name": "index",
+              "type": "integer",
+              "optional": false,
+              "variadic": false,
+              "doc": "The placement's place in the map file, from 1."
+            }
+          ],
+          "returns": [
+            {
+              "type": "Object?",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Say whether the first prop of each loaded map is still there",
+              "lua": "for _, name in ipairs(Map.List()) do\n    if Map.IsLoaded(name) then\n        local object = Map.GetObject(name, 1)\n        print(name .. ': the first prop is ' .. (object and 'there' or 'gone'))\n    end\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/map.api.toml"
+        },
+        {
+          "id": "ref:function/Map.Restore",
+          "name": "Restore",
+          "sides": [
+            "server"
+          ],
+          "summary": "Brings one placement of a loaded map, or all of them, back as the map has it: how many changed.",
+          "description": "An object that is gone is made again, as loading makes it: it counts toward the resource's entity\nlimit, and it raises when the resource is at it (the placements before it stay restored). One that\nis still there is put back at its placement's position, upright and facing its heading, frozen as\nthe placement says and solid again. One already in place is left alone, so a second restore gives\n0. Raises when the map is not loaded, or the index is not one of its placements (as\n`Map.GetObject`).",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "The map file's path or name."
+            },
+            {
+              "name": "index",
+              "type": "integer?",
+              "optional": false,
+              "variadic": false,
+              "doc": "The placement's place in the map file, from 1; every placement when left out."
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Put every prop of the loaded maps back with a command",
+              "lua": "Command.Register('map_restore', function()\n    local changed = 0\n    for _, name in ipairs(Map.List()) do\n        if Map.IsLoaded(name) then\n            changed = changed + Map.Restore(name)\n        end\n    end\n    return changed .. ' props put back'\nend, { restricted = true })\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/map.api.toml"
