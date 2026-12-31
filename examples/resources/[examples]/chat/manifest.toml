@@ -5,8 +5,8 @@
 #
 # T opens the line, Enter sends it, Escape leaves. A line that starts with `/` runs a command
 # as the player; anything else goes to everyone. Other resources write in it with the exports
-# `Send(target, author, text)` and `Clear(target)`.
-description = "A chat in a page: lines, commands and their replies"
+# `Send(target, author, text)` and `Clear(target)`, and hold lines back with `Check(name, fn)`.
+description = "A chat in a page: lines, commands, their replies and other resources' checks"
 
 scripts = ["server.lua"]
 
