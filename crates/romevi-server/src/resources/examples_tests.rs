@@ -383,3 +383,267 @@ fn the_examples_are_written_in_the_scripting_api() {
         }
     }
 }
+
+/// A resources folder with the chat example and resources that hold its lines back, two
+/// players in it, and what they hear.
+struct ChatRoom {
+    fixture: super::tests::Fixture,
+    host: Host,
+    /// The last id of a page's call.
+    call: u64,
+}
+
+/// A resource whose checks register as the guide says: when it or the chat starts.
+const FILTER: &str = "
+local function words(player, text)
+    if text:find('bad', 1, true) then return false, 'that word is not allowed' end
+    if text == 'quiet' then return false end
+    if text == 'long' then return false, string.rep('r', 300) end
+    print('checked ' .. text)
+end
+local function broken(player, text)
+    if text == 'boom' then error('broken check') end
+end
+local function waits(player, text)
+    if text == 'wait' then Thread.Wait(10) end
+end
+local function register()
+    local chat = Resource.Import('chat')
+    chat.Check('words', words)
+    chat.Check('broken', broken)
+    chat.Check('waits', waits)
+end
+Resource.OnStarted(function(name)
+    if name == Resource.Name or name == 'chat' then register() end
+end)
+";
+
+/// A resource that registers its check at the top level of its script.
+const AT_THE_TOP: &str = "
+Resource.Import('chat').Check('words', function(player, text)
+    if text:find('bad', 1, true) or text == 'nope' then return false, 'no' end
+end)
+";
+
+/// A resource that gives the chat more checks than it keeps, and replaces one by its name.
+const MANY: &str = "
+local chat = Resource.Import('chat')
+for n = 1, 8 do chat.Check('c' .. n, function() end) end
+local ok, why = pcall(chat.Check, 'c9', function() end)
+print('ninth ' .. tostring(ok) .. ' ' .. tostring(why))
+chat.Check('c1', function(player, text) if text == 'stop' then return false, 'replaced' end end)
+";
+
+/// The manifest of a resource that needs the chat.
+const NEEDS_CHAT: &str = "dependencies = ['chat']\nscripts = ['server.lua']";
+
+impl ChatRoom {
+    /// The chat and `others` (name, script), all started, with players 1 and 2 in the world.
+    fn new(others: &[(&str, &str)]) -> Self {
+        let fixture = super::tests::Fixture::new();
+        let chat = examples().join("[examples]").join("chat");
+        for file in files(&chat) {
+            let copy = fixture
+                .0
+                .join("chat")
+                .join(file.strip_prefix(&chat).unwrap());
+            std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            std::fs::copy(&file, copy).unwrap();
+        }
+        let mut starts = vec!["chat"];
+        for (name, script) in others {
+            fixture.resource(name, NEEDS_CHAT, script);
+            starts.push(name);
+        }
+        let mut host = fixture.host(&starts);
+        assert!(host.failed.is_empty(), "{:?}", host.failed);
+        host.players(vec![player(1), player(2)]);
+        host.in_world(1, true);
+        host.in_world(2, true);
+        let mut room = Self {
+            fixture,
+            host,
+            call: 0,
+        };
+        room.tick(1);
+        room.heard(1);
+        room.heard(2);
+        room
+    }
+
+    fn tick(&mut self, seconds: u64) {
+        self.host.runtime.tick(
+            std::time::Duration::from_secs(seconds),
+            std::time::Duration::from_millis(100),
+        );
+    }
+
+    /// Player 1 sends `text` from the chat's line.
+    fn send(&mut self, text: &str) {
+        self.call += 1;
+        let packet = romevi_session::packet::ToServer::NuiCallback {
+            resource: "chat".into(),
+            name: "send".into(),
+            id: self.call,
+            body: serde_json::json!({ "text": text }),
+        };
+        self.host.push(1, &packet.encode().unwrap()).unwrap();
+    }
+
+    /// What player `id`'s chat page was sent since the last call, of `action`: the texts.
+    fn heard_of(&mut self, id: u64, action: &str) -> Vec<String> {
+        self.heard(id)
+            .into_iter()
+            .filter(|(kind, _)| kind == action)
+            .map(|(_, text)| text)
+            .collect()
+    }
+
+    /// What player `id`'s chat page was sent since the last call: (action, text).
+    fn heard(&mut self, id: u64) -> Vec<(String, String)> {
+        use romevi_session::packet::ToClient;
+        self.host.outgoing();
+        romevi_session::packet::lines(&self.host.pull(id))
+            .filter_map(|line| match ToClient::decode(line).unwrap() {
+                ToClient::NuiMessage { resource, data } if resource == "chat" => Some((
+                    data["action"].as_str().unwrap_or_default().to_owned(),
+                    data["text"].as_str().unwrap_or_default().to_owned(),
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Player 1 sends `text`: the lines player 2 heard, and the notices player 1 got.
+    fn exchange(&mut self, text: &str) -> (Vec<String>, Vec<String>) {
+        self.send(text);
+        let notices = self.heard_of(1, "notice");
+        (self.heard_of(2, "line"), notices)
+    }
+
+    /// What the resources printed that contains `part`.
+    fn printed(&self, part: &str) -> Vec<String> {
+        let printed = self.host.printed.iter().map(|(_, message)| message);
+        printed
+            .filter(|message| message.contains(part))
+            .cloned()
+            .collect()
+    }
+
+    fn finish(mut self) {
+        assert!(
+            self.host.runtime.errors.is_empty(),
+            "{:#?}",
+            self.host.runtime.errors
+        );
+        self.host.stop_all();
+        drop(self.host);
+        drop(self.fixture);
+    }
+}
+
+/// A check holds a line back: nobody hears it and its player is told why, once (a long reason
+/// cut); a check that gives no reason holds it back without a word.
+#[test]
+fn a_chat_check_holds_a_line_back_with_or_without_a_reason() {
+    let mut room = ChatRoom::new(&[("filter", FILTER)]);
+    let (lines, notices) = room.exchange("a bad line");
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(notices, ["Not sent: that word is not allowed"]);
+    let (lines, notices) = room.exchange("quiet");
+    assert!(
+        lines.is_empty() && notices.is_empty(),
+        "{lines:?} {notices:?}"
+    );
+    let (_, notices) = room.exchange("long");
+    assert_eq!(notices, [format!("Not sent: {}", "r".repeat(200))]);
+    let (lines, notices) = room.exchange("fine");
+    assert_eq!(lines, ["fine"]);
+    assert!(notices.is_empty(), "{notices:?}");
+    room.finish();
+}
+
+/// A check that fails, or tries to wait, lets the line pass and is reported once.
+#[test]
+fn a_failing_chat_check_lets_lines_pass_and_is_reported_once() {
+    let mut room = ChatRoom::new(&[("filter", FILTER)]);
+    for text in ["boom", "boom", "wait", "wait"] {
+        let (lines, _) = room.exchange(text);
+        assert_eq!(lines, [text]);
+    }
+    let reported = room.printed("check 'broken' failed");
+    assert_eq!(reported.len(), 1, "{reported:?}");
+    assert!(reported[0].contains("broken check"), "{reported:?}");
+    let waited = room.printed("check 'waits' failed");
+    assert_eq!(waited.len(), 1, "{waited:?}");
+    assert!(waited[0].contains("Thread.Wait"), "{waited:?}");
+    room.finish();
+}
+
+/// A resource keeps eight checks; a ninth is refused, and one given again by its name replaces
+/// the first.
+#[test]
+fn the_chat_keeps_eight_checks_a_resource_and_replaces_one_by_name() {
+    let mut room = ChatRoom::new(&[("many", MANY)]);
+    let ninth = room.printed("ninth");
+    assert_eq!(ninth.len(), 1, "{ninth:?}");
+    assert!(ninth[0].starts_with("ninth false"), "{ninth:?}");
+    assert!(ninth[0].contains("at most 8 checks"), "{ninth:?}");
+    let (lines, notices) = room.exchange("stop");
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(notices, ["Not sent: replaced"]);
+    room.finish();
+}
+
+/// Once the resource that holds lines back stops, its checks go with it: lines pass, and
+/// nothing fails.
+#[test]
+fn a_stopped_resource_holds_no_chat_line_back() {
+    let mut room = ChatRoom::new(&[("filter", FILTER)]);
+    room.host.console("stop filter").unwrap();
+    let (lines, notices) = room.exchange("a bad line");
+    assert_eq!(lines, ["a bad line"]);
+    assert!(notices.is_empty(), "{notices:?}");
+    assert!(room.printed("failed").is_empty());
+    room.finish();
+}
+
+/// A line past the rate limit is refused before any check sees it.
+#[test]
+fn a_rate_limited_chat_line_reaches_no_check() {
+    let mut room = ChatRoom::new(&[("filter", FILTER)]);
+    for n in 1..=6 {
+        room.send(&format!("line {n}"));
+    }
+    assert_eq!(room.heard_of(2, "line").len(), 5);
+    assert_eq!(
+        room.printed("checked").len(),
+        5,
+        "{:?}",
+        room.printed("checked")
+    );
+    room.finish();
+}
+
+/// A resource restarted stops before it starts again: the chat drops its old checks first, so
+/// the ones its new copy gives at the top of its script stay, now after the other resources'.
+#[test]
+fn a_restarted_resource_keeps_the_chat_checks_it_gives_again() {
+    let mut room = ChatRoom::new(&[("top", AT_THE_TOP), ("filter", FILTER)]);
+    let (_, notices) = room.exchange("a bad line");
+    assert_eq!(notices, ["Not sent: no"], "the check given first holds it");
+    room.host.console("restart top").unwrap();
+    let (lines, notices) = room.exchange("a bad line");
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(notices, ["Not sent: that word is not allowed"]);
+    let (lines, notices) = room.exchange("nope");
+    assert!(lines.is_empty(), "{lines:?}");
+    assert_eq!(notices, ["Not sent: no"], "the new copy's check");
+    room.host.console("restart filter").unwrap();
+    let (lines, notices) = room.exchange("quiet");
+    assert!(
+        lines.is_empty() && notices.is_empty(),
+        "{lines:?} {notices:?}"
+    );
+    room.finish();
+}

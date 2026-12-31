@@ -286,5 +286,39 @@ The server package's example resource `chat` is such a chat, ready to copy: `T` 
 Enter sends it and Escape leaves; a line that starts with `/` runs as a command and its answer
 shows to that player only, anything else goes to everyone. It allows lines of 1 to 256 bytes
 and at most 5 lines in 10 seconds per player, shows what players write as text only, and offers
-other resources two exports, `Send(target, author, text)` (`target` a player, a list of
-players, or nil for everyone) and `Clear(target)`.
+other resources three exports: `Send(target, author, text)` (`target` a player, a list of
+players, or nil for everyone), `Clear(target)` and `Check(name, fn)`.
+
+`Check` lets another resource hold a line back before it is sent, for a word filter or a mute
+list. `fn(player, text)` runs for each line to everyone once it is within the length and rate
+limits (not for commands, and not for what resources `Send`):
+
+- Returning nothing or `true` lets the line pass.
+- `false` holds it back without a word, for a resource that shows the line its own way.
+- `false, reason` holds it back and tells the player `Not sent: <reason>` (up to 200 bytes of
+  it).
+
+Each resource keeps up to 8 checks, by name, run in the order given; the first that holds a line
+back wins. Giving a name again replaces that check, and `Check(name, nil)` removes it. A check
+cannot wait: one that fails or tries to lets the line pass, and its error is printed once.
+
+A resource's checks go when it stops, and all of them when the chat stops. A restart stops the
+old copy before the new one starts, so checks given at the top of a script come back with their
+resource. Give them in [`Resource.OnStarted`](ref:hook/Resource.OnStarted), for your own
+resource and for `chat`, and they also come back when the chat starts again.
+
+```lua
+-- manifest.toml: dependencies = ['chat'], so the chat runs first.
+local muted = {}
+
+local function check(player, text)
+    if muted[player.Id] then return false, 'you are muted' end
+    if text:lower():find('badword', 1, true) then return false, 'mind your words' end
+end
+
+Resource.OnStarted(function(name)
+    if name == Resource.Name or name == 'chat' then
+        Resource.Import('chat').Check('words', check)
+    end
+end)
+```
