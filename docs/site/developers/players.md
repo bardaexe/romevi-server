@@ -369,7 +369,8 @@ end)
 - [`player:IsPlayingAnimation(dictionary?, clip?)`](ref:method/Player:IsPlayingAnimation) and
   [`player:GetAnimation()`](ref:method/Player:GetAnimation) say what plays.
 - A dictionary streamed by a resource (a `.zcd` file in `stream/`, see
-  [Custom assets](custom-assets.md)) is named by its file's name without `.zcd`.
+  [Custom assets](custom-assets.md)) is named by its file's name without `.zcd`, `@` included:
+  `stream/anims/your@dictionary.zcd` is the dictionary `your@dictionary`.
 - A game that starts showing an animation late starts it from `startPhase`, not where the
   player's own game is in it.
 - Dictionary and clip names are 1 to 128 characters: the game's longest dictionary name is 120.

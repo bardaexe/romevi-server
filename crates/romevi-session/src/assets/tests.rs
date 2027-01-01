@@ -129,6 +129,41 @@ fn leaf_names_follow_the_rules() {
 }
 
 #[test]
+fn only_a_clip_dictionary_may_hold_the_at_sign() {
+    assert_eq!(check_leaf("a@b@c.zcd").unwrap().kind, Kind::Animation);
+    assert_eq!(
+        check_leaf("Your@Dictionary.ZCD").unwrap().kind,
+        Kind::Animation
+    );
+    assert!(!check_leaf("a@b@c.zcd").unwrap().registers);
+    for name in ["a@b.ztd", "a@b.zdr", "a@b.ztyp"] {
+        assert!(
+            matches!(check_leaf(name), Err(NameProblem::Character(_, '@'))),
+            "{name}"
+        );
+    }
+    assert!(check_stream_path("stream/anims/a@b@c.zcd").is_ok());
+    assert!(matches!(
+        check_stream_path("stream/a@b/c.zcd"),
+        Err(NameProblem::Folder(_))
+    ));
+    assert_eq!(stem("Your@Dictionary.zcd"), "your@dictionary");
+}
+
+#[test]
+fn a_clip_dictionary_keeps_its_at_sign_in_the_index() {
+    let clips = file(
+        "stream/anims/Your@Dictionary.zcd",
+        Kind::Animation,
+        b"clips",
+    );
+    assert_eq!(clips.game_key(), "zcd:your@dictionary");
+    let built = index(vec![("my-anims", vec![clips])]);
+    assert!(built.check().is_ok());
+    assert_eq!(AssetIndex::parse(&built.encode().unwrap()).unwrap(), built);
+}
+
+#[test]
 fn code_and_unknown_kinds_are_never_assets() {
     for name in [
         "a.zscript",
