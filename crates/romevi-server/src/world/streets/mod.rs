@@ -48,6 +48,14 @@
 //! - **Taken from the streets.** A player who takes the wheel of a street car pulls its driver
 //!   out (the seat is the player's), and the car becomes theirs, as one they brought in
 //!   ([`entities::MAX_PROPOSED`]).
+//! - **Places kept clear** (`Streets.AddClearZone`, `world::rules::street_clear`): each
+//!   resource's by name, at most [`MAX_CLEAR_ZONES`](romevi_session::order::MAX_CLEAR_ZONES) in
+//!   all, in every routing bucket. A pedestrian on foot proposed in one is refused
+//!   ([`Refusal::Resource`]); one of the streets' own on foot, alive and not kept by a resource,
+//!   that stands in one leaves the world at the registry's round; and every game in the world is
+//!   told them in the order `streets` (its field `clear`, left out when there is none), also
+//!   while the streets are not shared, so that its own population leaves them. Nobody in a
+//!   vehicle, no player and no ped of a resource or a street event is touched.
 //! - **Routing buckets** (`world::buckets`). Each bucket has its own cells, populated by its own
 //!   players, and its own street entities. A bucket whose population a resource turned off has
 //!   none: its games are told it is empty, with no cells ([`Limits::CLOSED`]), so each removes
@@ -66,7 +74,7 @@ mod settle;
 mod tests;
 
 use crate::config::{Setting, Takes, Value, place};
-use romevi_session::order::{Order, Streets};
+use romevi_session::order::{ClearZone, Order, Streets};
 
 use crate::world::entities::limits::Limits;
 use crate::world::entities::{self, CELL};
@@ -145,8 +153,9 @@ pub(crate) const SETTINGS: &[Setting] = &[
 /// `{model, kind, position}`.
 pub(crate) const STREET_ENTITY: &str = "romevi:streetEntity";
 
-/// The cells a game populates, for its order.
-pub(crate) fn populate_order(cells: &[(i32, i32)], limits: Limits) -> Order {
+/// The cells a game populates and the places kept clear of the streets' pedestrians, for its
+/// order.
+pub(crate) fn populate_order(cells: &[(i32, i32)], limits: Limits, clear: Vec<ClearZone>) -> Order {
     Order::Streets(Streets {
         on: limits.on(),
         empty: limits.closed,
@@ -154,5 +163,6 @@ pub(crate) fn populate_order(cells: &[(i32, i32)], limits: Limits) -> Order {
         cells: cells.to_vec(),
         peds: limits.cell_peds,
         vehicles: limits.cell_vehicles,
+        clear,
     })
 }

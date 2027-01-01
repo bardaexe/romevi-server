@@ -52,6 +52,12 @@
 //!   (`crate::world::spawn`), and every census sweeps away what its own population had made, by
 //!   the same rules: only what is proven the game's ambient population, never what the server,
 //!   a resource or the framework made, nor anything shared.
+//! - **Places kept clear** (the order `streets`' field `clear`, [`clear`]): every census, the
+//!   game's own pedestrians on foot that two censuses agree on and that stand in a place a
+//!   resource keeps clear are deleted at once, by the same proof and the same way as an empty
+//!   bucket's sweep, whether the streets are shared or not; one in a vehicle, a script's, a
+//!   player's or the framework's is never touched. The server refuses such a pedestrian's
+//!   proposal too, and takes the streets' own out of the world there.
 //! - **Appearance.** A proposal carries how the entity looks: a pedestrian's outfit
 //!   (`_GET_EQUIPPED_OUTFIT_FOR_PED`), a car's dirt (`GET_VEHICLE_DIRT_LEVEL`) and its plate
 //!   (read in memory: no native gives it, `romevi_game::entities::number_plate`). The other games
@@ -80,10 +86,13 @@
 //! To be confirmed in the game: the population types the census sees (the diagnostic logs
 //! them), how the deletions look to the player, and whether a plain `DELETE_ENTITY` removes the
 //! game's own (the log counts the ones that needed a second try), and whether the outfit the
-//! getter reads is one the setter puts on (the log counts the outfits put on and refused).
+//! getter reads is one the setter puts on (the log counts the outfits put on and refused); for
+//! the places kept clear, that a plain delete removes the game's own pedestrians there, how their
+//! vanishing at a place's edge looks, and whether the game keeps making new ones in it.
 
 mod answers;
 mod appearance;
+mod clear;
 mod cover;
 mod cyclists;
 mod deletions;
@@ -98,6 +107,8 @@ mod source;
 mod state;
 mod tick;
 
+#[cfg(test)]
+mod clear_tests;
 #[cfg(test)]
 mod cover_tests;
 #[cfg(test)]

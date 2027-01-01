@@ -18,6 +18,41 @@ params = [
 ]
 returns = [{ type = "boolean" }]
 
+[[class.function]]
+name = "AddClearZone"
+summary = "Keeps a place free of the game's own pedestrians in every player's game."
+description = """
+The game's own pedestrians on foot are kept out of the place: no game may bring a new one into the
+shared streets there, one of the streets' own that walks in leaves the world, and every player's
+game keeps its own population out of it. Players, peds your resources made, the people of a street
+event and anyone in a vehicle (drivers and passengers, and the cars) are never touched.
+
+The place is a circle over the ground (`center` and `radius`, up to 500 metres; with `floor` or
+`ceiling`, only between those heights) or a box (`low` and `high` corners, each side up to 1000
+metres). It counts in every routing bucket. The same name again replaces the place; it is your
+resource's own, and goes when the resource stops. The server keeps at most 64 places for all
+resources together.
+
+Raises when the zone is not one of the two shapes, is too large or off the map, or the server keeps
+64 already.
+"""
+params = [
+  { name = "name", type = "string", doc = "1 to 64 bytes." },
+  { name = "zone", type = "ClearZone" },
+]
+returns = [{ type = "boolean" }]
+
+[[class.function]]
+name = "RemoveClearZone"
+summary = "Takes back a place this resource kept clear."
+params = [{ name = "name", type = "string", doc = "1 to 64 bytes." }]
+returns = [{ type = "boolean", doc = "Whether it was there." }]
+
+[[class.function]]
+name = "GetClearZones"
+summary = "The places this resource keeps clear."
+returns = [{ type = "table<string, ClearZone>", doc = "Each place by its name." }]
+
 [[class.hook]]
 name = "OnProposed"
 summary = "A player's game proposes a pedestrian or a car of the streets."
@@ -41,4 +76,16 @@ fields = [
   { name = "position", type = "Vector3", doc = "Where it is." },
   { name = "parked", type = "boolean?", doc = "For a car: nobody in it, its engine off and at rest. Nil for a pedestrian." },
   { name = "seat", type = "integer?", doc = "For someone proposed in a car of the same proposal: the seat (-1 the driver's, 0 and up the passengers'). Nil for a pedestrian on foot and for a car." },
+]
+
+[[shape]]
+name = "ClearZone"
+summary = "A place kept clear of the game's own pedestrians: a circle (`center`, `radius`) or a box (`low`, `high`)."
+fields = [
+  { name = "center", type = "Vector3", optional = true, doc = "A circle's middle, on the map." },
+  { name = "radius", type = "number", optional = true, doc = "A circle's radius: more than 0 and at most 500 metres." },
+  { name = "floor", type = "number", optional = true, doc = "For a circle: the lowest height in it. Nil: from any depth." },
+  { name = "ceiling", type = "number", optional = true, doc = "For a circle: the highest height in it, at or above the floor. Nil: to any height." },
+  { name = "low", type = "Vector3", optional = true, doc = "A box's low corner (least east, north and up), on the map." },
+  { name = "high", type = "Vector3", optional = true, doc = "A box's high corner: above the low one on every axis, each side at most 1000 metres." },
 ]

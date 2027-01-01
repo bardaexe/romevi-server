@@ -665,6 +665,7 @@ left out by a side that does not know it:
 | `aimAssist`, a field of `features` | nothing | what the game does with its aim help; the switch is the game system `aim_assist` | `romevi_session::features::aim` |
 | `ped_fights` | `ped.support` | the order `pedFights`: falls and fight styles | `romevi_session::entity::fall` |
 | `vehicle_parts` | `vehicle.parts.support` | the order `vehicleParts` in place of `vehicleLooks`, and `vehicle.parts` from the game | `romevi_session::vehicle_parts` |
+| `clear`, a field of the order `streets` | nothing | the places resources keep clear of the game's own pedestrians, told to every game in the world | `romevi_session::order::clear_zone` |
 
 `syncEvery` is a field with a default, not a name among the systems: how far apart, in milliseconds, the
 server takes this game's syncs. An older server does not say it and an older game does not read it; both

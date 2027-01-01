@@ -1,13 +1,15 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Who populates which cell of which routing bucket, and what each game was told; how long the
-//! streets' own stay when nobody is near.
+//! Who populates which cell of which routing bucket, the places resources keep clear of the
+//! streets' pedestrians, and what each game was told; how long the streets' own stay when nobody
+//! is near.
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use romevi_session::PlayerId;
 use romevi_session::entity::Kind;
+use romevi_session::order::ClearZone;
 
 use crate::world::entities::limits::Limits;
 use crate::world::entities::{self, CELL, Happening, Presence};
@@ -33,11 +35,24 @@ pub(crate) const fn relevant(kind: Kind) -> f32 {
     }
 }
 
-/// Who populates which cell of which routing bucket, and what each game was told.
+/// What a game was told: its cells, the limits and the revision of the places kept clear.
+#[derive(Debug, PartialEq)]
+struct Told {
+    cells: Vec<(i32, i32)>,
+    limits: Limits,
+    clear: u64,
+}
+
+/// Who populates which cell of which routing bucket, the places kept clear, and what each game
+/// was told.
 #[derive(Debug, Default)]
 pub(crate) struct Cells {
     owners: BTreeMap<(u32, (i32, i32)), PlayerId>,
-    told: BTreeMap<PlayerId, (Vec<(i32, i32)>, Limits)>,
+    told: BTreeMap<PlayerId, Told>,
+    /// Every place resources keep clear of the streets' pedestrians, in every routing bucket.
+    clear: Vec<ClearZone>,
+    /// Counts the changes of `clear`: a game told an older one is told again.
+    clear_revision: u64,
 }
 
 /// How far `at` is from the nearest point of `cell`, on the ground.
@@ -59,6 +74,22 @@ fn cells_within(at: [f32; 3], radius: f32) -> impl Iterator<Item = (i32, i32)> {
 }
 
 impl Cells {
+    /// The places kept clear are now `zones`: every game in the world is told them again.
+    pub(crate) fn keep_clear(&mut self, zones: Vec<ClearZone>) {
+        self.clear = zones;
+        self.clear_revision += 1;
+    }
+
+    /// Whether any place is kept clear.
+    pub(crate) fn keeps_clear(&self) -> bool {
+        !self.clear.is_empty()
+    }
+
+    /// Whether `at` is in a place kept clear of the streets' pedestrians.
+    pub(crate) fn kept_clear(&self, at: [f32; 3]) -> bool {
+        self.clear.iter().any(|zone| zone.contains(at))
+    }
+
     /// Who populates `cell` of routing bucket `bucket`.
     pub(crate) fn populator(&self, bucket: u32, cell: (i32, i32)) -> Option<PlayerId> {
         self.owners.get(&(bucket, cell)).copied()
@@ -116,21 +147,28 @@ impl Cells {
         for presence in players {
             let limits = limits_in(routing.bucket_of(presence.id));
             let mine = cells.remove(&presence.id).unwrap_or_default();
-            let known = self.told.get(&presence.id);
-            if known.is_some_and(|(had, told)| *had == mine && *told == limits) {
-                continue;
-            }
-            // A game is told nothing until it is in the world with the streets shared or its
-            // bucket empty (its own population is its own until then).
-            if known.is_none() && (!presence.active || (!limits.on() && !limits.closed)) {
-                continue;
-            }
-            self.told.insert(presence.id, (mine.clone(), limits));
-            happenings.push(Happening::Populate {
-                player: presence.id,
+            let telling = Told {
                 cells: mine,
                 limits,
+                clear: self.clear_revision,
+            };
+            let known = self.told.get(&presence.id);
+            if known == Some(&telling) {
+                continue;
+            }
+            // A game is told nothing until it is in the world with the streets shared, its
+            // bucket empty or a place kept clear (its own population is its own until then).
+            let concerned = limits.on() || limits.closed || !self.clear.is_empty();
+            if known.is_none() && (!presence.active || !concerned) {
+                continue;
+            }
+            happenings.push(Happening::Populate {
+                player: presence.id,
+                cells: telling.cells.clone(),
+                limits,
+                clear: self.clear.clone(),
             });
+            self.told.insert(presence.id, telling);
         }
         happenings
     }

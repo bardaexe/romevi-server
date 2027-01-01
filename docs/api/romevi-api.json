@@ -28,13 +28,13 @@
     "convars": 202,
     "globals": 2,
     "manifest": 16,
-    "members": 1126,
+    "members": 1129,
     "natives": 6829,
     "page": 5,
     "principals": 7,
     "reasons": 39,
     "settings": 250,
-    "shapes": 128
+    "shapes": 129
   },
   "classes": [
     {
@@ -33011,6 +33011,110 @@
             }
           ],
           "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+        },
+        {
+          "id": "ref:function/Streets.AddClearZone",
+          "name": "AddClearZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Keeps a place free of the game's own pedestrians in every player's game.",
+          "description": "The game's own pedestrians on foot are kept out of the place: no game may bring a new one into the\nshared streets there, one of the streets' own that walks in leaves the world, and every player's\ngame keeps its own population out of it. Players, peds your resources made, the people of a street\nevent and anyone in a vehicle (drivers and passengers, and the cars) are never touched.\n\nThe place is a circle over the ground (`center` and `radius`, up to 500 metres; with `floor` or\n`ceiling`, only between those heights) or a box (`low` and `high` corners, each side up to 1000\nmetres). It counts in every routing bucket. The same name again replaces the place; it is your\nresource's own, and goes when the resource stops. The server keeps at most 64 places for all\nresources together.\n\nRaises when the zone is not one of the two shapes, is too large or off the map, or the server keeps\n64 already.",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            },
+            {
+              "name": "zone",
+              "type": "ClearZone",
+              "optional": false,
+              "variadic": false,
+              "doc": ""
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": ""
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Keep the game's pedestrians out of a market square",
+              "lua": "Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })\nStreets.AddClearZone('hall', { low = Vector3(-1010.0, -2710.0, 15.0), high = Vector3(-980.0, -2690.0, 30.0) })\nprint('Market and hall kept clear')\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+        },
+        {
+          "id": "ref:function/Streets.RemoveClearZone",
+          "name": "RemoveClearZone",
+          "sides": [
+            "server"
+          ],
+          "summary": "Takes back a place this resource kept clear.",
+          "description": "",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "doc": "1 to 64 bytes."
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "Whether it was there."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "Let the pedestrians back into a square after a minute",
+              "lua": "Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })\nTimer.After(60000, function()\n    print('Removed:', Streets.RemoveClearZone('market'))\nend)\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/streets.api.toml"
+        },
+        {
+          "id": "ref:function/Streets.GetClearZones",
+          "name": "GetClearZones",
+          "sides": [
+            "server"
+          ],
+          "summary": "The places this resource keeps clear.",
+          "description": "",
+          "params": [],
+          "returns": [
+            {
+              "type": "table<string, ClearZone>",
+              "doc": "Each place by its name."
+            }
+          ],
+          "reasons": [],
+          "waits": false,
+          "since": null,
+          "see": [],
+          "examples": [
+            {
+              "title": "List the places this resource keeps clear",
+              "lua": "Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0, floor = 10.0 })\nfor name, zone in pairs(Streets.GetClearZones()) do\n    print(name, zone.center or zone.low, zone.radius)\nend\n"
+            }
+          ],
+          "defined_in": "crates/romevi-script/src/api/streets.api.toml"
         }
       ],
       "methods": [],
@@ -42312,6 +42416,53 @@
       "since": null,
       "see": [],
       "defined_in": "crates/romevi-script/src/api/blip.api.toml"
+    },
+    {
+      "id": "ref:shape/ClearZone",
+      "name": "ClearZone",
+      "summary": "A place kept clear of the game's own pedestrians: a circle (`center`, `radius`) or a box (`low`, `high`).",
+      "description": "",
+      "fields": [
+        {
+          "name": "center",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "A circle's middle, on the map."
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": true,
+          "doc": "A circle's radius: more than 0 and at most 500 metres."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "optional": true,
+          "doc": "For a circle: the lowest height in it. Nil: from any depth."
+        },
+        {
+          "name": "ceiling",
+          "type": "number",
+          "optional": true,
+          "doc": "For a circle: the highest height in it, at or above the floor. Nil: to any height."
+        },
+        {
+          "name": "low",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "A box's low corner (least east, north and up), on the map."
+        },
+        {
+          "name": "high",
+          "type": "Vector3",
+          "optional": true,
+          "doc": "A box's high corner: above the low one on every axis, each side at most 1000 metres."
+        }
+      ],
+      "since": null,
+      "see": [],
+      "defined_in": "crates/romevi-script/src/api/streets.api.toml"
     },
     {
       "id": "ref:shape/CommandFlag",

@@ -59,8 +59,9 @@ pub(crate) fn told(happenings: Vec<Happening>, decisions: &mut Decisions) {
                 player,
                 cells,
                 limits,
+                clear,
             } => {
-                let order = crate::world::streets::populate_order(&cells, limits);
+                let order = crate::world::streets::populate_order(&cells, limits, clear);
                 decisions.order([player], &order);
                 None
             }

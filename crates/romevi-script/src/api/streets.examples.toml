@@ -39,3 +39,29 @@ Streets.OnProposed(function(player, proposal)
     if proposal.seat == -1 then print(player.Name, 'proposes a driver') end
 end)
 '''
+
+[["ref:function/Streets.AddClearZone"]]
+title = "Keep the game's pedestrians out of a market square"
+lua = '''
+Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })
+Streets.AddClearZone('hall', { low = Vector3(-1010.0, -2710.0, 15.0), high = Vector3(-980.0, -2690.0, 30.0) })
+print('Market and hall kept clear')
+'''
+
+[["ref:function/Streets.RemoveClearZone"]]
+title = "Let the pedestrians back into a square after a minute"
+lua = '''
+Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })
+Timer.After(60000, function()
+    print('Removed:', Streets.RemoveClearZone('market'))
+end)
+'''
+
+[["ref:function/Streets.GetClearZones"]]
+title = "List the places this resource keeps clear"
+lua = '''
+Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0, floor = 10.0 })
+for name, zone in pairs(Streets.GetClearZones()) do
+    print(name, zone.center or zone.low, zone.radius)
+end
+'''

@@ -284,6 +284,7 @@ pub(crate) fn orders() -> Vec<Order> {
             cells: vec![(0, 0), (-1, 2)],
             peds: 12,
             vehicles: 8,
+            clear: Vec::new(),
         }),
         Order::StreetAnswer(order::StreetAnswer {
             accepted: vec![(3, 1_048_579)],
@@ -453,6 +454,31 @@ pub(crate) fn orders() -> Vec<Order> {
             }],
         }),
     ]
+}
+
+/// The order `streets` with places kept clear (protocol 42, since its second release): a round
+/// one with a floor and a box. The one in [`orders`] has none and keeps the bytes it had.
+pub(crate) fn streets_clear() -> Order {
+    Order::Streets(order::Streets {
+        on: true,
+        empty: false,
+        size: 128.0,
+        cells: vec![(0, 0)],
+        peds: 12,
+        vehicles: 8,
+        clear: vec![
+            order::ClearZone::Round {
+                center: [-1_000.0, -2_700.0, 20.0],
+                radius: 40.0,
+                floor: Some(10.0),
+                ceiling: None,
+            },
+            order::ClearZone::Box {
+                low: [200.0, -900.0, 25.0],
+                high: [260.0, -840.0, 45.5],
+            },
+        ],
+    })
 }
 
 /// A setup with each kind of app: one that borrows Settings with a list page, one that borrows

@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 
 use romevi_session::entity::EntityId;
+use romevi_session::order::{ClearZone, clear_zone};
 use romevi_session::packet::{Appearance, ToServer};
 
 use super::state::{Dressing, STATE, Streets};
@@ -23,6 +24,8 @@ pub(super) enum Order {
         empty: bool,
         size: f32,
         cells: BTreeSet<(i32, i32)>,
+        /// The places kept clear of the game's own pedestrians on foot, whatever `on` says.
+        clear: Vec<ClearZone>,
     },
     Answer {
         accepted: Vec<(u32, EntityId)>,
@@ -42,6 +45,7 @@ pub(super) fn read(order: &romevi_session::Order) -> Option<Order> {
                 empty: streets.empty,
                 size,
                 cells: streets.cells.iter().copied().collect(),
+                clear: clear_zone::checked(&streets.clear),
             })
         }
         romevi_session::Order::StreetAnswer(answer) => Some(Order::Answer {

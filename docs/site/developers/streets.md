@@ -1,6 +1,6 @@
 ---
 title: Shared streets
-description: How the pedestrians and traffic every player sees are shared, how a resource keeps models or places clear with Streets, and how a routing bucket turns its streets off.
+description: How the pedestrians and traffic every player sees are shared, how a resource keeps models out or places clear with Streets, and how a routing bucket turns its streets off.
 audience: developers
 order: 23
 section: The shared world
@@ -92,6 +92,51 @@ end, { restricted = true, params = { { name = 'state', choices = { 'on', 'off' }
 - Any resource keeping a model out keeps it out. A model this resource kept out comes back when
   it stops.
 - It is checked at once, without running Lua: it costs nothing.
+
+## Keeping a place clear
+
+[`Streets.AddClearZone(name, zone)`](ref:function/Streets.AddClearZone) keeps a place free of the
+game's own pedestrians in every player's game: a market square, a stage, the yard of a base.
+
+```lua
+Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })
+Streets.AddClearZone('hall', {
+    low = Vector3(-1010.0, -2710.0, 15.0),
+    high = Vector3(-980.0, -2690.0, 30.0),
+})
+```
+
+- A place is a [`ClearZone`](ref:shape/ClearZone): a circle over the ground (`center` and
+  `radius`, up to 500 m), which counts at every height unless you give it a `floor` or a
+  `ceiling`, or a box from its `low` corner to its `high` corner (each side up to 1000 m). Its
+  edges count as inside.
+- Three things keep it clear. No game may bring a new pedestrian on foot there into the shared
+  streets (it is refused as a resource's refusal, and its game deletes it). One of the streets'
+  own that walks in leaves the world. And every player's game is told the places, and deletes the
+  pedestrians on foot its own population makes in them, whether the streets are shared or not.
+- Only the game's own pedestrians on foot go. Players, peds a resource made, the people of a
+  [street event](world-events.md), and anyone in a vehicle, drivers and passengers, are never
+  removed, and neither are cars.
+- A place counts in every routing bucket.
+- The same name again replaces the place. The places are your resource's own: another resource
+  may have one of the same name. They go when your resource stops.
+- The server keeps at most 64 places for all resources together.
+  `Streets.AddClearZone` raises when the zone is neither shape, is too large or off the map, or
+  the server keeps 64 already.
+- [`Streets.RemoveClearZone(name)`](ref:function/Streets.RemoveClearZone) takes a place back and
+  returns whether it was there;
+  [`Streets.GetClearZones()`](ref:function/Streets.GetClearZones) gives your resource's places by
+  name.
+
+```lua
+for name, zone in pairs(Streets.GetClearZones()) do
+    print(name, zone.center or zone.low, zone.radius)
+end
+```
+
+This has **not been tried in the game yet**: whether a game deletes its own pedestrians cleanly
+in a place, how it looks when they vanish at a place's edge, and whether the game keeps making
+new ones there that are deleted again.
 
 ## Deciding each proposal
 

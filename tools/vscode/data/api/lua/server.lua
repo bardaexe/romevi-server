@@ -116,6 +116,15 @@
 ---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
 ---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 
+---A place kept clear of the game's own pedestrians: a circle (`center`, `radius`) or a box (`low`, `high`).
+---@class ClearZone
+---@field center? Vector3 A circle's middle, on the map.
+---@field radius? number A circle's radius: more than 0 and at most 500 metres.
+---@field floor? number For a circle: the lowest height in it. Nil: from any depth.
+---@field ceiling? number For a circle: the highest height in it, at or above the floor. Nil: to any height.
+---@field low? Vector3 A box's low corner (least east, north and up), on the map.
+---@field high? Vector3 A box's high corner: above the low one on every axis, each side at most 1000 metres.
+
 ---One `--option` of a command.
 ---@class CommandFlag
 ---@field name string 1 to 32 letters, digits, `_` or `-`.
@@ -15950,6 +15959,58 @@ Streets = {}
 ---@param allowed boolean
 ---@return boolean
 function Streets.SetModelAllowed(model, allowed) end
+
+---Keeps a place free of the game's own pedestrians in every player's game.
+---
+---The game's own pedestrians on foot are kept out of the place: no game may bring a new one into the
+---shared streets there, one of the streets' own that walks in leaves the world, and every player's
+---game keeps its own population out of it. Players, peds your resources made, the people of a street
+---event and anyone in a vehicle (drivers and passengers, and the cars) are never touched.
+---
+---The place is a circle over the ground (`center` and `radius`, up to 500 metres; with `floor` or
+---`ceiling`, only between those heights) or a box (`low` and `high` corners, each side up to 1000
+---metres). It counts in every routing bucket. The same name again replaces the place; it is your
+---resource's own, and goes when the resource stops. The server keeps at most 64 places for all
+---resources together.
+---
+---Raises when the zone is not one of the two shapes, is too large or off the map, or the server keeps
+---64 already.
+---
+---**Keep the game's pedestrians out of a market square**
+---```lua
+---Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })
+---Streets.AddClearZone('hall', { low = Vector3(-1010.0, -2710.0, 15.0), high = Vector3(-980.0, -2690.0, 30.0) })
+---print('Market and hall kept clear')
+---```
+---@param name string 1 to 64 bytes.
+---@param zone ClearZone
+---@return boolean
+function Streets.AddClearZone(name, zone) end
+
+---Takes back a place this resource kept clear.
+---
+---**Let the pedestrians back into a square after a minute**
+---```lua
+---Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0 })
+---Timer.After(60000, function()
+---    print('Removed:', Streets.RemoveClearZone('market'))
+---end)
+---```
+---@param name string 1 to 64 bytes.
+---@return boolean # Whether it was there.
+function Streets.RemoveClearZone(name) end
+
+---The places this resource keeps clear.
+---
+---**List the places this resource keeps clear**
+---```lua
+---Streets.AddClearZone('market', { center = Vector3(-990.0, -2700.0, 20.0), radius = 40.0, floor = 10.0 })
+---for name, zone in pairs(Streets.GetClearZones()) do
+---    print(name, zone.center or zone.low, zone.radius)
+---end
+---```
+---@return table<string, ClearZone> # Each place by its name.
+function Streets.GetClearZones() end
 
 ---A player's game proposes a pedestrian or a car of the streets.
 ---

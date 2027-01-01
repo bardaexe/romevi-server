@@ -47,7 +47,7 @@ mod body_pose;
 use body_pose::pin_body_pose;
 #[path = "wire_pins/orders.rs"]
 mod orders;
-use orders::orders;
+use orders::{orders, streets_clear};
 #[path = "wire_pins/pages.rs"]
 mod pages;
 use pages::{page_name, pages};
@@ -309,6 +309,12 @@ fn pin_packets(pins: &mut Pins) {
     assert_eq!(ToClient::decode(&bytes).unwrap(), aimed);
     let text = String::from_utf8(bytes).unwrap();
     pins.text("packet.to_client.order.features.aimed", text);
+    // The streets with places kept clear: a side that does not know them leaves them out.
+    let cleared = ToClient::Order(streets_clear());
+    let bytes = cleared.encode().unwrap();
+    assert_eq!(ToClient::decode(&bytes).unwrap(), cleared);
+    let text = String::from_utf8(bytes).unwrap();
+    pins.text("packet.to_client.order.streets.clear", text);
     for packet in to_server() {
         let bytes = packet.encode().unwrap();
         assert_eq!(ToServer::decode(&bytes).unwrap(), packet);

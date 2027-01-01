@@ -311,23 +311,6 @@ fn samples() -> Vec<(Order, Event)> {
             ),
         ),
         (
-            Order::Streets(Streets {
-                on: true,
-                empty: false,
-                size: 128.0,
-                cells: vec![(-1, 2), (3, 4)],
-                peds: 6,
-                vehicles: 3,
-            }),
-            old(
-                STREETS,
-                vec![json!({
-                    "on": true, "empty": false, "size": 128.0f32,
-                    "cells": [[-1, 2], [3, 4]], "peds": 6u16, "vehicles": 3u16,
-                })],
-            ),
-        ),
-        (
             Order::StreetAnswer(StreetAnswer {
                 accepted: vec![(1, 1_000_004)],
                 refused: vec![(2, 5)],
@@ -767,6 +750,7 @@ fn samples() -> Vec<(Order, Event)> {
         ),
         super::fastened_tests::sample(),
         super::map_bounds_tests::sample(),
+        super::clear_zone_tests::sample(),
         super::unlocks_tests::sample(),
         super::tank_tests::sample(),
         super::ped_fights_tests::sample(),

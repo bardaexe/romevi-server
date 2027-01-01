@@ -116,6 +116,15 @@
 ---@field visibleTo? Player|Player[] Only these players see it. Everyone if left out.
 ---@field bucket? Bucket|integer Only players in this routing bucket see it. Every bucket if left out.
 
+---A place kept clear of the game's own pedestrians: a circle (`center`, `radius`) or a box (`low`, `high`).
+---@class ClearZone
+---@field center? Vector3 A circle's middle, on the map.
+---@field radius? number A circle's radius: more than 0 and at most 500 metres.
+---@field floor? number For a circle: the lowest height in it. Nil: from any depth.
+---@field ceiling? number For a circle: the highest height in it, at or above the floor. Nil: to any height.
+---@field low? Vector3 A box's low corner (least east, north and up), on the map.
+---@field high? Vector3 A box's high corner: above the low one on every axis, each side at most 1000 metres.
+
 ---One `--option` of a command.
 ---@class CommandFlag
 ---@field name string 1 to 32 letters, digits, `_` or `-`.

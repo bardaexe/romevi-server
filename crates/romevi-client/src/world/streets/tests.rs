@@ -141,6 +141,7 @@ fn the_server_s_word_is_read() {
             empty: false,
             size: 128.0,
             cells: [(0, 0), (-1, 2)].into_iter().collect(),
+            clear: Vec::new(),
         })
     );
     // A routing bucket without population.

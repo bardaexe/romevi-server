@@ -15,12 +15,13 @@ pub(crate) fn leave() {
     }
 }
 
-/// Whether anything of a server's streets is kept: cells given, proposals or deletions under
-/// way, orders not taken.
+/// Whether anything of a server's streets is kept: cells given, places kept clear, proposals or
+/// deletions under way, orders not taken.
 pub(crate) fn holds() -> bool {
     STATE.lock().is_ok_and(|streets| {
         streets.on
             || !streets.cells.is_empty()
+            || !streets.clear.is_empty()
             || !streets.orders.is_empty()
             || !streets.proposed.is_empty()
             || !streets.deleting.is_empty()

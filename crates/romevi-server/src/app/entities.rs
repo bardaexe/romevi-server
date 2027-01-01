@@ -11,10 +11,12 @@ use std::time::{Duration, Instant};
 #[cfg(test)]
 use romevi_session::entity::Kind;
 use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Take, Task};
+use romevi_session::order::ClearZone;
 
 use crate::app::{Hub, Requester};
 use crate::world::entities::{Entity, Orphan, Refusal};
 use crate::world::peds::NoFall;
+use crate::world::rules::street_clear::ClearRefusal;
 use crate::world::rules::vehicles::fuel::Reading;
 use crate::world::rules::vehicles::repair_service::StationRepair;
 
@@ -476,6 +478,23 @@ impl Hub {
     #[cfg(test)]
     pub(crate) fn street_model_refused(&self, model: u64) -> bool {
         self.world(|world| world.street_model_refused(model))
+    }
+
+    /// `Streets.AddClearZone(name, zone)` (`Some`) or `Streets.RemoveClearZone(name)` (`None`)
+    /// from `resource`: whether the name had a place before. Every game is told at the
+    /// registry's next round.
+    pub(crate) fn set_street_clear(
+        &self,
+        resource: &str,
+        name: &str,
+        zone: Option<ClearZone>,
+    ) -> Result<bool, ClearRefusal> {
+        self.world(|world| world.set_street_clear(resource, name, zone))
+    }
+
+    /// `Streets.GetClearZones()`: `resource`'s places kept clear, by name.
+    pub(crate) fn street_clear_zones(&self, resource: &str) -> Vec<(String, ClearZone)> {
+        self.world(|world| world.street_clear_zones(resource))
     }
 
     /// `World.GetMapObjects`: the map's held objects of `bucket` within `radius` of `centre`,
