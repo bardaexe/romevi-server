@@ -208,6 +208,11 @@ pub struct Animation {
     pub blend_in_ms: u16,
     #[serde(default = "crate::clip::default_blend_ms")]
     pub blend_out_ms: u16,
+    /// The 32-bit hash of a bone filter's name that keeps the clip to some of the body's bones;
+    /// 0 (the default) for none, which leaves the game's block as it was (protocol 43; an
+    /// unverified reading of the block, not yet seen in the game).
+    #[serde(default)]
+    pub filter: u32,
     /// How long it plays, in milliseconds; -1 for the clip's own length (or until stopped, when
     /// it loops).
     pub duration: i32,

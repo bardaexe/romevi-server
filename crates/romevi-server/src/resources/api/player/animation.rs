@@ -26,6 +26,8 @@ pub(super) struct Playing {
     /// How long it blends in and out, in milliseconds.
     pub blend_in_ms: u16,
     pub blend_out_ms: u16,
+    /// The 32-bit hash of the bone filter that keeps the clip to some bones; 0 for none.
+    pub filter: u32,
     /// Milliseconds; -1 for as long as the clip lasts (or until stopped, when it loops).
     pub duration: i32,
     pub since: Instant,
@@ -50,6 +52,7 @@ impl Playing {
             ik_flags: self.ik_flags,
             blend_in_ms: self.blend_in_ms,
             blend_out_ms: self.blend_out_ms,
+            filter: self.filter,
             duration: self.duration,
             elapsed: u32::try_from(elapsed).unwrap_or(u32::MAX),
         })
@@ -65,6 +68,7 @@ fn stop_order(player: u64) -> Order {
         ik_flags: 0,
         blend_in_ms: DEFAULT_BLEND_MS,
         blend_out_ms: DEFAULT_BLEND_MS,
+        filter: 0,
         duration: 0,
         elapsed: 0,
     })
@@ -148,6 +152,7 @@ struct Chosen {
     phase: f32,
     blend_in_ms: u16,
     blend_out_ms: u16,
+    filter: u32,
 }
 
 impl Chosen {
@@ -161,6 +166,7 @@ impl Chosen {
             phase: options.get("phase")?,
             blend_in_ms: options.get("blendInDuration")?,
             blend_out_ms: options.get("blendOutDuration")?,
+            filter: options.get("filter")?,
         })
     }
 
@@ -183,6 +189,7 @@ impl Chosen {
             ik_flags: self.ik_flags,
             blend_in_ms: self.blend_in_ms,
             blend_out_ms: self.blend_out_ms,
+            filter: self.filter,
             duration: self.duration,
             since: Instant::now(),
             resource,

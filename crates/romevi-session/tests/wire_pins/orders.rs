@@ -396,6 +396,7 @@ pub(crate) fn orders() -> Vec<Order> {
             ik_flags: 0x8000,
             blend_in_ms: 250,
             blend_out_ms: 500,
+            filter: 0x0F11_7E25,
             duration: 2500,
             elapsed: 400,
         }),

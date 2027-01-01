@@ -270,7 +270,7 @@ pub(super) fn enter(game: &Game, ped: Value, car: u128, seat: i8) -> bool {
 /// own animation flags (`eAnimFlags`, `romevi_game::spawn::anim_flags`), its animation task's
 /// (`eTaskAnimationAiFlags`, `romevi_game::spawn::ai_flags`) and IK flags (`eIkControlFlags`,
 /// `romevi_game::spawn::ik_flags`), as the resource gave them (nothing translates another
-/// game's), and its blends.
+/// game's), its blends and its bone filter.
 pub(super) fn animation(task: &Task) -> Option<ScriptedAnim> {
     let Task::Animation {
         dictionary,
@@ -280,6 +280,7 @@ pub(super) fn animation(task: &Task) -> Option<ScriptedAnim> {
         ik_flags,
         blend_in_ms,
         blend_out_ms,
+        filter,
         ..
     } = task
     else {
@@ -296,7 +297,8 @@ pub(super) fn animation(task: &Task) -> Option<ScriptedAnim> {
             romevi_natives::joaat(name),
             flags,
         )
-        .blending(blend_seconds(*blend_in_ms), blend_seconds(*blend_out_ms)),
+        .blending(blend_seconds(*blend_in_ms), blend_seconds(*blend_out_ms))
+        .filtered(*filter),
     )
 }
 

@@ -88,10 +88,14 @@ fn resources_create_and_command_peds_and_objects() {
         local peds = Ped.All()
         assert(#peds == 2)
         -- The game's second and third flag sets (its animation task's AI and IK flags), after
-        -- the first, and the blends: the blend out left to its default.
+        -- the first, and the blends: the blend out left to its default. A bone filter's name
+        -- goes as its hash.
         driver:PlayAnimation('amb@world', 'idle', {
             duration = 2000, flags = 1, aiFlags = 1, ikFlags = 0x8000, blendInDuration = 250,
+            filter = 'test_filter',
         })
+        assert(not pcall(driver.PlayAnimation, driver, 'amb@world', 'idle', { filter = true }))
+        assert(not pcall(driver.PlayAnimation, driver, 'amb@world', 'idle', { filter = 0.5 }))
         assert(not pcall(driver.PlayAnimation, driver, 'amb@world', 'idle', { blendInDuration = 10001 }))
         assert(not pcall(driver.PlayAnimation, driver, 'amb@world', 'idle', { blendOutDuration = 0.5 }))
         -- The game's longest names fit; longer ones do not.
@@ -143,6 +147,7 @@ fn resources_create_and_command_peds_and_objects() {
                 ik_flags,
                 blend_in_ms,
                 blend_out_ms,
+                filter,
                 ..
             } => Some((
                 flags,
@@ -151,11 +156,23 @@ fn resources_create_and_command_peds_and_objects() {
                 ik_flags,
                 blend_in_ms,
                 blend_out_ms,
+                filter,
             )),
             _ => None,
         })
         .collect();
-    assert_eq!(animations, [(1, 2000, 1, 0x8000, 250, 125)]);
+    assert_eq!(
+        animations,
+        [(
+            1,
+            2000,
+            1,
+            0x8000,
+            250,
+            125,
+            romevi_natives::joaat("test_filter")
+        )]
+    );
     let group = romevi_natives::joaat("GUARDS");
     let relations = shared.world(|world| world.relations.clone());
     assert_eq!(

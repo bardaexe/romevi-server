@@ -175,6 +175,13 @@ pub mod anim_field {
     /// Two floats that are 1.0 in a block seen playing in the game; what they do is unknown.
     pub const UNKNOWN_ONE: usize = 0x18;
     pub const UNKNOWN_TWO: usize = 0x1C;
+    /// [`UNKNOWN_TWO`] read as a dword: the 32-bit hash of the name of a bone filter, which
+    /// keeps the clip to some of the body's bones (0: all of them). The native copies it to the
+    /// request only when it is not 0. An unverified reading, not yet seen in the game: it needs
+    /// a check in the game (a clip played while the ped walks, with this at 1.0, at 0 and at an
+    /// upper-body filter's hash), and [`super::ScriptedAnim::filtered`] writes it only when a
+    /// resource gives a filter.
+    pub const FILTER: usize = UNKNOWN_TWO;
     /// Blend in and out (f32): how long the clip takes to come in and to go, in seconds. The
     /// clip request's own default is 8.0 for each. Read in the game's code: the task hands the
     /// blend in, unchanged, to the same clip-network parameter that the engine's own callers
@@ -284,6 +291,15 @@ impl ScriptedAnim {
             anim_field::BLEND_THIRD,
             &Self::THIRD_BLEND_UNSET.to_le_bytes(),
         );
+        self
+    }
+
+    /// Keep the clip to the bones of the filter named by `filter` (its 32-bit hash,
+    /// [`anim_field::FILTER`]; an unverified reading). 0 leaves the block as it was.
+    pub fn filtered(mut self, filter: u32) -> Self {
+        if filter != 0 {
+            self.put(anim_field::FILTER, &filter.to_le_bytes());
+        }
         self
     }
 

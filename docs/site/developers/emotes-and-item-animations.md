@@ -38,6 +38,7 @@ The options that matter most:
 | `ikFlags = 0x8000` | The game's upper-body flag. The game's own scripts give it with `aiFlags = 1` to keep a gesture to the upper body. |
 | `duration` | How long it plays, in milliseconds; the clip's own length if left out. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends, in milliseconds: 125 each if left out, which is what the game's own scripts use most. 0 starts or ends it at once; 250 to 500 is softer. |
+| `filter` | A bone filter that keeps the clip to some of the body's bones, such as the upper body while the legs walk: its name or its 32-bit hash. All bones if left out. **Not yet seen in the game:** that the game applies a filter here, and which filter names it has, still need checking, so no name is known to work yet. Without `filter` the clip plays exactly as before. |
 
 The flags are the game's own and passed as they are; nothing translates another game's. Every flag
 has a list: [`flags`](/natives/values/anim-flags), [`aiFlags`](/natives/values/anim-ai-flags) and

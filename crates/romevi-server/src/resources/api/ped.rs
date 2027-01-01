@@ -404,6 +404,8 @@ fn ordering(lua: &Lua, table: &Table, world: &Weak<Hub>) -> mlua::Result<()> {
                         ik_flags: number(5) as u32 as i32,
                         blend_in_ms: number(6) as u16,
                         blend_out_ms: number(7) as u16,
+                        // A 32-bit hash (`as u32` keeps the top bit).
+                        filter: number(8) as i64 as u32,
                     }),
                     "combat" | "ride" | "flee" => toward(&name, number(0) as u64),
                     "turn" => Task::turn(number(0) as f32),

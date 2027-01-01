@@ -233,6 +233,23 @@ fn the_animation_block_holds_the_speed_length_and_flags_where_the_game_reads_the
 }
 
 #[test]
+fn a_bone_filter_goes_at_0x1c_and_no_filter_leaves_the_block_as_it_was() {
+    assert_eq!(anim_field::FILTER, 0x1C);
+    let block = ScriptedAnim::new(1, 2, AnimFlags::anim(anim_flags::LOOPING)).blending(0.25, 0.5);
+    // No filter: the block is byte for byte what it was, 1.0 at +0x1C.
+    assert_eq!(block.filtered(0), block);
+    let filter = joaat("a_filter");
+    let filtered = block.filtered(filter);
+    let dword = |at: usize| u32::from_le_bytes(filtered.0[at..at + 4].try_into().unwrap());
+    assert_eq!(dword(anim_field::FILTER), filter);
+    // Nothing else changes.
+    let mut expected = block;
+    expected.0[anim_field::FILTER..anim_field::FILTER + 4].copy_from_slice(&filter.to_le_bytes());
+    assert_eq!(filtered, expected);
+    assert_eq!(dword(anim_field::UNKNOWN_ONE), ScriptedAnim::ONE.to_bits());
+}
+
+#[test]
 fn a_resource_s_flags_are_the_game_s_own_animation_flags() {
     // Nothing translates them: what a resource gives is the game's eAnimFlags as it is.
     assert_eq!(AnimFlags::anim(0), AnimFlags::default());

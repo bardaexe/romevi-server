@@ -14,7 +14,8 @@ animation a player: another call replaces it. It ends when `player:StopAnimation
 `loop` sets the game's looping flag; other flags of the game's are passed as they are with
 `flags` (`eAnimFlags`), `aiFlags` (its animation task's flags) and `ikFlags` (its IK flags), and
 nothing translates another game's. `blendInDuration` and `blendOutDuration` say how long the clip
-takes to come in and to go.
+takes to come in and to go. `filter` names a bone filter that keeps the clip to some bones; it is
+not yet seen in the game, and without it the clip plays as before.
 """
 params = [
   { name = "dictionary", type = "string", doc = "1 to 128 printable characters without spaces." },
@@ -56,4 +57,5 @@ fields = [
   { name = "ikFlags", type = "integer", optional = true, doc = "The game's IK flags for the clip, as they are: 0x8000 is the game's upper-body flag. 0 if left out. [The list](https://docs.romevi.net/natives/values/anim-ik-flags)." },
   { name = "blendInDuration", type = "integer", optional = true, doc = "How long the clip takes to blend in, 0 to 10000 milliseconds. 125 if left out, what the game's own scripts use most." },
   { name = "blendOutDuration", type = "integer", optional = true, doc = "How long the clip takes to blend out when it ends, 0 to 10000 milliseconds. 125 if left out." },
+  { name = "filter", type = "string|integer", optional = true, doc = "A bone filter that keeps the clip to some of the body's bones, such as the upper body while the legs walk: its name (1 to 64 bytes, hashed as the game hashes names) or its 32-bit hash. All bones if left out. Not yet seen in the game: which filters the game has, and that it applies them here, still need checking, so no name is known to work yet." },
 ]
