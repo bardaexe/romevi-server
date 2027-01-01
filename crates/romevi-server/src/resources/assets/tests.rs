@@ -112,6 +112,28 @@ fn stream_files_and_data_files_are_checked_hashed_and_described() {
 }
 
 #[test]
+fn a_clip_dictionary_named_with_at_signs_is_streamed_and_others_are_not() {
+    let root = folder("clips");
+    write(
+        &root,
+        "stream/anims/your@clip@dictionary.zcd",
+        &resource_file(0x1F00, 0x40, 0, 4),
+    );
+    let files = scan(&root, "", Rules::default()).unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].file.path, "stream/anims/your@clip@dictionary.zcd");
+    assert_eq!(files[0].file.kind, Kind::Animation);
+    assert_eq!(files[0].file.game_key(), "zcd:your@clip@dictionary");
+    write(
+        &root,
+        "stream/sign@one.ztd",
+        &resource_file(0x1F03, 0x40, 0, 5),
+    );
+    assert!(scan(&root, "", Rules::default()).is_err());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn each_broken_rule_stops_the_resource_with_its_reason() {
     let root = folder("broken");
     let good = resource_file(0x1F00, 0x10, 0, 1);

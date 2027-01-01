@@ -123,6 +123,20 @@ fn an_index_and_its_files_arrive_and_a_second_fetch_needs_nothing() {
         cache.place(&hash(&small), small.len() as u64, "../evil.ztd", &mount),
         Err(CacheError::Rule)
     ));
+    // A clip dictionary keeps the game's `@` names; no other kind may have one.
+    let clips = cache
+        .place(
+            &hash(&small),
+            small.len() as u64,
+            "your@clip@dictionary.zcd",
+            &mount,
+        )
+        .unwrap();
+    assert!(clips.ends_with("your@clip@dictionary.zcd"));
+    assert!(matches!(
+        cache.place(&hash(&small), small.len() as u64, "sign@one.ztd", &mount),
+        Err(CacheError::Rule)
+    ));
     std::fs::remove_dir_all(&root).unwrap();
 }
 

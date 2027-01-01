@@ -73,6 +73,9 @@ Rules for the files:
 - Names: letters, digits, `_` and `-`, one extension, at most 80 characters; folders inside
   `stream/` the same, at most 8 deep. A name is the game's name for the asset: `garage_shelf.zdr`
   is the model `garage_shelf`. Case does not matter.
+- An animation dictionary (`.zcd`) may also use `@` in its name, as the game's own dictionaries
+  do: `your@dictionary.zcd` is the dictionary `your@dictionary`. No other kind of file and no
+  folder may.
 - No code of any kind: a file whose extension is not one of the table's stops the resource
   (`.lua`, `.dll`, `.exe`, scripts, archives of any sort).
 - Each file must start with the game's resource header and be exactly as long as the header

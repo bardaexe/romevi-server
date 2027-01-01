@@ -372,7 +372,10 @@ pub mod state;
 /// Protocol 42, since its second release: the features may say what a game does with its aim help
 /// ([`features::aim`]): the field `aimAssist` for the preset and the strength, and the game system
 /// `aim_assist`. Without the field a game leaves the player's own help.
-pub const VERSION: &str = "42";
+/// Protocol 43: a streamed clip dictionary (`.zcd`) may have `@` in its name, as the game's own
+/// animation dictionaries do ([`assets::name::check_leaf`]). A game on 42 would refuse such a file
+/// that a server lists, so only two sides that both check names this way talk.
+pub const VERSION: &str = "43";
 pub mod capture;
 pub mod condition;
 pub mod console;
