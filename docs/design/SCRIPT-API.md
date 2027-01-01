@@ -1106,7 +1106,7 @@ A shared ped the server keeps: its health, armour, weapon and task. An `Entity`.
 | `ped:ClearSkin()` | `boolean, reason?` | Takes the skin away. **New (protocol 28).** |
 | `ped:Revive(health?)` | `boolean, reason?` | Brings a dead ped back to life in every game, with `health` or its maximum, standing. `alive` for one that is not dead. |
 | `ped:GetGroup()` | `RelationshipGroup?` | Its relationship group. |
-| `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup` or a group's name. |
+| `ped:SetGroup(group)` | `boolean` | Puts it in a group: a `RelationshipGroup`, a group's name or the 32-bit hash of one of the game's own. |
 | `ped:SetFightStyle(style?)` | `boolean, reason?` | How it fights hand to hand: a style's name or 32-bit hash, nil its own. Kept by the server and given in every game, again to a re-made copy. `gone`. |
 | `ped:GetFightStyle()` | `integer?` | The style's hash a resource gave it, or nil. |
 | `ped:KnockDown(duration)` | `boolean, reason?` | It falls for `duration` milliseconds (250 to 10000; out of range raises) and gets up by itself. Not a task: its task goes on once it is up. `gone`, `dead`, `in-vehicle`, `down`, `unsupported` (no game simulates it, or that game is older). |
@@ -1247,21 +1247,28 @@ doors; the names are its own.
 
 How groups of peds feel about each other. Players are in the group `PLAYER`.
 
+A feeling is the resource's that set it: another resource's `SetFeeling` or `ClearFeeling` of it
+is `false, 'held', holder`. When the resource stops, its feelings go, and so do the groups no
+other resource added or named and no feeling names; every game puts back what it had before
+(also when the table becomes empty, and when the player leaves the server). A group of the
+game's own is named by its 32-bit hash (`Name` is `''`). The group of other players' stand-ins,
+`romevi_other_players`, is the games' own: every call refuses it.
+
 | Find or make | Returns | Meaning |
 | --- | --- | --- |
 | `RelationshipGroup.Create(name)` | `RelationshipGroup` | A new group, or the one of that name. |
-| `RelationshipGroup.Get(name)` | `RelationshipGroup?` | The group of that name or hash. |
+| `RelationshipGroup.Get(name)` | `RelationshipGroup?` | The group of that name (once a resource made it), or of that hash (one no resource made is one of the game's own). |
 
 | Property | Type | Meaning |
 | --- | --- | --- |
-| `group.Name` | `string` | Its name. |
+| `group.Name` | `string` | Its name; `''` for one of the game's own named by its hash. |
 | `group.Hash` | `integer` | Its 32-bit hash, as natives want it. |
 
 | Method | Returns | Meaning |
 | --- | --- | --- |
-| `group:SetFeeling(other, feeling)` | `boolean` | How this group feels about another (one way): `'companion'`, `'respect'`, `'like'`, `'neutral'`, `'dislike'` or `'hate'`. |
+| `group:SetFeeling(other, feeling)` | `boolean, reason?, holder?` | How this group feels about another (one way): `'companion'`, `'respect'`, `'like'`, `'neutral'`, `'dislike'` or `'hate'`. `other` is a group, a name or a hash. |
 | `group:GetFeeling(other)` | `string?` | That feeling, or nil when none was set. |
-| `group:ClearFeeling(other)` | `boolean` | Forgets it. |
+| `group:ClearFeeling(other)` | `boolean, reason?, holder?` | Forgets it; every game puts back what it had. |
 
 ### 3.10 `Fight`
 
@@ -3063,9 +3070,11 @@ Stream 3b (entities) took these:
 - `ped:SetHealth` on a dead ped is `false, 'dead'`; so is every order. `ped:LeaveVehicle()` when
   it sits in none is `false` with no reason (as `player:LeaveVehicle`).
 - `ped:GetTask()` is nil before the ped's first order. `ped:ClearTask()` is `StandStill`.
-- `ped:SetGroup('NAME')` makes the group when there is none. `RelationshipGroup.Get` finds a
-  group only once a resource made it; `PLAYER` is always there. `group:ClearFeeling` returns
-  whether a feeling was set.
+- `ped:SetGroup('NAME')` makes the group when there is none. `RelationshipGroup.Get` by name
+  finds a group only once a resource made it; `PLAYER` is always there; by hash it always gives
+  one (the game's own, named `''`, when no resource made it). `group:ClearFeeling` returns
+  whether a feeling was set. There is no method that reads the group of one of the game's own
+  peds: an in-game function reads it (`GET_PED_RELATIONSHIP_GROUP_HASH`).
 - `entity:GetBucket()` returns `api.Bucket(n)` once the `Bucket` class sets it (a number until
   then); `entity:SetBucket` takes what `api.AsBucket` takes.
 - Until the `Player` class sets `api.Player`, a player in an entity hook or result is a stand-in

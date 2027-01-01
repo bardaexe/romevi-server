@@ -1,7 +1,7 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Reviving a dead ped (`World::revive_ped`).
+//! Reviving a dead ped (`World::revive_ped`), and the relationship table when a resource stops.
 use std::time::{Duration, Instant};
 
 use romevi_session::entity::{Body, Kind, Task, ped, take};
@@ -136,4 +136,36 @@ fn a_ped_revived_while_nobody_simulates_it_waits_alive_for_the_next_game() {
     assert_eq!(entity.health().0, 90.0);
     // The game that takes it up is told the health with everything else.
     assert!(entity.take.has(take::ENGINE_HEALTH));
+}
+
+#[test]
+fn peds_a_stopped_resource_s_feelings_go_and_the_empty_table_goes_to_every_game() {
+    use crate::world::peds::FeelingRefusal;
+    use romevi_session::Order;
+    let now = Instant::now();
+    let mut world = world(&[], now);
+    let (ballas, _) = world.add_group("ballas", "gang").unwrap();
+    let player = romevi_natives::joaat("PLAYER");
+    let decisions = world
+        .set_relationship(Some(5), (ballas, player), "gang")
+        .unwrap();
+    assert_eq!(decisions.everyone.len(), 1);
+    assert_eq!(
+        world
+            .set_relationship(None, (ballas, player), "rescue")
+            .err(),
+        Some(FeelingRefusal::Held("gang".into()))
+    );
+    let decisions = world.resource_stopped("gang");
+    let tables: Vec<_> = decisions
+        .everyone
+        .iter()
+        .filter_map(|order| match order {
+            Order::Relationships(table) => Some(table),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tables.len(), 1, "{:?}", decisions.everyone);
+    assert!(tables[0].groups.is_empty() && tables[0].relations.is_empty());
+    assert_eq!(world.relationship(ballas, player), None);
 }

@@ -6,7 +6,7 @@ use serde_json::json;
 use romevi_session::order::RELATIONSHIPS;
 
 /// The relationship table in `order`, read as the session thread reads it.
-fn read_relations(order: &Option<romevi_session::Order>) -> Option<super::orders::Relations> {
+fn read_relations(order: &Option<romevi_session::Order>) -> Option<super::relations::Wanted> {
     order.as_ref().and_then(super::orders::read_relations)
 }
 
@@ -14,12 +14,18 @@ fn read_relations(order: &Option<romevi_session::Order>) -> Option<super::orders
 fn the_relationship_table_is_read_and_nothing_else() {
     let event = crate::world::order_from(
         RELATIONSHIPS,
-        json!({"groups": {"1": "GUARDS"}, "relations": [[5, 1, 2], [0, 1, 1]]}),
+        json!({"groups": {"1": "GUARDS", "7": ""}, "relations": [[5, 1, 2], [0, 1, 1]]}),
     );
     assert_eq!(
         read_relations(&event),
-        Some((vec![1], vec![(5, 1, 2), (0, 1, 1)]))
+        Some(super::relations::Wanted {
+            groups: vec![(1, true), (7, false)],
+            pairs: vec![(5, 1, 2), (0, 1, 1)],
+        })
     );
+    // An empty table is one: what the game applied is put back.
+    let empty = crate::world::order_from(RELATIONSHIPS, json!({"groups": {}, "relations": []}));
+    assert_eq!(read_relations(&empty), Some(Default::default()));
     // A table with a row that is not one is not taken at all.
     let malformed = crate::world::order_from(
         RELATIONSHIPS,

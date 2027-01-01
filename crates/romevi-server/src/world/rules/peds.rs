@@ -18,8 +18,7 @@ use crate::world::decisions::Decisions;
 use crate::world::entities::{Happening, Origin, Refusal, Removal, holder};
 use crate::world::fights;
 use crate::world::peds::{
-    Blow, MAX_GROUP_NAME, MAX_GROUPS, MAX_RELATIONS, PED_DAMAGED, TASK_ENDED, created, died_event,
-    revived, source,
+    Blow, FeelingRefusal, PED_DAMAGED, TASK_ENDED, created, died_event, revived, source,
 };
 use crate::world::roster::{Requester, Sight};
 use crate::world::rules::told;
@@ -182,9 +181,9 @@ impl<L> World<L> {
 
     /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
     /// it set for fights, explosions, projectiles, fire and game systems go, its texture
-    /// replacements go, the carries it started end, its lasting fires go out, and what it made
-    /// (vehicles, peds, objects) leaves the world, but what it keeps by its orphan mode (2,
-    /// `SetEntityOrphanMode`). Its spectators are let go.
+    /// replacements and the feelings it set go, the carries it started end, its lasting fires
+    /// go out, and what it made (vehicles, peds, objects) leaves the world, but what it keeps by
+    /// its orphan mode (2, `SetEntityOrphanMode`). Its spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
         self.set_street_model_allowed(name, None, true);
         self.set_proposal_allowed(name, None);
@@ -199,6 +198,7 @@ impl<L> World<L> {
         }
         let mut decisions = self.spectators_stopped(name);
         decisions.extend(self.textures.resource_stopped(name));
+        decisions.extend(self.relations_stopped(name));
         told(happenings, &mut decisions);
         self.system_rules_stopped(name, &mut decisions);
         decisions.unlocks.extend(self.item_rules.stopped(name));
@@ -478,62 +478,59 @@ impl<L> World<L> {
 
     // Relationship groups.
 
-    /// `AddRelationshipGroup`: the group's hash (the game's hash of its name).
-    pub(crate) fn add_group(&mut self, name: &str) -> Result<(u32, Decisions), Refusal> {
-        if name.is_empty()
-            || name.len() > MAX_GROUP_NAME
-            || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-        {
-            return Err(Refusal::State);
-        }
-        let hash = romevi_natives::joaat(name);
-        let relations = &mut self.relations;
-        let changed = if relations.groups.contains_key(&hash) {
-            false
-        } else if relations.groups.len() >= MAX_GROUPS {
-            return Err(Refusal::Limit);
-        } else {
-            relations.groups.insert(hash, name.to_owned());
-            true
-        };
+    /// `RelationshipGroup.Create` from `resource`: the group's hash (the game's hash of its
+    /// name).
+    pub(crate) fn add_group(
+        &mut self,
+        name: &str,
+        resource: &str,
+    ) -> Result<(u32, Decisions), Refusal> {
+        let (hash, changed) = self.relations.add(name, resource)?;
         Ok((hash, self.relations_changed(changed)))
     }
 
-    /// Set how `group` feels about `other` (0 to 5, or 255), or clear it (`None`).
+    /// A group `resource` names by its hash only (one of the game's own).
+    pub(crate) fn add_group_hash(
+        &mut self,
+        hash: u32,
+        resource: &str,
+    ) -> Result<Decisions, Refusal> {
+        let changed = self.relations.add_hash(hash, resource)?;
+        Ok(self.relations_changed(changed))
+    }
+
+    /// Set how `group` feels about `other` (0 to 5, or 255), or clear it (`None`), for
+    /// `resource`: a feeling another resource set is refused, naming it.
     pub(crate) fn set_relationship(
         &mut self,
         relation: Option<u8>,
-        group: u32,
-        other: u32,
-    ) -> Result<Decisions, Refusal> {
+        pair: (u32, u32),
+        resource: &str,
+    ) -> Result<Decisions, FeelingRefusal> {
         if relation.is_some_and(|r| r > MAX_RELATION && r != NO_RELATION) {
-            return Err(Refusal::State);
+            return Err(FeelingRefusal::Refused(Refusal::State));
         }
-        let relations = &mut self.relations;
-        let changed = match relation {
-            Some(relation) => {
-                if relations.pairs.len() >= MAX_RELATIONS
-                    && !relations.pairs.contains_key(&(group, other))
-                {
-                    return Err(Refusal::Limit);
-                }
-                relations.pairs.insert((group, other), relation) != Some(relation)
-            }
-            None => relations.pairs.remove(&(group, other)).is_some(),
-        };
+        let changed = self.relations.set(pair, relation, resource)?;
         Ok(self.relations_changed(changed))
     }
 
     /// How `group` feels about `other`, as resources set it.
     pub(crate) fn relationship(&self, group: u32, other: u32) -> Option<u8> {
-        self.relations.pairs.get(&(group, other)).copied()
+        self.relations.feeling(group, other)
     }
 
-    /// When the table `changed`, every game with a push stream gets it.
+    /// Resource `name` stopped: the feelings it set go from every game.
+    pub(super) fn relations_stopped(&mut self, name: &str) -> Decisions {
+        let changed = self.relations.stopped(name);
+        self.relations_changed(changed)
+    }
+
+    /// When the table `changed`, every game with a push stream gets it, also when it became
+    /// empty: a game puts back what it applied.
     fn relations_changed(&self, changed: bool) -> Decisions {
         let mut decisions = Decisions::default();
-        if changed && let Some(order) = self.relations.order() {
-            decisions.everyone.push(order);
+        if changed {
+            decisions.everyone.push(self.relations.order());
         }
         decisions
     }

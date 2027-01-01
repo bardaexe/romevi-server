@@ -18,6 +18,7 @@
 ---| 'exists' # There is one with that id already.
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
+---| 'held' # Another resource set it, and only that resource changes it while it runs.
 ---| 'hidden' # The player does not see it now.
 ---| 'in-vehicle' # The player or ped sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).

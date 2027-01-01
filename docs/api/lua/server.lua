@@ -18,6 +18,7 @@
 ---| 'exists' # There is one with that id already.
 ---| 'full' # The server has no room: no free seat (`sv_maxclients`), or as many players held while they connect as `sv_connecting_max` allows.
 ---| 'gone' # The object no longer exists: the player left, or the entity was deleted.
+---| 'held' # Another resource set it, and only that resource changes it while it runs.
 ---| 'hidden' # The player does not see it now.
 ---| 'in-vehicle' # The player or ped sits in a vehicle.
 ---| 'invalid' # The amount is not one (negative, or not a whole number), a voice range of that name does not exist, an entry's label is not one it may have, or a player would be fastened to themselves or in a ring (`player:AttachTo`).
@@ -8671,7 +8672,7 @@ function Ped_methods:GetGroup() end
 ---    ped:SetGroup('guards')
 ---end)
 ---```
----@param group RelationshipGroup|string A group, or a group's name: a group of that name is made when there is none.
+---@param group RelationshipGroup|string|integer A group, a group's name (a group of that name is made when there is none), or the 32-bit hash of one of the game's own.
 ---@return boolean
 ---@return reason?
 function Ped_methods:SetGroup(group) end
@@ -15525,6 +15526,12 @@ function Recording.OnEnded(fn) end
 ---them. A feeling is one way: how a group feels about another, from `'companion'` (fights at its
 ---side) to `'hate'` (attacks it on sight).
 ---
+---A feeling is the resource's that set it: another resource's `SetFeeling` or `ClearFeeling` of
+---it answers `false, 'held'` and that resource's name. When the resource stops, its feelings go,
+---and every game puts back what it had before. A group of the game's own (a gang's) is named by
+---its 32-bit hash; its `Name` is `''`. The group other players are in is the games' own and
+---refused.
+---
 ---**Make the guards hate the gangsters**
 ---```lua
 ---Command.Register('feud', function(player)
@@ -15533,11 +15540,13 @@ function Recording.OnEnded(fn) end
 ---end)
 ---```
 ---@class RelationshipGroup
----@field Name string Its name.
+---@field Name string Its name; `''` for one of the game's own groups named by its hash.
 ---@field Hash integer Its 32-bit hash, as natives want it.
 local RelationshipGroup_methods = {}
 
 ---How this group feels about another (one way).
+---
+---The feeling is this resource's until it clears it or stops; then every game puts back what it had.
 ---
 ---**Make the guards like the player group**
 ---```lua
@@ -15546,9 +15555,11 @@ local RelationshipGroup_methods = {}
 ---    guards:SetFeeling('PLAYER', 'like')
 ---end)
 ---```
----@param other RelationshipGroup|string The other group, or its name.
+---@param other RelationshipGroup|string|integer The other group, its name or its 32-bit hash.
 ---@param feeling 'companion'|'respect'|'like'|'neutral'|'dislike'|'hate'
 ---@return boolean
+---@return reason?
+---@return string? holder # With `'held'`: the resource that set this feeling.
 function RelationshipGroup_methods:SetFeeling(other, feeling) end
 
 ---How this group feels about another.
@@ -15561,22 +15572,29 @@ function RelationshipGroup_methods:SetFeeling(other, feeling) end
 ---    print(guards:GetFeeling('PLAYER'))
 ---end)
 ---```
----@param other RelationshipGroup|string The other group, or its name.
+---@param other RelationshipGroup|string|integer The other group, its name or its 32-bit hash.
 ---@return string? # The feeling, or nil when none was set.
 function RelationshipGroup_methods:GetFeeling(other) end
 
 ---Forgets how this group feels about another.
+---
+---Every game puts back what it had before.
 ---
 ---**Make the guards forget how they feel about players**
 ---```lua
 ---Command.Register('forget', function(player)
 ---    local guards = RelationshipGroup.Create('guards')
 ---    guards:SetFeeling('PLAYER', 'like')
----    guards:ClearFeeling('PLAYER')
+---    local cleared, why, holder = guards:ClearFeeling('PLAYER')
+---    if why == 'held' then
+---        print('Another resource set it: ' .. holder)
+---    end
 ---end)
 ---```
----@param other RelationshipGroup|string The other group, or its name.
+---@param other RelationshipGroup|string|integer The other group, its name or its 32-bit hash.
 ---@return boolean # False when no feeling was set.
+---@return reason?
+---@return string? holder # With `'held'`: the resource that set this feeling.
 function RelationshipGroup_methods:ClearFeeling(other) end
 
 ---How groups of peds feel about each other.
@@ -15598,7 +15616,7 @@ function RelationshipGroup.Is(value) end
 
 ---A new group, or the one of that name.
 ---
----Raises when the name is not 1 to 64 letters, digits and underscores.
+---Raises when the name is not 1 to 64 letters, digits and underscores, or is `romevi_other_players`.
 ---
 ---**Create a group called guards**
 ---```lua
@@ -15613,15 +15631,17 @@ function RelationshipGroup.Create(name) end
 
 ---The group of that name or hash.
 ---
----**Find the group called guards**
+---**Make one of the game's own groups, given by its hash, hate players**
 ---```lua
----Command.Register('findgroup', function(player)
----    RelationshipGroup.Create('guards')
----    print(RelationshipGroup.Get('guards').Hash)
----end)
+---Command.Register('gang', function(player, args)
+---    local gang = RelationshipGroup.Get(args[1])
+---    if gang then
+---        gang:SetFeeling('PLAYER', 'hate')
+---    end
+---end, { params = { { name = 'hash', type = 'integer' } } })
 ---```
 ---@param name string|integer Its name, or its 32-bit hash.
----@return RelationshipGroup? # Nil when no resource made it (`PLAYER` is always there).
+---@return RelationshipGroup? # By name, nil when no resource made it (`PLAYER` is always there). By hash, always a group: one no resource made is one of the game's own, with the name `''`. Nil for the group of other players.
 function RelationshipGroup.Get(name) end
 
 ---This resource, and its dealings with the others.

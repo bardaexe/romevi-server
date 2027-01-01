@@ -22,6 +22,10 @@ name = "taken"
 summary = "Someone or something already has it: a seat, a name."
 
 [[reason]]
+name = "held"
+summary = "Another resource set it, and only that resource changes it while it runs."
+
+[[reason]]
 name = "locked"
 summary = "It is locked."
 

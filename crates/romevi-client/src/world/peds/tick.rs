@@ -1,8 +1,8 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! The peds' frame: the relationship groups, the copies made, simulated here or walked where the
-//! views have them, seated, killed and brought back.
+//! The peds' frame: the relationship groups (`relate`), the copies made, simulated here or
+//! walked where the views have them, seated, killed and brought back.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use romevi_game::script::events;
 
 use crate::game::arming::arm;
+use crate::game::census::Population;
 use crate::game::native;
 use crate::game::{Game, entity as handle, limp, making, motion, take_up};
 use crate::platform::telemetry::decision;
@@ -33,8 +34,14 @@ use super::tasks::{about, about_another, ended, start};
 /// Once a frame: the copies of `entities` (the shared peds and vehicles near this player), what
 /// this game simulates read back. `me` is this player's server id; with `shown` false there
 /// are none. The registry has the copies afterwards.
-pub(crate) fn tick(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::Shared]) {
-    advance(game, me, shown, entities);
+pub(crate) fn tick(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    population: Option<&Population>,
+) {
+    advance(game, me, shown, entities, population);
     if let Ok(peds) = PEDS.lock() {
         publish(&peds);
     }
@@ -64,7 +71,13 @@ pub(super) struct Shown<'a> {
 }
 
 /// The frame's work of [`tick`], in its steps.
-fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::Shared]) {
+fn advance(
+    game: &Game,
+    me: Option<PlayerId>,
+    shown: bool,
+    entities: &[entity::Shared],
+    population: Option<&Population>,
+) {
     let Ok(mut guard) = PEDS.lock() else { return };
     let peds = &mut *guard;
     if !shown || peds.reset {
@@ -75,7 +88,7 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
     }
     super::copies::own_again(peds);
     super::fights::can(game);
-    relate(game, peds);
+    super::relate::relate(game, peds, population);
     drop_gone(game, peds, entities);
     let mut round = Round::default();
     for shared in entities.iter().filter(|e| e.kind == entity::Kind::Ped) {
@@ -88,7 +101,8 @@ fn advance(game: &Game, me: Option<PlayerId>, shown: bool, entities: &[entity::S
 }
 
 /// Every copy goes: the session ended, or the player is not in the server's world. What an
-/// event's script moves is the script's to remove.
+/// event's script moves is the script's to remove. Then the relationship groups are put back as
+/// the game had them (applied again once the player is in the world).
 pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
     for (_, copy) in std::mem::take(&mut peds.copies) {
         match copy.body.live() {
@@ -99,27 +113,8 @@ pub(super) fn drop_copies(game: &Game, peds: &mut Peds) {
     }
     peds.reports.clear();
     peds.lost.clear();
-    peds.applied_relations = None;
+    super::relate::take_back(game, peds);
     peds.reset = false;
-}
-
-/// The server's relationship groups and table, applied once each time they change.
-fn relate(game: &Game, peds: &mut Peds) {
-    if peds.relations != peds.applied_relations
-        && let Some(relations) = peds.relations.clone()
-    {
-        let (groups, table) = &relations;
-        for group in groups {
-            game.run(native!("ADD_RELATIONSHIP_GROUP"), &[json!(group)]);
-        }
-        for (relation, group, other) in table {
-            game.run(
-                native!("SET_RELATIONSHIP_BETWEEN_GROUPS"),
-                &[json!(relation), json!(group), json!(other)],
-            );
-        }
-        peds.applied_relations = Some(relations);
-    }
 }
 
 /// Copies of what left this game's view go.

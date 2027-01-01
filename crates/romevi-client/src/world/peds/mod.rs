@@ -34,9 +34,15 @@
 //!   time the server says (`knock_down`, its steps), and holds it again only once it stood a steady
 //!   second; meanwhile its detail, seat and task wait, and the other games' copies lie down by its
 //!   reports. A fight style is given to every copy, and to each ped made anew.
-//! - **Relationship groups.** The server's table (the order `relationships`) is applied with
-//!   `ADD_RELATIONSHIP_GROUP` for each group, then `SET_RELATIONSHIP_BETWEEN_GROUPS`; every
-//!   game puts other players' stand-ins in the game's `PLAYER` group.
+//! - **Relationship groups.** The server's table (the order `relationships`) is followed by a
+//!   plan (`relations`) that `relate` runs: a group the game does not have is added
+//!   (`ADD_RELATIONSHIP_GROUP`); before a feeling between two of the game's own groups is set
+//!   (`SET_RELATIONSHIP_BETWEEN_GROUPS`), what the game had is read from a member of each here
+//!   (`GET_RELATIONSHIP_BETWEEN_PEDS`), and the feeling waits until it can be. A feeling the
+//!   table does not name any more is put back; on the session's end, or out of the server's
+//!   world, everything is, after the copies went, and the groups this game added are removed
+//!   (`REMOVE_RELATIONSHIP_GROUP`). Other players' stand-ins are in a group of their own
+//!   (`crate::world::others`).
 
 mod anew;
 mod copies;
@@ -50,6 +56,10 @@ mod leave;
 mod lying;
 mod orders;
 mod records;
+mod relate;
+mod relations;
+#[cfg(test)]
+mod relations_tests;
 mod riding;
 mod scripted;
 mod seen;

@@ -159,7 +159,10 @@ fn resources_create_and_command_peds_and_objects() {
     let group = romevi_natives::joaat("GUARDS");
     let relations = shared.world(|world| world.relations.clone());
     assert_eq!(
-        relations.groups.get(&group).map(String::as_str),
+        relations
+            .groups
+            .get(&group)
+            .map(|group| group.name.as_str()),
         Some("GUARDS")
     );
     // The resource stops: everything it made goes but what it keeps by its orphan mode.
@@ -169,6 +172,9 @@ fn resources_create_and_command_peds_and_objects() {
             .entities_of(romevi_session::entity::Kind::Ped)
             .is_empty()
     );
+    // Its group goes with it: no other resource added it.
+    let relations = shared.world(|world| world.relations.clone());
+    assert!(relations.groups.is_empty(), "{relations:?}");
     assert!(
         shared
             .entities_of(romevi_session::entity::Kind::Object)

@@ -387,10 +387,10 @@ fn peds_made_within_the_resource_s_limits_and_groups_go_to_every_game() {
         world.create_ped("gang", MODEL, ([0.0; 3], 0.0), none),
         Err(Refusal::Limit)
     ));
-    let (_, decisions) = world.add_group("ballas").unwrap();
+    let (_, decisions) = world.add_group("ballas", "gang").unwrap();
     assert_eq!(decisions.everyone.len(), 1);
     // The same group again changes nothing.
-    let (_, decisions) = world.add_group("ballas").unwrap();
+    let (_, decisions) = world.add_group("ballas", "gang").unwrap();
     assert!(decisions.everyone.is_empty());
 }
 

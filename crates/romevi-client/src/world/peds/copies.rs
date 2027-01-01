@@ -22,7 +22,7 @@ use crate::platform::telemetry::{self, Entity, Record};
 use crate::world::look::worn::Worn;
 use crate::world::registry;
 
-use super::orders::Relations;
+use super::relations::{Applied, Wanted};
 use super::riding::Riding;
 
 /// This game's copy of a shared ped.
@@ -114,8 +114,10 @@ pub(super) struct Peds {
     pub(super) outgoing: Vec<ToServer>,
     pub(super) reports: Vec<Report>,
     pub(super) copies: BTreeMap<EntityId, Copy>,
-    pub(super) relations: Option<Relations>,
-    pub(super) applied_relations: Option<Relations>,
+    /// The server's relationship table, as last received (none: no session, or none yet).
+    pub(super) relations: Option<Wanted>,
+    /// What this game applied of it, and what to put back.
+    pub(super) related: Applied,
     pub(super) reset: bool,
     /// The copies this game simulated that went from the game, with the generation the server
     /// was told of (`making::lost`).

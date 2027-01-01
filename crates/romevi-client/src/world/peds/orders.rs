@@ -8,18 +8,24 @@ use romevi_session::entity::Report;
 use romevi_session::packet::ToServer;
 
 use super::copies::PEDS;
+use super::relations::Wanted;
 
-/// The server's relationship table: its groups' hashes, and `(relation, group, other)`.
-pub(super) type Relations = (Vec<u32>, Vec<(u8, u32, u32)>);
-
-/// The server's relationship table, from its order.
-pub(crate) fn read_relations(order: &romevi_session::Order) -> Option<Relations> {
+/// The server's relationship table, from its order. An empty one is a table too: what this
+/// game applied is put back.
+pub(crate) fn read_relations(order: &romevi_session::Order) -> Option<Wanted> {
     let romevi_session::Order::Relationships(table) = order else {
         return None;
     };
-    // The groups' hashes, in order and each once.
-    let groups: Vec<u32> = table.groups.keys().copied().collect();
-    Some((groups, table.relations.clone()))
+    // The groups' hashes, in order and each once; one without a name is the game's own.
+    let groups = table
+        .groups
+        .iter()
+        .map(|(hash, name)| (*hash, !name.is_empty()))
+        .collect();
+    Some(Wanted {
+        groups,
+        pairs: table.relations.clone(),
+    })
 }
 
 /// The session thread's share: the server's relationship table.

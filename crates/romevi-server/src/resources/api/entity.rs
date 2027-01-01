@@ -158,7 +158,7 @@ pub(in crate::resources) fn install(name: &str, lua: &Lua, world: &Weak<Hub>) ->
     objects(lua, &table, world)?;
     pickups(lua, &table, world)?;
     doors(name, lua, &table, world)?;
-    groups(lua, &table, world)?;
+    groups(name, lua, &table, world)?;
     p.set("entities", table)
 }
 

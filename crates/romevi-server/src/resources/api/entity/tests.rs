@@ -311,6 +311,9 @@ fn peds_keep_health_weapons_groups_seats_and_orders() {
         local guards = RelationshipGroup.Create('GUARDS')
         assert(guard:SetGroup(guards) and guard:GetGroup() == guards)
         assert(guard:SetGroup('THIEVES') and guard:GetGroup().Name == 'THIEVES')
+        -- One of the game's own groups, by its hash.
+        assert(guard:SetGroup(0x5678) and guard:GetGroup().Hash == 0x5678 and guard:GetGroup().Name == '')
+        fails('the group of other players', guard.SetGroup, guard, Hash.Of('romevi_other_players'))
 
         -- Orders: one task at a time, numbered.
         assert(guard:GetTask() == nil)
@@ -441,6 +444,17 @@ fn objects_pickups_doors_and_relationship_groups() {
         fails("must be one of 'companion'", guards.SetFeeling, guards, players, 'love')
         fails('names no group', guards.SetFeeling, guards, 'NOBODY', 'hate')
         fails('letters, digits and underscores', RelationshipGroup.Create, 'two words')
+        -- One of the game's own groups, by its hash: kept with no name.
+        local gang = RelationshipGroup.Get(0x1234)
+        assert(gang.Hash == 0x1234 and gang.Name == '' and RelationshipGroup.Get(0x1234) == gang)
+        assert(tostring(gang) == 'RelationshipGroup 0x00001234')
+        assert(guards:SetFeeling(0x1234, 'dislike') and guards:GetFeeling(gang) == 'dislike')
+        assert(gang:SetFeeling(guards.Hash, 'hate') and gang:GetFeeling('GUARDS') == 'hate')
+        -- The group of other players' stand-ins is the games' own.
+        local others = Hash.Of('romevi_other_players')
+        assert(RelationshipGroup.Get(others) == nil and RelationshipGroup.Get('romevi_other_players') == nil)
+        fails('the group of other players', guards.SetFeeling, guards, others, 'hate')
+        fails('the group of other players', RelationshipGroup.Create, 'romevi_other_players')
         print('compound done')
         "#,
             ),
@@ -452,7 +466,14 @@ fn objects_pickups_doors_and_relationship_groups() {
         -- Another resource's door of the same name is its own.
         local gate = Door.Add('gate', 0x66, Vector3(40.0, 5.0, 6.0))
         assert(gate:SetLocked(true) and #Door.All() == 1)
-        assert(RelationshipGroup.Get('GUARDS').Name == 'GUARDS', 'groups are the server\'s')
+        local guards = RelationshipGroup.Get('GUARDS')
+        assert(guards.Name == 'GUARDS', 'groups are the server\'s')
+        -- A feeling another resource set is its own.
+        local ok, why, holder = guards:SetFeeling(0x1234, 'like')
+        assert(ok == false and why == 'held' and holder == 'compound', tostring(why))
+        ok, why, holder = guards:ClearFeeling(0x1234)
+        assert(ok == false and why == 'held' and holder == 'compound')
+        assert(guards:GetFeeling(0x1234) == 'dislike')
         print('neighbour done')
         "#,
             ),
