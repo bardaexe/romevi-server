@@ -144,6 +144,8 @@ fn the_law_natives_are_the_opposite_ways_of_one_switch() {
             ("_SET_FORCE_SUPPRESS_INCIDENTS", vec![json!(true)]),
             ("_SET_INVESTIGATIONS_SUPPRESSED", vec![json!(true)]),
             ("SET_CREATE_RANDOM_COPS", vec![json!(false)]),
+            ("_SET_IS_POLICE_REPORTING_ENABLED", vec![json!(false)]),
+            ("DISTANT_COP_CAR_SIRENS", vec![json!(false)]),
         ]
     );
     assert_eq!(
@@ -152,6 +154,8 @@ fn the_law_natives_are_the_opposite_ways_of_one_switch() {
             ("_SET_FORCE_SUPPRESS_INCIDENTS", vec![json!(false)]),
             ("_SET_INVESTIGATIONS_SUPPRESSED", vec![json!(false)]),
             ("SET_CREATE_RANDOM_COPS", vec![json!(true)]),
+            ("_SET_IS_POLICE_REPORTING_ENABLED", vec![json!(true)]),
+            ("DISTANT_COP_CAR_SIRENS", vec![json!(true)]),
         ]
     );
     assert_eq!(
@@ -164,10 +168,36 @@ fn the_law_natives_are_the_opposite_ways_of_one_switch() {
 }
 
 #[test]
+fn police_reports_are_cancelled_only_when_incidents_are_turned_off() {
+    let now = Instant::now();
+    let names = |law: Law, on: bool, told: law::Told| -> Vec<(&str, Vec<Value>)> {
+        law::once(law, on, told)
+            .into_iter()
+            .map(|(native, args)| (native.name(), args))
+            .collect()
+    };
+    let cancel = [("CANCEL_ALL_POLICE_REPORTS", Vec::new())];
+    // Turned off, the first time or after being on: the queued reports are cancelled.
+    assert_eq!(names(Law::PoliceIncidents, false, None), cancel);
+    assert_eq!(
+        names(Law::PoliceIncidents, false, Some((true, now))),
+        cancel
+    );
+    // Told off again: nothing more.
+    assert!(names(Law::PoliceIncidents, false, Some((false, now))).is_empty());
+    // On: nothing to cancel.
+    assert!(names(Law::PoliceIncidents, true, Some((false, now))).is_empty());
+    assert!(names(Law::PoliceIncidents, true, None).is_empty());
+    // Stunt jumps have nothing of the kind.
+    assert!(names(Law::StuntJumps, false, None).is_empty());
+}
+
+#[test]
 fn a_law_change_is_logged_once_and_the_proposed_names_are_noted_first() {
     let now = Instant::now();
     let first = law::line(Law::PoliceIncidents, false, None).unwrap();
     assert!(first.starts_with("systems: police_incidents off (") && first.contains("unchecked"));
+    assert!(first.contains("CANCEL_ALL_POLICE_REPORTS"));
     assert_eq!(
         law::line(Law::PoliceIncidents, true, Some((false, now))).as_deref(),
         Some("systems: police_incidents on")

@@ -339,7 +339,8 @@ emote_wheel = true
 # Police and crime. police = true: each player's game runs its own police, not shared with the
 # others.
 police = false
-# The police the game sends out by itself, without a player being wanted.
+# The police the game sends out by itself, without a player being wanted. false also silences
+# the police radio reports and far-off sirens.
 police_incidents = true
 # An arrested player is let go after 5 seconds. false: a resource decides, a jail for example.
 arrest_release = true

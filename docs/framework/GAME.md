@@ -288,10 +288,14 @@ places' step):
   (`0xE2B557A3`): each the joaat hash of the action's name. The game UI for resources disables
   `INPUT_PHONE` the same way while a menu is open. A phone already out stays out.
 - **Law and stunts** (`law.rs`): `police_incidents` off runs `_SET_FORCE_SUPPRESS_INCIDENTS(true)`,
-  `_SET_INVESTIGATIONS_SUPPRESSED(true)` and `SET_CREATE_RANDOM_COPS(false)`; `stunt_jumps` off
+  `_SET_INVESTIGATIONS_SUPPRESSED(true)`, `SET_CREATE_RANDOM_COPS(false)`,
+  `_SET_IS_POLICE_REPORTING_ENABLED(false)` and `DISTANT_COP_CAR_SIRENS(false)`, and once, when
+  it is turned off, `CANCEL_ALL_POLICE_REPORTS()`; `stunt_jumps` off
   `SET_STUNT_JUMPS_CAN_TRIGGER(false)`. Told on the change and again every second while off,
   the opposite once when turned on; never touched while it was never off. The first two natives
-  carry proposed names (the game's scripts call them together); their effect is unchecked.
+  and `_SET_IS_POLICE_REPORTING_ENABLED` carry proposed names (the game's scripts call the first
+  two together); their effect, and that of `DISTANT_COP_CAR_SIRENS` and
+  `CANCEL_ALL_POLICE_REPORTS`, is unchecked.
 - **The player's game settings** (`frame/game_settings.rs`): while the game is in a server's world,
   the three calls of the game's "reduced damage for this vehicle" (`+0xDBC220`, the only reader of
   the setting `reducedPlayerVehicleDamage`) are answered by `reduced_vehicle_damage`
