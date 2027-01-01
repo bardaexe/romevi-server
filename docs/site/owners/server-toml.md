@@ -869,7 +869,7 @@ Whether mouths move while players talk is [`voice.talking_faces`](ref:setting/ta
 | Key | What it does | Default | Console |
 | --- | --- | --- | --- |
 | [`game.police = true\|false`](ref:setting/police) | `false`: no player is ever wanted. `true`: each player's game runs its own police | `false` | `set police` |
-| [`game.police_incidents = true\|false`](ref:setting/police_incidents) | `false`: the game starts no police incidents or investigations of its own | `true` | `set police_incidents` |
+| [`game.police_incidents = true\|false`](ref:setting/police_incidents) | `false`: the game starts no police incidents or investigations of its own, and its police radio reports and far-off sirens are silent | `true` | `set police_incidents` |
 | [`game.arrest_release = true\|false`](ref:setting/arrest_release) | `true`: an arrested player is let go after 5 seconds. `false`: a resource lets them go | `true` | `set arrest_release` |
 | [`game.robberies = true\|false`](ref:setting/robberies) | The game's own robberies: cash machines, stores, armored cars. Not yet active | `false` | `set robberies` |
 
@@ -1019,7 +1019,8 @@ a stolen one: driving it is no crime. An arrested player is let go after 5 secon
 and your server does not know anyone's wanted level, so a resource cannot read or change it. Use
 it for a server where that is good enough; for police that every player sees, build it in a
 resource. `game.police_incidents` is a separate switch: it is about the game's own police life on the
-streets, not about a player's wanted level. Each game is told on its own, so with the streets
+streets, not about a player's wanted level. Off, it also silences the game's police radio reports
+and far-off police sirens, also during a player's own chase when `game.police` is on. Each game is told on its own, so with the streets
 shared, what one game's police do is not shared with the others either way.
 
 **Robberies.** `game.robberies` is read and sent to every game, and a resource can set it for

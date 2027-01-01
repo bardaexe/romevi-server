@@ -150,7 +150,7 @@ star (*) marks what has not been checked in the game yet.
 | Name | Off means |
 | --- | --- |
 | `police` | Off by default: no wanted level. On: this player's game runs its own police |
-| `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own |
+| `police_incidents` | The game is told to start none of its own police incidents, investigations or police that appear on their own; its police radio reports and far-off police sirens are silenced |
 | `arrest_release` | An arrested player stays arrested until a resource lets them go. On: 5 seconds |
 | `robberies` | The game's own robberies. Not yet active |
 

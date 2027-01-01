@@ -7,9 +7,13 @@
 //! otherwise; turned on again, it is told the opposite once and then left alone. A switch never
 //! turned off is never touched.
 //!
-//! `_SET_FORCE_SUPPRESS_INCIDENTS` and `_SET_INVESTIGATIONS_SUPPRESSED` carry names proposed by
-//! others for what the game's scripts use them for; what they do in free roam needs checking in
-//! the game. The first use is logged with that note.
+//! `police_incidents` off also silences the game's police radio reports and far-off police
+//! sirens; when it is turned off, the reports the game has already queued are cancelled once.
+//!
+//! `_SET_FORCE_SUPPRESS_INCIDENTS`, `_SET_INVESTIGATIONS_SUPPRESSED` and
+//! `_SET_IS_POLICE_REPORTING_ENABLED` carry names proposed by others for what the game's scripts
+//! use them for; what they, `DISTANT_COP_CAR_SIRENS` and `CANCEL_ALL_POLICE_REPORTS` do in free
+//! roam needs checking in the game. The first use is logged with that note.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -73,8 +77,22 @@ pub(super) fn calls(law: Law, on: bool) -> Vec<(&'static NamedNative, Vec<Value>
             (native!("_SET_FORCE_SUPPRESS_INCIDENTS"), vec![json!(off)]),
             (native!("_SET_INVESTIGATIONS_SUPPRESSED"), vec![json!(off)]),
             (native!("SET_CREATE_RANDOM_COPS"), vec![json!(on)]),
+            (native!("_SET_IS_POLICE_REPORTING_ENABLED"), vec![json!(on)]),
+            (native!("DISTANT_COP_CAR_SIRENS"), vec![json!(on)]),
         ],
         Law::StuntJumps => vec![(native!("SET_STUNT_JUMPS_CAN_TRIGGER"), vec![json!(on)])],
+    }
+}
+
+/// The natives run only when `law` is turned off after `told`, not when it is told off again:
+/// the police reports the game has already queued are cancelled.
+pub(super) fn once(law: Law, on: bool, told: Told) -> Vec<(&'static NamedNative, Vec<Value>)> {
+    let turned_off = !on && !matches!(told, Some((false, _)));
+    match law {
+        Law::PoliceIncidents if turned_off => {
+            vec![(native!("CANCEL_ALL_POLICE_REPORTS"), vec![])]
+        }
+        _ => Vec::new(),
     }
 }
 
@@ -86,8 +104,9 @@ pub(super) fn line(law: Law, on: bool, told: Told) -> Option<String> {
     let state = if on { "on" } else { "off" };
     let note = match law {
         Law::PoliceIncidents if told.is_none() => {
-            " (_SET_FORCE_SUPPRESS_INCIDENTS and _SET_INVESTIGATIONS_SUPPRESSED carry proposed \
-             names: their effect is unchecked in the game)"
+            " (_SET_FORCE_SUPPRESS_INCIDENTS, _SET_INVESTIGATIONS_SUPPRESSED and \
+             _SET_IS_POLICE_REPORTING_ENABLED carry proposed names: their effect, and that of \
+             DISTANT_COP_CAR_SIRENS and CANCEL_ALL_POLICE_REPORTS, is unchecked in the game)"
         }
         _ => "",
     };
@@ -108,7 +127,7 @@ pub(super) fn tick(game: &Game, features: &Features, now: Instant) {
         if let Some(line) = line(law, on, last) {
             tracing::info!("{line}");
         }
-        for (native, args) in calls(law, on) {
+        for (native, args) in calls(law, on).into_iter().chain(once(law, on, last)) {
             game.run(native, &args);
         }
         told[law.index()] = Some((on, now));

@@ -8,7 +8,8 @@
 //!   disable the game's action that opens each, every frame; the story's character wheel is
 //!   disabled so on every server.
 //! - **Law and stunts** ([`law`]): `police_incidents` and `stunt_jumps` off tell the game so once
-//!   a second; turned on again, the game is told the opposite once.
+//!   a second; turned on again, the game is told the opposite once. `police_incidents` off also
+//!   silences the police radio reports and far-off sirens, and cancels queued reports once.
 //! - **Aim help** ([`aim`]): the game's lock-on mode as the server says (`aim_assist` and its
 //!   preset), told on a change and once a second; the player's own again as soon as none is said.
 //!   The rest of the help is `crate::frame::aim_assist`'s.

@@ -51864,7 +51864,7 @@
       "table": "game",
       "key": "police_incidents",
       "summary": "The game's own police life in every player's game: incidents, investigations and police that appear on their own. Off: the game is told to start none.",
-      "description": "Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way.",
+      "description": "Off also silences the game's police radio reports and far-off police sirens, also during a player's own chase when `police` is on. Each game is told on its own, and the streets are shared: what one game's police do is not shared with the others either way.",
       "type": "switch",
       "file_type": "boolean",
       "takes": "`true` or `false` (on the console `on` or `off`)",
