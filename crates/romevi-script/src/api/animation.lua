@@ -28,9 +28,13 @@ local DEFAULT_BLEND = 125
 local MAX_BLEND = 10000
 local OPTIONS = {
     'loop', 'duration', 'rate', 'startPhase', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration',
-    'blendOutDuration',
+    'blendOutDuration', 'filter',
 }
 local LAST_FLAGS = 0xFFFFFFFF
+-- The longest bone filter name.
+local MAX_FILTER_NAME = 64
+-- The lowest 32-bit hash given as a signed integer.
+local FIRST_SIGNED_HASH = -2147483648
 
 local function server(where)
     if not P.setPlayerAnimation then api.Fail("%s: players' animations need the server", where) end
@@ -59,6 +63,22 @@ local function blend(where, value, what)
         api.Fail('%s: options.%s is 0 to %d milliseconds', where, what, MAX_BLEND)
     end
     return value
+end
+
+-- A bone filter's name or its 32-bit hash, as the hash; 0 for none. What the game does with it is
+-- an unverified reading (not yet seen in the game). Also ped:PlayAnimation's.
+api.AnimationFilter = api.AnimationFilter or function(where, value)
+    if value == nil then return 0 end
+    if type(value) == 'string' then
+        if #value < 1 or #value > MAX_FILTER_NAME then
+            api.Fail('%s: options.filter is a name of 1 to %d bytes', where, MAX_FILTER_NAME)
+        end
+        return P.hashOf(value)
+    end
+    if mathtype(value) ~= 'integer' or value < FIRST_SIGNED_HASH or value > LAST_FLAGS then
+        api.Fail('%s: options.filter is a bone filter\'s name or its 32-bit hash', where)
+    end
+    return value & LAST_FLAGS
 end
 
 local function number(where, value, what, low, high, default)
@@ -96,6 +116,7 @@ local function options(where, given)
         ikFlags = flags(where, given.ikFlags, 'ikFlags'),
         blendInDuration = blend(where, given.blendInDuration, 'blendInDuration'),
         blendOutDuration = blend(where, given.blendOutDuration, 'blendOutDuration'),
+        filter = api.AnimationFilter(where, given.filter),
         duration = duration,
         rate = rate,
         phase = number(where, given.startPhase, 'startPhase', 0, 1, 0.0),

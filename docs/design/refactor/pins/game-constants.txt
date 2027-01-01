@@ -1062,6 +1062,7 @@ src/entities/spawn/peds.rs: const PHASE: usize = 0x10
 src/entities/spawn/peds.rs: const SPEED: usize = 0x14
 src/entities/spawn/peds.rs: const UNKNOWN_ONE: usize = 0x18
 src/entities/spawn/peds.rs: const UNKNOWN_TWO: usize = 0x1C
+src/entities/spawn/peds.rs: const FILTER: usize = UNKNOWN_TWO
 src/entities/spawn/peds.rs: const BLEND_IN: usize = 0x20
 src/entities/spawn/peds.rs: const BLEND_OUT: usize = 0x24
 src/entities/spawn/peds.rs: const DURATION: usize = 0x28

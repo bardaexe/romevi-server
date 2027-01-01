@@ -362,6 +362,7 @@ end)
 | `startPhase` | Where in the clip it starts, 0 to 1. |
 | `flags`, `aiFlags`, `ikFlags` | The game's own animation flags, animation task flags and IK flags, passed as they are. `aiFlags = 1` plays the clip beside what the player does, so the legs keep moving; `ikFlags = 0x8000` is the game's upper-body flag. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out (what the game's own scripts use most). 0 starts or ends it at once. |
+| `filter` | A bone filter that keeps the clip to some bones, such as the upper body while the legs walk: its name (1 to 64 bytes) or its 32-bit hash; all bones if left out. Not yet seen in the game, and no filter name is known to work yet. |
 
 - One animation a player: another call replaces it. It ends with
   [`player:StopAnimation()`](ref:method/Player:StopAnimation), when its `duration` passed, when the

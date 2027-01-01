@@ -40,7 +40,9 @@ pub enum Task {
     /// flag sets as they are: `flags` its animation flags (`eAnimFlags`), `ai_flags` its
     /// animation task's (`eTaskAnimationAiFlags`, the game's `AiFlags`; 0 none) and `ik_flags`
     /// its IK flags (`eIkControlFlags`; 0 none), and how long it blends in and out, in
-    /// milliseconds (at most [`crate::clip::MAX_BLEND_MS`]).
+    /// milliseconds (at most [`crate::clip::MAX_BLEND_MS`]), and `filter`, the 32-bit hash of
+    /// a bone filter's name that keeps the clip to some bones (0 none; protocol 43, an
+    /// unverified reading not yet seen in the game).
     Animation {
         dictionary: String,
         name: String,
@@ -50,6 +52,7 @@ pub enum Task {
         ik_flags: i32,
         blend_in_ms: u16,
         blend_out_ms: u16,
+        filter: u32,
     },
     /// Fight a player (their id) or a ped (its id).
     Combat { target: u64 },

@@ -426,6 +426,7 @@ fn ped() -> PackedEntity {
                 ik_flags: 0,
                 blend_in_ms: 125,
                 blend_out_ms: 125,
+                filter: 0x0F11_7E25,
             },
             task_number: 3,
         }),

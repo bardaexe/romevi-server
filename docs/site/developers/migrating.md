@@ -1,15 +1,21 @@
 ---
-title: Moving to protocol 42
-description: What changed for resource authors in protocols 39 and 40 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
+title: Moving to protocol 43
+description: What changed for resource authors in protocols 39 to 43 and when scripts became Pluto (protocol 38), and what changed in protocols 19 to 37 for authors and for tools that read the reference.
 audience: developers
 order: 26
 section: Moving over
 ---
 
-# Moving to protocol 42
+# Moving to protocol 43
 
-This build of ROME VI speaks protocol 42. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
+This build of ROME VI speaks protocol 43. Since protocol 38, scripts and in-game functions run on **Pluto 0.14**, a
 superset of Lua 5.5; before, they ran on Lua 5.4.
+
+## What protocol 43 adds
+
+| Where | What changed | What you do |
+| --- | --- | --- |
+| [`player:PlayAnimation`](ref:method/Player:PlayAnimation), [`ped:PlayAnimation`](ref:method/Ped:PlayAnimation) | New option `filter`: a bone filter's name or hash that keeps the clip to some bones. Not yet seen in the game, and no filter name is known to work yet | Nothing: without `filter` a clip plays as before ([Playing a clip](emotes-and-item-animations.md#playing-a-clip)) |
 
 ## New since protocol 42 came out
 

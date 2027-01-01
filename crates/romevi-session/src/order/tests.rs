@@ -419,27 +419,6 @@ fn samples() -> Vec<(Order, Event)> {
             ),
         ),
         (
-            Order::Animation(Animation {
-                player: 3,
-                clip: Some(crate::clip::Clip::script(0xDEAD_BEEF, 0x1234_5678, 1)),
-                ai_flags: 0,
-                ik_flags: 0x8000,
-                blend_in_ms: 250,
-                blend_out_ms: 0,
-                duration: -1,
-                elapsed: 250,
-            }),
-            old(
-                ANIMATION,
-                vec![json!({
-                    "player": 3, "aiFlags": 0, "ikFlags": 0x8000, "blendInMs": 250,
-                    "blendOutMs": 0, "duration": -1, "elapsed": 250,
-                    "clip": {"dictionary": 0xDEAD_BEEFu32, "clip": 0x1234_5678u32, "phase": 0,
-                        "rate": 100, "flags": 1, "source": "script"},
-                })],
-            ),
-        ),
-        (
             Order::Looks(Looks {
                 looks: vec![(1, MALE_BODY, vec![HEAD, EYES]), (2, 0, vec![])],
                 variants: Vec::new(),
@@ -765,6 +744,7 @@ fn samples() -> Vec<(Order, Event)> {
                 })],
             ),
         ),
+        super::animation_tests::sample(),
         super::fastened_tests::sample(),
         super::map_bounds_tests::sample(),
         super::unlocks_tests::sample(),
@@ -806,19 +786,6 @@ fn every_order_is_a_packet_of_its_name_and_its_old_event_s_fields() {
         assert_eq!(back.ok(), Some(packet), "{}", order.name());
     }
     assert!(seen.iter().all(|seen| *seen), "a variant has no sample");
-}
-
-#[test]
-fn an_animation_without_ik_flags_or_blends_reads_with_none_and_the_default_blends() {
-    let animation: Animation = serde_json::from_value(json!({
-        "player": 3, "clip": null, "aiFlags": 1, "duration": -1, "elapsed": 0,
-    }))
-    .unwrap();
-    assert_eq!(animation.ik_flags, 0);
-    assert_eq!(
-        (animation.blend_in_ms, animation.blend_out_ms),
-        (crate::clip::DEFAULT_BLEND_MS, crate::clip::DEFAULT_BLEND_MS)
-    );
 }
 
 #[test]

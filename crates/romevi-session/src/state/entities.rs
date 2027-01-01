@@ -213,6 +213,7 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
             ik_flags,
             blend_in_ms,
             blend_out_ms,
+            filter,
         } => {
             for text in [dictionary, name] {
                 let bytes = &text.as_bytes()[..text.len().min(usize::from(u8::MAX))];
@@ -225,6 +226,7 @@ fn write_task(out: &mut Writer, task: &crate::entity::Task) {
             out.u32(*ik_flags as u32);
             out.u16(*blend_in_ms);
             out.u16(*blend_out_ms);
+            out.u32(*filter);
         }
         Task::Combat { target } => out.varint(*target),
         Task::Turn { heading } => out.u32(*heading),
@@ -331,6 +333,7 @@ fn read_task(input: &mut Reader<'_>) -> Result<crate::entity::Task, Error> {
                 ik_flags: input.u32()? as i32,
                 blend_in_ms: input.u16()?,
                 blend_out_ms: input.u16()?,
+                filter: input.u32()?,
             }
         }
         7 => Task::Combat {

@@ -244,7 +244,7 @@ pub(crate) fn time_left(duration: i32, elapsed: u32, since: Duration) -> Option<
 }
 
 /// The block `animation` plays with, `since` after it arrived: its clip, phase, rate, flags,
-/// blends and the time it has left.
+/// blends, bone filter and the time it has left.
 pub(crate) fn block(animation: &Animation, since: Duration) -> Option<ScriptedAnim> {
     let clip = animation.clip?;
     let flags = AnimFlags::scripted(
@@ -260,6 +260,7 @@ pub(crate) fn block(animation: &Animation, since: Duration) -> Option<ScriptedAn
                 blend_seconds(animation.blend_in_ms),
                 blend_seconds(animation.blend_out_ms),
             )
+            .filtered(animation.filter)
             .lasting(left),
     )
 }
@@ -324,6 +325,7 @@ mod tests {
             ik_flags: 0x8000,
             blend_in_ms: 250,
             blend_out_ms: 500,
+            filter: 0x0F11_7E25,
             duration: -1,
             elapsed: 0,
         };
@@ -339,7 +341,21 @@ mod tests {
         assert_eq!(read(anim_field::IK_FLAGS), 0x8000);
         assert_eq!(float(anim_field::BLEND_IN), 0.25);
         assert_eq!(float(anim_field::BLEND_OUT), 0.5);
+        assert_eq!(read(anim_field::FILTER), 0x0F11_7E25);
         assert!(made.secondary());
+        // Without a filter the block keeps the 1.0 it always had there.
+        let unfiltered = block(
+            &Animation {
+                filter: 0,
+                ..animation
+            },
+            Duration::ZERO,
+        )
+        .unwrap();
+        assert_eq!(
+            unfiltered.0[anim_field::FILTER..anim_field::FILTER + 4],
+            ScriptedAnim::ONE.to_le_bytes()
+        );
         // 3 s long, 1 s played when sent, 0.5 s since: 1.5 s left.
         let timed = Animation {
             duration: 3000,

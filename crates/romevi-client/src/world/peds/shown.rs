@@ -165,6 +165,7 @@ mod tests {
             ik_flags: 0,
             blend_in_ms: 125,
             blend_out_ms: 125,
+            filter: 0,
         }
     }
 

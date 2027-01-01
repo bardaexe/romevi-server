@@ -727,6 +727,7 @@ mod tests {
             ik_flags: 0,
             blend_in_ms: blend,
             blend_out_ms: 0,
+            filter: 0,
         };
         // The game's longest dictionary name is 120 characters, its longest clip name 108.
         assert!(animation(120, 108, crate::clip::MAX_BLEND_MS).valid());

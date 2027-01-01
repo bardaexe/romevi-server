@@ -274,7 +274,7 @@ Ped:Method('RideWith', function(self, player)
 end)
 
 local ANIMATION_OPTIONS = {
-    'duration', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration', 'blendOutDuration',
+    'duration', 'flags', 'aiFlags', 'ikFlags', 'blendInDuration', 'blendOutDuration', 'filter',
 }
 -- The longest dictionary or clip name (the session's MAX_ANIMATION_TEXT): the game's longest
 -- dictionary name is 120 characters, its longest clip name 108.
@@ -309,13 +309,14 @@ Ped:Method('PlayAnimation', function(self, dictionary, name, options)
     local ikFlags = api.Arg(where, 3, options.ikFlags, 'integer?', 'options.ikFlags') or 0
     local blendIn = animationBlend(where, options.blendInDuration, 'blendInDuration')
     local blendOut = animationBlend(where, options.blendOutDuration, 'blendOutDuration')
+    local filter = api.AnimationFilter(where, options.filter)
     if dictionary == '' or name == '' or #dictionary > MAX_ANIMATION_NAME
         or #name > MAX_ANIMATION_NAME then
         api.Fail('%s: the dictionary and the clip are names of 1 to %d bytes', where,
             MAX_ANIMATION_NAME)
     end
     return order(self, where, 'animation', dictionary, name, duration, flags, aiFlags, ikFlags,
-        blendIn, blendOut)
+        blendIn, blendOut, filter)
 end)
 
 Ped:Method('Attack', function(self, target)

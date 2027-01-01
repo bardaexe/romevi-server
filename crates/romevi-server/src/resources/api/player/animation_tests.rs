@@ -19,6 +19,7 @@ fn playing(resource: &str, duration: i32, ago: u64) -> Playing {
         ik_flags: 0,
         blend_in_ms: 125,
         blend_out_ms: 125,
+        filter: 0,
         duration,
         since: Instant::now() - Duration::from_millis(ago),
         resource: resource.into(),
@@ -54,6 +55,29 @@ fn an_animation_is_shown_in_every_game_in_the_world_and_to_late_ones() {
     assert_eq!(taken(&mut book), [(1, 1, false), (2, 1, false)]);
     assert!(!book.stop_animation(1));
     assert!(taken(&mut book).is_empty());
+}
+
+#[test]
+fn a_late_joiner_is_sent_an_animation_s_bone_filter() {
+    let mut book = Book::default();
+    book.spawned.extend([1]);
+    book.play(
+        1,
+        Playing {
+            filter: 0x0F11_7E25,
+            ..playing("dance", -1, 0)
+        },
+    );
+    std::mem::take(&mut book.orders);
+    book.show_animations(2);
+    let filters: Vec<u32> = std::mem::take(&mut book.orders)
+        .into_iter()
+        .filter_map(|(_, order)| match order {
+            Order::Animation(animation) => Some(animation.filter),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(filters, [0x0F11_7E25]);
 }
 
 #[test]
@@ -140,4 +164,53 @@ fn play_animation_checks_its_options_and_orders_every_game_with_them() {
     // Given, and left to its default: what the game's own scripts give most.
     assert_eq!(last["blendInMs"], 250);
     assert_eq!(last["blendOutMs"], romevi_session::clip::DEFAULT_BLEND_MS);
+}
+
+#[test]
+fn play_animation_hashes_a_named_bone_filter_and_passes_a_hash_as_it_is() {
+    use super::tests::{Fixture, player, run, seen, taken, turn};
+    let fixture = Fixture::new(
+        r#"
+        Command.Register('wave', function()
+            local one = Player.Get(1)
+            local function refused(filter)
+                return not pcall(one.PlayAnimation, one, 'gestures', 'wave', { filter = filter })
+            end
+            seen('checked', refused(true), refused(''), refused(0.5), refused(0x100000000),
+                refused(string.rep('f', 65)))
+            one:PlayAnimation('gestures', 'wave', { filter = 'test_filter' })
+            one:PlayAnimation('gestures', 'wave', { filter = -1 })
+            one:PlayAnimation('gestures', 'wave')
+        end)
+        "#,
+    );
+    let mut host = fixture.host(None);
+    host.players(vec![player(1)]);
+    super::spawned(&host.book, 1);
+    turn(&mut host);
+    run(&mut host, "wave");
+    let yes = serde_json::json!(true);
+    assert_eq!(
+        seen(&mut host),
+        [vec![
+            serde_json::json!("checked"),
+            yes.clone(),
+            yes.clone(),
+            yes.clone(),
+            yes.clone(),
+            yes
+        ]]
+    );
+    let filters: Vec<serde_json::Value> = taken(&mut host, 1, "animation")
+        .iter()
+        .map(|order| order[0]["filter"].clone())
+        .collect();
+    assert_eq!(
+        filters,
+        [
+            serde_json::json!(romevi_natives::joaat("test_filter")),
+            serde_json::json!(u32::MAX),
+            serde_json::json!(0)
+        ]
+    );
 }

@@ -244,6 +244,7 @@ end)
 | `aiFlags` | The game's flags for the animation task, passed as they are. 1 plays the clip as a secondary task, beside what the ped is doing; [every flag](/natives/values/anim-ai-flags). 0 if left out. |
 | `ikFlags` | The game's IK flags for the clip, passed as they are: `0x8000` is the game's upper-body flag; [every flag](/natives/values/anim-ik-flags). 0 if left out. |
 | `blendInDuration`, `blendOutDuration` | How long the clip takes to blend in, and to blend out when it ends: 0 to 10000 milliseconds, 125 each if left out. |
+| `filter` | A bone filter that keeps the clip to some bones: its name (1 to 64 bytes) or its 32-bit hash; all bones if left out. Not yet seen in the game, and no filter name is known to work yet. |
 
 Every player near sees the clip, a player who comes later too, and it goes on when another player's
 game takes the ped over. For one who comes in the middle the clip starts from its beginning, so for

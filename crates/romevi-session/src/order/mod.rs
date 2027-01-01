@@ -12,6 +12,8 @@
 //!
 //! What the server tells the resources' hooks is no order: those stay the server's own events.
 
+#[cfg(test)]
+mod animation_tests;
 mod bodies;
 #[cfg(test)]
 mod capture_tests;
