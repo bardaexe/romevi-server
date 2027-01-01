@@ -1,6 +1,6 @@
 romevi-abi: blocks 0, unsafe fn 10, unsafe impl 0
 romevi-api: blocks 0, unsafe fn 0, unsafe impl 0
-romevi-client: blocks 777, unsafe fn 262, unsafe impl 19
+romevi-client: blocks 778, unsafe fn 262, unsafe impl 19
 romevi-client: SAFETY: COM for this thread, stopped when this goes.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
 romevi-client: SAFETY: D3D12 objects are free-threaded; the rest is plain data behind the mutex.
@@ -333,6 +333,7 @@ romevi-client: SAFETY: from the frame's census step, inside the framework's scri
 romevi-client: SAFETY: from the frame's census step, inside the framework's script scope on the game's main thread; `found` is live (this census found it).
 romevi-client: SAFETY: from the frame's systems step, inside the framework's script scope on the game's main thread; `item` is live (this frame's look found it in the pool).
 romevi-client: SAFETY: from the objects' frame step, inside the framework's script scope on the game's main thread; `seen` is live (this frame's look found it in the pool).
+romevi-client: SAFETY: from the peds' frame step, inside the framework's script scope on the game's main thread; `found` is live (this frame's census found it).
 romevi-client: SAFETY: held by this thread inside `held`.
 romevi-client: SAFETY: held by this thread inside `held`.
 romevi-client: SAFETY: held by this thread inside `held`.

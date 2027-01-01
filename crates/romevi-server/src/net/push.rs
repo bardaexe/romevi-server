@@ -277,9 +277,9 @@ impl Hub {
     /// the voice effects, the peds' looks, the player's money, ammunition and condition.
     fn open_pushes<S: Duplex>(&self, wire: &mut Wire<S>, id: PlayerId) -> Result<(), Error> {
         wire.write("LISTENING")?;
-        if let Some(groups) = self.world(|world| world.relations.order()) {
-            write_orders(wire, [groups])?;
-        }
+        // Also when empty: a stream opened again puts back what the game applied before.
+        let groups = self.world(|world| world.relations.order());
+        write_orders(wire, [groups])?;
         if let Some(textures) = self.world(|world| world.textures.for_join()) {
             write_orders(wire, [textures])?;
         }

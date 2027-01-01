@@ -193,7 +193,7 @@ returns = [{ type = "RelationshipGroup?", doc = "Nil when it has the game's own 
 [[class.method]]
 name = "SetGroup"
 summary = "Puts it in a relationship group."
-params = [{ name = "group", type = "RelationshipGroup|string", doc = "A group, or a group's name: a group of that name is made when there is none." }]
+params = [{ name = "group", type = "RelationshipGroup|string|integer", doc = "A group, a group's name (a group of that name is made when there is none), or the 32-bit hash of one of the game's own." }]
 returns = [{ type = "boolean" }, { type = "reason?" }]
 reasons = ["gone"]
 

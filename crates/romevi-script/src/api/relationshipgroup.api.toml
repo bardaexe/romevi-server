@@ -7,6 +7,12 @@ description = """
 Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies
 them. A feeling is one way: how a group feels about another, from `'companion'` (fights at its
 side) to `'hate'` (attacks it on sight).
+
+A feeling is the resource's that set it: another resource's `SetFeeling` or `ClearFeeling` of
+it answers `false, 'held'` and that resource's name. When the resource stops, its feelings go,
+and every game puts back what it had before. A group of the game's own (a gang's) is named by
+its 32-bit hash; its `Name` is `''`. The group other players are in is the games' own and
+refused.
 """
 
 [[class.function]]
@@ -18,7 +24,7 @@ returns = [{ type = "boolean" }]
 [[class.function]]
 name = "Create"
 summary = "A new group, or the one of that name."
-description = "Raises when the name is not 1 to 64 letters, digits and underscores."
+description = "Raises when the name is not 1 to 64 letters, digits and underscores, or is `romevi_other_players`."
 params = [{ name = "name", type = "string" }]
 returns = [{ type = "RelationshipGroup" }]
 
@@ -26,12 +32,12 @@ returns = [{ type = "RelationshipGroup" }]
 name = "Get"
 summary = "The group of that name or hash."
 params = [{ name = "name", type = "string|integer", doc = "Its name, or its 32-bit hash." }]
-returns = [{ type = "RelationshipGroup?", doc = "Nil when no resource made it (`PLAYER` is always there)." }]
+returns = [{ type = "RelationshipGroup?", doc = "By name, nil when no resource made it (`PLAYER` is always there). By hash, always a group: one no resource made is one of the game's own, with the name `''`. Nil for the group of other players." }]
 
 [[class.property]]
 name = "Name"
 type = "string"
-summary = "Its name."
+summary = "Its name; `''` for one of the game's own groups named by its hash."
 
 [[class.property]]
 name = "Hash"
@@ -41,20 +47,32 @@ summary = "Its 32-bit hash, as natives want it."
 [[class.method]]
 name = "SetFeeling"
 summary = "How this group feels about another (one way)."
+description = "The feeling is this resource's until it clears it or stops; then every game puts back what it had."
 params = [
-  { name = "other", type = "RelationshipGroup|string", doc = "The other group, or its name." },
+  { name = "other", type = "RelationshipGroup|string|integer", doc = "The other group, its name or its 32-bit hash." },
   { name = "feeling", type = "'companion'|'respect'|'like'|'neutral'|'dislike'|'hate'" },
 ]
-returns = [{ type = "boolean" }]
+returns = [
+  { type = "boolean" },
+  { type = "reason?" },
+  { name = "holder", type = "string?", doc = "With `'held'`: the resource that set this feeling." },
+]
+reasons = ["held"]
 
 [[class.method]]
 name = "GetFeeling"
 summary = "How this group feels about another."
-params = [{ name = "other", type = "RelationshipGroup|string", doc = "The other group, or its name." }]
+params = [{ name = "other", type = "RelationshipGroup|string|integer", doc = "The other group, its name or its 32-bit hash." }]
 returns = [{ type = "string?", doc = "The feeling, or nil when none was set." }]
 
 [[class.method]]
 name = "ClearFeeling"
 summary = "Forgets how this group feels about another."
-params = [{ name = "other", type = "RelationshipGroup|string", doc = "The other group, or its name." }]
-returns = [{ type = "boolean", doc = "False when no feeling was set." }]
+description = "Every game puts back what it had before."
+params = [{ name = "other", type = "RelationshipGroup|string|integer", doc = "The other group, its name or its 32-bit hash." }]
+returns = [
+  { type = "boolean", doc = "False when no feeling was set." },
+  { type = "reason?" },
+  { name = "holder", type = "string?", doc = "With `'held'`: the resource that set this feeling." },
+]
+reasons = ["held"]

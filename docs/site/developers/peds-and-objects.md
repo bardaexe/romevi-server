@@ -271,14 +271,14 @@ Groups and feelings are the server's: every game applies them. Players are in th
 | Call | Returns | Meaning |
 | --- | --- | --- |
 | [`RelationshipGroup.Create(name)`](ref:function/RelationshipGroup.Create) | `RelationshipGroup` | A new group, or the one of that name. The name is 1 to 64 letters, digits and underscores. |
-| [`RelationshipGroup.Get(name)`](ref:function/RelationshipGroup.Get) | `RelationshipGroup?` | The group of that name or 32-bit hash, once a resource made it. |
-| [`group.Name`](ref:property/RelationshipGroup.Name), [`group.Hash`](ref:property/RelationshipGroup.Hash) | `string`, `integer` | Its name, and its 32-bit hash as natives want it. |
-| [`group:SetFeeling(other, feeling)`](ref:method/RelationshipGroup:SetFeeling) | `boolean` | How this group feels about another, one way: `'companion'` (fights at its side), `'respect'`, `'like'`, `'neutral'`, `'dislike'` or `'hate'` (attacks it on sight). |
+| [`RelationshipGroup.Get(name)`](ref:function/RelationshipGroup.Get) | `RelationshipGroup?` | By name, the group once a resource made it. By 32-bit hash, always a group: one no resource made is one of the game's own. |
+| [`group.Name`](ref:property/RelationshipGroup.Name), [`group.Hash`](ref:property/RelationshipGroup.Hash) | `string`, `integer` | Its name (`''` for one of the game's own known by its hash), and its 32-bit hash as natives want it. |
+| [`group:SetFeeling(other, feeling)`](ref:method/RelationshipGroup:SetFeeling) | `boolean, reason?, holder?` | How this group feels about another, one way: `'companion'` (fights at its side), `'respect'`, `'like'`, `'neutral'`, `'dislike'` or `'hate'` (attacks it on sight). |
 | [`group:GetFeeling(other)`](ref:method/RelationshipGroup:GetFeeling) | `string?` | That feeling, or nil when none was set. |
-| [`group:ClearFeeling(other)`](ref:method/RelationshipGroup:ClearFeeling) | `boolean` | Forgets it; whether one was set. |
-| [`ped:GetGroup()`](ref:method/Ped:GetGroup), [`ped:SetGroup(group)`](ref:method/Ped:SetGroup) | | A ped's group. `SetGroup` takes a group or a group's name, and makes the group when there is none. |
+| [`group:ClearFeeling(other)`](ref:method/RelationshipGroup:ClearFeeling) | `boolean, reason?, holder?` | Forgets it; whether one was set. Every game puts back what it had. |
+| [`ped:GetGroup()`](ref:method/Ped:GetGroup), [`ped:SetGroup(group)`](ref:method/Ped:SetGroup) | | A ped's group. `SetGroup` takes a group, a group's name (and makes the group when there is none) or a hash. |
 
-`other` is a group or a group's name.
+`other` is a group, a group's name or a group's 32-bit hash.
 
 ```lua
 local guards = RelationshipGroup.Create('COMPOUND_GUARDS')
@@ -289,6 +289,39 @@ Command.Register('ambush', function(player)
     local ped = Ped.Create('s_m_x_mc_tacticalheavy_00', Vector3(-1000.0, -2710.0, 20.0))
     ped:SetGroup(guards)
     ped:GiveWeapon('WEAPONSPEC_PISTOL_SERVICE_DEFAULT')
+end)
+```
+
+**A feeling is your resource's.** The resource that set a feeling is the only one that changes
+or clears it: another resource's `SetFeeling` or `ClearFeeling` answers `false, 'held'` and the
+name of the resource that holds it. When your resource stops, its feelings go, and so do the
+groups no other resource uses. Every game then puts back what it had: a gang of the game's own
+fights and flees as it did before you changed it, and a group only your resource made leaves the
+game. A player who leaves the server, or goes to another, gets the game's own feelings back too.
+
+**The game's own groups.** The game's people are in groups of its own, such as its gangs. Name
+one by its 32-bit hash: `RelationshipGroup.Get(hash)` gives it, with the name `''`. A game sets a
+feeling between two of its own groups once it has read what the game had between them, from one
+of each group near the player: until someone of that group is near, the feeling waits. The group
+other players are in (`romevi_other_players`) is the games' own, and every call refuses it.
+
+The game does not tell the server which group one of its people is in. Read it in a player's
+game with an [in-game function](in-game-functions.md), here for the ped the player aims at:
+
+```lua
+local aimedGroup = InGameFunction(function()
+    local aiming, ped = Native.Player.GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(Native.Player.PLAYER_ID(),
+        Native.Out('entity'))
+    if not aiming or not ped then return nil end
+    return Native.Ped.GET_PED_RELATIONSHIP_GROUP_HASH(ped)
+end)
+
+Command.Register('feud', function(player)
+    if not player then return end
+    local hash = aimedGroup:Run(player):Await()
+    if hash then
+        RelationshipGroup.Get(hash):SetFeeling('PLAYER', 'hate')
+    end
 end)
 ```
 

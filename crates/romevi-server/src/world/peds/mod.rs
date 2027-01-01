@@ -35,10 +35,15 @@
 //!   maximum), no armour, standing (a new task), and nobody's to credit for its next death.
 //!   Every game that shows it makes its copy again, alive. Resources hear `romevi:pedRevived`
 //!   `{ped}`.
-//! - **Relationship groups.** Resources add groups and set how each feels about another
-//!   (0 companion to 5 hate). The whole table goes to every game when it
-//!   changes and when a push stream opens (the order `relationships` `{groups: {hash: name},
-//!   relations: [[relation, group, other], ...]}`). Players are in the game's `PLAYER` group.
+//! - **Relationship groups.** Resources add groups (by name, or one of the game's own by its
+//!   hash, kept with an empty name) and set how each feels about another (0 companion to 5
+//!   hate). A feeling is the resource's that set it: another resource's change of it is refused,
+//!   and it goes when its resource stops. The whole table goes to every game when it changes,
+//!   also when it became empty, and when a push stream opens (the order `relationships`
+//!   `{groups: {hash: name}, relations: [[relation, group, other], ...]}`); a game puts back
+//!   what it applied once it is not in the table. Players are in the game's `PLAYER` group;
+//!   the group of other players' stand-ins (`romevi_other_players`) is the games' own and
+//!   refused.
 //! - **Falls and fight styles.** A resource's fall (`ped:KnockDown`) goes to the game that simulates
 //!   the ped, which lets it fall and tells the others with its reports that it lies; it is no task,
 //!   so the task goes on once it is up. The server refuses a fall of a dead or seated ped, of one
@@ -53,11 +58,13 @@ mod events;
 mod fights;
 pub(crate) mod looks;
 mod relations;
+#[cfg(test)]
+mod relations_tests;
 
 pub(crate) use damage::{Blow, credited, died_event, fighter, invincible, shoot, source};
 pub(crate) use events::{created, left_vehicle, revived};
 pub(crate) use fights::{GET_UP_ALLOWANCE, NoFall};
-pub(crate) use relations::Relations;
+pub(crate) use relations::{FeelingRefusal, Relations};
 
 pub(crate) const PED_DAMAGED: &str = "romevi:pedDamaged";
 pub(crate) const PED_DIED: &str = "romevi:pedDied";

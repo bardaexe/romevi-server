@@ -32,7 +32,7 @@
     "natives": 6829,
     "page": 5,
     "principals": 7,
-    "reasons": 39,
+    "reasons": 40,
     "settings": 250,
     "shapes": 128
   },
@@ -17023,10 +17023,10 @@
           "params": [
             {
               "name": "group",
-              "type": "RelationshipGroup|string",
+              "type": "RelationshipGroup|string|integer",
               "optional": false,
               "variadic": false,
-              "doc": "A group, or a group's name: a group of that name is made when there is none."
+              "doc": "A group, a group's name (a group of that name is made when there is none), or the 32-bit hash of one of the game's own."
             }
           ],
           "returns": [
@@ -31823,7 +31823,7 @@
       "extends": null,
       "global": true,
       "summary": "How groups of peds feel about each other.",
-      "description": "Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies\nthem. A feeling is one way: how a group feels about another, from `'companion'` (fights at its\nside) to `'hate'` (attacks it on sight).",
+      "description": "Players are in the group `PLAYER`. Groups and feelings are the server's: every game applies\nthem. A feeling is one way: how a group feels about another, from `'companion'` (fights at its\nside) to `'hate'` (attacks it on sight).\n\nA feeling is the resource's that set it: another resource's `SetFeeling` or `ClearFeeling` of\nit answers `false, 'held'` and that resource's name. When the resource stops, its feelings go,\nand every game puts back what it had before. A group of the game's own (a gang's) is named by\nits 32-bit hash; its `Name` is `''`. The group other players are in is the games' own and\nrefused.",
       "call": null,
       "operators": [],
       "properties": [
@@ -31834,7 +31834,7 @@
           "sides": [
             "server"
           ],
-          "summary": "Its name.",
+          "summary": "Its name; `''` for one of the game's own groups named by its hash.",
           "description": "",
           "since": null,
           "see": [],
@@ -31909,7 +31909,7 @@
             "server"
           ],
           "summary": "A new group, or the one of that name.",
-          "description": "Raises when the name is not 1 to 64 letters, digits and underscores.",
+          "description": "Raises when the name is not 1 to 64 letters, digits and underscores, or is `romevi_other_players`.",
           "params": [
             {
               "name": "name",
@@ -31957,7 +31957,7 @@
           "returns": [
             {
               "type": "RelationshipGroup?",
-              "doc": "Nil when no resource made it (`PLAYER` is always there)."
+              "doc": "By name, nil when no resource made it (`PLAYER` is always there). By hash, always a group: one no resource made is one of the game's own, with the name `''`. Nil for the group of other players."
             }
           ],
           "reasons": [],
@@ -31966,8 +31966,8 @@
           "see": [],
           "examples": [
             {
-              "title": "Find the group called guards",
-              "lua": "Command.Register('findgroup', function(player)\n    RelationshipGroup.Create('guards')\n    print(RelationshipGroup.Get('guards').Hash)\nend)\n"
+              "title": "Make one of the game's own groups, given by its hash, hate players",
+              "lua": "Command.Register('gang', function(player, args)\n    local gang = RelationshipGroup.Get(args[1])\n    if gang then\n        gang:SetFeeling('PLAYER', 'hate')\n    end\nend, { params = { { name = 'hash', type = 'integer' } } })\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
@@ -31981,14 +31981,14 @@
             "server"
           ],
           "summary": "How this group feels about another (one way).",
-          "description": "",
+          "description": "The feeling is this resource's until it clears it or stops; then every game puts back what it had.",
           "params": [
             {
               "name": "other",
-              "type": "RelationshipGroup|string",
+              "type": "RelationshipGroup|string|integer",
               "optional": false,
               "variadic": false,
-              "doc": "The other group, or its name."
+              "doc": "The other group, its name or its 32-bit hash."
             },
             {
               "name": "feeling",
@@ -32002,9 +32002,20 @@
             {
               "type": "boolean",
               "doc": ""
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "holder",
+              "doc": "With `'held'`: the resource that set this feeling."
             }
           ],
-          "reasons": [],
+          "reasons": [
+            "held"
+          ],
           "waits": false,
           "since": null,
           "see": [],
@@ -32027,10 +32038,10 @@
           "params": [
             {
               "name": "other",
-              "type": "RelationshipGroup|string",
+              "type": "RelationshipGroup|string|integer",
               "optional": false,
               "variadic": false,
-              "doc": "The other group, or its name."
+              "doc": "The other group, its name or its 32-bit hash."
             }
           ],
           "returns": [
@@ -32058,30 +32069,41 @@
             "server"
           ],
           "summary": "Forgets how this group feels about another.",
-          "description": "",
+          "description": "Every game puts back what it had before.",
           "params": [
             {
               "name": "other",
-              "type": "RelationshipGroup|string",
+              "type": "RelationshipGroup|string|integer",
               "optional": false,
               "variadic": false,
-              "doc": "The other group, or its name."
+              "doc": "The other group, its name or its 32-bit hash."
             }
           ],
           "returns": [
             {
               "type": "boolean",
               "doc": "False when no feeling was set."
+            },
+            {
+              "type": "reason?",
+              "doc": ""
+            },
+            {
+              "type": "string?",
+              "name": "holder",
+              "doc": "With `'held'`: the resource that set this feeling."
             }
           ],
-          "reasons": [],
+          "reasons": [
+            "held"
+          ],
           "waits": false,
           "since": null,
           "see": [],
           "examples": [
             {
               "title": "Make the guards forget how they feel about players",
-              "lua": "Command.Register('forget', function(player)\n    local guards = RelationshipGroup.Create('guards')\n    guards:SetFeeling('PLAYER', 'like')\n    guards:ClearFeeling('PLAYER')\nend)\n"
+              "lua": "Command.Register('forget', function(player)\n    local guards = RelationshipGroup.Create('guards')\n    guards:SetFeeling('PLAYER', 'like')\n    local cleared, why, holder = guards:ClearFeeling('PLAYER')\n    if why == 'held' then\n        print('Another resource set it: ' .. holder)\n    end\nend)\n"
             }
           ],
           "defined_in": "crates/romevi-script/src/api/relationshipgroup.api.toml"
@@ -46965,6 +46987,12 @@
       "id": "ref:reason/gone",
       "name": "gone",
       "summary": "The object no longer exists: the player left, or the entity was deleted.",
+      "defined_in": "crates/romevi-script/src/api/class.api.toml"
+    },
+    {
+      "id": "ref:reason/held",
+      "name": "held",
+      "summary": "Another resource set it, and only that resource changes it while it runs.",
       "defined_in": "crates/romevi-script/src/api/class.api.toml"
     },
     {

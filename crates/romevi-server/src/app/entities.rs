@@ -14,7 +14,7 @@ use romevi_session::entity::{Body, EntityId, ObjectDetail, PedDetail, Role, Take
 
 use crate::app::{Hub, Requester};
 use crate::world::entities::{Entity, Orphan, Refusal};
-use crate::world::peds::NoFall;
+use crate::world::peds::{FeelingRefusal, NoFall};
 use crate::world::rules::vehicles::fuel::Reading;
 use crate::world::rules::vehicles::repair_service::StationRepair;
 
@@ -442,19 +442,24 @@ impl Hub {
         self.world(|world| world.set_ped_armour(id, armour))
     }
 
-    /// A relationship group named `name`: its hash.
-    pub(crate) fn add_group(&self, name: &str) -> Result<u32, Refusal> {
-        self.decide_returning(|world| world.add_group(name))
+    /// A relationship group named `name`, added by `resource`: its hash.
+    pub(crate) fn add_group(&self, name: &str, resource: &str) -> Result<u32, Refusal> {
+        self.decide_returning(|world| world.add_group(name, resource))
     }
 
-    /// How `group` feels about `other` (none: as the game has it).
+    /// One of the game's own relationship groups, named by `resource` by its hash.
+    pub(crate) fn add_group_hash(&self, hash: u32, resource: &str) -> Result<(), Refusal> {
+        self.decide(|world| world.add_group_hash(hash, resource))
+    }
+
+    /// How `group` feels about `other` (none: as the game has it), as `resource` sets it.
     pub(crate) fn set_relationship(
         &self,
         relation: Option<u8>,
-        group: u32,
-        other: u32,
-    ) -> Result<(), Refusal> {
-        self.decide(|world| world.set_relationship(relation, group, other))
+        pair: (u32, u32),
+        resource: &str,
+    ) -> Result<(), FeelingRefusal> {
+        self.decide(|world| world.set_relationship(relation, pair, resource))
     }
 
     /// How `group` feels about `other`, as resources set it.

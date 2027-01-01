@@ -218,7 +218,7 @@ fn shared_entities(
         &view.others,
         reading,
     );
-    crate::world::peds::tick(game, me, view.in_world, &view.entities);
+    crate::world::peds::tick(game, me, view.in_world, &view.entities, population);
     crate::world::objects::tick(game, me, view.in_world, &view.entities, reading);
     // The game's script render targets: which of its models' screens show a resource's page.
     let player = reading.map(|reading| reading.position);

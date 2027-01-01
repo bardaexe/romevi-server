@@ -137,7 +137,7 @@ Ped:Method('GetGroup', function(self)
     local found = api.State(self)
     if not found then return nil end
     local hash = E('ped:GetGroup').group(found.id)
-    return hash and api.RelationshipGroupOf(hash) or nil
+    return hash and api.RelationshipGroupOfPed(hash) or nil
 end)
 
 Ped:Method('SetGroup', function(self, group)

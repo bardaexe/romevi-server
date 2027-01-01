@@ -31,12 +31,14 @@ end)
 '''
 
 [["ref:function/RelationshipGroup.Get"]]
-title = "Find the group called guards"
+title = "Make one of the game's own groups, given by its hash, hate players"
 lua = '''
-Command.Register('findgroup', function(player)
-    RelationshipGroup.Create('guards')
-    print(RelationshipGroup.Get('guards').Hash)
-end)
+Command.Register('gang', function(player, args)
+    local gang = RelationshipGroup.Get(args[1])
+    if gang then
+        gang:SetFeeling('PLAYER', 'hate')
+    end
+end, { params = { { name = 'hash', type = 'integer' } } })
 '''
 
 [["ref:method/RelationshipGroup:SetFeeling"]]
@@ -64,7 +66,10 @@ lua = '''
 Command.Register('forget', function(player)
     local guards = RelationshipGroup.Create('guards')
     guards:SetFeeling('PLAYER', 'like')
-    guards:ClearFeeling('PLAYER')
+    local cleared, why, holder = guards:ClearFeeling('PLAYER')
+    if why == 'held' then
+        print('Another resource set it: ' .. holder)
+    end
 end)
 '''
 
