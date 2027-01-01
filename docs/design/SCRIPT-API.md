@@ -1311,6 +1311,9 @@ The game's own traffic and pedestrians, which each player's game proposes to sha
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `Streets.SetModelAllowed(model, allowed)` | `boolean` | Keeps a model out of the shared streets, or lets it back in. |
+| `Streets.AddClearZone(name, zone)` | `boolean` | Keeps a place free of the game's own pedestrians on foot in every game and every bucket: `zone = { center, radius, floor?, ceiling? }` (a circle over the ground, up to 500 m) or `{ low, high }` (a box, each side up to 1000 m). The same name replaces it; the resource's own, gone when it stops; at most 64 on the server. Raises on a bad shape or a cap. Never players, resources' or events' peds, or anyone in a vehicle. |
+| `Streets.RemoveClearZone(name)` | `boolean` | Takes it back: whether it was there. |
+| `Streets.GetClearZones()` | `table<string, ClearZone>` | The resource's places, by name. |
 
 | Hook | Handler | When |
 | --- | --- | --- |
