@@ -352,6 +352,7 @@ src/world/streets/answers.rs::wander: TASK_VEHICLE_DRIVE_WANDER/6
 src/world/streets/answers.rs::dealt: HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY/4
 src/world/streets/appearance.rs::appearance: _GET_EQUIPPED_OUTFIT_FOR_PED GET_VEHICLE_DIRT_LEVEL
 src/world/streets/appearance.rs::put_on: _SET_PRESET_OUTFIT_FOR_PED/2
+src/world/streets/clear.rs::delete_on_foot: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/cyclists.rs::is_bicycle: IS_THIS_MODEL_A_BICYCLE/1
 src/world/streets/cyclists.rs::get_off: TASK_LEAVE_VEHICLE
 src/world/streets/cyclists.rs::walk_on: IS_PED_IN_ANY_VEHICLE TASK_WANDER_STANDARD
@@ -364,7 +365,6 @@ src/world/streets/look.rs::occupants: GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS GET_P
 src/world/streets/look.rs::empty_and_moving: GET_ENTITY_SPEED
 src/world/streets/look.rs::discover_peds: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::propose: GET_ENTITY_MODEL/1
-src/world/streets/look.rs::sweep: IS_PED_IN_ANY_VEHICLE/5
 src/world/streets/look.rs::proposed_state: GET_ENTITY_COORDS/2 GET_ENTITY_SPEED_VECTOR/2 GET_ENTITY_HEALTH
 src/world/streets/tick.rs::framework_known: GET_PLAYERS_LAST_VEHICLE/0
 src/world/systems/aim.rs::tick: SET_PLAYER_TARGETING_MODE/2

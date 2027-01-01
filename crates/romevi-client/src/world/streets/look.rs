@@ -19,7 +19,6 @@ use crate::game::{Game, angles, native};
 
 use super::appearance::appearance;
 use super::cover::{Clearing, Lane, hold};
-use super::deletions::delete;
 use super::ghosts::{GHOST_NEAR, moving};
 use super::leaving::{Leaving, leave};
 use super::state::{Proposed, Streets, cell_of, distance, guid, handle_value};
@@ -376,27 +375,7 @@ impl Look<'_> {
             leave(self.streets, car.handle, leaving);
         }
         for ped in self.nearest(self.census.peds) {
-            if self.streets.deleting.contains_key(&ped.handle) {
-                continue;
-            }
-            let Some(value) = self.value(&ped, pools::PED) else {
-                self.keep(ped.handle);
-                continue;
-            };
-            // One in a car goes with it.
-            if self.game.bool(
-                native!("IS_PED_IN_ANY_VEHICLE"),
-                &[
-                    handle_value(value),
-                    json!(false),
-                    json!(false),
-                    json!(false),
-                ],
-            ) {
-                self.keep(ped.handle);
-                continue;
-            }
-            delete(self.game, self.streets, ped.handle, value, self.now);
+            self.delete_on_foot(&ped);
         }
     }
 }

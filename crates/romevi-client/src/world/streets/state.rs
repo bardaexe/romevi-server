@@ -8,6 +8,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use romevi_session::entity::{EntityId, Kind};
+use romevi_session::order::ClearZone;
 use romevi_session::packet::{Appearance, ToServer};
 use serde_json::Value;
 
@@ -69,6 +70,8 @@ pub(super) struct Streets {
     pub(super) empty: bool,
     pub(super) size: f32,
     pub(super) cells: BTreeSet<(i32, i32)>,
+    /// The places the game's own pedestrians on foot are kept out of (`super::clear`).
+    pub(super) clear: Vec<ClearZone>,
     pub(super) references: u32,
     pub(super) proposed: BTreeMap<u32, Proposed>,
     /// Accepted, waiting for the views to list them.

@@ -119,6 +119,7 @@ fn take_orders(game: &Game, streets: &mut Streets, now: Instant) {
                 empty,
                 size,
                 cells,
+                clear,
             } => {
                 telemetry::record(Record::Decision {
                     decision: decision::STREET_CELLS,
@@ -128,6 +129,7 @@ fn take_orders(game: &Game, streets: &mut Streets, now: Instant) {
                     code: u32::from(on),
                 });
                 (streets.on, streets.empty, streets.size, streets.cells) = (on, empty, size, cells);
+                streets.clear = clear;
             }
             Order::Answer { accepted, refused } => {
                 answered(game, streets, &accepted, &refused, now);
@@ -183,8 +185,9 @@ fn never_listed(game: &Game, streets: &mut Streets, own: Proposed, now: Instant)
 
 /// This game's population dealt with at a census: what went forgotten, deletions checked, what
 /// waits for a copy queued to go once one stands for it (`listed` are the shared entities near),
-/// what two censuses in a row agree on proposed, held, or swept away in an empty bucket, and the
-/// queue of what is to go dealt with (`super::leaving`).
+/// what two censuses in a row agree on deleted in a place kept clear (`super::clear`), proposed,
+/// held, or swept away in an empty bucket, and the queue of what is to go dealt with
+/// (`super::leaving`). Not shared, only the places kept clear are dealt with.
 fn deal_with_population(
     game: &Game,
     streets: &mut Streets,
@@ -196,12 +199,16 @@ fn deal_with_population(
         streets.seen.clear();
         return;
     };
-    if !streets.on && !streets.empty {
-        // Not shared: the game's own population is its own again, nothing waits to go.
-        streets.seen.clear();
+    let shared = streets.on || streets.empty;
+    if !shared {
+        // Not shared: the game's own population is its own again, nothing waits to go, but
+        // for the places kept clear.
         streets.clearing.clear();
         streets.leaving.clear();
-        return;
+        if streets.clear.is_empty() {
+            streets.seen.clear();
+            return;
+        }
     }
     let census = Census { vehicles, peds };
     forget_gone(streets, &census);
@@ -216,9 +223,11 @@ fn deal_with_population(
     streets
         .own
         .retain(|_, since| now.saturating_duration_since(*since) < KEEP_OWN);
-    let covered = cover::covered(cover::made_copies(listed), streets.size);
-    let empty = streets.empty;
-    cover::clear(streets, &census, &covered, (empty, now));
+    if shared {
+        let covered = cover::covered(cover::made_copies(listed), streets.size);
+        let empty = streets.empty;
+        cover::clear(streets, &census, &covered, (empty, now));
+    }
     let seen: BTreeSet<u32> = census.ambient().map(|(_, found)| found.handle).collect();
     let agreed: BTreeSet<u32> = seen.intersection(&streets.seen).copied().collect();
     streets.seen = seen;
@@ -232,9 +241,12 @@ fn deal_with_population(
         reading,
         now,
     };
-    if look.streets.empty {
+    if !look.streets.clear.is_empty() {
+        look.keep_clear();
+    }
+    if shared && look.streets.empty {
         look.sweep();
-    } else {
+    } else if shared {
         let proposals = look.discover();
         if !proposals.is_empty() {
             streets.outgoing.push(ToServer::Street {
