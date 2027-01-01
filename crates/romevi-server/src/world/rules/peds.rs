@@ -180,13 +180,15 @@ impl<L> World<L> {
         )
     }
 
-    /// Resource `name` stopped: the models it kept out of the streets may come back, the rules
-    /// it set for fights, explosions, projectiles, fire and game systems go, its texture
-    /// replacements go, the carries it started end, its lasting fires go out, and what it made
-    /// (vehicles, peds, objects) leaves the world, but what it keeps by its orphan mode (2,
-    /// `SetEntityOrphanMode`). Its spectators are let go.
+    /// Resource `name` stopped: the models it kept out of the streets may come back, the places
+    /// it kept clear of them are no longer, the rules it set for fights, explosions,
+    /// projectiles, fire and game systems go, its texture replacements go, the carries it
+    /// started end, its lasting fires go out, and what it made (vehicles, peds, objects) leaves
+    /// the world, but what it keeps by its orphan mode (2, `SetEntityOrphanMode`). Its
+    /// spectators are let go.
     pub(crate) fn resource_stopped(&mut self, name: &str) -> Decisions {
         self.set_street_model_allowed(name, None, true);
+        self.street_clear_stopped(name);
         self.set_proposal_allowed(name, None);
         self.fight_rules.stopped(name);
         self.blasts.rules.stopped(name);

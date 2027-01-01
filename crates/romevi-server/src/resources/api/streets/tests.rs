@@ -113,3 +113,53 @@ fn resources_refuse_street_entities_by_model_and_by_event() {
     assert!(!server.shared.street_model_refused(0x1111));
     assert!(!host.street_heard());
 }
+
+/// Resources keep places clear of the streets' pedestrians (`Streets.AddClearZone`): a circle or
+/// a box by name, the same name replacing it, a wrong shape raising. The server keeps them, reads
+/// them back by name, and drops them when the resource stops.
+#[test]
+fn resources_keep_places_clear_by_name_until_they_stop() {
+    let fixture = Fixture::new();
+    let server = crate::Server::bind(crate::ServerOptions {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        capacity: 4,
+        key: String::new(),
+    })
+    .unwrap();
+    fixture.resource(
+        "market",
+        "scripts = ['server.lua']",
+        r#"
+        assert(Streets.AddClearZone('square', { center = Vector3(10.0, 20.0, 5.0), radius = 30 }))
+        assert(Streets.AddClearZone('square', { center = { x = 10, y = 20, z = 5 }, radius = 40, floor = 0 }))
+        assert(Streets.AddClearZone('hall', { low = Vector3(0, 0, 0), high = Vector3(10, 10, 10) }))
+        assert(not pcall(Streets.AddClearZone, 'wide', { center = Vector3(0, 0, 0), radius = 501 }))
+        assert(not pcall(Streets.AddClearZone, 'flat', { low = Vector3(0, 0, 0), high = Vector3(10, 0, 10) }))
+        assert(not pcall(Streets.AddClearZone, 'low', { center = Vector3(0, 0, 0), radius = 5, floor = 9, ceiling = 1 }))
+        assert(not pcall(Streets.AddClearZone, 'odd', { center = Vector3(0, 0, 0), radius = 5, high = Vector3(1, 1, 1) }))
+        assert(not pcall(Streets.AddClearZone, '', { center = Vector3(0, 0, 0), radius = 5 }))
+        assert(not pcall(Streets.AddClearZone, 'none', 5))
+        assert(Streets.AddClearZone('gate', { center = Vector3(0, 0, 0), radius = 5 }))
+        assert(Streets.RemoveClearZone('gate') == true)
+        assert(Streets.RemoveClearZone('gate') == false)
+        local zones = Streets.GetClearZones()
+        assert(zones.square.center == Vector3(10, 20, 5), tostring(zones.square.center))
+        assert(zones.square.radius == 40 and zones.square.floor == 0 and zones.square.ceiling == nil)
+        assert(zones.hall.high == Vector3(10, 10, 10) and zones.hall.radius == nil)
+        assert(zones.gate == nil)
+        "#,
+    );
+    let mut host = Host::with_world(
+        fixture.0.clone(),
+        fixture.0.join("framework.sqlite"),
+        vec!["market".into()],
+        Some(std::sync::Arc::downgrade(&server.shared)),
+    )
+    .unwrap();
+    assert!(host.runtime.errors.is_empty(), "{:?}", host.runtime.errors);
+    let kept = server.shared.street_clear_zones("market");
+    let names: Vec<&str> = kept.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["hall", "square"]);
+    host.stop_all();
+    assert!(server.shared.street_clear_zones("market").is_empty());
+}

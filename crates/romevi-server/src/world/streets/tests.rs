@@ -794,14 +794,7 @@ fn each_routing_bucket_has_its_own_streets() {
     registry.routing.set_population(5, false, Sky::NOON, start);
     let later = start + entities::MAINTAIN_EVERY;
     let happened = registry.maintain(later, &players, lifetimes());
-    let closed = happened.iter().find_map(|h| match h {
-        Happening::Populate {
-            player,
-            cells,
-            limits,
-        } if *player == two => Some((cells.clone(), *limits)),
-        _ => None,
-    });
+    let closed = told_of(&happened, two.get());
     assert_eq!(closed, Some((Vec::new(), Limits::CLOSED)));
     assert!(!Limits::CLOSED.on() && Limits::CLOSED.closed);
     assert_eq!(registry.streets.populator(5, (0, 0)), None);
@@ -824,7 +817,8 @@ fn each_routing_bucket_has_its_own_streets() {
 fn zero_cell_limits_turn_sharing_off_and_a_closed_bucket_is_empty() {
     use crate::world::routing::Sky;
     let event = |cells: &[(i32, i32)], limits: Limits| {
-        let romevi_session::Order::Streets(streets) = populate_order(cells, limits) else {
+        let romevi_session::Order::Streets(streets) = populate_order(cells, limits, Vec::new())
+        else {
             panic!("the streets' order");
         };
         streets
@@ -893,6 +887,7 @@ fn told_of(happenings: &[Happening], id: u64) -> Option<(Vec<(i32, i32)>, Limits
             player,
             cells,
             limits,
+            ..
         } if player.get() == id => Some((cells.clone(), *limits)),
         _ => None,
     })

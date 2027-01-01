@@ -4,6 +4,7 @@
 //! What each order carries. A player or an entity the wire may leave out is its id, 0 for none;
 //! the game checks every value before it acts on it.
 
+use super::clear_zone::ClearZone;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 
@@ -381,6 +382,10 @@ pub struct Streets {
     pub cells: Vec<(i32, i32)>,
     pub peds: u16,
     pub vehicles: u16,
+    /// The places the game keeps free of its own pedestrians on foot, whatever `on` says
+    /// (protocol 42, since its second release; left out when there is none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clear: Vec<ClearZone>,
 }
 
 /// Which proposals were taken, `(reference, entity)`, and which refused, `(reference, code)`.

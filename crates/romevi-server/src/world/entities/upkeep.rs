@@ -97,10 +97,32 @@ impl Registry {
             minute.say();
             self.last_minute = minute;
         }
+        self.take_cleared(&mut removed);
         for (id, reason) in removed {
             happenings.extend(self.take_out(id, reason));
         }
         happenings
+    }
+
+    /// The streets' own pedestrians that stand on foot, alive, in a place a resource keeps
+    /// clear leave the world with those `removed` already: each game's population would not have
+    /// made them there. Never a ped a resource keeps, one of a street event, a resource's or a
+    /// player's, nor anyone in a vehicle.
+    fn take_cleared(&self, removed: &mut Vec<(EntityId, Removal)>) {
+        if !self.streets.keeps_clear() {
+            return;
+        }
+        let cleared: Vec<EntityId> = self
+            .entities
+            .values()
+            .filter(|entity| entity.ambient() && entity.kind == Kind::Ped)
+            .filter(|entity| !entity.dead() && !entity.kept())
+            .filter(|entity| self.seat_of(holder(entity.id)).is_none())
+            .filter(|entity| self.streets.kept_clear(entity.position()))
+            .map(|entity| entity.id)
+            .filter(|id| !removed.iter().any(|(gone, _)| gone == id))
+            .collect();
+        removed.extend(cleared.into_iter().map(|id| (id, Removal::Unseen)));
     }
 
     /// Give up the seats of players who are not in the world, or not in the vehicle's routing

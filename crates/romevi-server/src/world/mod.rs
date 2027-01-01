@@ -146,6 +146,8 @@ pub(crate) struct World<L> {
     pub(crate) event_zones: events::Zones,
     /// The models resources keep out of the streets, and which resources keep each out.
     pub(crate) street_models: BTreeMap<u64, BTreeSet<String>>,
+    /// The places resources keep clear of the streets' pedestrians, by resource and name.
+    pub(crate) street_clear: BTreeMap<(String, String), romevi_session::order::ClearZone>,
     /// The map's broken and looted objects, and who was told of which.
     pub(crate) map_objects: objects::map::MapObjects,
     /// The models of the games' own population, by who has them, and what their tanks take.
@@ -207,6 +209,7 @@ impl<L> World<L> {
             world_events: events::Events::default(),
             event_zones: events::Zones::default(),
             street_models: BTreeMap::new(),
+            street_clear: BTreeMap::new(),
             map_objects: objects::map::MapObjects::default(),
             known_models: entities::known_models::KnownModels::default(),
             proposal_models: BTreeMap::new(),

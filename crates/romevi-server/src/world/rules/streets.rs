@@ -56,12 +56,12 @@ impl<L> World<L> {
     }
 
     /// `romevi:streetEntity` for each of `asked`'s proposals a resource has not refused by
-    /// model already.
+    /// model or by a place kept clear already.
     pub(crate) fn street_events(&self, asked: &Asked) -> Vec<(u32, Event)> {
         asked
             .proposals
             .iter()
-            .filter(|p| !self.street_model_refused(p.model))
+            .filter(|p| !self.street_model_refused(p.model) && !self.street_kept_clear(p))
             .filter_map(|p| {
                 let kind = Kind::from_code(p.kind)?;
                 let mut body = json!({
@@ -83,7 +83,8 @@ impl<L> World<L> {
 
     /// Settle `asked` once the resources answered: `cancelled` are the references a
     /// `romevi:streetEntity` handler cancelled. A model a resource refused with
-    /// `SetStreetModelAllowed` is refused too, and a car goes with its people. The streets are
+    /// `SetStreetModelAllowed` is refused too, and so is a pedestrian on foot in a place a
+    /// resource keeps clear (`Streets.AddClearZone`); a car goes with its people. The streets are
     /// at most as full as `limits`; a model the server does not know yet is taken as the owner's
     /// `models` say, and counted for the player. The game is answered with the order
     /// `streetAnswer`.
@@ -99,7 +100,7 @@ impl<L> World<L> {
             asked
                 .proposals
                 .iter()
-                .filter(|p| self.street_model_refused(p.model))
+                .filter(|p| self.street_model_refused(p.model) || self.street_kept_clear(p))
                 .map(|p| p.reference),
         );
         with_their_cars(&asked.proposals, &mut refused);

@@ -372,6 +372,8 @@ pub mod state;
 /// Protocol 42, since its second release: the features may say what a game does with its aim help
 /// ([`features::aim`]): the field `aimAssist` for the preset and the strength, and the game system
 /// `aim_assist`. Without the field a game leaves the player's own help.
+/// Protocol 42, since its second release: the order `streets` may carry places kept clear of the
+/// game's own pedestrians ([`order::clear_zone`]); a side that does not know it leaves it out.
 pub const VERSION: &str = "42";
 pub mod capture;
 pub mod condition;

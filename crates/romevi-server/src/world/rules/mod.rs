@@ -60,6 +60,9 @@ mod spared;
 mod spectators;
 #[cfg(test)]
 mod spectators_tests;
+pub(crate) mod street_clear;
+#[cfg(test)]
+mod street_clear_tests;
 pub(crate) mod streets;
 #[cfg(test)]
 mod sync_tests;

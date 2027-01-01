@@ -15,6 +15,9 @@
 mod bodies;
 #[cfg(test)]
 mod capture_tests;
+pub mod clear_zone;
+#[cfg(test)]
+mod clear_zone_tests;
 #[cfg(test)]
 mod event_tests;
 #[cfg(test)]
@@ -57,6 +60,7 @@ pub use bodies::{
     Unlocks, VehicleLooks, VehicleParts, WeaponAttachments, WorldEvents,
 };
 pub use bodies::{MAX_TEXTURE_NAME, MAX_TEXTURE_REPLACEMENTS};
+pub use clear_zone::{ClearZone, MAX_CLEAR_RADIUS, MAX_CLEAR_SIDE, MAX_CLEAR_ZONES};
 pub use map_bounds::{MAX_MAP_BOUNDS, MapBounds, MapBox, is_box};
 pub use marks::{BlipDrop, BlipMove, BlipPut, MarkerDrop, MarkerPut, MarksClear};
 pub use names::*;

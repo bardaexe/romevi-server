@@ -113,7 +113,8 @@ pub(crate) enum Removal {
     /// A ped was dead for the owner's `ped_dead_remove_seconds` (or a car of the streets a
     /// wreck).
     Dead,
-    /// One of the streets' own had nobody near it.
+    /// One of the streets' own had nobody near it, or stood on foot in a place a resource
+    /// keeps clear.
     Unseen,
     /// Its routing bucket was closed (`DeleteRoutingBucket`, or nobody was in it).
     BucketClosed,
@@ -438,12 +439,13 @@ pub(crate) enum Happening {
     Respawned {
         entity: EntityId,
     },
-    /// The cells of the streets `player`'s game populates changed, or their limits did: its
-    /// game is told (the order `streets`).
+    /// The cells of the streets `player`'s game populates changed, their limits did or the
+    /// places kept clear did: its game is told (the order `streets`).
     Populate {
         player: PlayerId,
         cells: Vec<(i32, i32)>,
         limits: crate::world::entities::limits::Limits,
+        clear: Vec<romevi_session::order::ClearZone>,
     },
 }
 
