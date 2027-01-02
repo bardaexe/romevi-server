@@ -482,8 +482,11 @@ the wardrobe, for example) by adding to `romevi_session::Look` and these steps, 
   the story ped hidden and frozen, and keeps it (moves back, or makes again) once a second;
   `preview.rs` keeps the one preview person: the same model is changed in place (`change.rs`
   plans what comes off and goes on), another is made hidden and swapped in once dressed, and
-  newer orders wait while one is under way (the newest wins). Two changes of the player's own
-  ped are `MIN_BETWEEN_CHANGES` (8 s) apart.
+  newer orders wait while one is under way (the newest wins). The player's own ped is changed in
+  place the same way (`own_change.rs`: the same model and height, the look made known and the
+  player its ped; the queue's `Own` pieces); anything else, or a change that did not take, makes
+  a new ped. Two changes of the player's own ped are `MIN_BETWEEN_CHANGES` (8 s) apart; a change
+  in place is not one, and a newer order waits for it.
   The step runs inside `world::tick` (after the spawn step), not in `frame/schedule.rs`.
 - **Client, others.** `world/others/look.rs` keeps the `looks` entries; a stand-in whose
   player has a look is made of that model and dressed the same way (`dress_stand_in`), and

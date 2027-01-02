@@ -13,13 +13,13 @@
 -- /pick <category> <index>  piece number <index> of a category
 -- /none <category>          no piece of the category
 -- /colour <category> <index> the category's piece in its colour number <index> (0: its normal one)
--- /save                     become the draft (a change of your own person waits 8 seconds)
+-- /save                     become the draft (a new person of your own waits 8 seconds)
 -- /cancel                   the preview goes; the draft is dropped
 -- /plain                    back to the game's own character; the kept skin goes
 --
 -- A category is its number in /categories, its name (hair, tshirts) or its hash (0x...).
 
--- Two changes of a player's own person are at least this far apart in their game.
+-- Two new persons of a player are at least this far apart in their game.
 local BETWEEN_CHANGES_MS = 8000
 -- Where the preview person stands: this far to the player's side, facing them.
 local PREVIEW_SIDE = 1.5
@@ -213,12 +213,17 @@ end, { help = "The category's piece in another colour: /colour <category> <index
 Command.Register('save', function(player)
     local draft = player and draft_of(player)
     if not draft then return end
+    -- Clothes of the same model and height change on the player at once; a new person waits.
+    local current = player:GetSkin()
+    local new_person = not current or current.model ~= draft.model or current.height ~= draft.height
     local last = changed[player.Id]
-    if last and Timer.Now() - last < BETWEEN_CHANGES_MS then
+    if new_person and last and Timer.Now() - last < BETWEEN_CHANGES_MS then
         say(player, 'Wait %d more seconds', math.ceil((BETWEEN_CHANGES_MS - (Timer.Now() - last)) / 1000))
         return
     end
-    changed[player.Id] = Timer.Now()
+    if new_person then
+        changed[player.Id] = Timer.Now()
+    end
     player:SetSkin(draft):Then(function(result) report(player, result) end, function(why)
         print(('wardrobe: no skin for %s (%s)'):format(player.Name, why))
     end)

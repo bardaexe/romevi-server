@@ -5,8 +5,12 @@
 //! is made where the player stands, dressed, and the player is moved into it
 //! (`CHANGE_PLAYER_PED`); it is put at the old ped's place and heading. The story character is
 //! hidden and frozen where it was (not deleted), a ped of an earlier look is deleted. Changes
-//! are at least [`MIN_BETWEEN_CHANGES`] apart; the newest order wins. Then the server hears
-//! `look.made`.
+//! of the ped are at least [`MIN_BETWEEN_CHANGES`] apart; the newest order wins. Then the server
+//! hears `look.made`.
+//!
+//! A look of the same model and height with other pieces is changed on the player's ped as they
+//! stand ([`super::own_change`]): no new ped, no wait, and a newer order waits for it. A change
+//! that did not take is made anew, as above.
 //!
 //! Keeping: once a second, when the player's ped is not the made one (the game put the story
 //! character back after a death or a loading screen), the player is moved back into it, or the
@@ -20,7 +24,8 @@ use romevi_session::Look;
 use serde_json::{Value, json};
 
 use super::orders::{Wanted, answer, answer_made, take_become};
-use super::{leftovers, vitals};
+use super::own_change::{After, Plan, Step};
+use super::{leftovers, own_change, vitals};
 use crate::game::making::{Body, step};
 use crate::game::{Game, entity, every_style, height, native};
 
@@ -43,23 +48,26 @@ enum Stage {
     Making(Wanted, Body),
     /// Its ped being dressed.
     Dressing(Wanted, u128),
+    /// Being put on the player's ped, the made one, in place.
+    Changing(Wanted, u128),
 }
 
-/// The look made, and its ped.
+/// The look made, its ped, and whether the ped is known to wear it (not after a change in place
+/// that did not take).
 #[derive(Clone, Debug)]
 struct Made {
     ped: u128,
-    model: u64,
-    pieces: Vec<u32>,
-    variants: Vec<(u32, u32)>,
-    height: u16,
+    look: Wanted,
+    known: bool,
 }
 
 /// The token of a look made again by the framework itself (no script waits for it).
-const NO_TOKEN: u32 = 0;
+pub(super) const NO_TOKEN: u32 = 0;
 
 struct Own {
     stage: Stage,
+    /// The newest order, waiting for a change in place to end.
+    next: Option<Wanted>,
     made: Option<Made>,
     /// The story character, hidden while the player is a made person.
     story: Option<u128>,
@@ -74,6 +82,7 @@ struct Own {
 
 static OWN: Mutex<Own> = Mutex::new(Own {
     stage: Stage::Idle,
+    next: None,
     made: None,
     story: None,
     last_change: None,
@@ -87,9 +96,9 @@ static OWN: Mutex<Own> = Mutex::new(Own {
 pub(crate) fn current() -> Option<Look> {
     let own = OWN.lock().unwrap_or_else(|e| e.into_inner());
     own.made.as_ref().map(|made| Look {
-        model: made.model,
-        pieces: made.pieces.clone(),
-        variants: made.variants.clone(),
+        model: made.look.model,
+        pieces: made.look.pieces.clone(),
+        variants: made.look.variants.clone(),
         height: 0,
     })
 }
@@ -131,7 +140,7 @@ pub(crate) fn making_failed(body: &Body, model: u64) -> bool {
     }
 }
 
-fn guid(value: &Value) -> Option<u128> {
+pub(super) fn guid(value: &Value) -> Option<u128> {
     u128::from_str_radix(value.as_str()?, 16).ok()
 }
 
@@ -157,41 +166,110 @@ pub(super) fn tick(game: &Game, in_world: bool, now: Instant) {
             keep(game, &mut own, now);
             return;
         }
-        Stage::Waiting(wanted) if !may_change(now, own.last_change) => Stage::Waiting(wanted),
-        Stage::Waiting(wanted) if wanted.model == 0 => {
-            back_to_story(game, &mut own, now);
-            answer_unless_own(wanted.token, true, Vec::new());
-            Stage::Idle
-        }
-        Stage::Waiting(wanted) => {
-            tracing::info!(
-                "look: making the player model {:016X} with {} pieces (order {})",
-                wanted.model,
-                wanted.pieces.len(),
-                wanted.token
-            );
-            let model = wanted.model;
-            Stage::Making(wanted, Body::loading(model))
-        }
+        Stage::Waiting(wanted) => start(game, &mut own, wanted, now),
         Stage::Making(wanted, body) => making(game, wanted, body, now),
         Stage::Dressing(wanted, ped) => dressing(game, &mut own, wanted, ped, now),
+        Stage::Changing(wanted, ped) => changing(game, &mut own, wanted, ped),
     };
 }
 
-/// A newer look to become: what was under way for an older one is dropped and answered. A body
-/// still being created is followed until it comes, then deleted (`leftovers`).
-fn replace(game: &Game, own: &mut Own, wanted: Wanted, now: Instant) {
-    let old = std::mem::replace(&mut own.stage, Stage::Waiting(wanted));
-    let token = match old {
-        Stage::Idle => return,
-        Stage::Waiting(old) => old.token,
-        Stage::Making(old, body) => {
-            leftovers::abandon(game, body, now);
-            old.token
+/// A look waiting: changed on the player in place when it can be (tried each frame it waits),
+/// else made once the last change of the ped is long enough ago; model 0 is the story character.
+fn start(game: &Game, own: &mut Own, wanted: Wanted, now: Instant) -> Stage {
+    if let Some(ped) = in_place(game, own, &wanted) {
+        return Stage::Changing(wanted, ped);
+    }
+    if !may_change(now, own.last_change) {
+        return Stage::Waiting(wanted);
+    }
+    if wanted.model == 0 {
+        back_to_story(game, own, now);
+        answer_unless_own(wanted.token, true, Vec::new());
+        return Stage::Idle;
+    }
+    tracing::info!(
+        "look: making the player model {:016X} with {} pieces (order {})",
+        wanted.model,
+        wanted.pieces.len(),
+        wanted.token
+    );
+    let model = wanted.model;
+    Stage::Making(wanted, Body::loading(model))
+}
+
+/// The made ped, when `wanted` is changed on it in place and the change started.
+fn in_place(game: &Game, own: &Own, wanted: &Wanted) -> Option<u128> {
+    let made = own.made.as_ref()?;
+    let player_is_made = own_change::is_player(game, made.ped);
+    let plan = own_change::plan(Some(&made.look), made.known, player_is_made, wanted);
+    let started = plan == Plan::InPlace && own_change::begin(game, made.ped, &made.look, wanted);
+    started.then_some(made.ped)
+}
+
+/// One frame of a change in place on the player's `ped`: once it took the order is made; else
+/// it is made anew, or gives way to a newer order.
+fn changing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128) -> Stage {
+    let dressed = match own_change::step(game, ped, &wanted) {
+        Step::Busy => return Stage::Changing(wanted, ped),
+        Step::Done(dressed) => Some(dressed),
+        Step::Failed => None,
+    };
+    let next = own.next.take();
+    match (
+        own_change::after_change(dressed.is_some(), next.is_some()),
+        dressed,
+        next,
+    ) {
+        (After::Made, Some(dressed), next) => {
+            own_change::took(
+                own.made.as_mut().map(|made| &mut made.look),
+                wanted,
+                &dressed,
+            );
+            next.map_or(Stage::Idle, Stage::Waiting)
         }
-        Stage::Dressing(old, ped) => {
-            leftovers::retire(game, ped, now);
-            old.token
+        (After::GiveWay, _, Some(next)) => {
+            did_not_take(own, wanted.token);
+            answer_unless_own(wanted.token, false, Vec::new());
+            Stage::Waiting(next)
+        }
+        _ => {
+            did_not_take(own, wanted.token);
+            Stage::Waiting(wanted)
+        }
+    }
+}
+
+/// A change in place that did not take: what the player wears is not known, so the next look
+/// is made anew.
+fn did_not_take(own: &mut Own, token: u32) {
+    tracing::info!("look: the change in place did not take; made anew (order {token})");
+    if let Some(made) = own.made.as_mut() {
+        made.known = false;
+    }
+}
+
+/// A newer look to become: what was under way for an older one is dropped and answered. A body
+/// still being created is followed until it comes, then deleted (`leftovers`). A change in place
+/// is let end; the newer look waits for it.
+fn replace(game: &Game, own: &mut Own, wanted: Wanted, now: Instant) {
+    let token = if matches!(own.stage, Stage::Changing(..)) {
+        let Some(old) = own.next.replace(wanted) else {
+            return;
+        };
+        old.token
+    } else {
+        match std::mem::replace(&mut own.stage, Stage::Waiting(wanted)) {
+            Stage::Idle => return,
+            Stage::Waiting(old) | Stage::Changing(old, _) => old.token,
+            Stage::Making(old, body) => {
+                leftovers::abandon(game, body, now);
+                old.token
+            }
+            Stage::Dressing(old, ped) => {
+                leftovers::retire(game, ped, now);
+                old.token
+            }
         }
     };
     tracing::info!("look: order {token} replaced by a newer one");
@@ -294,15 +372,14 @@ fn dressing(game: &Game, own: &mut Own, wanted: Wanted, ped: u128, now: Instant)
         wanted.token,
         dressed.missing.len()
     );
+    let token = wanted.token;
     own.made = Some(Made {
         ped,
-        model: wanted.model,
-        pieces: wanted.pieces,
-        variants: wanted.variants,
-        height: wanted.height,
+        look: wanted,
+        known: true,
     });
-    if wanted.token != NO_TOKEN {
-        answer_made(wanted.token, dressed.told(), heightless);
+    if token != NO_TOKEN {
+        answer_made(token, dressed.told(), heightless);
     }
     Stage::Idle
 }
@@ -434,7 +511,7 @@ fn back_to_story(game: &Game, own: &mut Own, now: Instant) {
         }
         None => tracing::warn!(
             "look: the story character is gone; the player keeps model {:016X}",
-            made.model
+            made.look.model
         ),
     }
 }
@@ -471,17 +548,15 @@ fn keep(game: &Game, own: &mut Own, now: Instant) {
             own.made = None;
             own.stage = Stage::Waiting(Wanted {
                 token: NO_TOKEN,
-                model: made.model,
-                pieces: made.pieces,
-                variants: made.variants,
-                height: made.height,
+                ..made.look
             });
         }
     }
 }
 
 /// Leaving the server for another (a switch): a look under way is given up (a person being made
-/// or dressed is deleted), and the player is the story character again.
+/// or dressed is deleted; a change in place deletes nothing), and the player is the story
+/// character again.
 pub(super) fn leave(game: &Game, now: Instant) {
     let mut own = OWN
         .lock()
@@ -495,6 +570,7 @@ pub(super) fn leave(game: &Game, now: Instant) {
     if let Some(ped) = under_way.filter(|ped| Some(*ped) != player) {
         game.delete(ped);
     }
+    own.next = None;
     back_to_story(game, &mut own, now);
     (own.made, own.story, own.kept) = (None, None, None);
 }
@@ -507,7 +583,8 @@ pub(super) fn holds() -> bool {
     own.made.is_some() || !matches!(own.stage, Stage::Idle)
 }
 
-/// Whether the player's own look is being made (waiting to start, its ped made or dressed).
+/// Whether the player's own look is being made (waiting to start, its ped made or dressed, or
+/// changed in place).
 pub(crate) fn busy() -> bool {
     let own = OWN
         .lock()

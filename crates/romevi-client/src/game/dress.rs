@@ -1,5 +1,6 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2027: a change says whose ped it is.
 
 //! The dresser: given a ped, its model and a list of pieces, make the ped drawn in exactly those
 //! pieces, and say which the game refused. Its clothes come off first (by category, never the
@@ -9,7 +10,9 @@
 //! dressed already ([`Dresser::change`]) takes off only the categories it names and puts on only
 //! the pieces it names, then reads back the whole look, and that what was to come off did. A
 //! piece of a look with a colour key ([`colour`]) goes on in that colour; when the game has not
-//! that colour for it, in its normal one, and it is told back as [`Dressed::plain`].
+//! that colour for it, in its normal one, and it is told back as [`Dressed::plain`]. A change
+//! says whose ped it is, the preview person's or the player's own, and the queue checks it as
+//! for every piece.
 //!
 //! The rules follow SixM's `mods/sixm/src/outfit.rs` (`dress`, `step_queue`; GPL-3.0-or-later,
 //! commit `8bb87d7b`), adapted for ROME VI in December 2026: SixM dresses a copy again and again
@@ -259,12 +262,20 @@ impl Dresser {
 
     /// Change `ped`, dressed already, to `pieces`: only the categories whose every piece is in
     /// `may_go` come off, only `put` goes on, and `gone` must be off at the end (else the change
-    /// is not done). What it was being dressed in before is dropped.
-    pub(crate) fn change(&mut self, ped: Guid, model: u64, pieces: &[u32], change: &Change) {
+    /// is not done). `source` says whose ped it is: the preview person, or the player's own.
+    /// What it was being dressed in before is dropped.
+    pub(crate) fn change(
+        &mut self,
+        ped: Guid,
+        model: u64,
+        pieces: &[u32],
+        change: &Change,
+        source: Source,
+    ) {
         let mut job = Job::new(
             model,
             unique(pieces),
-            Source::Preview,
+            source,
             unique(&change.put),
             self.frame,
         );
@@ -640,9 +651,9 @@ pub(crate) fn colour(ped: Guid, colours: &[(u32, u32)]) {
     dresser().colour(ped, colours);
 }
 
-/// Change `ped`, dressed already ([`Dresser::change`]).
-pub(crate) fn change(ped: Guid, model: u64, pieces: &[u32], change: &Change) {
-    dresser().change(ped, model, pieces, change);
+/// Change `ped`, dressed already, as `source`'s ([`Dresser::change`]).
+pub(crate) fn change(ped: Guid, model: u64, pieces: &[u32], change: &Change, source: Source) {
+    dresser().change(ped, model, pieces, change, source);
 }
 
 /// Stop dressing `ped` ([`Dresser::forget`]).

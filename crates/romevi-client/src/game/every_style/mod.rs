@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Portions from ExtendedShops (https://github.com/iMex6K/ExtendedShops, commit 1e21ca9e),
 // Copyright (c) 2026 iMex6K, under the GNU General Public License version 3.
-// Changed by the ROME VI contributors, 2026.
+// Changed by the ROME VI contributors, 2026 and 2027 (a change says whose ped it is).
 
 //! Every style on every body, before the dresser (`crate::game::dress`): a look's styles that only
 //! street people wear are brought into the kit store first ([`bring`]), then fitted to the body
@@ -55,13 +55,13 @@ pub(crate) fn dress(ped: Guid, model: u64, pieces: &[u32], source: Source) {
     crate::game::dress::forget(ped);
 }
 
-/// Change preview person `ped` (of `model`), dressed already, to `pieces`, once their styles are
-/// in ([`crate::game::dress::Dresser::change`]).
-pub(crate) fn change(ped: Guid, model: u64, pieces: &[u32], change: Change) {
+/// Change `ped` (of `model`, `source`'s: the preview person or the player's own), dressed
+/// already, to `pieces`, once their styles are in ([`crate::game::dress::Dresser::change`]).
+pub(crate) fn change(ped: Guid, model: u64, pieces: &[u32], change: Change, source: Source) {
     let mut state = state();
     state.let_go.retain(|&gone| gone != ped);
     state.changes.insert(ped, change);
-    state.bringer.dress(ped, model, pieces, Source::Preview);
+    state.bringer.dress(ped, model, pieces, source);
     crate::game::dress::forget(ped);
 }
 
@@ -182,7 +182,9 @@ fn hand_on(game: &Game, look: Ready) {
     }
     let change = state().changes.remove(&look.ped);
     match change {
-        Some(change) => crate::game::dress::change(look.ped, look.model, &look.pieces, &change),
+        Some(change) => {
+            crate::game::dress::change(look.ped, look.model, &look.pieces, &change, look.source);
+        }
         None => crate::game::dress::dress(look.ped, look.model, &look.pieces, look.source),
     }
 }

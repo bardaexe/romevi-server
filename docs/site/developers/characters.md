@@ -84,8 +84,42 @@ What to know:
 - Styles (hair, beards, eyebrows, make-up, tattoos, piercings, grills, nails) of the other body
   and of the city's people go on any model: see [Every style on every body](#every-style-on-every-body).
 - A skin with only a model and no pieces is the model as the game makes it.
-- Two changes of a player's own person are at least 8 seconds apart in their game. A newer skin
-  replaces one not made yet: the older promise resolves with `made = false`.
+- A skin of the same model and height that only puts pieces on, or takes clothes and accessories
+  off, changes on the player as they stand, with no wait: a mask, a hat or a jacket goes on or
+  off at once. Any other change (another model, a height, a tattoo, hair, make-up or a body piece
+  taken off) makes their person again, and two of those are at least 8 seconds apart in their
+  game. A newer skin replaces one not made yet: the older promise resolves with `made = false`,
+  and one that waits for a change on the player goes next.
+- A change on the player that the game does not take is made the other way, as a new person.
+
+A mask on and off again, by a command: the same model and height, so it changes at once.
+
+```lua
+Command.Register('mask', function(player)
+    if not player then return end
+    local skin = player:GetSkin()
+    if not skin then return end
+    local masks = {}
+    for _, piece in ipairs(Wardrobe.GetPieces(skin.model, 'masks')) do
+        masks[piece] = true
+    end
+    local pieces, wore = {}, false
+    for _, piece in ipairs(skin.pieces or {}) do
+        if masks[piece] then
+            wore = true
+            if skin.variants then skin.variants[piece] = nil end
+        else
+            pieces[#pieces + 1] = piece
+        end
+    end
+    local first = Wardrobe.GetPieces(skin.model, 'masks')[1]
+    if not wore and first then
+        pieces[#pieces + 1] = first
+    end
+    skin.pieces = pieces
+    player:SetSkin(skin)
+end, { help = 'Puts a mask on, or takes it off' })
+```
 - A skin raises an error at once when it is no skin: no model, more than 64 pieces, a piece 0 or
   the same piece twice, or a height the game does not have.
 - The server keeps the skin a player was made in its own database, under their portal account,
@@ -251,7 +285,7 @@ end, { help = 'How tall you stand, in centimetres' })
   be up to 2.5 metres from the target's middle, far more than the 20 cm a height can change. Damage
   does not depend on height.
 - **A change of height only** is quick on other players' screens: nobody is dressed again. The
-  player's own game makes their person again, as for every new skin (8 seconds apart). Taking a
+  player's own game makes their person again, as for every change of model (8 seconds apart). Taking a
   height away makes the person again everywhere, out of sight, and changes them in one frame.
 - **It ends with the skin.** `ClearSkin`, leaving and switching servers bring back the game's own
   character at its own height, and nothing goes into the player's own save.
@@ -437,7 +471,8 @@ another of its outfits, `/categories [page]` lists the model's categories (numbe
 group, count), `/next <category>` and `/prev <category>` step through a category's pieces,
 `/pick <category> <index>` takes one by number, `/none <category>` none and
 `/colour <category> <index>` wears the category's piece in that colour (0 its normal one), each
-shown on a preview person beside the player. `/save` makes the draft their skin (it says when the 8 seconds
-have not passed), `/cancel` drops the draft and the preview, and `/plain` goes back to the game's
+shown on a preview person beside the player. `/save` makes the draft their skin (a draft of
+their own model and height that only adds or takes off clothes changes on them at once; any other
+waits until 8 seconds have passed since their last new person), `/cancel` drops the draft and the preview, and `/plain` goes back to the game's
 own character. It keeps each player's draft and the index they are at in each category, and says
 which pieces came back in `missing`.
