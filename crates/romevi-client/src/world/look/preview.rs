@@ -234,7 +234,13 @@ fn change_in_place(game: &Game, previews: &mut Previews, shown: Shown, now: Inst
         shown.look.token
     );
     place(game, &entity(ped), shown.position, shown.heading);
-    every_style::change(ped, shown.look.model, &shown.look.pieces, change);
+    every_style::change(
+        ped,
+        shown.look.model,
+        &shown.look.pieces,
+        change,
+        Source::Preview,
+    );
     crate::game::dress::colour(ped, &shown.look.variants);
     previews.changing = Some(shown);
 }

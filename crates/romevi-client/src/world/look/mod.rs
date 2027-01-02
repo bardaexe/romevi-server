@@ -13,12 +13,15 @@ mod leftovers;
 mod moment;
 mod orders;
 mod own;
+mod own_change;
 mod preview;
 mod sitter;
 pub(crate) mod successor;
 mod vitals;
 pub(crate) mod worn;
 
+#[cfg(test)]
+mod own_change_tests;
 #[cfg(test)]
 mod tests;
 

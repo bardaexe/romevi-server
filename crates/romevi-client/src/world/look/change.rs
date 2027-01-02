@@ -1,9 +1,9 @@
 // Copyright (c) 2026 ROME VI and the ROME VI contributors.
 // SPDX-License-Identifier: LicenseRef-ROMEVI-1.0
 
-//! Changing the preview person in place: from the look it shows to another of the same model,
-//! only the categories of the pieces that go come off, and only the pieces that are new, or that
-//! came off with them, go on. A piece kept in another colour comes off and goes on again in it.
+//! Changing a person in place (the preview person, the player's own): from the look it shows to
+//! another of the same model, only the categories of the pieces that go come off, and only the
+//! pieces that are new, or that came off with them, go on. A piece kept in another colour comes off and goes on again in it.
 //! A piece to take off whose category never comes off (the body, face, hair, make-up) cannot go
 //! in place: the person is made anew instead.
 

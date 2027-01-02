@@ -866,9 +866,11 @@ play as that person. The promise resolves once their game made it, with what it 
 made, every other player sees them as that person, and this server keeps the skin in its own
 database under their account: at their next join on this server it is made again before they
 spawn. Skins belong to the server: another server never sees this one's, and the portal keeps
-none. A player without a portal account keeps it for this visit only. Two changes are at least
-8 seconds apart in their game; a newer skin replaces one not made yet (the older one resolves
-with `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0
+none. A player without a portal account keeps it for this visit only. A skin of the same model
+and height that only puts pieces on, or takes clothes and accessories off, changes on the player
+as they stand with no wait; any other change (another model, a height, a tattoo, hair, make-up or
+body piece taken off) makes the person again, and two of those are at least 8 seconds apart. A
+newer skin replaces one not made yet (the older one resolves with `made = false`). Raises when the skin is no skin (no model, more than 64 pieces, a piece 0
 or twice, a colour for a piece it does not list or a colour 0, a height that is not one of the
 game's).
 """
