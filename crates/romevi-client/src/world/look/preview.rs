@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::change::change_of;
+use super::change::{change_of, recoloured};
 use super::orders::{Shown, Wanted, answer, answer_made, take_preview};
 use super::own::place;
 use crate::game::dress::worn;
@@ -237,23 +237,6 @@ fn change_in_place(game: &Game, previews: &mut Previews, shown: Shown, now: Inst
     every_style::change(ped, shown.look.model, &shown.look.pieces, change);
     crate::game::dress::colour(ped, &shown.look.variants);
     previews.changing = Some(shown);
-}
-
-/// The pieces of both `current` and `wanted` whose colour differs.
-fn recoloured(current: &Wanted, wanted: &Wanted) -> Vec<u32> {
-    let colour = |look: &Wanted, piece: u32| {
-        look.variants
-            .iter()
-            .find(|(of, _)| *of == piece)
-            .map(|(_, key)| *key)
-    };
-    wanted
-        .pieces
-        .iter()
-        .copied()
-        .filter(|&piece| current.pieces.contains(&piece))
-        .filter(|&piece| colour(current, piece) != colour(wanted, piece))
-        .collect()
 }
 
 fn begin_making(previews: &mut Previews, shown: Shown, now: Instant) {

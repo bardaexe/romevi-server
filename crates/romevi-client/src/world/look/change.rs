@@ -7,6 +7,7 @@
 //! A piece to take off whose category never comes off (the body, face, hair, make-up) cannot go
 //! in place: the person is made anew instead.
 
+use super::orders::Wanted;
 use crate::game::dress::Change;
 
 /// The change from `current` to `wanted` on a person drawn in `worn` (piece, category), the
@@ -65,4 +66,21 @@ pub(crate) fn change_of(
         })
         .collect();
     Some(Change { may_go, put, gone })
+}
+
+/// The pieces of both `current` and `wanted` whose colour differs.
+pub(crate) fn recoloured(current: &Wanted, wanted: &Wanted) -> Vec<u32> {
+    let colour = |look: &Wanted, piece: u32| {
+        look.variants
+            .iter()
+            .find(|(of, _)| *of == piece)
+            .map(|(_, key)| *key)
+    };
+    wanted
+        .pieces
+        .iter()
+        .copied()
+        .filter(|&piece| current.pieces.contains(&piece))
+        .filter(|&piece| colour(current, piece) != colour(wanted, piece))
+        .collect()
 }
